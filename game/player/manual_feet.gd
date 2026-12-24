@@ -1,5 +1,5 @@
 extends RefCounted
-## Chân côn, phím lên xuống số và nút khởi động cho bàn phím. Phím chỉ có nhấn và nhả, nên ở đây làm thay phần khéo của bàn chân:
+## Chân côn, phím lên xuống số và nút khởi động cho bàn phím và tay cầm (côn là nút LB). Phím chỉ có nhấn và nhả, nên ở đây làm thay phần khéo của bàn chân:
 ## - Nhấn giữ phím côn: đạp hết côn. Nhả phím mà đang giữ ga: nhả côn tới điểm bám, chờ xe bắt kịp máy rồi mới nhả hết.
 ## - Nhả phím mà không giữ ga: chân bật khỏi côn. Xe đang đứng thì chết máy, đúng như nhả côn đột ngột.
 ## - Côn chưa dính thì chân ga chỉ giữ vòng tua vừa đủ, không rú máy.
@@ -40,13 +40,14 @@ var _reminded := false
 var _screaming := false
 
 
-func press(event: InputEvent) -> void:
-	if event.is_action("shift_up"):
-		_ask(1)
-	elif event.is_action("shift_down"):
-		_ask(-1)
-	elif event.is_action("engine_start"):
-		_start = true
+func press(action: String) -> void:
+	match action:
+		"shift_up":
+			_ask(1)
+		"shift_down":
+			_ask(-1)
+		"engine_start":
+			_start = true
 
 
 func release() -> void:
@@ -56,9 +57,9 @@ func release() -> void:
 	_last_engine = ""
 
 
-## Trả {clutch, gear, start} của khung hình này và phần ga tối đa `gas_limit`. `gas` là phím ga đang giữ, 0..1.
-func drive(state: Dictionary, gas: float, delta: float) -> Dictionary:
-	_move_clutch(state, gas, delta)
+## Trả {clutch, gear, start} của khung hình này và phần ga tối đa `gas_limit`. `gas` là ga đang nhấn, 0..1; `pressing` là đang giữ côn.
+func drive(state: Dictionary, gas: float, pressing: bool, delta: float) -> Dictionary:
+	_move_clutch(state, gas, pressing, delta)
 	_explain(state, gas)
 	var out := {"clutch": clutch, "gear": _wanted_shift(state, delta), "start": _start, "gas_limit": 1.0}
 	_start = false
@@ -72,11 +73,11 @@ func _ask(step: int) -> void:
 	_shift_left = SHIFT_WAIT
 
 
-func _move_clutch(state: Dictionary, gas: float, delta: float) -> void:
+func _move_clutch(state: Dictionary, gas: float, pressing: bool, delta: float) -> void:
 	if not state.manual:
 		clutch = 0.0
 		return
-	if Input.is_action_pressed("clutch"):
+	if pressing:
 		clutch = move_toward(clutch, 1.0, PRESS * delta)
 		return
 	var speed := CLOSE

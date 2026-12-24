@@ -380,3 +380,23 @@ Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" tr
 - **Côn giải ẩn bằng độ dốc cát tuyến** (mô-men chia độ trượt, như lốp) thay cho tiếp tuyến. Lỗi có từ V02-02: côn trượt hẳn thì tiếp tuyến bằng 0, mô-men đảo
   chiều mỗi bước con, nên sau khi chết máy bánh trước có thể quay ngược còn xe trôi thêm vài giây (10 trong 236 cách nhả côn). Độ bám dọc mới làm test
   `manual_keys` rơi đúng vào lỗi này.
+
+## 2026-12-24: Tay cầm (V02-05)
+
+- Một bộ lái cho cả hai thiết bị: `keyboard.gd` hỏi thêm `input/gamepad.gd`, nên hỗ trợ sang số, câu nhắc, số sàn dùng chung. Không có "chế độ tay cầm": ga, phanh
+  lấy cái lớn hơn, lái theo cần khi cần ra khỏi vùng chết. Đang lái bằng cần mà nhấn một phím thì xe không mất lái.
+- Cần và cò đi thẳng vào `set_input`. Cần nhân với giới hạn lái theo tốc độ như phím; lõi vẫn giới hạn tốc độ quay vô lăng. Nút gán cho ga, lái thì làm mượt như phím.
+- Nút mặc định: RT ga, LT phanh, cần trái lái, A phanh tay, B và X lên xuống số, LB côn, RB nổ máy, Y camera, D-pad trái phải xi nhan, D-pad lên đèn, View và D-pad
+  xuống gạt cần số (để tắt hỗ trợ vẫn rời P được), nhấn cần trái còi, cần phải nhìn quanh, nhấn cần phải nhìn sau, Start tạm dừng.
+- Côn là nút: `manual_feet.gd` nhả côn thay người chơi, như phím Ctrl.
+- Rung: lõi không báo va chạm ra ngoài, nên nhận ra bằng vận tốc đổi quá 25 m/s² và bằng khoảng cách góc xe tới mặt hộ lan. Ngưỡng là số ước.
+- Rút tay cầm đang dùng thì buông hết và tạm dừng kèm lý do. Nút giữ từ trong menu bị bỏ qua tới khi nhả, để A ở "Tiếp tục" không kéo phanh tay.
+
+## 2026-12-24: Gán lại phím (V02-05)
+
+- Mọi hành động chung một ngữ cảnh vì đều dùng được khi đang lái; phím của menu (`ui_*`) là ngữ cảnh khác nên không tính là trùng.
+- Mỗi hành động một ô bàn phím: đổi phím chính, giữ phím phụ. Trùng thì hỏi, đồng ý thì hành động kia nhận phím cũ, nên đổi chỗ không làm việc nào mất phím nếu
+  bên lấy đã có phím.
+- Khóa Esc, Start (tạm dừng) và F11, để luôn mở được menu.
+- `user://controls.json` chỉ ghi hành động khác mặc định, nên bản sau đổi mặc định thì người chưa đổi vẫn nhận. Đọc xong mà hai hành động chung phím thì cái đã đổi về mặc
+  định. `--reset-settings` xóa cả phím đã gán; nút "Khôi phục mặc định" trong Cài đặt thì không, màn hình Điều khiển có nút riêng.
