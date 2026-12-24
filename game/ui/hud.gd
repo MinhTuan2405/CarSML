@@ -10,6 +10,7 @@ var _banner := _label(46, Control.PRESET_CENTER_TOP)
 const KeyGuide := preload("res://ui/key_guide.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Gamepad := preload("res://input/gamepad.gd")
+const NavHint := preload("res://ui/nav_hint.gd")
 
 ## Dòng phím: [các hành động, việc]. Phần giữa theo hộp số và thiết bị đang dùng, phím lấy từ Input Map.
 const FIRST := [[["throttle", "brake"], "ga, phanh"], [["steer_left", "steer_right"], "lái"], [["handbrake"], "phanh tay"]]
@@ -33,6 +34,9 @@ var gear := _drive_label(DRIVE_SIZE, AMBER)
 ## "Chết máy", "Máy tắt"...; rỗng khi máy đang nổ.
 var engine := _drive_label(32, AMBER)
 
+## Mũi tên và khoảng cách tới chỗ rẽ kế, trên dòng tốc độ.
+var nav := NavHint.new()
+
 var _shown := []
 
 
@@ -54,6 +58,8 @@ func _ready() -> void:
 	drive.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 	drive.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	drive.offset_bottom = -DRIVE_BOTTOM
+	nav.visible = false
+	add_child(nav)
 
 
 func _process(_delta: float) -> void:
@@ -63,6 +69,7 @@ func _process(_delta: float) -> void:
 	if drive.visible:
 		# Đọc từ bảng đồng hồ nên hai nơi không bao giờ hiện khác nhau.
 		show_drive(car.dashboard.reading())
+	nav.refresh(drive.visible)
 
 
 ## `reading` là kết quả của `dashboard.reading()`.

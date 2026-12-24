@@ -25,7 +25,7 @@ func _ready() -> void:
 	add_child(_shell)
 	while _shell.world == null or not get_tree().paused:
 		await get_tree().process_frame
-	_shell.act("start")
+	_shell.act("new_trip")
 	_shell.world.traffic.running = false
 	_shell.world.hud.visible = false
 	_shell.seat._vehicle = ""

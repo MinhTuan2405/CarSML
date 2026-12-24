@@ -106,7 +106,7 @@ func _build_rows() -> void:
 	var rows := []
 	for i in COLUMNS:
 		sides.append(VBoxContainer.new())
-		sides[i].add_theme_constant_override("separation", 4)
+		sides[i].add_theme_constant_override("separation", 3)
 		line.add_child(sides[i])
 		rows.append(0)
 	for group: Array in KeyGuide.all_groups():

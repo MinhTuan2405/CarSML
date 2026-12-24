@@ -10,6 +10,8 @@ signal camera_pressed
 signal guide_pressed
 signal seat_pressed
 signal overlay_pressed
+## Một phím của màn hình GPS, xem `press` của player/gps.gd.
+signal gps_pressed(action: String)
 ## Câu nhắc cho người lái, ví dụ khi cần số không gạt được. ui/hint.gd hiện nó vài giây.
 signal hint(text: String)
 
@@ -102,6 +104,8 @@ func _press(action: String) -> void:
 		_pressed_drive = action == "gear_d"
 	elif SWITCHES.has(action):
 		_presses.append(SWITCHES[action])
+	elif action.begins_with("gps_"):
+		gps_pressed.emit(action)
 	feet.press(action)
 	match action:
 		"lever_up":
