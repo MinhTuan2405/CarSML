@@ -983,7 +983,7 @@ impl Traffic {
         }
         let mut target = best.map_or(ride.x, |b| b.1);
         let side = i32::from(target > borders.1) - i32::from(target < borders.0);
-        let leaving = (side != 0).then(|| match ride.leaving {
+        let leaving = (side != 0).then_some(match ride.leaving {
             Some((s, since)) if s == side => (side, since),
             _ => (side, self.time),
         });

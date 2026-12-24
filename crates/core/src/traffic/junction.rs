@@ -117,12 +117,20 @@ impl Traffic {
         }
         for holders in by_junction {
             for &i in &holders {
-                let Why::Behind(id) = self.cars[i].why else {
+                // Xe đứng đầu hàng mà xe này đang xếp sau, qua bao nhiêu xe cũng được.
+                let mut k = i;
+                for _ in 0..holders.len() {
+                    let Why::Behind(id) = self.cars[k].why else {
+                        break;
+                    };
+                    let Some(&next) = holders.iter().find(|&&k| self.cars[k].id == id) else {
+                        break;
+                    };
+                    k = next;
+                }
+                if k == i {
                     continue;
-                };
-                let Some(&k) = holders.iter().find(|&&k| self.cars[k].id == id) else {
-                    continue;
-                };
+                }
                 let (Some(a), Some(b)) = (self.cars[i].grant, self.cars[k].grant) else {
                     continue;
                 };
@@ -683,29 +691,5 @@ impl Traffic {
             let arrives = travel_time(theirs.0 - position, visitor.v.max(0.0), 2.0, 14.0);
             arrives < clear + margin
         })
-    }
-}
-impl Traffic {
-    pub fn explain(&self, i: usize) -> String {
-        let lane = self.cars[i].path;
-        let Some((_, line)) = self.map.paths[lane].stop else {
-            return String::new();
-        };
-        let q = self.queue(lane, line, f64::INFINITY);
-        let id = |j: usize| self.cars[j].id;
-        let hooked: Vec<u32> = (0..self.cars.len())
-            .filter(|&j| self.hooked_by(i, j))
-            .map(id)
-            .collect();
-        let waits: Vec<u32> = q
-            .iter()
-            .filter(|(j, _)| *j != i && self.cars[*j].grant.is_none() && self.waits_for(i, *j))
-            .map(|q| id(q.0))
-            .collect();
-        format!(
-            "hook {hooked:?} chờ {waits:?} held {:.0} change {}",
-            self.cars[i].held_up,
-            self.cars[i].change.is_some()
-        )
     }
 }

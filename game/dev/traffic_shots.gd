@@ -32,7 +32,8 @@ func _ready() -> void:
 	_above.cull_mask = _main.camera.cull_mask
 	for shot: Array in [["cho_den_do", _red], ["nguoc_chieu", _oncoming], ["doi_lan", _lane_change], ["nhap_lan", _merge], ["nga_tu_tren_cao", _crossroads],
 			["can_canh", _close], ["den_phanh", _brake_lamps], ["xi_nhan", _turn_signal], ["dem_pho", _night_street], ["dem_cao_toc", _night_highway],
-			["dem_guong", _night_mirrors], ["den_can_canh", _lamps_close]]:
+			["dem_guong", _night_mirrors], ["den_can_canh", _lamps_close], ["xe_may_den_do", _bikes_at_red], ["xe_may_guong_trai", _bike_in_mirror],
+			["xe_may_sat_le", _bikes_by_the_kerb], ["xe_may_tren_cao", _bikes_from_above], ["xe_may_cho_hai", _two_up]]:
 		if _only.is_empty() or shot[0] in _only:
 			# Những giây chờ mô phỏng thì không cần vẽ; `_save` bật lại.
 			RenderingServer.render_loop_enabled = false
@@ -236,6 +237,89 @@ func _lamps_close() -> void:
 	_dark(false)
 
 
+## Người chơi đứng ở làn ngoài sau vạch, xe máy tới sau luồn lên cả hai bên và lên trước mũi. Xe sắp rẽ trái thì đi giữa hai hàng ô tô.
+func _stage_at_red() -> Array[int]:
+	var line := _line("dai_lo_1")
+	_put("dai_lo_1", line - 12.0, 2)
+	_wait_for_light("dai_lo_1", 1, "red", 23.0)
+	var riders := [["suv", "dai_lo_1", 1, line - 4.0, 0.0], ["hatchback", "dai_lo_1", 1, line - 12.0, 0.0]]
+	for i in 12:
+		riders.append([["xe_ga", "xe_so"][i % 2], "dai_lo_1", 1 + i % 2, line - 22.0 - 4.0 * i, 5.0])
+	var ids := _stage(riders)
+	for i in range(2, ids.size()):
+		_main.traffic.core.call("direct", ids[i], 12.0, "n2_bac" if i % 2 == 0 else "nc_dong")
+	return ids
+
+
+func _bikes_at_red() -> void:
+	_stage_at_red()
+	await seconds(20.0)
+	await _save("xe_may_den_do", true)
+
+
+## Xe máy đi song song bên trái người chơi, thấy trong gương trái.
+func _bike_in_mirror() -> void:
+	var ids := _stage_at_red()
+	var beside := func(id: int) -> bool:
+		var to: Vector3 = _main.car.global_transform.affine_inverse() * _main.traffic.cars()[id].position
+		return to.x > -2.6 and to.x < -1.0 and to.z > 3.0 and to.z < 6.5
+	print("@@xe máy bên trái: ", await wait_for(func() -> bool: return ids.any(beside), PATIENCE))
+	await _save("xe_may_guong_trai", true)
+
+
+func _bikes_by_the_kerb() -> void:
+	_put("pho_2", 60.0)
+	_stage([["xe_so", "pho_2", 1, 71.0, 8.0], ["xe_ga", "pho_2", 1, 80.0, 8.0], ["xe_ga", "pho_2", -1, 100.0, 8.0], ["sedan", "pho_2", 1, 96.0, 8.0]])
+	await seconds(1.0)
+	await _save("xe_may_sat_le")
+
+
+## Hàng xe ở ngã tư nhìn từ trên xuống: xe máy dồn ở vạch và nằm giữa các hàng ô tô.
+func _bikes_from_above() -> void:
+	var line := _line("dai_lo_1")
+	_put("dai_lo_1", line - 27.0)
+	_wait_for_light("dai_lo_1", 1, "red", 23.0)
+	var riders := [["sedan", "dai_lo_1", 1, line - 5.0, 0.0], ["suv", "dai_lo_1", 1, line - 13.0, 0.0], ["citybus", "dai_lo_1", 2, line - 8.0, 0.0],
+		["hatchback", "dai_lo_1", 2, line - 19.0, 0.0]]
+	for i in 12:
+		riders.append([["xe_ga", "xe_so"][i % 2], "dai_lo_1", 1 + i % 2, line - 36.0 - 4.0 * i, 6.0])
+	_stage(riders)
+	await seconds(20.0)
+	_main.car.set_seen_from_inside(false)
+	var frame: Transform3D = _main.path.upright(_main.path.starts[_main.path.segments.find("dai_lo_1")] + line, 0.0)
+	# Từ giữa nút nhìn xuống, thấp hơn tán cây.
+	_above.look_at_from_position(frame * Vector3(3, 13, -13), frame * Vector3(4, 0, 9))
+	_above.make_current()
+	await _save("xe_may_tren_cao")
+	_main.car.set_seen_from_inside(true)
+
+
+## Xe chở hai người nhìn gần: đang chạy, rồi đang đứng chống chân.
+func _two_up() -> void:
+	for shot: Array in [["chay", 8.0], ["dung", 0.0]]:
+		_put("dai_lo_1", 40.0)
+		var riders := []
+		for i in 14:
+			riders.append([["xe_ga", "xe_so"][i % 2], "dai_lo_1", 1 + i % 2, 55.0 + 9.0 * i, shot[1]])
+		var ids := _stage(riders)
+		for id in ids:
+			_main.traffic.core.call("direct", id, maxf(shot[1], 0.01), "")
+		await seconds(1.0)
+		var bodies: Array = ids.map(func(id: int) -> Node3D: return _main.traffic.cars()[id])
+		var body: Node3D = bodies.filter(func(b: Node3D) -> bool: return b.get_child(1).two_up)[0]
+		# Người chơi tới gần thì xe mới dùng bản có xương.
+		_put("dai_lo_1", _along_of(body) - 14.0)
+		await seconds(0.3)
+		_above.look_at_from_position(body.transform * Vector3(-2.3, 1.5, -2.2), body.transform * Vector3(0, 0.85, 0))
+		_above.make_current()
+		await _save("xe_may_cho_hai_" + shot[0])
+
+
+func _along_of(body: Node3D) -> float:
+	var path: RefCounted = _main.path
+	return path.locate(body.position, _main.place.x).x - path.starts[path.segments.find("dai_lo_1")]
+
+
 func _state(id: int) -> Dictionary:
 	return _main.traffic.core.call("car", id)
 
@@ -258,13 +342,14 @@ func _node(id: String) -> Vector3:
 	return _main.path.net.call("nodes").filter(func(n: Dictionary) -> bool: return n.id == id)[0].at
 
 
-## Đặt xe người chơi đứng ở lý trình của đoạn; âm là tính từ cuối đoạn.
-func _put(segment: String, along: float) -> void:
+## Đặt xe người chơi đứng ở lý trình của đoạn; âm là tính từ cuối đoạn. `lane` 0 là làn mà tuyến chỉ.
+func _put(segment: String, along: float, lane := 0) -> void:
 	var path: RefCounted = _main.path
 	var i: int = path.segments.find(segment)
 	var s: float = path.starts[i] + along if along >= 0.0 else path.starts[i + 1] + along
-	var here: Vector3 = path.at(s, path.drive_x(s))
-	var ahead: Vector3 = path.at(s + 2.0, path.drive_x(s + 2.0))
+	var x: float = path.lane_x(s, lane) if lane else path.drive_x(s)
+	var here: Vector3 = path.at(s, x)
+	var ahead: Vector3 = path.at(s + 2.0, path.lane_x(s + 2.0, lane) if lane else path.drive_x(s + 2.0))
 	_main.car.driver = null
 	_main.car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
 	_main.car.reset(Transform3D(Basis.looking_at((ahead - here) * Vector3(1, 0, 1)), here))

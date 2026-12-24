@@ -175,13 +175,6 @@ pub(super) struct Ahead {
     pub slot: Slot,
 }
 
-impl Car {
-    /// Số thứ tự quyền vào nút đang giữ, nhỏ là được cấp trước. Để xem lại một chỗ kẹt.
-    pub fn grant_order(&self) -> Option<u64> {
-        self.grant.map(|g| g.order)
-    }
-}
-
 impl Traffic {
     pub fn new(net: Arc<Network>, spec: Spec, seed: u64) -> Self {
         let map = Arc::new(Map::new(&net, &spec));

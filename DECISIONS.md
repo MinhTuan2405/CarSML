@@ -665,3 +665,21 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Nhiều nhất bốn xe gần nhất trong 90 m có nguồn sáng thật**, một nguồn mỗi xe, không bóng đổ, sáng dần và tắt dần trong 0,4 giây khi đổi xe. Từ 1 lên 4 nguồn GPU thêm 0,2 ms,
   lên 8 không thấy thêm (có thể vì ít khi đủ tám xe trong tầm); giữ 4 vì xe thứ năm trở đi đã xa, vệt sáng khó thấy.
 - Đèn phanh và xi nhan phát sáng ở mức 4,5 và 5, thấp hơn xe người chơi (9 tới 14): cao hơn thì AgX làm màu đỏ, vàng bạc thành trắng.
+
+## 2026-12-25: Xe máy (V04-02)
+
+- **Xe máy không có làn riêng, chỉ có vị trí ngang là một số mét liên tục** (`Ride::x`, `crates/core/src/traffic/bike.rs`). Muốn dời sang bên thì giữ chỗ trước cả dải ngang sẽ quét qua, và chỉ giữ
+  khi không ai ở ngang trong dải đó, xe phía sau còn phanh êm kịp. Mọi xe khác thấy dải ấy ngay, nên không cần luật riêng cho từng cặp ô tô, xe máy. Người đi bộ (V04-03) cũng đưa vào bằng `Slot`.
+- **Đi cạnh nhau hay không là tính từ bề rộng thật cộng khe hở** (0,25 m với ô tô, 0,3 m với xe máy khác `[ước]`), không có cờ "làn này rộng". Test dùng chính tuyến đang chơi với làn sửa còn 2,9 m làm ca ngược.
+- **Đi sau ô tô đang chậm lại thì xe máy lệch sẵn sang khe bên cạnh.** Trước đó xe tới cùng lúc với ô tô đang phanh thì dừng ngay sau đuôi, tới lúc muốn lách thì không còn đủ đường.
+- **Làn ngoài sắp hết thì xe máy vẫn đi làn ngoài** rồi theo mép đường mà nhập vào; tính như ô tô (phải đổi làn) thì trên đại lộ chỉ 65% xe máy đi thẳng ở làn ngoài, nay 85%.
+- **Hai loại mép đường**: mép mềm là phần xe máy tự chọn đi (trong nút thì ở lại làn mình), mép cứng là bó vỉa. Chỉ mép cứng mới bắt xe đứng lại; dùng chung một mép thì hai xe cạnh nhau trong nút chờ nhau mãi.
+  Cách bó vỉa ít nhất 0,15 m, cách hộ lan 0,35 m.
+- **Gỡ kẹt bằng đổi lượt**: xe máy vượt lên trước mặt xe được cấp quyền vào nút sớm hơn, rồi dừng nhường xe hướng khác có lượt ở giữa, là ba bên chờ vòng tròn. Khi tất cả đã đứng yên thì xe đầu hàng và xe
+  kẹt sau nó (qua bao nhiêu xe cũng được) đổi lượt cho nhau, miễn là không ai đang đứng trên đường nó sẽ quét.
+- **Ô tô bật xi nhan 3,0 giây rồi mới sang làn, xe máy 1,5 giây** `[ước]`. Xe máy dời ngang chậm, từ sát lề còn hơn hai giây nữa bánh mới tới vạch. Lõi chưa có kiểu tránh gấp nào sang làn sớm hơn mức này
+  nên chưa có sự kiện cho việc đó; V04-05 thêm tình huống gấp thì phải kèm sự kiện.
+- **Điểm mù chỉ được ghi lại** (`Event::BlindSpot`, tín hiệu `blind_spot` của `traffic.gd`), chưa ai dùng: cho V04-05 và v0.5.
+- **Hình có hai bản**. Bản xa nướng xe và người thành một lưới đứng yên, dùng chung cho cả đàn, cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
+  kho chung và mỗi khung hình ráp thêm nhiều nhất một. Kiểu xe, người, màu áo lấy từ seed của chuyến và số của xe.
+- **Đèn trước xe máy luôn bật, cả ban ngày**; đèn đuôi, xi nhan dùng lại `car_lamps.gd`.

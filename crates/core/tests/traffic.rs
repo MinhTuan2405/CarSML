@@ -498,13 +498,17 @@ fn filling_the_road_leaves_room_around_the_player() {
 /// Người chơi dừng bừa giữa đường ở nhiều chỗ, mỗi chỗ 40 giây: không xe nào đâm vào, và đường thông lại sau đó.
 #[test]
 fn a_player_parked_anywhere_is_never_hit() {
-    for (road, cars) in [
-        ("ha_noi_hai_phong_01", 150),
-        ("thu_nut_giao", 70),
-        ("thu_chi_duong", 80),
+    for (road, cars, bikes) in [
+        ("ha_noi_hai_phong_01", 150, 0),
+        ("thu_nut_giao", 70, 0),
+        ("thu_chi_duong", 80, 0),
+        ("ha_noi_hai_phong_01", 80, 130),
+        ("thu_nut_giao", 40, 60),
+        ("thu_chi_duong", 45, 60),
     ] {
         let mut t = Traffic::new(network(road), spec(), 3);
         t.set_target(cars);
+        t.set_bikes(bikes);
         t.populate(None);
         let mut audit = Audit::default();
         let lanes: Vec<LaneId> = t.net.lane_ids().collect();
@@ -537,7 +541,7 @@ fn a_player_parked_anywhere_is_never_hit() {
             audit.look(&mut t);
         }
         println!(
-            "{road}: {stops} chỗ dừng, phanh gấp nhất {:.1}, {} xe tới nơi",
+            "{road}, {bikes} xe máy: {stops} chỗ dừng, phanh gấp nhất {:.1}, {} xe tới nơi",
             audit.hardest_brake, t.left
         );
         assert!(stops > 12);
