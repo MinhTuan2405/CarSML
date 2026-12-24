@@ -1,0 +1,121 @@
+{
+  "format": "carsml-roads",
+  "version": 1,
+  "ghi_chu": [
+    "Mạng thử chỉ đường của V03-05: phần phía tây giống thu_nut_giao, cao tốc có hai lối ra cùng về được Phố Đích, và một phố cụt.",
+    "Trục: x sang đông, z xuống nam. Phố nằm phía nam cao tốc; cao tốc chạy về đông."
+  ],
+  "name": "Mạng thử chỉ đường",
+  "field_level": -1.5,
+  "sections": {
+    "pho": {
+      "class": "street",
+      "speed_kmh": 50,
+      "right": {"lanes": 2, "lane_width": 3.5, "strip": 0.3, "border": "kerb", "sidewalk": 3.0},
+      "markings": {"center": "yellow_double"}
+    },
+    "duong_dan": {
+      "class": "ramp",
+      "speed_kmh": 50,
+      "right": {"lanes": 1, "lane_width": 4.0, "inner": 0.5, "shoulder": 2.0, "strip": 0.5, "border": "guardrail"},
+      "left": {"lanes": 0, "shoulder": 0.5, "strip": 0.5, "border": "guardrail"}
+    },
+    "cao_toc": {
+      "class": "expressway",
+      "speed_kmh": 100,
+      "min_kmh": 60,
+      "median": {"kind": "barrier", "half_width": 0.7},
+      "right": {"lanes": 2, "lane_width": 3.75, "inner": 0.8, "shoulder": 3.0, "strip": 0.7, "border": "guardrail"}
+    },
+    "cao_toc_lan_phu": {
+      "class": "expressway",
+      "speed_kmh": 100,
+      "min_kmh": 60,
+      "median": {"kind": "barrier", "half_width": 0.7},
+      "right": {"lanes": 3, "lane_width": 3.75, "inner": 0.8, "shoulder": 1.0, "strip": 0.7, "border": "guardrail"},
+      "left": {"lanes": 2, "lane_width": 3.75, "inner": 0.8, "shoulder": 3.0, "strip": 0.7, "border": "guardrail"}
+    }
+  },
+  "nodes": [
+    {"id": "dau_nam", "at": [0, 260], "y": -0.5},
+    {"id": "dau_tay", "at": [-300, 40], "y": 1.0},
+    {"id": "nga_tu", "at": [0, 0], "y": 0, "junction": {"corner_radius": 8, "crosswalks": true}},
+    {"id": "nga_ba", "at": [300, -60], "y": 5, "junction": {"corner_radius": 9, "crosswalks": true}},
+    {"id": "ct_tay", "at": [-200, -300], "y": 1},
+    {"id": "nhap", "at": [760, -300], "y": 4, "ramps": {"duong_dan": 3}},
+    {"id": "het_lan_nhap", "at": [1060, -300], "y": 4},
+    {"id": "mo_lan_ra", "at": [1556.05, -254.851], "y": 0},
+    {"id": "tach", "at": [1851.492, -202.757], "y": 1, "ramps": {"loi_ra": 3}},
+    {"id": "mo_lan_ra_2", "at": [2294.66, -124.61], "y": 1},
+    {"id": "tach_2", "at": [2590.1, -72.51], "y": 1, "ramps": {"loi_ra_2": 3}},
+    {"id": "ct_dong", "at": [2984.02, -3.05], "y": 0},
+    {"id": "nga_dich", "at": [2130, 140], "y": -0.5, "junction": {"corner_radius": 9, "crosswalks": true}},
+    {"id": "nga_cut", "at": [2868.61, 270.24], "y": -0.5, "junction": {"corner_radius": 9, "crosswalks": true}},
+    {"id": "cuoi_pho_dich", "at": [2220, 487], "y": -0.5},
+    {"id": "cuoi_pho_cut", "at": [2928.6, 501.4], "y": -0.5}
+  ],
+  "segments": [
+    {
+      "id": "pho_nam", "name": "Phố Nam", "from": "dau_nam", "to": "nga_tu", "section": "pho",
+      "slots": [{"id": "bien_pho_nam", "kind": "sign", "s": 150, "side": "right"}]
+    },
+    {
+      "id": "pho_tay", "name": "Phố Tây", "from": "dau_tay", "to": "nga_tu", "section": "pho",
+      "points": [{"at": [-180, 40], "radius": 60}, {"at": [-90, 0], "radius": 80}]
+    },
+    {
+      "id": "pho_dong", "name": "Phố Đông", "from": "nga_tu", "to": "nga_ba", "section": "pho",
+      "points": [{"at": [110, 0], "radius": 60, "spiral": 15}, {"at": [190, -60], "radius": 60, "spiral": 15}]
+    },
+    {
+      "id": "pho_vong", "name": "Phố Vòng", "from": "nga_ba", "to": "nga_tu", "section": "pho",
+      "points": [{"at": [300, -200], "radius": 40}, {"at": [0, -200], "radius": 40}],
+      "profile": [[300, 1.5]],
+      "speeds": [[120, 40], [420, 50]]
+    },
+    {
+      "id": "duong_dan", "name": "Đường dẫn cao tốc", "from": "nga_ba", "to": "nhap", "section": "duong_dan",
+      "points": [{"at": [440, -60], "radius": 70, "spiral": 20}, {"at": [560, -262], "radius": 100, "spiral": 20}],
+      "speeds": [[330, 80]],
+      "lead": {"length": 50, "radius": 400}
+    },
+    {"id": "ct_1", "name": "Cao tốc thử", "from": "ct_tay", "to": "nhap", "section": "cao_toc"},
+    {"id": "ct_2", "name": "Cao tốc thử", "from": "nhap", "to": "het_lan_nhap", "section": "cao_toc_lan_phu"},
+    {
+      "id": "ct_3", "name": "Cao tốc thử", "from": "het_lan_nhap", "to": "mo_lan_ra", "section": "cao_toc",
+      "points": [{"at": [1300, -300], "radius": 900, "spiral": 60}]
+    },
+    {"id": "ct_4", "name": "Cao tốc thử", "from": "mo_lan_ra", "to": "tach", "section": "cao_toc_lan_phu"},
+    {"id": "ct_5", "name": "Cao tốc thử", "from": "tach", "to": "mo_lan_ra_2", "section": "cao_toc"},
+    {"id": "ct_6", "name": "Cao tốc thử", "from": "mo_lan_ra_2", "to": "tach_2", "section": "cao_toc_lan_phu"},
+    {"id": "ct_7", "name": "Cao tốc thử", "from": "tach_2", "to": "ct_dong", "section": "cao_toc"},
+    {"id": "pho_dich", "name": "Phố Đích", "from": "nga_dich", "to": "cuoi_pho_dich", "section": "pho"},
+    {"id": "pho_ngang", "name": "Phố Ngang", "from": "nga_dich", "to": "nga_cut", "section": "pho"},
+    {"id": "pho_cut", "name": "Phố Cụt", "from": "nga_cut", "to": "cuoi_pho_cut", "section": "pho"},
+    {
+      "id": "loi_ra_2", "name": "Lối ra 2", "from": "tach_2", "to": "nga_cut", "section": "duong_dan",
+      "points": [{"at": [2798.61, 0.25], "radius": 90, "spiral": 20}],
+      "speed_kmh": 60,
+      "speeds": [[120, 40]],
+      "lead": {"length": 50, "radius": 400}
+    },
+    {
+      "id": "loi_ra", "name": "Lối ra 1", "from": "tach", "to": "nga_dich", "section": "duong_dan",
+      "points": [{"at": [2060, -130], "radius": 90, "spiral": 20}],
+      "speed_kmh": 60,
+      "speeds": [[120, 40]],
+      "lead": {"length": 50, "radius": 400}
+    }
+  ],
+  "parkings": [
+    {"id": "bai_tay", "name": "Bãi đỗ Phố Tây", "segment": "pho_tay", "side": "right", "s": [30, 80], "gate": [40, 48], "depth": 12}
+  ],
+  "routes": [
+    {
+      "id": "toi_pho_dich", "name": "Phố Nam tới Phố Đích", "destination": "Phố Đích", "start_name": "Phố Nam",
+      "difficulty": "medium", "status": "Mạng thử, không theo đường thật",
+      "segments": ["pho_nam", "pho_dong", "duong_dan", "ct_2", "ct_3", "ct_4", "loi_ra", "pho_dich"],
+      "start": ["pho_nam", 40], "start_lane": 2, "finish": ["pho_dich", 220]
+    }
+  ]
+}

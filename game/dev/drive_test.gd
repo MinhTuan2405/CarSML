@@ -32,6 +32,8 @@ const OTHER_TESTS := {
 	"net_seams": "res://dev/net_test.gd", "net_view": "res://dev/net_test.gd",
 	"net_trip": "res://dev/net_trip_test.gd", "net_traffic": "res://dev/net_trip_test.gd",
 	"trip": "res://dev/trip_test.gd", "signs": "res://dev/signs_test.gd",
+	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
+	"guide_no_way": "res://dev/guide_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 }
 const TIME_LIMIT := 200.0

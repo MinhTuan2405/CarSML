@@ -23,7 +23,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
 | `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|signs\|town]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|signs\|town\|gps]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
 | `godot --path game -- --road-view [file]` | Xem mạng đường trong `data/roads/` từ trên xuống: nút, làn, tốc độ, lỗi dữ liệu. R đọc lại file |
 | `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu. Kết quả không phụ thuộc tải máy |
 | `godot --path game -- --town-sample` | Lái thử ở ngã tư đô thị mẫu bằng bàn phím |
@@ -46,7 +46,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
   `body.rs` vật rắn, `suspension.rs` treo, `tire.rs` lốp, `sim.rs` gom lực, `driveline.rs` cần số và số tự động, `manual.rs` số sàn, côn, hỗ trợ, `engine.rs` máy,
   `sim/wheels.rs` phanh và tốc độ bánh, `sim/collide.rs` va chạm.
 - `crates/core/src/road`: mạng đường. `data.rs` định dạng file, `build.rs` dựng mạng và gom lỗi, `check.rs` kiểm hình học, `lanes.rs` đồ thị làn, `place.rs` định vị,
-  `route.rs` tuyến và tìm đường, `mesh.rs` lưới vẽ và va chạm, `markings.rs` kích thước vạch.
+  `route.rs` tuyến và tìm đường, `guidance.rs` chỉ dẫn, theo dõi xe, tìm đường lại, các đường khác tới đích, `mesh.rs` lưới vẽ và va chạm, `markings.rs` kích thước vạch.
 - `crates/core/src/signs.rs`: thư viện biển báo; `road/signs.rs` kiểm biển và đèn khai trong mạng đường, trả lời "làn này đang đèn gì". `signals.rs`: chu kỳ đèn tín hiệu,
   chỉ là hàm của thời gian.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
@@ -93,7 +93,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `audio/control_audio.gd` | Tiếng xi nhan, còi, gạt mưa |
 | `audio/gearbox_audio.gd` | Tiếng vào số, nghiến số, máy chết, phát theo sự kiện của lõi; tiếng đề ở `car_audio.gd` |
 | `audio/mix_recorder.gd` | Thu bus ra WAV khớp từng mẫu với kịch bản, cho các cảnh thu thử |
-| `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
+| `player/mirrors.gd` | Ba gương |
+| `player/navigator.gd` | Chỉ đường của chuyến: đi sai thì tìm đường lại ở luồng phụ rồi đổi `main.path`. `state`, `reading` là điều GPS và HUD đọc. Cảnh hai bên và giao thông vẫn theo tuyến trong file |
+| `player/gps.gd`, `player/gps_face.gd` | Màn hình GPS giữa táp-lô: bản đồ; các dải chữ. `content()` là điều đang nói, `press()` nhận phím `gps_*` |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
@@ -106,7 +108,10 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `system/mixer_guard.gd` | Autoload giữ luồng trộn âm thanh và luồng chính không giẫm nhau, và trả hết tiếng lúc thoát. Phải đứng đầu `[autoload]` |
 | `ui/controls_menu.gd` | Màn hình Điều khiển: ô phím, ô tay cầm của mọi hành động, cài đặt tay cầm |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
-| `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. Tải `main.tscn` một lần; ở menu thì cảnh đứng yên làm nền |
+| `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. `open_route(mạng, tuyến, đoạn)` là nơi duy nhất dựng cảnh lái; ở menu thì cảnh đứng yên làm nền |
+| `ui/route_menu.gd`, `ui/route_map.gd` | Màn hình chọn tuyến: mọi tuyến trong `data/roads/`, và bản đồ kéo, phóng được |
+| `ui/road_map.gd`, `ui/turn_arrow.gd`, `ui/distance_text.gd` | Vẽ mạng đường, mũi tên chỉ dẫn, chữ khoảng cách và thời gian: GPS và menu dùng chung |
+| `ui/nav_hint.gd` | Mũi tên và khoảng cách trên HUD ở camera sau xe |
 | `ui/settings.gd` | Autoload `Settings`: cài đặt có lưu, bảng mức đồ họa, cửa sổ. Thêm cài đặt: xem đầu file |
 | `ui/main_menu.gd`, `pause_menu.gd`, `settings_menu.gd`, `update_card.gd` | Từng màn hình; màu và kiểu nút ở `ui/menu_theme.gd` |
 | `ui/confirm_box.gd` | Hộp hỏi lại trước việc không lấy lại được |
@@ -114,9 +119,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
-| `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng |
+| `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng. `dev/guide_test.gd` (`guide_*`): đi đúng, rẽ sai, lỡ lối ra, ngõ cụt theo GPS, trên `thu_chi_duong` |
 | `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
-| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`, `route_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 

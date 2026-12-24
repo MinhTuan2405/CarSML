@@ -115,6 +115,7 @@ pub(super) mod tests {
             route: "Cao tốc mẫu".into(),
             route_id: "cao_toc_mau".into(),
             station: Some(812.5),
+            segments: vec!["pho_dong".into(), "-pho_vong".into()],
             vehicle: "sedan_d".into(),
             seconds: 12.5,
             distance_m,
@@ -138,6 +139,7 @@ pub(super) mod tests {
         assert_eq!(after.route_id, before.route_id);
         assert_eq!(after.station, before.station);
         assert_eq!(after.signal_seconds, before.signal_seconds);
+        assert_eq!(after.segments, before.segments);
         assert_eq!(after.lights.turn(), Some(Side::Left));
     }
 
@@ -176,6 +178,7 @@ pub(super) mod tests {
         map.remove("route_id");
         map.remove("station");
         map.remove("signal_seconds");
+        map.remove("segments");
         let new = decode(&sealed(VERSION, &old)).unwrap();
         assert_eq!((new.route_id.as_str(), new.station), ("", None));
         assert_eq!(new.signal_seconds, None);

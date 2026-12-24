@@ -25,7 +25,7 @@ trap 'rm -rf "$users"' EXIT
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
-for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter trip town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic signs; do
+for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter trip town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic guide_right guide_wrong_turn guide_missed_exit guide_no_way signs; do
   timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done
@@ -61,8 +61,9 @@ menu_test() { # <bài> <thư mục user> [tham số Godot...]
 for mode in broken safe fps quit layout offer update; do menu_test "$mode" "$mode" & done
 menu_test buttons buttons --fixed-fps 60 &
 menu_test controls controls --fixed-fps 60 &
+menu_test routes routes --fixed-fps 60 &
 wait
-for mode in write read broken safe fps quit layout offer update buttons controls trip trip_back; do
+for mode in write read broken safe fps quit layout offer update buttons controls routes trip trip_back; do
   (check_result "$(cat "$users/$mode.rc")" "$LOG_DIR/menu-$mode.log" | grep -v 'MENU. PASS') || bad=1
 done
 [[ $bad -eq 0 ]] || die "Có bài test menu không đạt"

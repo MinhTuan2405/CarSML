@@ -1,21 +1,39 @@
 //! `CarSmlRoads`: mạng đường nhìn từ GDScript. Đọc file, kiểm lỗi, dựng lưới, định vị, tìm đường đều nằm ở `carsml_core::road`.
 
 use crate::car_sim::{data_dir, from_godot, to_godot};
+use carsml_core::road::data::{Class, Difficulty};
+use carsml_core::road::guidance::{self, Choice, Guide, NoRoute, Status};
 use carsml_core::road::mesh::{self, Material, Soup};
 use carsml_core::road::{
-    LEFT, LaneId, Network, NodeKind, Place, Problem, RIGHT, Route, SignData, SignalHead, Step, Turn,
+    LEFT, LaneId, Network, NodeKind, Place, Problem, RIGHT, Route, RouteTable, SignData,
+    SignalHead, Step, Turn,
 };
 use carsml_core::signals::Light;
 use carsml_core::signs::Library;
 use godot::prelude::*;
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+/// Số đường khác nhiều nhất hiện kèm một tuyến.
+const MORE_CHOICES: usize = 2;
 
 /// Gọi `load_file` trước; các hàm khác trả rỗng khi chưa có mạng nào.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 struct CarSmlRoads {
-    net: Option<Network>,
+    /// Dùng chung với luồng đang tìm đường lại.
+    net: Option<Arc<Network>>,
     model: Option<mesh::Model>,
     heads: Vec<SignalHead>,
+    guide: Option<Guide>,
+    search: Option<JoinHandle<Found>>,
+}
+
+/// Kết quả của một lần tìm đường lại, kèm số mili giây đã tính ở luồng phụ.
+struct Found {
+    guide: Result<(Guide, RouteTable), NoRoute>,
+    ms: f64,
 }
 
 #[godot_api]
@@ -98,7 +116,7 @@ impl CarSmlRoads {
         let found = self.net.as_ref().and_then(|net| {
             let info = net.routes.iter().find(|r| r.id == id)?;
             let route = net.route(&info.steps, info.start_lane).ok()?;
-            let mut out = route_arrays(net, &route);
+            let mut out = route_arrays(net, &route, route.table(net));
             out.set("info", &GString::from(&info.to_json()));
             Some(out)
         });
@@ -120,7 +138,7 @@ impl CarSmlRoads {
             return vdict! { "error" => "không có đoạn tên đó" };
         };
         match net.route(&steps, start_lane.max(1) as usize) {
-            Ok(route) => route_arrays(net, &route),
+            Ok(route) => route_arrays(net, &route, route.table(net)),
             Err((_, reason)) => vdict! { "error" => &GString::from(&reason) },
         }
     }
@@ -152,10 +170,141 @@ impl CarSmlRoads {
             .collect()
     }
 
+    /// Mọi tuyến trong file, cho màn hình chọn tuyến: `id`, `name`, `start_name`, `destination`, `difficulty` (easy, medium, hard, rỗng là
+    /// không ghi), `status`, và `choices`: tuyến trong file rồi các đường khác tới cùng đích, mỗi đường có `via` (tên đường khác tuyến
+    /// chính, rỗng ở tuyến chính), `segments`, `meters`, `seconds`, `roads` (mét trên từng loại đường), `line` (Vector2 x, z).
+    #[func]
+    fn route_cards(&self) -> Array<VarDictionary> {
+        let Some(net) = &self.net else {
+            return Array::new();
+        };
+        let card = |r: &carsml_core::road::RouteInfo| {
+            let choices: Array<VarDictionary> = guidance::choices(net, r, MORE_CHOICES)
+                .iter()
+                .map(|c| choice_dictionary(net, c))
+                .collect();
+            let difficulty = r.difficulty.map_or("", |d| match d {
+                Difficulty::Easy => "easy",
+                Difficulty::Medium => "medium",
+                Difficulty::Hard => "hard",
+            });
+            vdict! {
+                "id" => &GString::from(&r.id),
+                "name" => &GString::from(&r.name),
+                "start_name" => &GString::from(&r.start_name),
+                "destination" => &GString::from(&r.destination),
+                "difficulty" => difficulty,
+                "status" => &GString::from(&r.status),
+                "choices" => &choices,
+            }
+        };
+        net.routes.iter().map(card).collect()
+    }
+
+    /// Bắt đầu chỉ đường tới đích của tuyến `route`. `segments` rỗng thì đi đúng tuyến trong file; khác rỗng thì đi qua các đoạn đó,
+    /// và trả bảng như `route_through` kèm `start`, `finish`, `limits`. Lỗi nằm ở `error`.
+    #[func]
+    fn guide_start(&mut self, route: GString, segments: PackedStringArray) -> VarDictionary {
+        let result = self.new_guide(&route.to_string(), segments.as_slice());
+        match result {
+            Ok(guide) => {
+                let net = self.net.as_ref();
+                let out = match net.filter(|_| !segments.is_empty()) {
+                    Some(net) => guide_arrays(net, &guide, guide.route.table(net)),
+                    None => vdict! { "error" => "" },
+                };
+                self.search = None;
+                self.guide = Some(guide);
+                out
+            }
+            Err(reason) => vdict! { "error" => &GString::from(&reason) },
+        }
+    }
+
+    /// Nơi xe đang ở trên đường được chỉ; `station` không âm là chỗ đã biết, dùng khi vừa đặt xe. Trả `status` (on_route, off_route,
+    /// off_road, arrived), `station`, `meters`, `seconds` còn lại, `at_edge` (sắp hết mạng đường), và chỉ dẫn kế: `move` (xem
+    /// `guide_moves`) cùng `move_meters`.
+    #[func]
+    fn guide_track(&mut self, position: Vector3, heading: f64, station: f64) -> VarDictionary {
+        let (Some(net), Some(guide)) = (&self.net, &mut self.guide) else {
+            return VarDictionary::new();
+        };
+        if station >= 0.0 {
+            guide.station = station;
+        }
+        let status = match guide.track(net, from_godot(position), heading) {
+            Status::OnRoute => "on_route",
+            Status::OffRoute => "off_route",
+            Status::OffRoad => "off_road",
+            Status::Arrived => "arrived",
+        };
+        let next = guide.next();
+        vdict! {
+            "status" => status,
+            "station" => guide.station,
+            "meters" => guide.meters_left(),
+            "seconds" => guide.seconds_left(),
+            "at_edge" => guide.at_edge,
+            "move" => &move_dictionary(next),
+            "move_meters" => (next.at - guide.station).max(0.0),
+        }
+    }
+
+    /// Mọi chỉ dẫn của đường đang đi: `kind` (straight, left, right, u_turn, ramp, merge, exit, arrive), `turn`, `at` (lý trình), `name`
+    /// (đường sẽ vào), `lanes` và `good` (số làn trước nút và những làn đi được, 1 là trong cùng; 0 là không cần chọn).
+    #[func]
+    fn guide_moves(&self) -> Array<VarDictionary> {
+        let moves = self.guide.iter().flat_map(|g| &g.moves);
+        moves.map(move_dictionary).collect()
+    }
+
+    /// Tìm đường lại từ chỗ xe đang ở tới đích, ở luồng khác. Hỏi kết quả bằng `rerouted`.
+    #[func]
+    fn reroute(&mut self, position: Vector3, heading: f64) {
+        let (Some(net), Some(guide)) = (&self.net, &self.guide) else {
+            return;
+        };
+        let (net, goal, p) = (Arc::clone(net), guide.goal, from_godot(position));
+        self.search = Some(std::thread::spawn(move || {
+            let start = Instant::now();
+            let guide = guidance::reroute(&net, p, heading, goal).map(|g| {
+                let table = g.route.table(&net);
+                (g, table)
+            });
+            Found {
+                guide,
+                ms: start.elapsed().as_secs_f64() * 1e3,
+            }
+        }));
+    }
+
+    /// Rỗng khi còn đang tìm. Xong thì có `ms` (thời gian ở luồng phụ) và `error`: `no_way` (không có đường đúng luật), `off_road`, hoặc rỗng
+    /// kèm bảng như `guide_start`; từ lúc đó `guide_track` theo đường mới.
+    #[func]
+    fn rerouted(&mut self) -> VarDictionary {
+        let Some(search) = self.search.take_if(|s| s.is_finished()) else {
+            return VarDictionary::new();
+        };
+        let (Ok(found), Some(net)) = (search.join(), &self.net) else {
+            return vdict! { "error" => "no_way", "ms" => 0.0 };
+        };
+        let mut out = match found.guide {
+            Ok((guide, table)) => {
+                let out = guide_arrays(net, &guide, table);
+                self.guide = Some(guide);
+                out
+            }
+            Err(NoRoute::NoWay) => vdict! { "error" => "no_way" },
+            Err(NoRoute::OffRoad) => vdict! { "error" => "off_road" },
+        };
+        out.set("ms", found.ms);
+        out
+    }
+
     /// `segment`, `s`, `x`, `lane` (0 là ngoài làn), `speed_kmh`, `junction` (chuỗi rỗng khi không ở nút). Ngoài đường thì rỗng.
     #[func]
     fn locate(&self, position: Vector3, heading: f64) -> VarDictionary {
-        let place = |net: &Network| {
+        let place = |net: &Arc<Network>| {
             let p = net.locate(from_godot(position), Some(heading))?;
             Some(place_dictionary(net, &p))
         };
@@ -245,7 +394,7 @@ impl CarSmlRoads {
             .collect()
     }
 
-    /// Mọi đoạn: `id`, `name`, `from`, `to`, `length`, `points` (tim đường, mỗi mét), `speeds` ([lý trình, km/h] nối tiếp),
+    /// Mọi đoạn: `id`, `name`, `class` (street, ramp, expressway), `from`, `to`, `length`, `points` (tim đường, mỗi mét), `speeds` ([lý trình, km/h] nối tiếp),
     /// `range` (khoảng có mặt đường riêng), `width` ([trái, phải] tới mép nhựa, ở giữa đoạn).
     #[func]
     fn segments(&self) -> Array<VarDictionary> {
@@ -261,6 +410,7 @@ impl CarSmlRoads {
                 vdict! {
                     "id" => &GString::from(&seg.id),
                     "name" => &GString::from(&seg.name),
+                    "class" => class_name(seg.class),
                     "from" => &GString::from(&net.nodes[seg.from].id),
                     "to" => &GString::from(&net.nodes[seg.to].id),
                     "length" => seg.length(),
@@ -435,6 +585,8 @@ impl CarSmlRoads {
         self.net = None;
         self.model = None;
         self.heads.clear();
+        self.guide = None;
+        self.search = None;
         match Network::from_json(text) {
             Ok(net) => {
                 let problems = match read_library() {
@@ -445,11 +597,37 @@ impl CarSmlRoads {
                     return problems.iter().map(problem).collect();
                 }
                 self.heads = net.signal_heads();
-                self.net = Some(net);
+                self.net = Some(Arc::new(net));
                 Array::new()
             }
             Err(problems) => problems.iter().map(problem).collect(),
         }
+    }
+
+    fn new_guide(&self, route: &str, segments: &[GString]) -> Result<Guide, String> {
+        let net = self.net.as_ref().ok_or("chưa đọc file đường")?;
+        let info = net.routes.iter().find(|r| r.id == route);
+        let info = info.ok_or_else(|| format!("không có tuyến \"{route}\""))?;
+        let goal = guidance::goal_of(net, info).ok_or("tuyến không có đích")?;
+        if segments.is_empty() {
+            let way = net.route(&info.steps, info.start_lane).map_err(|e| e.1)?;
+            return Guide::new(net, way, goal, info.start).ok_or("tuyến không qua đích".into());
+        }
+        let steps: Option<Vec<Step>> = segments
+            .iter()
+            .map(|name| step_named(net, &name.to_string()))
+            .collect();
+        let steps = steps.ok_or("không có đoạn tên đó")?;
+        let first = steps[0];
+        let most = net.segments[first.segment].lanes(first.direction);
+        let way = net
+            .route(&steps, info.start_lane.min(most))
+            .map_err(|e| e.1)?;
+        // Cùng đoạn đầu với tuyến trong file thì điểm đầu là một chỗ.
+        let own = net.route(&info.steps, info.start_lane).map_err(|e| e.1)?;
+        let at = own.stretch(net, info.start);
+        let start = way.stations(net, at.step, at.s).next().unwrap_or(0.0);
+        Guide::new(net, way, goal, start).ok_or("đường không qua đích".into())
     }
 
     fn model(&mut self) -> Option<&mesh::Model> {
@@ -548,52 +726,121 @@ fn part(chunk: usize, material: Material, soup: &Soup) -> VarDictionary {
 
 /// Mỗi mét một phần tử: `points`, `headings`, `drive` (lệch ngang nên chạy), `speeds` km/h; `sides` mỗi mét mười số: phải rồi
 /// trái, mỗi bên `median, inner_line, outer_line, border, edge`; `walks` hai số mỗi mét; `rails` mỗi mét một số bit (1 hộ lan
-/// phải, 2 hộ lan trái, 4 dải phân cách có hộ lan); `lanes[làn]` là tim làn, dương là cùng chiều tuyến. Kèm `segments` và `starts` (lý trình bắt đầu mỗi đoạn).
-fn route_arrays(net: &Network, route: &Route) -> VarDictionary {
-    let n = route.line.points.len();
-    let mut sides = Vec::with_capacity(n * 10);
-    let mut walks = Vec::with_capacity(n * 2);
-    let mut rails = Vec::with_capacity(n);
-    let mut speeds = Vec::with_capacity(n);
-    let mut starts: Vec<f64> = Vec::new();
-    for i in 0..n {
-        let s = i as f64;
-        let [right, left] = route.sides(net, s);
-        for v in [right, left] {
-            sides.extend([v.median, v.inner_line, v.outer_line, v.border, v.edge]);
-            walks.push(v.walk);
-        }
-        rails.push(u8::from(right.rail) + 2 * u8::from(left.rail) + 4 * u8::from(right.barrier));
-        speeds.push(route.speed_kmh(net, s));
-        while starts.len() <= route.stretch(net, s).index {
-            starts.push(s);
-        }
-    }
-    let most = route.steps.iter().map(|s| {
-        let seg = &net.segments[s.segment];
-        seg.lanes(1).max(seg.lanes(-1)) as i32
-    });
+/// phải, 2 hộ lan trái, 4 dải phân cách có hộ lan); `lanes[làn]` là tim làn, dương là cùng chiều tuyến. Kèm `segments`, `starts` (lý trình bắt đầu mỗi
+/// đoạn) và `uniform` (mặt cắt không đổi, hai bên như nhau).
+fn route_arrays(net: &Network, route: &Route, table: RouteTable) -> VarDictionary {
     let mut lanes = VarDictionary::new();
-    for lane in 1..=most.max().unwrap_or(1) {
-        for lane in [lane, -lane] {
-            let line: PackedFloat64Array =
-                (0..n).map(|i| route.lane_x(net, i as f64, lane)).collect();
-            lanes.set(lane, &line);
-        }
+    for (lane, line) in table.lanes {
+        lanes.set(lane, &PackedFloat64Array::from(line));
     }
     let names: PackedStringArray = route.steps.iter().map(|s| step_name(net, *s)).collect();
+    // Mặt cắt không đổi suốt tuyến: tính ở đây vì GDScript mất vài mili giây để so cả bảng.
+    let first = &table.sides[..table.sides.len().min(10)];
+    let same = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1e-6);
+    let uniform = same(first, &[&first[5..], &first[..5]].concat())
+        && table.sides.chunks(10).all(|row| same(first, row));
     vdict! {
         "error" => "",
         "points" => &points(&route.line.points),
         "headings" => &PackedFloat64Array::from(route.line.headings.clone()),
         "drive" => &PackedFloat64Array::from(route.drive.clone()),
-        "speeds" => &PackedFloat64Array::from(speeds),
-        "sides" => &PackedFloat64Array::from(sides),
-        "walks" => &PackedFloat64Array::from(walks),
-        "rails" => &PackedByteArray::from(rails),
+        "speeds" => &PackedFloat64Array::from(table.speeds),
+        "sides" => &PackedFloat64Array::from(table.sides),
+        "walks" => &PackedFloat64Array::from(table.walks),
+        "rails" => &PackedByteArray::from(table.rails),
         "lanes" => &lanes,
         "segments" => &names,
-        "starts" => &PackedFloat64Array::from(starts),
+        "starts" => &PackedFloat64Array::from(table.starts),
+        "uniform" => uniform,
+    }
+}
+
+/// Bảng của đường đang được chỉ, kèm `start`, `finish`, `limits` như `info` của tuyến trong file. Đầu nào của đường không phải rìa
+/// mạng thì không giới hạn.
+fn guide_arrays(net: &Network, guide: &Guide, table: RouteTable) -> VarDictionary {
+    let steps = &guide.route.steps;
+    let ends_at = |step: &Step, exit: bool| {
+        let seg = &net.segments[step.segment];
+        let node = if (step.direction > 0) == exit {
+            seg.to
+        } else {
+            seg.from
+        };
+        matches!(net.nodes[node].kind, NodeKind::End)
+    };
+    let mut limits = [f64::NEG_INFINITY, f64::INFINITY];
+    if steps.first().is_some_and(|s| ends_at(s, false)) {
+        limits[0] = 2.0;
+    }
+    if steps.last().is_some_and(|s| ends_at(s, true)) {
+        limits[1] = guide.route.length() - 2.0;
+    }
+    let mut out = route_arrays(net, &guide.route, table);
+    out.set("start", guide.station);
+    out.set("finish", guide.finish);
+    out.set("limits", &PackedFloat64Array::from(limits));
+    out
+}
+
+fn class_name(class: Class) -> &'static str {
+    match class {
+        Class::Street => "street",
+        Class::Ramp => "ramp",
+        Class::Expressway => "expressway",
+    }
+}
+
+/// Điểm trên mặt bằng của đường từ `from` tới `to`, mỗi 5 m.
+fn flat_line(route: &Route, from: f64, to: f64) -> PackedVector2Array {
+    let n = ((to - from) / 5.0).ceil().max(1.0) as usize;
+    (0..=n)
+        .map(|i| {
+            let p = route.line.point(from + (to - from) * i as f64 / n as f64);
+            Vector2::new(p.x as f32, p.z as f32)
+        })
+        .collect()
+}
+
+fn choice_dictionary(net: &Network, choice: &Choice) -> VarDictionary {
+    let guide = &choice.guide;
+    let (start, finish) = (guide.station, guide.finish);
+    // Mét đi trên từng loại đường.
+    let mut meters = [0.0; 3];
+    let mut s = start;
+    while s < finish {
+        let class = net.segments[guide.route.stretch(net, s).step.segment].class;
+        meters[class as usize] += 1.0;
+        s += 1.0;
+    }
+    let mut roads = VarDictionary::new();
+    for class in [Class::Street, Class::Ramp, Class::Expressway] {
+        roads.set(class_name(class), meters[class as usize]);
+    }
+    let names: PackedStringArray = guide
+        .route
+        .steps
+        .iter()
+        .map(|s| step_name(net, *s))
+        .collect();
+    vdict! {
+        "via" => &GString::from(&choice.via),
+        "segments" => &names,
+        "meters" => guide.meters_left(),
+        "seconds" => guide.seconds_left(),
+        "roads" => &roads,
+        "line" => &flat_line(&guide.route, start, finish),
+    }
+}
+
+fn move_dictionary(m: &guidance::Move) -> VarDictionary {
+    let good: PackedInt32Array = m.good.iter().map(|l| *l as i32).collect();
+    vdict! {
+        "kind" => m.kind.name(),
+        "turn" => m.turn.name(),
+        "at" => m.at,
+        "name" => &GString::from(&m.name),
+        "lanes" => m.lanes as i64,
+        "good" => &good,
     }
 }
 

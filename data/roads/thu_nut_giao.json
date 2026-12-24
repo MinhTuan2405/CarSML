@@ -164,17 +164,20 @@
   ],
   "routes": [
     {
-      "id": "qua_cao_toc", "name": "Phố Nam ra cao tốc rồi xuống lối ra", "destination": "Lối ra",
+      "id": "qua_cao_toc", "name": "Phố Nam ra cao tốc rồi xuống lối ra", "destination": "Lối ra", "difficulty": "medium",
+      "status": "Mạng thử, không theo đường thật",
       "segments": ["pho_nam", "pho_dong", "duong_dan", "ct_2", "ct_3", "ct_4", "loi_ra"],
       "start": ["pho_nam", 40], "start_lane": 2, "finish": ["loi_ra", 400]
     },
     {
-      "id": "di_thang", "name": "Một vòng qua ngã tư hai lần", "destination": "Phố Nam",
+      "id": "di_thang", "name": "Một vòng qua ngã tư hai lần", "destination": "Phố Nam", "difficulty": "medium",
+      "status": "Mạng thử, không theo đường thật",
       "segments": ["pho_tay", "pho_dong", "pho_vong", "-pho_nam"],
       "start": ["pho_tay", 20], "finish": ["pho_nam", 60]
     },
     {
-      "id": "re_trai", "name": "Rẽ trái ở ngã tư và ngã ba", "destination": "Cao tốc",
+      "id": "re_trai", "name": "Rẽ trái ở ngã tư và ngã ba", "destination": "Cao tốc", "difficulty": "medium",
+      "status": "Mạng thử, không theo đường thật",
       "segments": ["pho_tay", "-pho_vong", "duong_dan", "ct_2", "ct_3"],
       "start": ["pho_tay", 20], "finish": ["ct_3", 300]
     }

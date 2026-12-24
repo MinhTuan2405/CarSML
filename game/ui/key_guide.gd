@@ -63,6 +63,10 @@ const GROUPS := [
 		"pause": "Tạm dừng", "restart": "Về điểm đầu", "key_guide": "Mở, đóng hướng dẫn phím",
 		"perf_overlay": "Card đồ họa và FPS",
 	}],
+	["Màn hình GPS", {
+		"gps_zoom": "Phóng, thu bản đồ", "gps_turn": "Xoay theo xe, theo bắc", "gps_overview": "Xem cả tuyến",
+		"gps_guidance": "Bật, tắt chỉ đường", "gps_power": "Bật, tắt màn hình GPS",
+	}],
 ]
 const KEY_NAMES := {
 	KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_ESCAPE: "Esc", KEY_SPACE: "Phím cách",

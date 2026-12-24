@@ -33,6 +33,10 @@ pub struct Trip {
     /// Lý trình dọc tuyến lúc lưu, m.
     #[serde(default)]
     pub station: Option<f64>,
+    /// Các đoạn đang đi khi khác tuyến trong file: người chơi chọn đường khác, hoặc GPS đã tính lại. `"-tên"` là đi ngược. Đích thì vẫn
+    /// là đích của `route_id`.
+    #[serde(default)]
+    pub segments: Vec<String>,
     /// Tên file trong `data/vehicles/`, không có đuôi.
     pub vehicle: String,
     /// Thời gian và quãng đường của chuyến. Đồng hồ quãng đường trong `car` về 0 khi đổi hộp số giữa chuyến, số này thì không.

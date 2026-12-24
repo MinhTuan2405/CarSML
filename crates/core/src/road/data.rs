@@ -427,6 +427,11 @@ pub struct Route {
     pub name: String,
     #[serde(default)]
     pub destination: String,
+    #[serde(default)]
+    pub start_name: String,
+    pub difficulty: Option<Difficulty>,
+    #[serde(default)]
+    pub status: String,
     /// Dãy đoạn; dấu trừ ở đầu tên là đi ngược chiều `from` → `to`.
     pub segments: Vec<String>,
     pub start: At,
@@ -443,6 +448,14 @@ pub struct Route {
     pub boards: Vec<Board>,
     #[serde(default)]
     pub traffic: Vec<TrafficCar>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Difficulty {
+    Easy,
+    Medium,
+    Hard,
 }
 
 fn first_lane() -> usize {

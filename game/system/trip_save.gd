@@ -38,17 +38,28 @@ func _init(folder := FOLDER) -> void:
 		_core.call("open", ProjectSettings.globalize_path(folder))
 
 
-## `world` là cảnh chơi (main.gd) đã dựng xong. Đọc luôn chuyến đang lưu.
-func setup(world: Node3D) -> void:
+## `world` là cảnh chơi (main.gd) đã dựng xong. Đọc luôn chuyến đang lưu; `read` tắt khi đã đọc bằng `peek`: chuyến đó có
+## thể ở mạng khác cảnh này, đọc theo cảnh thì nó bị coi là hỏng.
+func setup(world: Node3D, read := true) -> void:
 	_world = world
 	world.arrived.connect(_on_arrived)
 	world.restarted.connect(_on_restarted)
-	look()
+	if read:
+		look()
+
+
+## Trước khi mở cảnh: đọc chuyến đang lưu ở bất kỳ mạng nào vào `saved`, để mở đúng mạng và tuyến của nó.
+func peek() -> void:
+	_take(_core.call("look", "", ""))
 
 
 ## Đọc lại chuyến đang lưu vào `saved` và `broken`.
 func look() -> void:
-	saved = _core.call("look", _world.road, _world.path.data.id)
+	_take(_core.call("look", _world.road, _world.path.data.id))
+
+
+func _take(seen: Dictionary) -> void:
+	saved = seen
 	for problem: String in saved.problems:
 		print("[TRIP] Bỏ qua ", problem)
 	broken = not saved.has("route") and not saved.problems.is_empty()
@@ -75,7 +86,7 @@ func resume() -> bool:
 		saved = {}
 		broken = true
 		return false
-	_world.resume_at(saved.seconds, saved.station)
+	_world.resume_at(saved.seconds, saved.station, saved.segments)
 	_world.signals.time = saved.signal_seconds
 	distance = saved.distance_m
 	_drive()
@@ -98,7 +109,8 @@ func save(wait := true) -> void:
 		return
 	var start := Time.get_ticks_usec()
 	var about := {
-		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.place.x,
+		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.navigator.station_to_save(_world.place.x),
+		"segments": _world.navigator.segments,
 		"vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance,
 		"signal_seconds": _world.signals.time,
 	}
