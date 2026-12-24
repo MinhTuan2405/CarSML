@@ -251,6 +251,8 @@ impl CarSim {
             "input_rpm" => s.input_rpm,
             // Vì sao lần gạt số hay nhấn nút khởi động gần nhất bị từ chối; rỗng là được.
             "refusal" => refusal,
+            // Số lần bánh răng nghiến vì vào số sai, đếm từ lúc đặt xe; một lần gạt giữ nhiều khung hình chỉ tính một.
+            "grinds" => i64::from(s.grinds),
             "parking_brake" => s.parking_brake,
             "hill_hold" => s.hill_hold,
             // Góc quanh trục Y, rad, dương là trái: gán thẳng cho rotation.y của bánh.

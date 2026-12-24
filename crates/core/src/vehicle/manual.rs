@@ -148,6 +148,28 @@ impl ManualBox {
     }
 }
 
+/// Bánh răng có nghiến vào nhau ở lần gạt số này không: chưa cắt côn mà máy hoặc xe đang quay, vào số ngược chiều đang chạy,
+/// hoặc vào được nhưng số đó bắt trục quay quá vòng tối đa của máy. `over_rev` là vòng tua trục ở số mới so với mức tối đa.
+/// Côn tự động thì bộ hỗ trợ chặn cần số từ trước nên không nghiến.
+pub fn grinds(
+    aids: DriverAids,
+    answer: Result<(), Refusal>,
+    speed: f64,
+    engine_rpm: f64,
+    over_rev: f64,
+) -> bool {
+    const TURNING_RPM: f64 = 100.0;
+    const TURNING_SPEED: f64 = 0.5;
+    if aids.clutch_is_automatic() {
+        return false;
+    }
+    match answer {
+        Ok(()) => over_rev > OVER_REV,
+        Err(Refusal::Clutch) => engine_rpm > TURNING_RPM || speed.abs() > TURNING_SPEED,
+        Err(refusal) => refusal == Refusal::Moving,
+    }
+}
+
 /// Số mà chế độ "hộp số đơn giản" muốn đi, theo vòng tua trục vào hộp số và chân ga.
 pub fn simple_gear(
     g: &Transmission,

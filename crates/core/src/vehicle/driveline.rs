@@ -1,7 +1,7 @@
 //! Truyền động: cần số, hộp số tự động có biến mô, và phần chung với hộp số sàn (`manual.rs`). Động cơ ở `engine.rs`.
 
 use super::engine::{EngineState, Motor, full_torque};
-use super::manual::{ManualBox, linearize, simple_gear};
+use super::manual::{ManualBox, grinds, linearize, simple_gear};
 use super::spec::{Automatic, Gearbox, Transmission, VehicleSpec};
 use std::f64::consts::PI;
 
@@ -29,6 +29,8 @@ const HOLD_LIMIT: f64 = 0.985;
 const HOLD_DOWN: f64 = 0.9;
 /// Hỗ trợ tự nổ lại máy: chờ chừng này giây sau khi chết máy.
 const RESTART_DELAY: f64 = 0.6;
+/// Bàn phím xin lại số mỗi khung hình tới khi được: các lần nghiến cách nhau chưa tới chừng này giây là cùng một lần gạt.
+const SAME_ATTEMPT: f64 = 0.2;
 
 /// Cần số. Xe số sàn dùng R, N và D, với D là đang ở một số tiến bất kỳ.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +140,9 @@ pub struct Driveline {
     pub motor: Motor,
     pub aids: DriverAids,
     pub manual: ManualBox,
+    /// Số lần bánh răng nghiến vào nhau vì vào số sai, đếm từ lúc đặt xe. Chỉ để game phát tiếng, không ảnh hưởng chuyển động.
+    pub grinds: u32,
+    grind_left: f64,
     from_ratio: f64,
     shift_left: f64,
     upshifting: bool,
@@ -162,6 +167,8 @@ impl Driveline {
             },
             aids,
             manual: ManualBox::default(),
+            grinds: 0,
+            grind_left: 0.0,
             from_ratio: 0.0,
             shift_left: 0.0,
             upshifting: false,
@@ -246,8 +253,21 @@ impl Driveline {
         let input_rpm = now.speed / now.wheel_radius * RPM * g.final_drive * ratio_of(g, to);
         match &g.gearbox {
             Gearbox::Manual(c) => {
-                self.manual
-                    .check(c, self.aids, to, &now, input_rpm, spec.engine.max_rpm)?;
+                let max_rpm = spec.engine.max_rpm;
+                let answer = self
+                    .manual
+                    .check(c, self.aids, to, &now, input_rpm, max_rpm);
+                if grinds(
+                    self.aids,
+                    answer,
+                    now.speed,
+                    self.motor.rpm(),
+                    input_rpm / max_rpm,
+                ) {
+                    self.grinds += u32::from(self.grind_left == 0.0);
+                    self.grind_left = SAME_ATTEMPT;
+                }
+                answer?;
                 self.gear = to;
                 self.selector = match to {
                     0 => Selector::N,
@@ -318,6 +338,7 @@ impl Driveline {
         dt: f64,
     ) {
         let g = &spec.transmission;
+        self.grind_left = (self.grind_left - dt).max(0.0);
         if self.aids.auto_start
             && self.motor.state == EngineState::Stalled
             && self.motor.since() > RESTART_DELAY
