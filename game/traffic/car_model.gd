@@ -4,6 +4,7 @@ extends Node3D
 
 const Lod := preload("res://world/lod.gd")
 const Mat := preload("res://world/materials.gd")
+const CarLamps := preload("res://traffic/car_lamps.gd")
 
 ## Xe ở xa hơn mức này chỉ còn vài điểm ảnh.
 const FAR := 900.0
@@ -13,8 +14,12 @@ const SPIN_NEAR := 45.0
 const WHEEL_INSIDE := 0.35
 const SLACK := 0.012
 
-## Từng loại: {"scene": PackedScene, "body": ArrayMesh, "axles": [[ArrayMesh, tâm trục], ...]}; không có `body` là không cắt được.
+## Từng loại: {"scene": PackedScene, "body": ArrayMesh, "axles": [[ArrayMesh, tâm trục], ...]}; không có `body` là không cắt được;
+## "lamps": kết quả của `CarLamps.prepare`.
 static var _ready_made := {}
+
+## Đèn, dùng chung cho hình ở gần và ở xa.
+var lamps: CarLamps
 
 var _whole: Node3D
 var _near: Node3D
@@ -32,11 +37,17 @@ func _init(kind: Dictionary) -> void:
 	if _ready_made.has(kind.model):
 		_whole = _ready_made[kind.model].scene.instantiate()
 		add_child(_whole)
+		# Kính đèn vẽ bằng lưới đã gộp trong `lamps`.
+		var split := _whole.find_child("Lamps", true, false)
+		if split:
+			split.free()
 		for part: GeometryInstance3D in _whole.find_children("*", "GeometryInstance3D", true, false):
 			Lod.give(part, FAR)
 	else:
 		var size: Vector3 = kind.size
 		Mat.mesh_node(self, Mat.box(size - Vector3(0, 0.2, 0), Mat.flat(Color(0.5, 0.5, 0.55))), Transform3D(Basis(), Vector3(0, size.y / 2 + 0.1, 0)))
+	lamps = CarLamps.new(_ready_made.get(kind.model, {}).get("lamps", {}))
+	add_child(lamps)
 
 
 ## Đọc model và cắt bánh. Khoảng 12 ms mỗi loại nên làm lúc mở cảnh, không để tới khi đang lái. Chưa dựng model thì bỏ qua.
@@ -46,10 +57,16 @@ static func prepare(kind: Dictionary) -> void:
 		return
 	var scene: PackedScene = load(file)
 	var whole := scene.instantiate()
-	var source: MeshInstance3D = whole.find_children("*", "MeshInstance3D", true, false)[0]
+	var source := _body_of(whole)
 	_ready_made[kind.model] = cut_wheels(source.mesh, kind.wheel_radius, kind.wheelbase)
 	_ready_made[kind.model].scene = scene
+	_ready_made[kind.model].lamps = CarLamps.prepare(whole)
 	whole.free()
+
+
+## Lưới thân xe, không phải lưới `Lamps`.
+static func _body_of(whole: Node3D) -> MeshInstance3D:
+	return whole.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.name != &"Lamps")[0]
 
 
 ## `rolled` là số mét xe đi trong khung hình này, `distance` là khoảng cách tới người nhìn.
@@ -72,7 +89,7 @@ func show_at(distance: float, rolled: float) -> void:
 func _build_near() -> void:
 	_near = Node3D.new()
 	add_child(_near)
-	var source: MeshInstance3D = _whole.find_children("*", "MeshInstance3D", true, false)[0]
+	var source := _body_of(_whole)
 	var cut: Dictionary = _ready_made[_kind.model]
 	if not cut.has("body"):
 		return
