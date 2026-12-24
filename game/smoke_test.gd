@@ -142,6 +142,8 @@ func _check_traffic() -> void:
 		traffic.call("step", i * float(traffic.call("tick")))
 	var near: Dictionary = traffic.call("near", Vector3.ZERO, INF, 0.5)
 	_check("traffic_moves", [near.ids.size() == traffic.call("count"), near.at.size() == near.ids.size(), Array(near.speeds).max() > 5.0], [true, true, true])
+	var lit: Dictionary = traffic.call("car", near.ids[0])
+	_check("traffic_lamps", [near.lamps.size() == near.ids.size(), Array(near.lamps).max() > 0, lit.has_all(["brake_lamp", "left_lamp", "right_lamp"])], [true, true, true])
 	var turns: Array = traffic.call("turns", 0)
 	_check("traffic_turns", [turns.size() > 30, turns[0].at.size() > 20, traffic.call("turns", 99)], [true, true, []])
 	traffic.call("start", 1, 0.0)
