@@ -387,6 +387,9 @@ func _poles() -> void:
 	var count := maxi(1, roundi((_length - 6.0) / POLE_SPACING))
 	for i in count + 1:
 		var s := clampf(3.2 + (_length - 7.0) * i / count, 2.0, _length - 2.0)
+		# Chỗ đã chừa cho biển báo thì cột lùi sang chỗ trống kế tiếp.
+		while s < _length - 3.0 and _taken.any(func(t: float) -> bool: return absf(t - s) < 0.8):
+			s += 1.0
 		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
 		var c := _chunk_at(s)
 		poles.append(Poles.add_pole(c.base, c.detail, c.pictures, _wires, at, _rng, _o.lamps))
