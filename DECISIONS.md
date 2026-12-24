@@ -420,6 +420,19 @@ Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" tr
 - `user://controls.json` chỉ ghi hành động khác mặc định, nên bản sau đổi mặc định thì người chưa đổi vẫn nhận. Đọc xong mà hai hành động chung phím thì cái đã đổi về mặc
   định. `--reset-settings` xóa cả phím đã gán; nút "Khôi phục mặc định" trong Cài đặt thì không, màn hình Điều khiển có nút riêng.
 
+## 2026-12-24: Tiếng và chuyển động của hộp số (V02-07)
+
+- **Lõi chỉ thêm bộ đếm `grinds`.** Vào số và chết máy đọc được từ `gear`, `selector`, `engine`, nhưng rít số thì không: bàn phím xin lại số ở mọi khung hình
+  trong 0,35 giây nên `refusal` lặp lại. Các lần nghiến cách nhau dưới 0,2 giây tính là một lần gạt. Bộ đếm không tham gia chuyển động.
+- **Khi nào rít**: chưa cắt côn mà máy hoặc xe đang quay; vào số ngược chiều đang chạy; hoặc vào được nhưng trục phải quay quá 1,05 lần vòng tối đa (số 1 ở
+  100 km/h). Máy tắt và xe đứng yên thì im. Côn tự động thì im, vì hỗ trợ chặn cần từ trước. Vào được số thì tiếng rít tắt ngay.
+- Số tự động chỉ kêu khi cần số đổi ô. Hộp số tự lên xuống số ở D thì cần đứng yên nên không kêu.
+- Tiếng đề chỉ phát khi lõi đang đề. Trước đó vào cảnh với máy nổ sẵn cũng nghe tiếng đề.
+- **Dựng cần số mới** (`tools/shifter_sedan.py`): model gốc chỉ có núm điện tử cao 4,5 cm, không có rãnh. Dùng bệ hở có rãnh và chữ thay cho bọc da, để nhìn là
+  biết đang ở số nào và cần nghiêng không làm rách bọc. Mỗi hộp số một bộ, game hiện bộ đang dùng. Bản rút gọn cho gương và bóng không có cần số.
+- R của số sàn nằm ngoài cùng bên trái, phía trước, cạnh số 1. M của số tự động nằm lệch về phía người lái, ngang D.
+- **Test đề-pa dùng thêm dốc 10 % dựng trong test**: tuyến mẫu dốc nhất 1,36 %, dưới ngưỡng 2 % để hỗ trợ ngang dốc làm việc, và cản lăn giữ gần hết xe.
+
 ## 2026-12-24: Camera sau xe (V02-08)
 
 - **Đổi góc là chuyển cảnh ngắn**: tối dần 0,12 s, camera đổi chỗ ở khung hình tối hẳn, sáng lại 0,2 s. Mắt tài xế nằm trong thân xe kín nên mọi đường trượt liền đều phải

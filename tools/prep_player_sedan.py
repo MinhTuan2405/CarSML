@@ -8,6 +8,7 @@
 #   Bánh xe có gốc ở tâm lốp. Steering có trục Z (trong Godot) trùng trục lái, hướng về người lái.
 #   StalkL, StalkR: cần xi nhan và cần gạt mưa, gốc ở đầu trong, trục Z (trong Godot) trùng trục lái.
 #   WiperL, WiperR: hai cần gạt, gốc ở trục quay, kèm hoạt cảnh ghi hướng quay từ nằm nghỉ tới hết hành trình.
+#   GateAuto, GateManual, ShiftAuto, ShiftManual: bệ và cần số của hai loại hộp số, thay núm chọn số gốc; xem shifter_sedan.py.
 #   Vật liệu Lamp_*: từng loại đèn, game bật tắt bằng độ phát sáng.
 #   Glass*: mặt kính của ba gương; gốc giữa kính, X sang phải và Y lên theo người nhìn vào gương, UV phủ kín 0..1.
 # - Xuất thêm bản rút gọn, không kèm ảnh, cho hình trong gương và để đổ bóng (xem LOD).
@@ -26,12 +27,14 @@ from mathutils.geometry import delaunay_2d_cdt
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from restyle_sedan import restyle  # noqa: E402
+from shifter_sedan import build_shifter  # noqa: E402
 
 SRC, OUT, OUT_LOD = sys.argv[sys.argv.index('--') + 1:]
 LENGTH = 4.96  # chiều dài xe thật, mét
 
 # Object bị gỡ. Phần bị thay khi đổi dáng thì restyle_sedan.py tự gỡ.
 LOGO = 'emblem|logo|letter|badge|inscription'
+OLD_SHIFTER = '^Shifterknob'
 
 # (mẫu tên object, mức lệch cho phép tính bằng mm; xem cut). Không khớp mẫu nào thì giữ nguyên lưới.
 CUT = [
@@ -48,7 +51,7 @@ CUT = [
 LOD = [
     (r'^Caliper|^Brake Disc|^Wheelhub|Bolt|Pedal', None),
     (r'^Grille (Mesh|Trim)|^Foglight|^Headlight (Details|Projector)|^Taillight (Edge|Stop)|^Reverselight|Reflector', None),
-    (r'^Shifterknob|^SeatBelts Rear|WindsheildWiper|^Stalk|Turnsignal', None),
+    (r'^SeatBelts Rear|WindsheildWiper|^Stalk|Turnsignal', None),
     (r'^MIrror_(Glass|Plastic|Black)|^Glass|_Glass_0|^Taillight glass', 0.8),
     (r'^Door (Front|Rear)( Handle)?_(Car Paint|Chrome|Black)|^(Body Frame|QuarterPanel)_Car|^QuarterPanel', 0.3),  # hông xe, ở mép gương
     (r'Car Paint', 1.0),
@@ -425,7 +428,6 @@ def patch_textures():
         Tex(n).flat(264, 783, 277, 802).flat(254, 807, 270, 818).flat(958, 967, 978, 980).flat(945, 975, 953, 988).save()
     for n in (30, 31, 32):  # táp-lô: chữ trên nẹp chrome, hình khắc, nhãn kim loại
         Tex(n).flat(868, 923, 904, 933).flat(527, 300, 556, 318).flat(890, 533, 924, 560).save()
-    Tex(33).flat(0, 0, 1024, 1024).save()  # cần số pha lê: Orrefors
     Tex(1).flat(183, 178, 264, 455).save()  # cùm phanh: Wilwood
     tire_text(8, 701, 256, 180, 236)  # hông lốp: Dunlop
     t = Tex(34)  # đồng hồ: Google và địa danh ở bản đồ mẫu
@@ -526,7 +528,7 @@ def animate_wipers(wipers):
 
 
 # ---------- Node ----------
-CONTROLS = {'StalkL', 'StalkR', 'WiperL', 'WiperR'}  # chỉ có ở bản đầy đủ
+CONTROLS = {'StalkL', 'StalkR', 'WiperL', 'WiperR', 'GateAuto', 'GateManual', 'ShiftAuto', 'ShiftManual'}  # chỉ có ở bản đầy đủ
 NODES = {'Body', 'Outside', 'WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'Steering', 'Screen', 'RearMirror', 'Speedo'}
 
 
@@ -642,7 +644,7 @@ for o in split_sides(named.pop('Stalks _Steeringwheel_0'), ('StalkL', 'StalkR'))
     named[o.name] = o
     meshes.append(o)
 STEERING_AXIS = patch_hub(named['SteeringWheel_Steeringwheel_0'], named['SteeringWheel Emblem_Steeringwheel_0'])
-for o in [o for o in meshes if re.search(LOGO, o.name, re.I)]:
+for o in [o for o in meshes if re.search(f'{LOGO}|{OLD_SHIFTER}', o.name, re.I)]:
     print('@@gỡ', o.name)
     meshes.remove(o)
     bpy.data.objects.remove(o)
@@ -652,7 +654,7 @@ for o in meshes:
     before[group_of(o.name)] = before.get(group_of(o.name), 0) + triangles(o.data)
 gone, new = restyle({o.name: o for o in meshes})
 print(f'@@đổi dáng: bỏ {len(gone)} object, thêm {len(new)}, {sum(triangles(o.data) for o in new)} tam giác')
-meshes = [o for name, o in named.items() if name not in gone and not re.search(LOGO, name, re.I)] + new
+meshes = [o for name, o in named.items() if name not in gone and not re.search(f'{LOGO}|{OLD_SHIFTER}', name, re.I)] + new
 patch_textures()
 clean_pillar([named['Shell_Shell_0'], named['Shell_Shell_0.001']])
 
@@ -685,6 +687,10 @@ for g, parts in groups.items():
             c.data = o.data.copy()
             c['kind'], c['mm'] = o.name, mm
             spare.append((g, c))
+
+# Dựng sau khi đã chép bản rút gọn: gương và bóng không cần cần số.
+for g, (parts, frame) in build_shifter(named['CenterConsole_CenterConsole_0']).items():
+    groups[g], frames[g], before[g] = parts, frame, 0
 
 glasses = [split_glass(named['MIrror_Chrome_0'], 'GlassL', lambda c, n: c.x > 0),
            split_glass(named['MIrror_Chrome_0'], 'GlassR', lambda c, n: c.x < 0),

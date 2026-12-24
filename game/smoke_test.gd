@@ -139,6 +139,7 @@ func _check_manual(car: Object) -> void:
 	car.call("set_clutch", 0.0)
 	car.call("set_input", 0.0, 0.0, 0.0, 0.0)
 	_check("manual_gear_needs_clutch", [car.call("request_gear", "1"), car.call("get_state").refusal], [false, "clutch"])
+	_check("manual_wrong_gear_grinds", car.call("get_state").grinds, 1)
 	car.call("set_clutch", 1.0)
 	car.call("set_input", 0.0, 0.0, 0.0, 0.0)
 	_check("manual_first_gear", [car.call("request_gear", "+"), car.call("get_state").gear], [true, 1])

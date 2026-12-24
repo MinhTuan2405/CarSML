@@ -15,6 +15,8 @@ const BUS_SFX := &"SFX"
 const BUS_ENGINE := &"Engine"
 const BUS_TIRES := &"Tires"
 const BUS_WIND := &"Wind"
+## Cần số, nghiến số, máy chết: gearbox_audio.gd.
+const BUS_GEARBOX := &"Gearbox"
 
 ## Vòng tua gốc của từng lớp engine_on_*.wav, engine_off_*.wav; khớp ENGINE_RPM trong tools/synth_car_audio.py.
 const LAYER_RPM: Array[float] = [840.0, 1400.0, 2250.0, 3360.0, 4725.0, 6300.0]
@@ -46,6 +48,8 @@ var engine_level := 0.0
 var roll_level := 0.0
 var squeal_level := 0.0
 var wind_level := 0.0
+## Số lần đã phát tiếng đề, để test so với lõi.
+var starts_played := 0
 
 var _running := false
 var _since_switch := 1e3
@@ -87,6 +91,7 @@ func set_engine_running(running: bool, with_starter := true) -> void:
 	_since_switch = 0.0
 	if running and with_starter:
 		if _starter.is_inside_tree():
+			starts_played += 1
 			_starter.play()
 	else:
 		_starter.stop()
@@ -231,7 +236,7 @@ static func _make_buses() -> void:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = -1.0
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(BUS_SFX), limiter)
-	for bus: StringName in [BUS_ENGINE, BUS_TIRES, BUS_WIND]:
+	for bus: StringName in [BUS_ENGINE, BUS_TIRES, BUS_WIND, BUS_GEARBOX]:
 		if AudioServer.get_bus_index(bus) < 0:
 			_add_bus(bus, BUS_SFX)
 

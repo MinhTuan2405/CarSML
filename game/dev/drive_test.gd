@@ -1,5 +1,5 @@
 extends Node
-## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|manual|crash|keys|controls|camera|brake|manual_keys|lights|gamepad|gamepad_parts|chase|chase_blocks
+## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|manual|crash|keys|controls|camera|brake|manual_keys|lights|gamepad|gamepad_parts|chase|chase_blocks|hill|shifter
 ## route  Tài xế máy lái từ điểm đầu tới điểm cuối bằng `CarSim.set_input`, có giao thông: phải tới đích, không rời mặt
 ##        đường, không khựng vì vật vô hình, không đụng xe khác.
 ## manual  Cùng tuyến với xe số sàn, tắt hết hỗ trợ: tài xế máy tự nổ máy, đạp côn, sang số (manual_pilot.gd).
@@ -10,6 +10,7 @@ extends Node
 ## gamepad  Lái hết tuyến chỉ bằng sự kiện tay cầm giả (gamepad_test.gd); gamepad_parts thử từng phần của tay cầm.
 ## chase  Lái hết tuyến ở camera sau xe, đổi góc 20 lần; chase_blocks: camera tránh cột, biển, giá long môn (chase_test.gd).
 ## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
+## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
 
 const Main := preload("res://main.tscn")
 const PlayerCar := preload("res://player/player_car.gd")
@@ -22,6 +23,7 @@ const OTHER_TESTS := {
 	"manual_keys": "res://dev/manual_test.gd", "lights": "res://dev/lights_test.gd",
 	"chase": "res://dev/chase_test.gd", "chase_blocks": "res://dev/chase_test.gd",
 	"gamepad": "res://dev/gamepad_test.gd", "gamepad_parts": "res://dev/gamepad_test.gd",
+	"hill": "res://dev/hill_test.gd", "shifter": "res://dev/shifter_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2

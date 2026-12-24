@@ -177,6 +177,66 @@ def wiper():
     return level(x, -20)
 
 
+def knock(n, at, freq, seed, gain=1.0):
+    """Một cú va kim loại trong hộp số, truyền qua cần: tiếng gõ ngắn và phần rung trầm."""
+    t = np.arange(n) / SR - at
+    on = (t >= 0) * np.minimum(1, np.maximum(t, 0) / 0.0006)
+    t = np.maximum(t, 0)
+    snap = noise(n, lambda f: bump(f, freq * 5, 0.7), seed) * np.exp(-t / 0.005)
+    ring = sum(a * np.sin(2 * np.pi * freq * h * t + h) * np.exp(-t / d) for h, a, d in [(1, 1.0, 0.030), (2.3, 0.5, 0.016), (4.1, 0.3, 0.009)])
+    return gain * on * (0.8 * snap + ring)
+
+
+def fade_out(x, seconds=0.02):
+    n = int(seconds * SR)
+    x[-n:] *= np.linspace(1, 0, n)
+    return x
+
+
+def gear_in():
+    """Vào số sàn: rời số cũ, trượt trong rãnh, rồi bánh răng ăn khớp chắc hơn."""
+    n = int(0.30 * SR)
+    t = np.arange(n) / SR
+    slide = noise(n, lambda f: bump(f, 1500, 0.6), 101) * np.exp(-(((t - 0.055) / 0.025) ** 2)) * 0.12
+    return level(fade_out(knock(n, 0.002, 330, 102, 0.45) + slide + knock(n, 0.10, 240, 103)), -20)
+
+
+def gear_out():
+    n = int(0.18 * SR)
+    return level(fade_out(knock(n, 0.002, 360, 104)), -22)
+
+
+def gear_select():
+    """Cần số tự động qua một nấc: lẫy nhựa và lò xo, sáng và ngắn hơn số sàn."""
+    n = int(0.16 * SR)
+    return level(fade_out(knock(n, 0.002, 520, 105, 0.6) + knock(n, 0.045, 410, 106)), -22)
+
+
+def gear_grind():
+    """Răng của hai bánh lệch tốc đập vào nhau: tần số răng tụt dần, giàu hài, giật cục, thêm tiếng kim loại xước."""
+    n = int(0.50 * SR)
+    t = np.arange(n) / SR
+    mesh = 2 * np.pi * np.cumsum(430 - 90 * t / 0.5 + 9 * wobble(n, 30, 111)) / SR
+    teeth = sum(h**-0.35 * np.cos(h * mesh + 2.1 * h) * (0.4 + 0.6 * bump(430 * h, 2600, 0.7)) for h in range(1, 14))
+    chatter = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 47 * t + 1.3 * wobble(n, 20, 112)))
+    scrape = noise(n, lambda f: bump(f, 3200, 0.55), 113)
+    x = (teeth / np.sqrt(np.mean(teeth**2)) + 0.8 * scrape) * chatter
+    return level(x * np.minimum(1, t / 0.012) * np.clip((0.5 - t) / 0.09, 0, 1), -19)
+
+
+def engine_stall():
+    """Máy khựng: vài nhịp nén thưa dần làm rung thân xe, rồi một cú giật lại."""
+    n = int(0.75 * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for i, at in enumerate([0.0, 0.07, 0.155, 0.265, 0.41]):
+        u = np.maximum(t - at, 0)
+        on = (t >= at) * np.minimum(1, u / 0.004)
+        x += on * (1 - 0.13 * i) * (np.sin(2 * np.pi * 58 * u) * np.exp(-u / 0.045) + 0.55 * np.sin(2 * np.pi * 121 * u) * np.exp(-u / 0.03))
+        x += on * 0.10 * noise(n, lambda f: bump(f, 700, 0.8), 121 + i) * np.exp(-u / 0.02)
+    return level(fade_out(x, 0.05), -17)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for r in ENGINE_RPM:
@@ -190,3 +250,8 @@ if __name__ == "__main__":
     write("signal_tock.wav", relay(930, 92), False)
     write("horn.wav", horn(), True)
     write("wiper.wav", wiper(), False)
+    write("gear_in.wav", gear_in(), False)
+    write("gear_out.wav", gear_out(), False)
+    write("gear_select.wav", gear_select(), False)
+    write("gear_grind.wav", gear_grind(), False)
+    write("engine_stall.wav", engine_stall(), False)

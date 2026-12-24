@@ -116,6 +116,8 @@ pub struct VehicleState {
     pub input_rpm: f64,
     /// Vì sao lần gạt số hay bấm nút khởi động gần nhất bị từ chối.
     pub refusal: Option<Refusal>,
+    /// Số lần nghiến bánh răng vì vào số sai, đếm từ lúc đặt xe; xem `manual::grinds`.
+    pub grinds: u32,
     /// Phanh đỗ tự kéo sẵn lúc đặt xe số sàn xuống, nhả khi đạp phanh hoặc vào số.
     pub parking_brake: bool,
     /// Đang giữ phanh hộ khi đề-pa ngang dốc.
@@ -279,6 +281,7 @@ impl VehicleSim {
                 clutch_grip: 1.0,
                 input_rpm: 0.0,
                 refusal: None,
+                grinds: 0,
                 parking_brake: manual,
                 hill_hold: false,
                 wheel_steer: [0.0; 4],
@@ -410,6 +413,7 @@ impl VehicleSim {
         self.state.refusal = result.err();
         self.state.selector = self.driveline.selector;
         self.state.gear = self.driveline.gear;
+        self.state.grinds = self.driveline.grinds;
         self.state.engine = self.driveline.motor.state;
         result.is_ok()
     }

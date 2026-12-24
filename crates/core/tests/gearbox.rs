@@ -226,6 +226,47 @@ fn gears_need_the_clutch() {
     assert!(!car.select(Selector::P), "số sàn không có P");
 }
 
+/// Game phát tiếng nghiến theo bộ đếm này: một lần gạt là một lần, dù bàn phím xin lại số ở mọi khung hình.
+#[test]
+fn gears_grind_once_per_wrong_attempt() {
+    let push = |car: &mut VehicleSim, gear: i32, clutch: f64, seconds: f64| {
+        for _ in 0..(seconds / TICK) as usize {
+            car.set_controls(feet(0.0, 0.0, clutch));
+            car.shift_to(gear);
+            car.advance(TICK, &flat());
+        }
+        car.state().grinds
+    };
+    let mut car = manual(DriverAids::NONE);
+    assert_eq!(push(&mut car, 1, 0.0, 0.5), 1, "máy nổ, chưa đạp côn");
+    run(&mut car, &flat(), 0.5);
+    assert_eq!(push(&mut car, 1, 0.0, 0.1), 2, "gạt lần nữa");
+    run(&mut car, &flat(), 0.5);
+    assert_eq!(push(&mut car, 1, 1.0, 0.1), 2, "đạp côn thì êm");
+    assert_eq!(push(&mut car, 0, 0.0, 0.1), 2, "ra mo thì êm");
+
+    let mut off = VehicleSim::with_aids(manual_spec(), DriverAids::NONE);
+    assert_eq!(push(&mut off, 1, 0.0, 0.5), 0, "máy tắt, xe đứng yên");
+
+    let mut fast = at_speed_in_gear(100.0, 5);
+    let before = fast.state().grinds;
+    assert_eq!(push(&mut fast, 4, 1.0, 0.1), before, "về số vừa tốc độ");
+    assert_eq!(push(&mut fast, 1, 1.0, 0.1), before + 1, "lệch tốc quá mức");
+    assert_eq!(fast.state().gear, 1);
+    run(&mut fast, &flat(), 0.5);
+    assert_eq!(
+        push(&mut fast, -1, 1.0, 0.1),
+        before + 2,
+        "số lùi khi đang tiến"
+    );
+
+    let mut helped = manual(DriverAids {
+        auto_clutch: true,
+        ..DriverAids::NONE
+    });
+    assert_eq!(push(&mut helped, 1, 0.0, 0.5), 0, "côn tự động");
+}
+
 #[test]
 fn reverse_is_blocked_while_rolling_forward() {
     let mut car = at_speed_in_gear(30.0, 2);
