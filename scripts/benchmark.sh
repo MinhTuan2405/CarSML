@@ -20,11 +20,12 @@ gpu_state() {
 for i in $(seq "$runs"); do
   step "Lần $i/$runs"
   json=$out/$stamp-$i.json log=$out/$stamp-$i.log
-  { echo "tải CPU: $(cut -d' ' -f1-3 /proc/loadavg) trên $(nproc) luồng"; echo "GPU trước khi đo: $(gpu_state)"; } | tee "$log"
+  { echo "tải CPU trước khi đo: $(cut -d' ' -f1-3 /proc/loadavg) trên $(nproc) luồng"; echo "GPU trước khi đo: $(gpu_state)"; } | tee "$log"
   rc=0
   timeout 170 xvfb-run -a -s '-screen 0 1920x1080x24' "$GODOT" --path "$ROOT/game" --resolution 1920x1080 \
     --disable-vsync --fixed-fps 60 -- --benchmark "$json" >>"$log" 2>&1 || rc=$?
   if [[ $rc -ne 0 || ! -s $json ]] || grep -q 'SCRIPT ERROR' "$log"; then tail -20 "$log"; die "Đo hỏng (mã thoát $rc), xem $log"; fi
   cat "$json"
+  echo "tải CPU sau khi đo: $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$log"
 done
 echo "Kết quả: $out/$stamp-*.json"
