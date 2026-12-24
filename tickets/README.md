@@ -9,7 +9,7 @@ Thư mục này nói mỗi việc là gì và thế nào là xong. Board nói vi
 |---|---|---|
 | [v0.0](v0.0.md) | Chuẩn bị | 3 |
 | [v0.1](v0.1.md) | Lái được | 16 |
-| [v0.2](v0.2.md) | Xe thật | 11 |
+| [v0.2](v0.2.md) | Xe thật | 12 |
 | [v0.3](v0.3.md) | Tuyến đầu | 7 |
 | [v0.4](v0.4.md) | Giao thông | 6 |
 | [v0.5](v0.5.md) | Luật | 5 |
