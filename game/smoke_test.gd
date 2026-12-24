@@ -66,6 +66,15 @@ func _check_roads() -> void:
 	_check("roads_lanes_links_spots", [roads.call("lanes").size() > 30, roads.call("links").size() > 20, roads.call("spots").size()], [true, true, 11])
 	_check("roads_clear", [roads.call("is_clear", Vector3(0, 0, 200), 0.0), roads.call("is_clear", Vector3(100, 0, 150), 5.0)], [false, true])
 	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
+	var corners: Array = roads.call("corners")
+	_check("roads_corners", [corners.size(), corners[0].has_all(["transform", "along", "across", "turn", "walk_along", "walk_across", "radius"])], [6, true])
+	_check("roads_side_line", roads.call("side_line", "pho_nam", 1, 10.0, 20.0, 5.0, 1.0).size(), 3)
+	var town: Dictionary = roads.call("segments")[0]
+	_check("roads_segment_kind", [town["class"], town.zone, town.borders, town.median, town.bridges.size()], ["street", "dong_trong", PackedStringArray(["kerb", "kerb"]), 0.0, 0])
+	_check("roads_under_bridge", roads.call("is_under_bridge", Vector3(0, 0, 200), 5.0), false)
+	_check("roads_new_route", roads.call("load_file", "ha_noi_hai_phong_01"), [] as Array[Dictionary])
+	var card: Dictionary = JSON.parse_string(roads.call("route", "ha_noi_hai_phong_01").info)
+	_check("roads_route_card", [card.about.difficulty, card.start_pose.at.size(), card.zones.size() > 5, card.traffic_range.size()], ["trung_binh", 3, true, 2])
 
 
 func _check_updater() -> void:

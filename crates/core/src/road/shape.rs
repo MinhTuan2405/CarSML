@@ -30,7 +30,7 @@ impl SideSpec {
             shoulder: side.shoulder,
             strip: side.strip,
             border: side.border,
-            sidewalk: if side.border == Border::Kerb {
+            sidewalk: if matches!(side.border, Border::Kerb | Border::Town) {
                 side.sidewalk
             } else {
                 0.0

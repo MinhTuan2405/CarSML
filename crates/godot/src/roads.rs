@@ -1,6 +1,7 @@
 //! `CarSmlRoads`: mạng đường nhìn từ GDScript. Đọc file, kiểm lỗi, dựng lưới, định vị, tìm đường đều nằm ở `carsml_core::road`.
 
 use crate::car_sim::{data_dir, from_godot, to_godot};
+use carsml_core::road::data::{Border, Class};
 use carsml_core::road::mesh::{self, Material, Soup};
 use carsml_core::road::{LEFT, LaneId, Network, NodeKind, Place, Problem, RIGHT, Route, Step};
 use godot::prelude::*;
@@ -241,7 +242,9 @@ impl CarSmlRoads {
     }
 
     /// Mọi đoạn: `id`, `name`, `from`, `to`, `length`, `points` (tim đường, mỗi mét), `speeds` ([lý trình, km/h] nối tiếp),
-    /// `range` (khoảng có mặt đường riêng), `width` ([trái, phải] tới mép nhựa, ở giữa đoạn).
+    /// `range` (khoảng có mặt đường riêng), `width` ([trái, phải] tới mép nhựa, ở giữa đoạn), `class` (street, ramp,
+    /// expressway), `zone` (khu hai bên), `borders` và `walks` (kiểu mép, bề rộng vỉa hè: [trái, phải]), `median` (nửa bề rộng dải
+    /// phân cách, 0 là không có), `bridges` ([từ, tới] nối tiếp).
     #[func]
     fn segments(&self) -> Array<VarDictionary> {
         let nets = self.net.iter();
@@ -253,6 +256,15 @@ impl CarSmlRoads {
                 let (from, to) = seg.surface_range();
                 let middle = seg.length() / 2.0;
                 let [left, right] = [LEFT, RIGHT].map(|side| seg.side_at(middle, side).edge);
+                let walks = [LEFT, RIGHT].map(|side| {
+                    let at = seg.side_at(middle, side);
+                    (at.walk - at.edge) as f32
+                });
+                let borders: PackedStringArray = [LEFT, RIGHT]
+                    .iter()
+                    .map(|side| GString::from(border_name(seg.sides[*side].own.border)))
+                    .collect();
+                let bridges: PackedFloat64Array = seg.bridges.iter().flat_map(|b| b.s).collect();
                 vdict! {
                     "id" => &GString::from(&seg.id),
                     "name" => &GString::from(&seg.name),
@@ -263,10 +275,80 @@ impl CarSmlRoads {
                     "speeds" => &speeds,
                     "range" => Vector2::new(from as f32, to as f32),
                     "width" => Vector2::new(left as f32, right as f32),
+                    "class" => class_name(seg.class),
+                    "zone" => seg.zone.name(),
+                    "borders" => &borders,
+                    "walks" => Vector2::new(walks[0], walks[1]),
+                    "median" => seg.side_at(middle, RIGHT).median,
+                    "bridges" => &bridges,
                 }
             })
         })
         .collect()
+    }
+
+    /// Mép nhựa của một bên đoạn (`side` 1 là phải, -1 là trái theo chiều from → to), từ lý trình `from` tới `to` theo từng bước
+    /// `step` mét, dời ra ngoài `out` mét. `from` lớn hơn `to` thì đi ngược.
+    #[func]
+    fn side_line(
+        &self,
+        segment: GString,
+        side: i64,
+        from: f64,
+        to: f64,
+        step: f64,
+        out: f64,
+    ) -> PackedVector3Array {
+        let Some(net) = &self.net else {
+            return PackedVector3Array::new();
+        };
+        let Some(i) = net.segment_index(&segment.to_string()) else {
+            return PackedVector3Array::new();
+        };
+        let seg = &net.segments[i];
+        let (index, sign) = if side > 0 { (RIGHT, 1.0) } else { (LEFT, -1.0) };
+        let n = ((to - from).abs() / step.max(0.1)).ceil().max(1.0) as usize;
+        (0..=n)
+            .map(|k| {
+                let s = from + (to - from) * k as f64 / n as f64;
+                to_godot(seg.curve.at(s, sign * (seg.side_at(s, index).edge + out)))
+            })
+            .collect()
+    }
+
+    /// Góc phố ở các nút giao: `node`, `transform` (gốc ở chỗ hai mép nhựa kéo dài gặp nhau, -Z dọc nhánh `along`, nhánh `across`
+    /// nằm phía +X), `along`, `across` (tên đoạn), `along_end`, `across_end` (0 là nút ở đầu `from`), `turn` (độ), `walk_along`,
+    /// `walk_across` (bề rộng vỉa hè), `radius`.
+    #[func]
+    fn corners(&self) -> Array<VarDictionary> {
+        let nets = self.net.iter();
+        nets.flat_map(|net| {
+            net.corners().into_iter().map(move |c| {
+                let [along, across] = c.arms.map(|a| GString::from(&net.segments[a.segment].id));
+                vdict! {
+                    "node" => &GString::from(&net.nodes[c.node].id),
+                    "transform" => upright(to_godot(c.at), c.heading),
+                    "along" => &along,
+                    "across" => &across,
+                    "along_end" => c.arms[0].end as i64,
+                    "across_end" => c.arms[1].end as i64,
+                    "turn" => c.turn.to_degrees(),
+                    "walk_along" => c.walks[0],
+                    "walk_across" => c.walks[1],
+                    "radius" => c.radius,
+                }
+            })
+        })
+        .collect()
+    }
+
+    /// Nằm dưới mặt cầu của đường khác, hoặc cách mép cầu dưới `margin` mét.
+    #[func]
+    fn is_under_bridge(&self, position: Vector3, margin: f64) -> bool {
+        let p = from_godot(position);
+        self.net
+            .as_ref()
+            .is_some_and(|n| n.is_under_bridge(p, margin))
     }
 
     /// Vạch dừng: `node`, `segment`, `lane_sign` (chiều xe tới), `s`, `from`, `to` (hai đầu vạch).
@@ -492,6 +574,23 @@ fn lane_dictionary(net: &Network, id: LaneId) -> VarDictionary {
         "lane" => id.lane,
         "speed_kmh" => seg.speed_kmh((from + to) / 2.0),
         "points" => &PackedVector3Array::from(line),
+    }
+}
+
+fn class_name(class: Class) -> &'static str {
+    match class {
+        Class::Street => "street",
+        Class::Ramp => "ramp",
+        Class::Expressway => "expressway",
+    }
+}
+
+fn border_name(border: Border) -> &'static str {
+    match border {
+        Border::Guardrail => "guardrail",
+        Border::Kerb => "kerb",
+        Border::Town => "town",
+        Border::None => "none",
     }
 }
 

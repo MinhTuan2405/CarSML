@@ -5,11 +5,12 @@ Mỗi file là một mạng đường: nút, đoạn, mặt cắt, bãi đỗ v�
 
 | File | Nội dung |
 |---|---|
-| `cao_toc_mau.json` | Đoạn cao tốc mẫu 4 km đang chơi |
+| `ha_noi_hai_phong_01.json` | Tuyến đang chơi: bãi đỗ, phố, đại lộ, ngoại thành, đường dẫn, cao tốc, lối ra, bãi đỗ cuối; 6,8 km. Hình học tự dựng theo đặc trưng hành lang, không phải bản sao đường có thật |
+| `cao_toc_mau.json` | Đoạn cao tốc mẫu 4 km của v0.1; mở bằng `--road cao_toc_mau`, nhiều test còn dùng |
 | `thu_nut_giao.json` | Mạng thử: ngã tư, ngã ba, nhập, tách, đường dẫn, bãi đỗ. Dùng cho test, và làm ví dụ cho mọi khóa ở dưới |
 
 Xem sau khi sửa: `godot --path game -- --road-view <tên file>` (R đọc lại, L tắt mở chú thích, F về toàn cảnh). Lỗi dữ liệu hiện ngay trên màn hình, kèm số dòng.
-Kiểm bằng lệnh: `cargo test -p carsml-core --test road_network --test road_mesh`.
+Kiểm bằng lệnh: `cargo test -p carsml-core --test road_network --test road_mesh --test road_route`.
 
 ## Quy ước
 
@@ -43,7 +44,9 @@ Kiểm bằng lệnh: `cargo test -p carsml-core --test road_network --test road
 | `verge` | `false` để bỏ mái taluy, khi cảnh hai bên tự có nền |
 
 Một bên đường, từ tim ra mép: dải phân cách, `inner` (dải an toàn), `lanes` x `lane_width`, `shoulder` (lề, làn khẩn cấp), `strip` (tới mép ngoài), rồi `border`
-(`guardrail`, `kerb`, `none`) và `sidewalk` (vỉa hè, chỉ khi `border` là `kerb`).
+(`guardrail`, `kerb`, `town`, `none`) và `sidewalk` (vỉa hè, chỉ khi `border` là `kerb` hoặc `town`).
+
+`town`: bó vỉa và vỉa hè do cảnh khu phố dựng (`game/world/route_scenery.gd`); lõi chỉ chừa chỗ. Chỗ có bãi đỗ thì dùng `kerb`, vì lõi biết hạ bó vỉa ở cổng.
 
 ## `nodes`: nút
 
@@ -66,6 +69,8 @@ Liên kết làn trong nút giao tự sinh: làn trong rẽ trái hoặc đi th�
 | Khóa | Ý nghĩa |
 |---|---|
 | `id`, `name`, `from`, `to`, `section` | Tên, nút đầu, nút cuối, mặt cắt |
+| `zone` | Cảnh hai bên: `trung_tam`, `dan_cu`, `ven_do` (dãy nhà phố), `ngoai_thanh` (nhà lẻ, ruộng, chuối, tre), `dong_trong` (mặc định: đồng, cây) |
+| `bridges` | `[{"s": [đầu, cuối], "piers": [s, ...]}]`: khoảng đi trên cầu, có dầm, mố và trụ, không có taluy. Dầm dày 1,1 m |
 | `points` | Các đỉnh của đường gãy khúc: `{"at": [x, z], "radius": R, "spiral": L}`, vuốt tròn bằng bán kính R, đường cong chuyển tiếp dài L. Không ghi là đường thẳng |
 | `alignment` | Cách ghi thay cho `points`: `{"origin": {"s", "at", "heading_deg"}, "initial_radius", "parts": [[dài, bán kính cuối], ...]}`. Bán kính dương là cong phải, 0 là thẳng. Nút hai đầu không cần `at` |
 | `profile` | `[[s, cao độ], ...]`, thêm số thứ ba là độ dốc %. Hai đầu lấy cao độ của nút |
@@ -89,10 +94,21 @@ Một tuyến là dãy đoạn, nhìn như một con đường duy nhất có l�
 | `id`, `name`, `destination` | Tên tuyến, chữ trên màn hình dẫn đường |
 | `segments` | Tên các đoạn theo thứ tự; `"-tên"` là đi ngược |
 | `start`, `start_lane`, `finish` | Điểm đầu, làn lúc đầu, điểm cuối |
+| `start_stall` | `["bãi đỗ", ô]` thay cho `start`: xe đứng sẵn trong ô đỗ đó (đếm từ 0), mũi quay ra lối đi. Chọn ô nằm ngang cổng |
+| `traffic_range` | `[đầu, cuối]`: khoảng có xe giao thông; `ahead` của từng xe tính từ đầu khoảng. Không ghi thì cả tuyến, `ahead` tính từ điểm đầu |
+| `about` | Hồ sơ tuyến, xem dưới |
 | `limits` | Ra khỏi khoảng này thì trò chơi đưa xe về điểm đầu; mặc định cả tuyến |
 | `first_km`, `gantries`, `boards`, `traffic` | Số cột kilomet đầu, giá long môn, biển, xe giao thông |
 
 Chỗ trên tuyến ghi bằng một số (lý trình dọc tuyến) hoặc `["đoạn", s]`.
+
+`about`: `start_name`, `end_name`, `minutes` (thời gian ước tính), `road_types`, `difficulty` (`de`, `trung_binh`, `kho`), `directions` (chiều đi được), `weather`,
+`traffic_note`, `map_version`, `data_source`, `validation_status`. Chiều dài lấy từ hình học: `length`, và quãng phải lái là `finish - start`.
+
+### Loại chỗ đặt biển (`slots.kind`)
+
+Tên tạm cho V03-04 dựng biển: `speed` (giới hạn từ đây; số lấy ở đoạn), `direction` (chỉ hướng trước nút giao), `direction_expressway`, `expressway_start`, `merge` (sắp nhập làn),
+`lane_ends`, `road_narrows`, `curve_right`, `exit_ahead`, `exit`, `parking`. Đèn (`signal`) tự có ở mỗi vạch dừng.
 
 ## Điều được kiểm
 
@@ -106,4 +122,5 @@ File sai thì không dựng gì cả, và mỗi lỗi nêu dòng, tên và lý d
 | Dốc quá lớn | phố 10 %, đường dẫn 8 %, cao tốc 6 % |
 | Làn không nối: làn cụt ở nút, đoạn không có làn nào đi vào, `ramps` hay `links` chỉ sai làn | |
 | Chồng lấn giữa hai đường không cùng nút, chênh cao dưới tĩnh không | 4,5 m |
+| Trụ cầu đứng trên mặt đường của đoạn bên dưới | |
 | Tuyến không đi được: không có làn nào nối hai đoạn, hoặc điểm nằm ngoài tuyến | |

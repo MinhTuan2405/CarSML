@@ -266,8 +266,8 @@ fn check_values(file: &File, problems: &mut Problems) {
             {
                 bad("bề rộng không được âm");
             }
-            if side.sidewalk > 0.0 && side.border != Border::Kerb {
-                bad("vỉa hè cần border là \"kerb\"");
+            if side.sidewalk > 0.0 && !matches!(side.border, Border::Kerb | Border::Town) {
+                bad("vỉa hè cần border là \"kerb\" hoặc \"town\"");
             }
         }
         if section.right.lanes == 0 {
@@ -535,6 +535,8 @@ fn new_segment(file: &File, ids: &Ids, i: usize, curve: Curve) -> Segment {
         speeds,
         min_kmh: section.min_kmh,
         ends: [SegmentEnd::default(); 2],
+        zone: s.zone,
+        bridges: s.bridges.clone(),
         slots: s
             .slots
             .iter()
@@ -1050,6 +1052,7 @@ fn build_outline(shape: &mut JunctionShape, arms: &[Arm], radius: f64, segments:
             widths: [a.walk, b.walk],
             sidewalk: a.border == Border::Kerb && b.border == Border::Kerb,
             verge: a.verge && b.verge,
+            radius,
         });
     }
 }

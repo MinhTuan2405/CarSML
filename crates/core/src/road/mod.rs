@@ -20,7 +20,8 @@ pub use build::Problem;
 pub use check::{smallest_radius, steepest_grade};
 pub use lanes::{LaneId, Link, Neighbour, Turn};
 pub use network::{
-    Arm, Gore, JunctionShape, Network, Node, NodeKind, Parking, Segment, Spot, StopLine,
+    Arm, CornerFrame, Gore, JunctionShape, Network, Node, NodeKind, Parking, Segment, Spot,
+    StopLine,
 };
 pub use place::Place;
 pub use route::{Route, RouteInfo, RouteSide, Sign, Step, Stretch};

@@ -181,6 +181,9 @@ impl Network {
             .filter(|(_, seg)| seg.verge)
             .map(|(i, seg)| {
                 let (s, x) = seg.curve.project(p, 0.0, seg.length());
+                if seg.on_bridge(s) {
+                    return self.field_level;
+                }
                 let side = side_of(if x >= 0.0 { 1 } else { -1 });
                 let edge = seg.side_at(s, side).walk.max(self.paved_edge(i, side, s));
                 let level = seg.curve.point(s);

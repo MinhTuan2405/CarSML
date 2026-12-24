@@ -1,0 +1,290 @@
+{
+  "format": "carsml-roads",
+  "version": 1,
+  "ghi_chu": [
+    "Tuyến rút gọn theo đặc trưng của hành lang Hà Nội - Hải Phòng: phố, đại lộ, ngoại thành, đường dẫn, cao tốc, lối ra.",
+    "Hình học do dự án tự dựng, không sao chép một đoạn đường có thật. Tên phố ở đây là tên đặt ra.",
+    "Mọi giới hạn tốc độ là số [ước] dùng trong game, chưa đối chiếu quy định; việc đó là của v0.5.",
+    "Trục: x sang đông, z xuống nam. Phố ở phía nam cao tốc; tuyến đi về đông.",
+    "Ý nghĩa từng khóa: README.md cùng thư mục."
+  ],
+  "name": "Hà Nội - Hải Phòng, chặng 1",
+  "field_level": -0.4,
+  "sections": {
+    "pho_hai_lan": {
+      "class": "street",
+      "speed_kmh": 50,
+      "right": {"lanes": 1, "lane_width": 3.5, "strip": 0.5, "border": "town", "sidewalk": 4.0},
+      "markings": {"center": "yellow_dashed"},
+      "verge": false
+    },
+    "pho_bai_ben_phai": {
+      "class": "street",
+      "speed_kmh": 50,
+      "right": {"lanes": 1, "lane_width": 3.5, "strip": 0.5, "border": "kerb", "sidewalk": 4.0},
+      "left": {"lanes": 1, "lane_width": 3.5, "strip": 0.5, "border": "town", "sidewalk": 4.0},
+      "markings": {"center": "yellow_dashed"},
+      "verge": false
+    },
+    "dai_lo": {
+      "class": "street",
+      "speed_kmh": 60,
+      "median": {"kind": "kerb", "half_width": 1.0},
+      "right": {"lanes": 2, "lane_width": 3.5, "inner": 0.3, "strip": 0.5, "border": "town", "sidewalk": 4.0},
+      "verge": false
+    },
+    "duong_ngoai_thanh": {
+      "class": "street",
+      "speed_kmh": 60,
+      "right": {"lanes": 1, "lane_width": 3.5, "shoulder": 1.5, "strip": 0.3, "border": "none"},
+      "markings": {"center": "yellow_dashed", "edge": "solid"}
+    },
+    "cau_vuot": {
+      "class": "street",
+      "speed_kmh": 40,
+      "right": {"lanes": 1, "lane_width": 3.5, "shoulder": 0.5, "strip": 0.4, "border": "guardrail"},
+      "markings": {"center": "yellow_solid", "edge": "solid"}
+    },
+    "duong_dan": {
+      "class": "ramp",
+      "speed_kmh": 60,
+      "right": {"lanes": 1, "lane_width": 4.0, "inner": 0.5, "shoulder": 2.0, "strip": 0.5, "border": "guardrail"},
+      "left": {"lanes": 0, "shoulder": 0.5, "strip": 0.5, "border": "guardrail"}
+    },
+    "cao_toc": {
+      "class": "expressway",
+      "speed_kmh": 100,
+      "min_kmh": 60,
+      "median": {"kind": "barrier", "half_width": 0.7},
+      "right": {"lanes": 2, "lane_width": 3.75, "inner": 0.8, "shoulder": 3.0, "strip": 0.7, "border": "guardrail"}
+    },
+    "cao_toc_lan_phu": {
+      "class": "expressway",
+      "speed_kmh": 100,
+      "min_kmh": 60,
+      "median": {"kind": "barrier", "half_width": 0.7},
+      "right": {"lanes": 3, "lane_width": 3.75, "inner": 0.8, "shoulder": 1.5, "strip": 0.7, "border": "guardrail"},
+      "left": {"lanes": 2, "lane_width": 3.75, "inner": 0.8, "shoulder": 3.0, "strip": 0.7, "border": "guardrail"}
+    }
+  },
+  "nodes": [
+    {"id": "dau_pho", "at": [-130, 0]},
+    {"id": "truoc_bai", "at": [-50, 0]},
+    {"id": "sau_bai", "at": [15, 0]},
+    {"id": "nga_tu_1", "at": [190, 0], "junction": {"corner_radius": 8, "crosswalks": true}},
+    {"id": "n1_bac", "at": [190, -100]},
+    {"id": "n1_nam", "at": [190, 100]},
+    {"id": "nga_ba", "at": [390, 260], "junction": {"corner_radius": 8, "crosswalks": true}},
+    {"id": "nb_tay", "at": [270, 260]},
+    {"id": "nga_tu_2", "at": [660, 260], "junction": {"corner_radius": 8, "crosswalks": true}},
+    {"id": "n2_bac", "at": [660, 160]},
+    {"id": "n2_nam", "at": [660, 360]},
+    {"id": "nga_tu_3", "at": [930, 260], "junction": {"corner_radius": 8, "crosswalks": true}},
+    {"id": "n3_bac", "at": [930, 160]},
+    {"id": "n3_nam", "at": [930, 360]},
+    {"id": "het_dai_lo", "at": [1170, 260]},
+    {"id": "nga_ba_cao_toc", "at": [1830, 200], "junction": {"corner_radius": 10, "crosswalks": false}},
+    {"id": "nc_dong", "at": [2010, 200]},
+    {"id": "ct_tay", "at": [900, -430], "y": 2.5},
+    {"id": "nhap", "at": [2350, -150], "y": 5.5, "ramps": {"duong_len": 3}},
+    {"id": "het_lan_nhap", "at": [2730, -150], "y": 5},
+    {"id": "mo_lan_ra", "at": [5224.543, 62.827], "y": 3.5},
+    {"id": "tach", "at": [5524.361, 52.357], "y": 3.5, "ramps": {"loi_ra": 3}},
+    {"id": "ct_dong", "at": [6780, -120], "y": 2.5},
+    {"id": "cv_bac", "at": [3862.34, -347.85]},
+    {"id": "cv_nam", "at": [3737.66, 239.05]},
+    {"id": "nga_ba_cuoi", "at": [5800, 340], "junction": {"corner_radius": 9, "crosswalks": true}},
+    {"id": "nx_tay", "at": [5680, 340]},
+    {"id": "truoc_bai_dich", "at": [5980, 340]},
+    {"id": "sau_bai_dich", "at": [6060, 340]},
+    {"id": "cuoi_pho", "at": [6160, 340]}
+  ],
+  "segments": [
+    {"id": "pho_dau", "name": "Phố Cây Sấu", "from": "dau_pho", "to": "truoc_bai", "section": "pho_hai_lan", "zone": "dan_cu"},
+    {
+      "id": "pho_bai", "name": "Phố Cây Sấu", "from": "truoc_bai", "to": "sau_bai", "section": "pho_bai_ben_phai", "zone": "dan_cu",
+      "slots": [{"id": "toc_do_pho", "kind": "speed", "s": 50, "side": "right"}]
+    },
+    {
+      "id": "pho_1", "name": "Phố Cây Sấu", "from": "sau_bai", "to": "nga_tu_1", "section": "pho_hai_lan", "zone": "dan_cu",
+      "slots": [{"id": "huong_nga_tu_1", "kind": "direction", "s": 95, "side": "right"}]
+    },
+    {"id": "ngang_1_bac", "name": "Phố Bến Gạo", "from": "nga_tu_1", "to": "n1_bac", "section": "pho_hai_lan", "zone": "dan_cu"},
+    {"id": "ngang_1_nam", "name": "Phố Bến Gạo", "from": "nga_tu_1", "to": "n1_nam", "section": "pho_hai_lan", "zone": "dan_cu"},
+    {
+      "id": "pho_2", "name": "Phố Cây Sấu", "from": "nga_tu_1", "to": "nga_ba", "section": "pho_hai_lan", "zone": "trung_tam",
+      "points": [{"at": [390, 0], "radius": 80, "spiral": 15}],
+      "speeds": [[90, 40], [270, 50]],
+      "slots": [
+        {"id": "toc_do_pho_2", "kind": "speed", "s": 32, "side": "right"},
+        {"id": "cua_phai", "kind": "curve_right", "s": 70, "side": "right"},
+        {"id": "huong_nga_ba", "kind": "direction", "s": 345, "side": "right"}
+      ]
+    },
+    {"id": "dai_lo_tay", "name": "Đại lộ Lò Gốm", "from": "nb_tay", "to": "nga_ba", "section": "dai_lo", "zone": "trung_tam"},
+    {
+      "id": "dai_lo_1", "name": "Đại lộ Lò Gốm", "from": "nga_ba", "to": "nga_tu_2", "section": "dai_lo", "zone": "trung_tam",
+      "slots": [
+        {"id": "toc_do_dai_lo_1", "kind": "speed", "s": 36, "side": "right"},
+        {"id": "huong_nga_tu_2", "kind": "direction", "s": 185, "side": "right"}
+      ]
+    },
+    {"id": "ngang_2_bac", "name": "Phố Đồng Cau", "from": "nga_tu_2", "to": "n2_bac", "section": "pho_hai_lan", "zone": "dan_cu"},
+    {"id": "ngang_2_nam", "name": "Phố Đồng Cau", "from": "nga_tu_2", "to": "n2_nam", "section": "pho_hai_lan", "zone": "dan_cu"},
+    {
+      "id": "dai_lo_2", "name": "Đại lộ Lò Gốm", "from": "nga_tu_2", "to": "nga_tu_3", "section": "dai_lo", "zone": "dan_cu",
+      "slots": [
+        {"id": "toc_do_dai_lo_2", "kind": "speed", "s": 36, "side": "right"},
+        {"id": "huong_nga_tu_3", "kind": "direction", "s": 185, "side": "right"}
+      ]
+    },
+    {"id": "ngang_3_bac", "name": "Phố Vườn Dâu", "from": "nga_tu_3", "to": "n3_bac", "section": "pho_hai_lan", "zone": "ven_do"},
+    {"id": "ngang_3_nam", "name": "Phố Vườn Dâu", "from": "nga_tu_3", "to": "n3_nam", "section": "pho_hai_lan", "zone": "ven_do"},
+    {
+      "id": "dai_lo_3", "name": "Đại lộ Lò Gốm", "from": "nga_tu_3", "to": "het_dai_lo", "section": "dai_lo", "zone": "ven_do", "taper": 60,
+      "slots": [
+        {"id": "toc_do_dai_lo_3", "kind": "speed", "s": 36, "side": "right"},
+        {"id": "hep_duong", "kind": "road_narrows", "s": 130, "side": "right"}
+      ]
+    },
+    {
+      "id": "duong_ngoai", "name": "Đường Giếng Đá", "from": "het_dai_lo", "to": "nga_ba_cao_toc", "section": "duong_ngoai_thanh", "zone": "ngoai_thanh",
+      "points": [{"at": [1390, 260], "radius": 260, "spiral": 40}, {"at": [1610, 200], "radius": 260, "spiral": 40}],
+      "slots": [
+        {"id": "toc_do_ngoai", "kind": "speed", "s": 15, "side": "right"},
+        {"id": "huong_cao_toc_1", "kind": "direction_expressway", "s": 440, "side": "right"},
+        {"id": "huong_cao_toc_2", "kind": "direction_expressway", "s": 600, "side": "right"}
+      ]
+    },
+    {"id": "duong_ngoai_dong", "name": "Đường Giếng Đá", "from": "nga_ba_cao_toc", "to": "nc_dong", "section": "duong_ngoai_thanh", "zone": "ngoai_thanh"},
+    {
+      "id": "duong_len", "name": "Đường dẫn cao tốc", "from": "nga_ba_cao_toc", "to": "nhap", "section": "duong_dan", "zone": "ngoai_thanh",
+      "points": [{"at": [1830, -118], "radius": 130, "spiral": 30}],
+      "profile": [[60, 0.5, 2.5], [260, 5.0, 1.0], [420, 5.6]],
+      "speed_kmh": 50,
+      "speeds": [[330, 80]],
+      "lead": {"length": 70, "radius": 500},
+      "slots": [
+        {"id": "toc_do_duong_len", "kind": "speed", "s": 45, "side": "right"},
+        {"id": "vao_cao_toc", "kind": "expressway_start", "s": 300, "side": "right"},
+        {"id": "nhap_lan", "kind": "merge", "s": 410, "side": "right"}
+      ]
+    },
+    {
+      "id": "ct_0", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "ct_tay", "to": "nhap", "section": "cao_toc",
+      "points": [{"at": [1550, -150], "radius": 1500, "spiral": 80}]
+    },
+    {
+      "id": "ct_1", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "nhap", "to": "het_lan_nhap", "section": "cao_toc_lan_phu",
+      "slots": [
+        {"id": "toc_do_ct_1", "kind": "speed", "s": 30, "side": "right"},
+        {"id": "het_lan_tang_toc", "kind": "lane_ends", "s": 200, "side": "right"}
+      ]
+    },
+    {
+      "id": "ct_2", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "het_lan_nhap", "to": "mo_lan_ra", "section": "cao_toc",
+      "points": [{"at": [3350, -150], "radius": 2000, "spiral": 100}, {"at": [4475, 89], "radius": 2200, "spiral": 100}],
+      "profile": [[500, 2.5, -0.3], [1050, 1.5], [1600, 5.5], [2150, 4.0]],
+      "slots": [
+        {"id": "toc_do_ct_2", "kind": "speed", "s": 60, "side": "right"},
+        {"id": "toc_do_ct_2_giua", "kind": "speed", "s": 1400, "side": "right"},
+        {"id": "loi_ra_2_km", "kind": "exit_ahead", "s": 790, "side": "right"},
+        {"id": "loi_ra_1_km", "kind": "exit_ahead", "s": 1790, "side": "right"}
+      ]
+    },
+    {
+      "id": "ct_3", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "mo_lan_ra", "to": "tach", "section": "cao_toc_lan_phu",
+      "slots": [{"id": "loi_ra_gan", "kind": "exit_ahead", "s": 60, "side": "right"}]
+    },
+    {
+      "id": "ct_4", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "tach", "to": "ct_dong", "section": "cao_toc",
+      "points": [{"at": [6160, 30.16], "radius": 1500, "spiral": 80}],
+      "slots": [{"id": "loi_ra_mui", "kind": "exit", "s": 95, "side": "right", "offset": 1.2}]
+    },
+    {
+      "id": "cau_vuot", "name": "Cầu vượt dân sinh", "from": "cv_bac", "to": "cv_nam", "section": "cau_vuot", "zone": "ngoai_thanh",
+      "profile": [[60, 0.8, 4], [250, 8.0], [350, 8.0], [540, 0.8, -4]],
+      "bridges": [{"s": [268, 332], "piers": [282, 318]}]
+    },
+    {
+      "id": "loi_ra", "name": "Lối ra", "from": "tach", "to": "nga_ba_cuoi", "section": "duong_dan", "zone": "ngoai_thanh",
+      "points": [{"at": [5800, 78], "radius": 110, "spiral": 25}],
+      "profile": [[150, 3.4], [330, 0.5, -1.5]],
+      "speed_kmh": 80,
+      "speeds": [[120, 60], [190, 40]],
+      "lead": {"length": 70, "radius": 500},
+      "slots": [
+        {"id": "toc_do_loi_ra", "kind": "speed", "s": 76, "side": "right"},
+        {"id": "cua_loi_ra", "kind": "curve_right", "s": 130, "side": "right"},
+        {"id": "huong_nga_ba_cuoi", "kind": "direction", "s": 370, "side": "right"}
+      ]
+    },
+    {"id": "pho_xa_tay", "name": "Phố Hàng Mây Tre", "from": "nx_tay", "to": "nga_ba_cuoi", "section": "pho_hai_lan", "zone": "ven_do"},
+    {
+      "id": "pho_xa_1", "name": "Phố Hàng Mây Tre", "from": "nga_ba_cuoi", "to": "truoc_bai_dich", "section": "pho_hai_lan", "zone": "ven_do",
+      "slots": [
+        {"id": "toc_do_pho_xa", "kind": "speed", "s": 32, "side": "right"},
+        {"id": "bao_bai_dich", "kind": "parking", "s": 150, "side": "right"}
+      ]
+    },
+    {"id": "pho_xa_bai", "name": "Phố Hàng Mây Tre", "from": "truoc_bai_dich", "to": "sau_bai_dich", "section": "pho_bai_ben_phai", "zone": "ven_do"},
+    {"id": "pho_xa_2", "name": "Phố Hàng Mây Tre", "from": "sau_bai_dich", "to": "cuoi_pho", "section": "pho_hai_lan", "zone": "ven_do"}
+  ],
+  "parkings": [
+    {"id": "bai_dau", "name": "Bãi đỗ Phố Cây Sấu", "segment": "pho_bai", "side": "right", "s": [6, 56], "gate": [22, 34], "depth": 14},
+    {"id": "bai_dich", "name": "Điểm đến", "segment": "pho_xa_bai", "side": "right", "s": [6, 71], "gate": [30, 42], "depth": 14}
+  ],
+  "routes": [
+    {
+      "id": "ha_noi_hai_phong_01",
+      "name": "Hà Nội - Hải Phòng, chặng 1",
+      "destination": "Bãi đỗ cuối tuyến",
+      "about": {
+        "start_name": "Bãi đỗ trong phố, phía Hà Nội",
+        "end_name": "Bãi đỗ sau lối ra, phía Hải Phòng",
+        "minutes": 8,
+        "road_types": ["Đường đô thị", "Đường ngoại thành", "Đường dẫn cao tốc", "Cao tốc"],
+        "difficulty": "trung_binh",
+        "directions": ["Hà Nội - Hải Phòng"],
+        "weather": ["Trời nắng"],
+        "traffic_note": "Có xe chạy trên cao tốc. Trong phố chưa có xe; xe trong phố là việc của v0.4.",
+        "map_version": "0.3.0",
+        "data_source": "Hình học do dự án tự dựng theo đặc trưng hành lang Hà Nội - Hải Phòng, không lấy từ bản đồ nào.",
+        "validation_status": "Đã qua bộ kiểm dữ liệu của game. Chưa đối chiếu với đường thật; giới hạn tốc độ là số [ước]."
+      },
+      "segments": [
+        "pho_dau", "pho_bai", "pho_1", "pho_2", "dai_lo_1", "dai_lo_2", "dai_lo_3", "duong_ngoai", "duong_len",
+        "ct_1", "ct_2", "ct_3", "loi_ra", "pho_xa_1", "pho_xa_bai", "pho_xa_2"
+      ],
+      "start_stall": ["bai_dau", 7],
+      "finish": ["pho_xa_bai", 36],
+      "limits": [25, ["pho_xa_2", 75]],
+      "first_km": 20,
+      "gantries": [
+        {"at": ["ct_1", 320], "text": "Hải Phòng", "arrow": true},
+        {"at": ["ct_2", 2040], "text": "Lối ra 750 m"},
+        {"at": ["ct_3", 130], "text": "Lối ra"}
+      ],
+      "boards": [
+        {"at": ["ct_2", 790], "text": "Lối ra 2 km"},
+        {"at": ["ct_2", 1790], "text": "Lối ra 1 km"}
+      ],
+      "traffic_range": [["ct_1", 60], ["ct_3", 290]],
+      "traffic": [
+        {"model": "suv", "lane": 1, "ahead": 230, "kmh": 88},
+        {"model": "citybus", "lane": 2, "ahead": 120, "kmh": 76},
+        {"model": "sedan", "lane": 2, "ahead": 520, "kmh": 80},
+        {"model": "hatchback", "lane": 1, "ahead": 700, "kmh": 90},
+        {"model": "pickup", "lane": 2, "ahead": 1050, "kmh": 74},
+        {"model": "postvan", "lane": 2, "ahead": 1700, "kmh": 72},
+        {"model": "sedan", "lane": 1, "ahead": 2300, "kmh": 88},
+        {"model": "minivan", "lane": -1, "ahead": 300, "kmh": 88},
+        {"model": "postvan", "lane": -2, "ahead": 460, "kmh": 72},
+        {"model": "sedan", "lane": -1, "ahead": 900, "kmh": 92},
+        {"model": "citybus", "lane": -2, "ahead": 1300, "kmh": 74},
+        {"model": "suv", "lane": -2, "ahead": 1900, "kmh": 80},
+        {"model": "hatchback", "lane": -1, "ahead": 2500, "kmh": 88}
+      ]
+    }
+  ]
+}
