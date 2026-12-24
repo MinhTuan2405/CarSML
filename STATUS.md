@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08 và V02-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08, V02-10 và V03-01.
 
 ## Đã kiểm chứng
 
@@ -31,6 +31,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi phím trong Input Map có tác dụng và có trong bảng F1 | `--drive-test controls`: gửi phím giả cho từng phím, đọc chữ trên bảng | PASS |
 | Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
 | Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
+| Góc phố đô thị mẫu: cùng seed ra cùng lưới, khác seed ra dãy khác; 75 dãy ở ba khu không có hai nhà sát nhau cùng kiểu hay cùng màu tường, cửa hàng nào cũng có chữ trên biển, mọi nhà chắn được xe; số mặt lưới dưới ngưỡng | `--drive-test town`, Godot headless | PASS |
+| Lái qua ngã tư mẫu ở 40 km/h; leo vỉa hè tông vào dãy nhà ở 35 km/h | `--drive-test town_drive`, Godot headless | PASS: không rơi, không lệch làn; mũi xe dừng ở mặt nhà |
+| Hình ngã tư mẫu: ghế lái, dọc phố, trái, phải, dãy nhà, cột điện, vỉa hè | `tools/shoot.sh town`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt; khác biệt còn lại ghi ở mục hạn chế |
 | Đổi camera ở 80 km/h, bấm dồn dập, vừa đổi vừa nhìn quanh | `--drive-test camera` | PASS: camera chỉ đổi chỗ ở khung hình tối hẳn, không khung nào nằm trong thân xe |
 | Lái hết tuyến ở camera sau xe, có giao thông, đổi góc 20 lần (cạnh cột đèn, dưới giá long môn, sát hộ lan) | `--drive-test chase`, Godot headless | PASS: 114 s, không khung nào camera ở trong vật cản hay thân xe, mỗi khung dời nhiều nhất 1,7 cm so với xe |
 | Tốc độ, số đang gài, chữ máy tắt và chết máy ở camera sau xe khớp lõi mọi khung hình, ẩn ở ghế lái | `--drive-test chase`: D1-D7, P R N D S, số sàn, chết máy | PASS |
@@ -243,3 +246,5 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
+- Ngã tư đô thị mẫu (V03-01) đứng riêng, chưa nối vào tuyến chơi; chưa có xe và người chạy trên phố, đèn tín hiệu mới có hình, màn hình giữa xe để trống vì chưa có bản đồ phố.
+  Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.
