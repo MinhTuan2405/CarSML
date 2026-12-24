@@ -5,6 +5,7 @@ extends Node
 ## `--small-window`: vẫn vẽ đủ 1080p nhưng thu vào cửa sổ 320x180, để gần như bỏ khoản chép hình của Xvfb mà máy có màn hình thật không có.
 ## Mốc 60 FPS của V01-04 tính bằng cách này (quyết định của điều phối viên, 2026-12-24, xem DECISIONS.md). Báo số FPS nào cũng phải nói rõ đo
 ## bằng cách nào: `--small-window` hay cửa sổ Xvfb 1080p.
+## `--night`: trời tối, xe do máy lái bật đèn; ghi thêm `--low-beam` để xe người chơi cũng bật.
 ## `--town`: đo ở góc phố mẫu (dev/town_sample.gd), xe đứng tại vạch dừng; `--town-drive`: xe chạy dọc phố.
 ## `--at pho | duong_dan | cao_toc`: đo trên tuyến đang chơi: chạy qua hai ngã tư ở đại lộ (có dừng ở vạch), lên đường dẫn rồi nhập, giữa cao tốc.
 ## `--quality low | medium | high`: mức đồ họa, mặc định high.
@@ -64,7 +65,10 @@ func _ready() -> void:
 	if args.has("--whole-route") or args.has("--opening"):
 		var file := args[args.find("--benchmark") + 1] if args.find("--benchmark") + 1 < args.size() else ""
 		set_process(false)
-		add_child(RouteBench.new(file, args.has("--opening"), level))
+		var route := RouteBench.new(file, args.has("--opening"), level)
+		add_child(route)
+		if route._main.error == "" and route._main.car.model:
+			_press_lights(route._main.car)
 		return
 	var in_town := args.has("--town") or args.has("--town-drive")
 	var place := args[args.find("--at") + 1] if args.has("--at") else ""
@@ -92,10 +96,7 @@ func _ready() -> void:
 		_start_at(PLACES[place])
 	else:
 		_main.car.driver = Autopilot.new(_main.path, _main.traffic)
-	for beam: String in BEAMS:
-		if OS.get_cmdline_user_args().has(beam):
-			for control: String in BEAMS[beam]:
-				_main.car.lights.press(control)
+	_press_lights(_main.car)
 	_mirror_period = _main.mirrors.period
 	var views: Array[Viewport] = [get_viewport()]
 	views.append_array(_main.mirrors.viewports)
@@ -113,6 +114,13 @@ static func use_level(level: String) -> void:
 	Settings._started = true
 	Settings._apply("graphics")
 	Settings._started = false
+
+
+func _press_lights(car: Node3D) -> void:
+	for beam: String in BEAMS:
+		if OS.get_cmdline_user_args().has(beam):
+			for control: String in BEAMS[beam]:
+				car.lights.press(control)
 
 
 func _start_at(place: Array) -> void:

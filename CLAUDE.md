@@ -23,7 +23,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
-| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive] [--at pho\|duong_dan\|cao_toc] [--quality low\|medium\|high] [--whole-route] [--opening]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU), trên cao tốc mẫu; `--at` đo trên tuyến đang chơi; `--whole-route` lái hết tuyến, ghi khung hình dài kèm lý trình và bộ nhớ; `--opening` đo lúc mở cảnh, thêm `--models-ready` nếu coi như menu đã đọc model. Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
+| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive] [--at pho\|duong_dan\|cao_toc] [--quality low\|medium\|high] [--whole-route] [--opening] [--night]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU), trên cao tốc mẫu; `--at` đo trên tuyến đang chơi; `--whole-route` lái hết tuyến, ghi khung hình dài kèm lý trình và bộ nhớ; `--opening` đo lúc mở cảnh, thêm `--models-ready` nếu coi như menu đã đọc model. Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
 | `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|signs\|town\|gps\|route\|quality\|people\|traffic]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
 | `godot --path game -- --road-view [file]` | Xem mạng đường trong `data/roads/` từ trên xuống: nút, làn, tốc độ, lỗi dữ liệu. R đọc lại file |
 | `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu. Kết quả không phụ thuộc tải máy |
@@ -108,6 +108,8 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/gps.gd`, `player/gps_face.gd` | Màn hình GPS giữa táp-lô: bản đồ; các dải chữ. `content()` là điều đang nói, `press()` nhận phím `gps_*` |
 | `traffic/traffic.gd` | Xe do máy lái: chạy `CarSmlTraffic`, vẽ và đặt thân va chạm. `cars()` là id -> thân xe, `core.car(id)` là trạng thái; `restart()` rải lại xe quanh người chơi; `amount = 0` rồi `restart()` là đường trống |
 | `traffic/car_model.gd` | Hình một xe do máy lái, bánh quay khi ở gần |
+| `traffic/car_lamps.gd` | Đèn của xe do máy lái: gộp các mặt `Lamp_*` của model thành một lưới, đèn nào sáng là tham số riêng từng xe (`lit`); `car_lamps.gdshader` kính đèn, `car_halo.gdshader` quầng sáng ban đêm. Ngưỡng đèn phanh, nhịp nháy ở `crates/godot/src/traffic_lamps.rs` |
+| `traffic/car_beams.gd` | Vệt sáng trên mặt đường lúc trời tối, chỉ cho vài xe gần nhất (`MOST`) |
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
 | `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi sau `Settings.start` và trước `Shell`: ghi log card, rồi các file dưới |
@@ -136,6 +138,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `dev/pole_test.gd` | Test đâm xe vào từng loại cột, cây ven đường (`poles`, `poles_ct`). Thêm loại cột mới thì thêm vào `KINDS` |
 | `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
 | `dev/route_test.gd`, `dev/route_trip_test.gd`, `dev/route_guide_test.gd`, `dev/route_signs_test.gd`, `dev/route_pilot.gd`, `dev/route_shots.gd` | Tuyến đang chơi: test `hnhp_*` (lái hết tuyến, cảnh, mối nối, lưu chuyến, rẽ sai rồi theo GPS, biển và đèn nhìn thấy được), tài xế theo đèn, chụp ảnh. Test cũ thì ghim vào `cao_toc_mau` |
+| `dev/traffic_lamps_test.gd` | Test đèn của xe do máy lái (`hnhp_lamps`): đèn phanh, xi nhan, đèn ban đêm, xi nhan bật sớm bao lâu |
 | `dev/traffic_test.gd`, `dev/traffic_sense.gd`, `dev/traffic_shots.gd` | Xe do máy lái: test `hnhp_traffic` (lái hết tuyến giữa dòng xe), `hnhp_queue` (dừng đèn đỏ), `hnhp_hit` (bị húc), `hnhp_posts` (không lấn vào cột, cây); mắt nhìn xe khác của tài xế máy (`NetPilot`, `RoutePilot` nhận `traffic`); chụp ảnh |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
@@ -153,6 +156,7 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 - Log của test không được có `ERROR`, `WARNING`. Ca âm cố ý gây cảnh báo thì khai trong `expected_warnings` của `scripts/lib.sh`.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
+- Sửa `tools/prep_traffic.py` thì chạy lại `tools/build_models.sh traffic` ở mọi worktree; model xe giao thông thiếu lưới `Lamps` thì game cảnh báo trong log và xe đó không có đèn.
 - Dáng đầu, đuôi, mâm xe người chơi vẽ bằng số trong `tools/restyle_sedan.py`, cần số trong `tools/shifter_sedan.py`. Sửa các file này hay `tools/prep_player_sedan.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `player_sedan_lod.glb` thì game cảnh báo trong log.
 - Sau mỗi lần gộp nhánh vào main và đã kiểm xong: `scripts/clean-worktrees.sh --apply`. Báo cáo, log, ảnh trong `.scratch/` giữ lại.
 - Tiêu đề commit bắt đầu bằng mã ticket, viết tiếng Anh.
