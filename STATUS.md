@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-07 và V02-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08 và V02-10.
 
 ## Đã kiểm chứng
 
@@ -31,7 +31,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi phím trong Input Map có tác dụng và có trong bảng F1 | `--drive-test controls`: gửi phím giả cho từng phím, đọc chữ trên bảng | PASS |
 | Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
 | Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
-| Đổi camera ở 80 km/h, bấm dồn dập, vừa đổi vừa nhìn quanh | `--drive-test camera` | PASS: đổi góc dời nhiều nhất 0.29 m mỗi khung hình, không nhảy |
+| Đổi camera ở 80 km/h, bấm dồn dập, vừa đổi vừa nhìn quanh | `--drive-test camera` | PASS: camera chỉ đổi chỗ ở khung hình tối hẳn, không khung nào nằm trong thân xe |
+| Lái hết tuyến ở camera sau xe, có giao thông, đổi góc 20 lần (cạnh cột đèn, dưới giá long môn, sát hộ lan) | `--drive-test chase`, Godot headless | PASS: 114 s, không khung nào camera ở trong vật cản hay thân xe, mỗi khung dời nhiều nhất 1,7 cm so với xe |
+| Tốc độ, số đang gài, chữ máy tắt và chết máy ở camera sau xe khớp lõi mọi khung hình, ẩn ở ghế lái | `--drive-test chase`: D1-D7, P R N D S, số sàn, chết máy | PASS |
+| Hình va chạm riêng cho camera: cột đèn, giá long môn, biển, 1280 thân cây; đúng chỗ, không ở lớp xe va vào; camera tránh êm khi đỗ cạnh cột và khi cột lướt qua ở 50, 100 km/h | `--drive-test chase_blocks`, bỏ hộ lan để chỉ còn cột chắn | PASS; bỏ từng phần xử lý (lớp va chạm, dò cung xoay, dò trước) thì FAIL |
+| Hình camera sau xe: cạnh cột đèn, dưới giá long môn, sát hộ lan, lúc đổi góc, chữ ở 0 và 100 km/h | `--shot <thư mục> chase`, đã mở ảnh xem | Đạt |
 | Camera ngoài với hộ lan, dải phân cách, xe buýt, khi đỗ sát ở 10 góc và khi đâm | `--drive-test camera` | PASS: không khung hình nào ở trong hay sau vật cản |
 | Hình ở góc ngoài, lúc đổi góc, nhìn trái, phải, sau, bảng phím | `--shot <thư mục> camera`, đã mở ảnh xem | Đúng; ba gương vẫn chạy khi nhìn từ ngoài |
 | Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
@@ -215,13 +219,16 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
 - Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
   từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ.
-- Nhìn từ camera ngoài hoặc khi thiếu `game/models/` thì không thấy tốc độ, vì dòng tốc độ ở góc màn hình đã bỏ.
+- Ở ghế lái mà thiếu `game/models/` thì không thấy tốc độ, vì bảng đồng hồ nằm trong model. Camera sau xe có tốc độ và số ở góc màn hình.
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
-- Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
+- Godot headless sập một lần (signal 11) trong bài `manual_keys` khi chạy `build-all.sh` lúc tải máy 94: một luồng phụ của engine gọi `propagate_notification` lên `/root`.
+  Chạy lại 32 lần (nửa trên V02-08, nửa trên main) không gặp nữa; chưa rõ nguyên nhân.
+- Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet. Xe vẫn chưa va vào cột, biển, cây. Trên tuyến hiện tại các vật này đều nằm sau hộ lan
+  nên hộ lan đã chặn camera trước.
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
   P R N D chưa có nút mặc định vì hết nút; gán được trong màn hình Điều khiển.
 - Màn hình Điều khiển chỉ đổi phím chính của mỗi hành động; phím phụ (mũi tên, phím số) chỉ đổi khi việc khác lấy mất.

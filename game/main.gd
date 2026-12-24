@@ -65,6 +65,7 @@ func _build() -> String:
 	car.driver = keyboard
 	camera.setup(car, keyboard, traffic)
 	hud.car = car
+	hud.camera = camera
 	var cabin_light := OmniLight3D.new()
 	cabin_light.position = Vector3(0, 1.35, 0.1)
 	cabin_light.omni_range = 2.2

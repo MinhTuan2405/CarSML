@@ -122,7 +122,7 @@ Hệ quả: code, ticket và mọi bản ZIP đều công khai. Vì vậy xe ng�
 
 ## 2026-12-24: Một camera, hai góc
 
-- Một `Camera3D` trượt giữa hai góc, đi vòng qua nóc xe. Đổi qua lại giữa hai camera thì luôn có một khung hình nhảy.
+- Một `Camera3D` trượt giữa hai góc, đi vòng qua nóc xe. Đổi qua lại giữa hai camera thì luôn có một khung hình nhảy. (Từ V02-08: chuyển cảnh ngắn, xem mục "Camera sau xe".)
 - Camera ngoài lùi ra từ điểm trên nóc xe, dò bằng một cây cột cao từ mặt đường tới camera. Hộ lan thấp hơn camera, nên chỉ dò quanh camera thì nó
   sẽ đứng bên kia hộ lan.
 - `cast_motion` của Jolt trả 1.0 (đường trống) khi hình đã chạm vật ngay từ đầu. Phải hỏi thêm `intersect_shape`.
@@ -432,3 +432,14 @@ Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" tr
   biết đang ở số nào và cần nghiêng không làm rách bọc. Mỗi hộp số một bộ, game hiện bộ đang dùng. Bản rút gọn cho gương và bóng không có cần số.
 - R của số sàn nằm ngoài cùng bên trái, phía trước, cạnh số 1. M của số tự động nằm lệch về phía người lái, ngang D.
 - **Test đề-pa dùng thêm dốc 10 % dựng trong test**: tuyến mẫu dốc nhất 1,36 %, dưới ngưỡng 2 % để hỗ trợ ngang dốc làm việc, và cản lăn giữ gần hết xe.
+
+## 2026-12-24: Camera sau xe (V02-08)
+
+- **Đổi góc là chuyển cảnh ngắn**: tối dần 0,12 s, camera đổi chỗ ở khung hình tối hẳn, sáng lại 0,2 s. Mắt tài xế nằm trong thân xe kín nên mọi đường trượt liền đều phải
+  cắt qua nóc, kính hay cửa; đi vòng chỉ đổi chỗ cắt. Bấm lại khi chưa tối hẳn thì ở nguyên góc cũ. Dòng phím và tốc độ vẫn sáng trong lúc đó.
+- **Vật chắn camera nằm ở lớp va chạm 2** (`Layers.CAMERA_ONLY`). `CarSim` và xe giao thông chỉ hỏi lớp 1 nên vật lý xe không đổi. Hình sinh ngay trong hàm vẽ cột, biển,
+  giá, cây của `roadside.gd`, từ cùng vị trí và kích thước. Tất cả là hình trong một `StaticBody3D`, không thêm node hay lệnh vẽ, không đụng việc gộp lưới.
+- Cột mảnh nên cách dò cũ (chỗ đang đứng, giữa đường và đích) lọt mất. Khi xoay thì dò cả cung, mỗi 0,25 rad; khi nhìn ngang lúc đang chạy thì dò trước quãng đường của
+  0,6 giây tới, chỉ với lớp 2. Không dò trước hộ lan kiểu này, vì lao chéo về phía hộ lan thì camera sẽ co sát vào xe quá sớm.
+- Trên tuyến mẫu, hộ lan và dải phân cách luôn chặn camera trước khi nó tới cột. Test `chase_blocks` vì vậy bỏ hộ lan đi. Phần này có ích khi có đường không hộ lan.
+- **Tốc độ và số lấy từ `dashboard.reading()`**, không tính lại từ `state`, nên góc màn hình và bảng đồng hồ không bao giờ hiện khác nhau.

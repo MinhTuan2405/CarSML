@@ -35,7 +35,7 @@ func _on_road() -> void:
 	key(KEY_C, true)
 	key(KEY_C, false)
 	for i in 5:
-		await frames(8)
+		await frames(4)
 		await _save("chuyen_goc_%d" % (i + 1))
 	await seconds(1.5)
 	await _save("ngoai_chay_thang")

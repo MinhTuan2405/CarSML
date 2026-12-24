@@ -1,23 +1,25 @@
 extends Camera3D
-## Camera của người chơi: một camera duy nhất, trượt giữa góc ghế lái (driver_camera.gd) và góc theo sau xe
-## (chase_camera.gd) nên đổi góc không bao giờ nhảy hình. Là con của xe để chạy sau khi xe đã tới vị trí của khung hình này.
+## Camera của người chơi: một camera duy nhất, ở ghế lái (driver_camera.gd) hoặc theo sau xe (chase_camera.gd). Là con của xe
+## để chạy sau khi xe đã tới vị trí của khung hình này.
+##
+## Mắt tài xế nằm trong thân xe kín, nên mọi đường trượt liền ra ngoài đều cắt qua nóc, kính hay thân xe. Vì vậy đổi góc là
+## chuyển cảnh ngắn: màn hình tối dần, camera đổi chỗ ở đúng khung hình tối hẳn (`cover` là 1), rồi sáng lại.
 
 const Layers := preload("res://world/layers.gd")
 const DriverCamera := preload("res://player/driver_camera.gd")
-const Glide := preload("res://player/glide.gd")
 const ChaseCamera := preload("res://player/chase_camera.gd")
 
-## Độ nhanh khi đổi góc, 1/s: khoảng 1 giây thì xong.
-const SWITCH_SPEED := 5.0
-## Đi vòng qua nóc: điểm kéo đường đi lên cao, so với xe.
-const OVER_ROOF := Vector3(-0.3, 2.9, 0.3)
-## Mắt cao hơn mức này (dưới trần xe một chút) là đã ra ngoài, phải hiện đủ vỏ xe.
-const ROOF := 1.36
+## Giây để tối hẳn và để sáng lại.
+const COVER_SECONDS := 0.12
+const REVEAL_SECONDS := 0.2
+const COVER_COLOR := Color(0.03, 0.05, 0.08)
 
-## Góc đang chọn. Đổi bằng `switch()`.
+## Góc đang chọn. Đổi bằng `switch()`; camera tới nơi sau khi màn hình tối hẳn.
 var outside := false
-## Camera đang ở trong khoang xe hay không; lúc chuyển góc thì đổi khi đi qua trần.
+## Camera đang ở ghế lái hay không.
 var in_cabin := true
+## Màn hình đang bị che bao nhiêu, 0..1.
+var cover := 0.0
 ## Đang mở màn hình chỉnh ghế và gương: camera luôn ở ghế lái và nhìn theo `fit_aim`, xem ui/seat_menu.gd. Tắt thì về góc cũ.
 var fitting := false
 var fit_aim := Vector2.ZERO
@@ -27,8 +29,9 @@ var _car: Node3D
 var _looker: Object
 var _seat := DriverCamera.new()
 var _chase: ChaseCamera
-## 0 ở ghế lái, 1 ở sau xe.
-var _way := Glide.new(0.0, SWITCH_SPEED)
+## Góc camera đang đứng, trừ lúc chỉnh ghế.
+var _behind := false
+var _curtain := ColorRect.new()
 
 
 ## `traffic` là node chứa các xe khác, con trực tiếp của nó là thân va chạm.
@@ -43,6 +46,15 @@ func setup(car: Node3D, looker: Object, traffic: Node) -> void:
 	near = 0.03
 	far = 2500
 	cull_mask = Layers.MAIN_CAMERA
+	var screen := CanvasLayer.new()
+	# Dưới chữ của HUD.
+	screen.layer = 0
+	_curtain.color = COVER_COLOR
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.visible = false
+	screen.add_child(_curtain)
+	add_child(screen)
 	car.add_child(self)
 	car.set_seen_from_inside(true)
 	_place(0.0)
@@ -58,9 +70,11 @@ func switch() -> void:
 	outside = not outside
 
 
-## Đặt camera ngoài ngay vào chỗ của nó, dùng khi xe vừa được đặt lại chỗ khác.
+## Đặt camera ngay vào chỗ của nó, dùng khi xe vừa được đặt lại chỗ khác. Đang đổi góc dở thì xong luôn.
 func snap() -> void:
 	_chase.snap()
+	_behind = outside
+	_set_cover(0.0)
 
 
 func _process(delta: float) -> void:
@@ -69,31 +83,37 @@ func _process(delta: float) -> void:
 
 func _place(delta: float) -> void:
 	if fitting:
+		_set_cover(0.0)
 		transform = _seat.view_fitting(fit_aim, delta)
 		fov = DriverCamera.FOV
-		_show_shell()
+		_show_shell(true)
 		return
+	if _behind == outside:
+		_set_cover(move_toward(cover, 0.0, delta / REVEAL_SECONDS))
+	else:
+		_set_cover(move_toward(cover, 1.0, delta / COVER_SECONDS))
+		if cover == 1.0:
+			_behind = outside
+			_chase.snap()
 	var look: DriverCamera.Look = _looker.look()
+	# Đầu tài xế vẫn quay theo phím khi camera ở ngoài, để vào lại là nhìn đúng hướng.
 	var seat := _seat.view(look, delta)
-	if _way.value == 0.0:
-		_chase.snap()
-	var goal := 1.0 if outside else 0.0
-	var t := _way.follow(goal, delta)
-	if absf(t - goal) < 0.001:
-		_way.jump(goal)
-		t = goal
-	if t == 0.0:
+	if _behind:
+		global_transform = _chase.view(_car, look, delta)
+		fov = ChaseCamera.FOV
+	else:
 		transform = seat
 		fov = DriverCamera.FOV
-	else:
-		var chase := _car.global_transform.affine_inverse() * _chase.view(_car, look, delta)
-		var eye := seat.origin.lerp(OVER_ROOF, t).lerp(OVER_ROOF.lerp(chase.origin, t), t)
-		transform = Transform3D(seat.basis.slerp(chase.basis.orthonormalized(), t), eye)
-		fov = lerpf(DriverCamera.FOV, ChaseCamera.FOV, t)
-	_show_shell()
+	_show_shell(not _behind)
 
 
-func _show_shell() -> void:
-	if (position.y < ROOF) != in_cabin:
-		in_cabin = not in_cabin
-		_car.set_seen_from_inside(in_cabin)
+func _set_cover(to: float) -> void:
+	cover = to
+	_curtain.visible = to > 0.0
+	_curtain.modulate.a = smoothstep(0.0, 1.0, to)
+
+
+func _show_shell(inside: bool) -> void:
+	if inside != in_cabin:
+		in_cabin = inside
+		_car.set_seen_from_inside(inside)

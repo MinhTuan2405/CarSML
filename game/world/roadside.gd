@@ -1,6 +1,6 @@
 extends Node3D
-## Cảnh hai bên: biển, giá long môn, cột đèn, cọc tiêu, cột km, cây, nhà, đồng ruộng, núi. Không có va chạm vì
-## tất cả nằm ngoài hộ lan. Vị trí sinh từ RoadPath và một hạt giống cố định, nên lần nào cũng giống nhau.
+## Cảnh hai bên: biển, giá long môn, cột đèn, cọc tiêu, cột km, cây, nhà, đồng ruộng, núi. Xe không va vào
+## chúng vì tất cả nằm ngoài hộ lan; cột, biển và thân cây gần đường chỉ chắn camera sau xe (`_block`). Vị trí sinh từ RoadPath và một hạt giống cố định, nên lần nào cũng giống nhau.
 
 const RoadPath := preload("res://world/road_path.gd")
 const Mat := preload("res://world/materials.gd")
@@ -8,6 +8,9 @@ const Layers := preload("res://world/layers.gd")
 
 const SEED := 11
 const LAMP_SPACING := 40.0
+const LAMP_RADIUS := 0.13
+const TRUNK_RADIUS := 0.17
+const TRUNK_HEIGHT := 4.4
 const TREE_CHUNK := 100.0
 const TREE_KINDS := 4
 ## Quá tầm này thì cây chuyển sang lưới ít tam giác.
@@ -21,6 +24,8 @@ const LEAF_SHARE := 0.5
 const BARK_UV := Vector2(0.75, 0.5)
 
 var path: RoadPath
+## Hình va chạm chỉ dành cho camera, sinh cùng chỗ với phần vẽ. Một thân tĩnh cho cả tuyến, không thêm node cho từng vật.
+var _blocks := StaticBody3D.new()
 var _rng := RandomNumberGenerator.new()
 var _font: Font = load("res://tex/font.ttf")
 var _steel := Mat.flat(Color(0.5, 0.52, 0.54), 0.45, 0.6)
@@ -34,6 +39,9 @@ func _init(road_path: RoadPath) -> void:
 
 func _ready() -> void:
 	_rng.seed = SEED
+	_blocks.name = "CameraBlocks"
+	_blocks.collision_layer = Layers.CAMERA_ONLY
+	_blocks.collision_mask = 0
 	_lamps()
 	for g: Dictionary in path.data.gantries:
 		_gantry(g.at, g.text, g.get("arrow", false))
@@ -46,12 +54,36 @@ func _ready() -> void:
 	_trees()
 	_houses()
 	_mountains()
+	# Thêm vào cảnh sau khi đã đủ hình, để thế giới vật lý chỉ dựng thân này một lần.
+	add_child(_blocks)
+
+
+func _block(shape: Shape3D, at: Transform3D) -> void:
+	var id := _blocks.create_shape_owner(_blocks)
+	_blocks.shape_owner_set_transform(id, at)
+	_blocks.shape_owner_add_shape(id, shape)
+
+
+## Cột tròn cao `height`, chân ở gốc của `foot`.
+func _block_pole(radius: float, height: float, foot: Transform3D) -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	_block(shape, Transform3D(foot.basis.orthonormalized(), foot * Vector3.ZERO + Vector3.UP * height / 2))
+
+
+## Như `_part`, thêm hình chắn camera.
+func _solid_part(root: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
+	_part(root, size, at, material)
+	var shape := BoxShape3D.new()
+	shape.size = size
+	_block(shape, root.transform.translated_local(at))
 
 
 func _lamps() -> void:
 	# Cột và hai cần là một lưới, để mỗi cụm đèn chỉ còn hai lệnh vẽ.
 	var st := SurfaceTool.new()
-	st.append_from(Mat.cylinder(0.13, 0.07, 10.0, null, 10), 0, Transform3D(Basis(), Vector3(0, 5, 0)))
+	st.append_from(Mat.cylinder(LAMP_RADIUS, 0.07, 10.0, null, 10), 0, Transform3D(Basis(), Vector3(0, 5, 0)))
 	for d: float in [-1.0, 1.0]:
 		st.append_from(Mat.cylinder(0.05, 0.045, 2.6, null), 0, Transform3D(Basis(Vector3.BACK, d * -1.25), Vector3(d * 1.2, 10.25, 0)))
 	st.set_material(_steel)
@@ -64,6 +96,7 @@ func _lamps() -> void:
 		for i in 5:
 			var at := path.upright(minf(s, path.length), 0)
 			poles.append(at)
+			_block_pole(LAMP_RADIUS, 10.0, at)
 			for d: float in [-1.0, 1.0]:
 				heads.append(at.translated_local(Vector3(d * 2.5, 10.6, 0)))
 			s += LAMP_SPACING
@@ -78,9 +111,9 @@ func _gantry(s: float, text: String, arrow: bool) -> void:
 	add_child(root)
 	var right := path.edge + 1.0
 	for x: float in [0.0, right]:
-		_part(root, Vector3(0.3, 7.6, 0.3), Vector3(x, 3.8, 0), _steel)
+		_solid_part(root, Vector3(0.3, 7.6, 0.3), Vector3(x, 3.8, 0), _steel)
 	for y: float in [6.3, 7.4]:
-		_part(root, Vector3(right, 0.16, 0.16), Vector3(right / 2, y, 0), _steel)
+		_solid_part(root, Vector3(right, 0.16, 0.16), Vector3(right / 2, y, 0), _steel)
 	var braces := []
 	for i in int(right):
 		braces.append(Transform3D(Basis(Vector3.BACK, 0.75 * (1 if i % 2 else -1)), Vector3(0.6 + i, 6.85, 0)))
@@ -106,12 +139,12 @@ func _board(s: float, text: String) -> void:
 	add_child(root)
 	var size := Vector2(0.8 + _text_width(text, 0.6), 1.3)
 	for x: float in [-size.x * 0.32, size.x * 0.32]:
-		_part(root, Vector3(0.12, 3.9, 0.12), Vector3(x, 1.45, 0), _steel)
+		_solid_part(root, Vector3(0.12, 3.9, 0.12), Vector3(x, 1.45, 0), _steel)
 	_sign(root, Vector3(0, 2.9, 0.1), size, text, 0.6)
 
 
 func _sign(root: Node3D, at: Vector3, size: Vector2, text: String, letter: float, text_x := 0.0) -> void:
-	_part(root, Vector3(size.x, size.y, 0.06), at, _green)
+	_solid_part(root, Vector3(size.x, size.y, 0.06), at, _green)
 	var w := size - Vector2.ONE * 0.16
 	for d: float in [-1.0, 1.0]:
 		_part(root, Vector3(w.x, 0.05, 0.02), at + Vector3(0, d * w.y / 2, 0.035), _white)
@@ -211,6 +244,9 @@ func _trees() -> void:
 			for i in 16:
 				var d := 1.0 if _rng.randf() < 0.5 else -1.0
 				close.append(_tree_at(s, d * (path.edge + path.toe(s) + _rng.randf_range(1.5, 11.0))))
+			for at: Transform3D in close:
+				var scale := at.basis.get_scale().y
+				_block_pole(TRUNK_RADIUS * scale, TRUNK_HEIGHT * scale, at)
 			for i in 28:
 				var d := 1.0 if _rng.randf() < 0.5 else -1.0
 				distant.append(_tree_at(s, d * _rng.randf_range(90, 330)))
@@ -272,7 +308,7 @@ func _tree_meshes(leaves: Material, bark: Material) -> Array:
 					st.set_normal(n)
 					st.set_uv(Vector2((q[0] + 1) * LEAF_SHARE, q[1] + 1) / 2.0)
 					st.add_vertex(p + u * q[0] + w * q[1])
-		var trunk := Mat.cylinder(0.17, 0.08, 4.4, null, level[2])
+		var trunk := Mat.cylinder(TRUNK_RADIUS, 0.08, TRUNK_HEIGHT, null, level[2])
 		if level[3]:
 			_add_trunk(st, trunk)
 			st.commit(mesh)

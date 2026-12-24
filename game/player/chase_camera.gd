@@ -6,7 +6,8 @@ extends RefCounted
 ##   sang phía bên kia.
 ## - Quả cầu quanh camera, cho mọi thứ: xe con phía sau thấp hơn camera thì được bay qua, xe buýt thì không.
 ## Mỗi hình có thêm bản to hơn để kéo camera lại từ từ trước khi bản nhỏ chạm. Khi đang xoay để nhìn quanh thì dò trước cả
-## chỗ sắp tới. Khi camera nằm ngang hông xe, tức là trong làn bên cạnh, thì dò thêm xe đang chạy tới dọc làn đó.
+## chỗ sắp tới. Cột đèn, biển, cây (lớp CAMERA_ONLY) mảnh và lướt qua rất nhanh, nên khi nhìn ngang thì dò trước cả quãng
+## đường sắp chạy tới. Khi camera nằm ngang hông xe, tức là trong làn bên cạnh, thì dò thêm xe đang chạy tới dọc làn đó.
 
 const Layers := preload("res://world/layers.gd")
 const Glide := preload("res://player/glide.gd")
@@ -23,6 +24,8 @@ const AIM_HEIGHT := 1.0
 const YAW := {Look.AHEAD: 0.0, Look.LEFT: 85.0, Look.RIGHT: -85.0, Look.BACK: -180.0}
 const ORBIT_SPEED := 6.0
 const ORBIT_SLOW := 2.0
+## Khoảng cách giữa hai hướng dò trên cung sắp xoay qua, rad. Hình dò rộng 1.7 m nên ở xa 6 m vẫn gối lên nhau.
+const SWEEP_STEP := 0.25
 ## Camera xoay theo đuôi xe chậm hơn xe một chút, 1/s.
 const FOLLOW := 6.0
 const RADIUS := 0.3
@@ -36,6 +39,8 @@ const LET_OUT := 4.0
 ## Dò xe chạy tới ở làn bên: xa chừng này mét về hai phía, bắt đầu từ ngoài làn của mình.
 const LANE_LOOK := 10.0
 const LANE_START := 1.9
+## Nhìn ngang thì tránh trước những cột mà xe sẽ chạy tới trong chừng này giây, đủ để camera lại gần êm.
+const FORESEE := 0.6
 ## Xe dời xa hơn chừng này trong một khung hình là vừa được đặt lại chỗ khác.
 const TELEPORT := 8.0
 
@@ -49,6 +54,8 @@ var _soft_pole := _query(_capsule(SOFT_RADIUS))
 var _ball := _query(_sphere(RADIUS))
 var _soft_ball := _query(_sphere(SOFT_RADIUS))
 var _lane := _query(BoxShape3D.new())
+var _coming := _query(BoxShape3D.new())
+var _velocity := Vector3.ZERO
 
 
 ## `movers` là các xe khác trên đường.
@@ -56,6 +63,8 @@ func _init(movers: Array[RID]) -> void:
 	_movers = movers
 	_pole.exclude = movers
 	_soft_pole.exclude = movers
+	_lane.collision_mask = Layers.SOLID
+	_coming.collision_mask = Layers.CAMERA_ONLY
 
 
 ## Đặt camera ngay vào chỗ của nó ở khung hình tới, không trôi từ chỗ cũ.
@@ -67,6 +76,7 @@ func view(car: Node3D, look: Look, delta: float) -> Transform3D:
 	var at := car.global_transform
 	var heading := at.basis.get_euler().y
 	var placed := _last.distance_to(at.origin) > TELEPORT
+	_velocity = Vector3.ZERO if placed or delta <= 0.0 else (at.origin - _last) / delta
 	_last = at.origin
 	if placed:
 		_heading = heading
@@ -77,7 +87,10 @@ func view(car: Node3D, look: Look, delta: float) -> Transform3D:
 	var orbit := deg_to_rad(_orbit.value)
 	var soft := _room(car, behind + orbit, true)
 	if absf(goal - orbit) > 0.02:
-		soft = minf(soft, minf(_room(car, behind + goal, true), _room(car, behind + (goal + orbit) / 2, true)))
+		# Dò cả cung sắp xoay qua, đủ dày để không lọt một cây cột.
+		var steps := ceili(absf(goal - orbit) / SWEEP_STEP)
+		for i in range(1, steps + 1):
+			soft = minf(soft, _room(car, behind + lerpf(orbit, goal, float(i) / steps), true))
 		# Sắp xoay qua chỗ hẹp thì lại gần trước, xoay sau.
 		_orbit.rate = lerpf(ORBIT_SPEED, ORBIT_SLOW, clampf((_distance.value - soft) / 1.5, 0.0, 1.0))
 	orbit = deg_to_rad(_orbit.follow(YAW[look], delta))
@@ -106,6 +119,11 @@ func _room(car: Node3D, turn: float, soft: bool) -> float:
 	if soft and sideways > 0.3:
 		_lane.shape.size = Vector3(RADIUS, RADIUS, LANE_LOOK * sideways) * 2
 		room = minf(room, LANE_START + _reach(space, _lane, Transform3D(at.basis, top + out * LANE_START), out * (DISTANCE - LANE_START)) - MOVER_MARGIN)
+		# Từ sau camera một chút tới chỗ camera sẽ ở sau FORESEE giây.
+		var run := _velocity.dot(-at.basis.z) * FORESEE * sideways
+		_coming.shape.size = Vector3(SOFT_RADIUS * 2, HEIGHT, SOFT_RADIUS * 2 + absf(run))
+		var middle := at * Vector3(0, HEIGHT / 2 + CLEARANCE, -run / 2) + out * LANE_START
+		room = minf(room, LANE_START + _reach(space, _coming, Transform3D(at.basis, middle), out * (DISTANCE - LANE_START)))
 	return maxf(room, 0.0)
 
 
@@ -123,7 +141,7 @@ func _reach(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters
 static func _query(shape: Shape3D) -> PhysicsShapeQueryParameters3D:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
-	q.collision_mask = Layers.SOLID
+	q.collision_mask = Layers.SOLID | Layers.CAMERA_ONLY
 	return q
 
 

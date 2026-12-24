@@ -16,5 +16,7 @@ const MIRROR_ONLY := 16
 const MAIN_CAMERA := WORLD | PLAYER_FULL | DETAIL
 const MIRROR_CAMERA := WORLD | PLAYER_LOD | MIRROR_ONLY
 
-## Lớp va chạm duy nhất của v0.1: đường, lan can, xe khác.
+## Lớp va chạm 1: đường, lan can, xe khác. Xe người chơi chỉ va với lớp này.
 const SOLID := 1
+## Lớp va chạm 2: cột đèn, biển, giá long môn, thân cây. Chỉ camera sau xe tránh, xe thì chưa va.
+const CAMERA_ONLY := 2

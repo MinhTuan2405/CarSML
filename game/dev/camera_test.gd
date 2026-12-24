@@ -1,6 +1,6 @@
 extends "res://dev/test_steps.gd"
-## Test camera: đổi góc khi đang chạy 80 km/h không nhảy hình; camera ngoài không nằm trong hay sau hộ lan, dải phân cách,
-## xe khác, mặt đất. Chỉnh ghế, gương: đúng chiều, đúng lượng, đúng giới hạn.
+## Test camera: đổi góc khi đang chạy 80 km/h chỉ dời camera lúc màn hình tối hẳn; camera ngoài không nằm trong hay sau hộ lan, dải phân cách,
+## xe khác, mặt đất, cũng không nằm trong thân xe mình. Chỉnh ghế, gương: đúng chiều, đúng lượng, đúng giới hạn.
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
@@ -8,8 +8,7 @@ const CrashDriver := preload("res://dev/crash_driver.gd")
 const Traffic := preload("res://traffic/traffic.gd")
 const Seat := preload("res://player/seat.gd")
 
-## So với xe, mỗi khung hình 1/60 giây camera được dời, quay nhiều nhất chừng này. Đi 7 m trong 0.9 giây thì
-## nhanh nhất khoảng 0.25 m; quay đầu từ trước ra sau nhanh nhất khoảng 11 độ.
+## So với xe, mỗi khung hình 1/60 giây camera được dời, quay nhiều nhất chừng này, trừ khung hình đổi góc. Quay đầu từ trước ra sau nhanh nhất khoảng 11 độ.
 const MAX_STEP := 0.35
 const MAX_TURN := 12.0
 ## Giữ phím nhìn quanh ở camera ngoài thì camera chạy nửa vòng tròn bán kính 6 m nên dời nhanh hơn. Khi đó nhảy hình lộ ra ở
@@ -18,12 +17,19 @@ const MAX_ORBIT_STEP := 0.8
 const MAX_JERK := 0.3
 ## Mép khung nhìn gần nhất chỉ cách camera vài cm, nên camera cách vật 10 cm là không bao giờ thấy ruột vật.
 const MARGIN := 0.1
+const Layers := preload("res://world/layers.gd")
+## Hộp chứa cả thân xe và hai gương: nửa bề ngang, chiều cao, nửa chiều dài, m.
+const BODY := Vector3(1.05, 1.5, 2.5)
+## Ở ghế lái thì mắt không rời chỗ ngồi quá chừng này, kể cả lúc nghiêng người nhìn sau.
+const SEAT_REACH := 0.45
 
 var _main: Node3D
 var _car: Node3D
 var _camera: Camera3D
 var _probe := PhysicsShapeQueryParameters3D.new()
 var _last := Transform3D()
+var _was_in_cabin := true
+var _new_view := false
 var _has_last := false
 var _step := 0.0
 var _jerk := 0.0
@@ -33,6 +39,8 @@ var _turn := 0.0
 var _blocked := 0
 var _first_blocked := ""
 var _nearest := INF
+## Hộ lan và dải phân cách đang chắn camera; bài thử cột thì bỏ chúng đi.
+var _walls := true
 var _farthest := 0.0
 
 
@@ -48,7 +56,12 @@ func _ready() -> void:
 	var ball := SphereShape3D.new()
 	ball.radius = MARGIN
 	_probe.shape = ball
-	_probe.collision_mask = SOLID
+	_probe.collision_mask = SOLID | Layers.CAMERA_ONLY
+	await _run()
+	finish()
+
+
+func _run() -> void:
 	await _check_seat()
 	await _check_mirrors()
 	await _check_switch_while_driving()
@@ -58,7 +71,6 @@ func _ready() -> void:
 	_main.traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	await _check_parked_by_walls()
 	await _check_crashes()
-	finish()
 
 
 ## Xem camera từng khung hình trong `t` giây.
@@ -72,6 +84,19 @@ func _look_at_frame(name_of_step: String) -> void:
 	# Tính theo hướng cố định của thế giới, chỉ trừ vị trí xe: xe bị hộ lan hất xoay thì đó không phải camera giật.
 	var now := _camera.global_transform
 	now.origin -= _car.position
+	if _camera.in_cabin != _was_in_cabin:
+		# Đổi góc là nhảy sang chỗ khác, chỉ được phép khi người chơi không thấy gì.
+		_was_in_cabin = _camera.in_cabin
+		if _has_last and _camera.cover < 1.0:
+			_blocked += 1
+			_first_blocked = "%s: đổi góc khi màn hình chưa tối hẳn" % name_of_step
+		_has_last = false
+		_move = Vector3.ZERO
+		_new_view = true
+	if _has_last and _new_view:
+		# Bước đầu ở góc mới chưa có bước trước để so.
+		_new_view = false
+		_move = now.origin - _last.origin
 	if _has_last:
 		var move := now.origin - _last.origin
 		_step = maxf(_step, move.length())
@@ -95,13 +120,19 @@ func _look_at_frame(name_of_step: String) -> void:
 ## Lý do camera đang ở chỗ sai, rỗng khi ổn.
 func _problem() -> String:
 	var eye := _camera.global_position
+	var local := _camera.position
+	if _camera.in_cabin:
+		if local.distance_to(Seat.EYE) > SEAT_REACH:
+			return "rời ghế lái mà chưa ra ngoài"
+	elif absf(local.x) < BODY.x + MARGIN and local.y < BODY.y + MARGIN and absf(local.z) < BODY.z + MARGIN:
+		return "trong thân xe mình"
 	var p: Object = _main.path
 	var car_at: Vector2 = p.locate(_car.position, _main.place.x)
 	var at: Vector2 = p.locate(eye, car_at.x)
 	var x := at.y * signf(car_at.y)
 	var gap := minf(x - p.median_face, p.rail_face - x)
 	_nearest = minf(_nearest, gap)
-	if gap < MARGIN:
+	if _walls and gap < MARGIN:
 		return "sang bên kia hộ lan hay dải phân cách, x=%.2f" % at.y
 	if eye.y < p.ground(at.x, at.y) + 0.3:
 		return "sát hoặc dưới mặt đất"
@@ -117,7 +148,7 @@ func _problem() -> String:
 	_probe.transform = Transform3D(Basis(), eye)
 	if not space.intersect_shape(_probe, 1).is_empty():
 		return "chạm vật cản"
-	var ray := PhysicsRayQueryParameters3D.create(_car.global_transform * Vector3(0, 1.6, 0), eye, SOLID)
+	var ray := PhysicsRayQueryParameters3D.create(_car.global_transform * Vector3(0, 1.6, 0), eye, _probe.collision_mask)
 	if not _camera.in_cabin and not space.intersect_ray(ray).is_empty():
 		return "có vật chắn giữa xe và camera"
 	return ""
