@@ -1,6 +1,7 @@
 //! Chuyển động của xe: thân xe 6 bậc tự do tựa trên bốn hệ treo, gom lực rồi tích phân ở nhịp cố định.
 
 mod collide;
+mod snapshot;
 mod wheels;
 
 use super::body::{Inertia, RigidBody, Rotation};
@@ -10,7 +11,10 @@ use super::spec::{Axle, Gearbox, VehicleSpec};
 use super::suspension::{damper_force, spring_force};
 use super::tire::{Grip, SlipStiffness, grip, slip_stiffness};
 use super::world::{BodyBox, Contact, Vec3, World};
+use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
+
+pub use snapshot::VehicleSnapshot;
 
 /// Nhịp vật lý, s.
 pub const TICK: f64 = 1.0 / 60.0;
@@ -49,7 +53,7 @@ const STANDSTILL: f64 = 0.05;
 const SETTLED_SPEED: f64 = 2e-4;
 const SETTLED_ACCELERATION: f64 = 0.02;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Controls {
     /// 0..1
     pub throttle: f64,
@@ -65,7 +69,7 @@ pub struct Controls {
 
 /// Vị trí thân xe. Gốc là điểm nằm trên mặt đường, dưới giữa chiều dài xe, khi xe đứng yên; nó gắn với thân xe nên nhún
 /// và nghiêng theo thân.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Pose {
     pub position: Vec3,
     pub rotation: Rotation,
@@ -89,7 +93,7 @@ impl Pose {
 }
 
 /// Trạng thái sau tick gần nhất.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct VehicleState {
     pub pose: Pose,
     /// Vận tốc trọng tâm trong thế giới, m/s.

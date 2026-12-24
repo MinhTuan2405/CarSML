@@ -16,6 +16,8 @@ mod world;
 pub use body::Rotation;
 pub use driveline::{DriverAids, Refusal, Selector};
 pub use engine::EngineState;
-pub use sim::{Controls, MAX_TICKS_PER_CALL, Pose, TICK, VehicleSim, VehicleState};
+pub use sim::{
+    Controls, MAX_TICKS_PER_CALL, Pose, TICK, VehicleSim, VehicleSnapshot, VehicleState,
+};
 pub use spec::{Gearbox, SpecError, VehicleSpec};
 pub use world::{BodyBox, Contact, Ground, Vec3, World};
