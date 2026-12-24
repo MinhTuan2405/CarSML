@@ -2,6 +2,7 @@
 //!
 //! Dùng: các hàm `cycle_headlamps`, `press_turn`... ứng với một lần bấm; `advance` gọi mỗi khung hình; `output` là kết quả.
 
+use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
 
 /// Nhịp nháy, Hz: 90 lần/phút. `[ước]` theo khoảng 90 ± 30 lần/phút của UN R48 mục 6.5.9; chưa đối chiếu được nguyên văn
@@ -22,7 +23,7 @@ const WIPE_FAST_HZ: f64 = 65.0 / 60.0;
 /// Gạt gián đoạn: nghỉ giữa hai lần, giây. `[ước]`
 const WIPE_PAUSE: f64 = 4.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Headlamps {
     #[default]
     Off,
@@ -32,13 +33,13 @@ pub enum Headlamps {
     Low,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Side {
     Left,
     Right,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WiperMode {
     #[default]
     Off,
@@ -84,7 +85,9 @@ pub struct Output {
     pub strokes: u64,
 }
 
-#[derive(Clone, Debug, Default)]
+/// Tuần tự hóa được để lưu chuyến đi: công tắc, nhịp nháy và lượt gạt đang dở. Hai bộ đếm tiếng và đầu vào của khung hình thì
+/// không lưu, xem `restore`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CarLights {
     headlamps: Headlamps,
     high: bool,
@@ -95,18 +98,31 @@ pub struct CarLights {
     /// Thời gian trong nhịp nháy, tính bằng nhịp, 0..1.
     blink: f64,
     lit: bool,
+    #[serde(skip)]
     clicks: u64,
     wiper: WiperMode,
     /// Lượt gạt đang chạy, 0..1 là đi rồi về; None là đang nằm nghỉ.
     wipe: Option<f64>,
     rest: f64,
+    #[serde(skip)]
     strokes: u64,
+    #[serde(skip)]
     inputs: Inputs,
 }
 
 impl CarLights {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Đưa mọi công tắc về như `saved`. Hai bộ đếm giữ nguyên số đang có: tiếng tích và tiếng gạt phát khi số đổi, nên đổi số ở
+    /// đây sẽ thành tiếng thừa.
+    pub fn restore(&mut self, saved: &Self) {
+        *self = Self {
+            clicks: self.clicks,
+            strokes: self.strokes,
+            ..saved.clone()
+        };
     }
 
     /// Tắt, đèn vị trí, đèn cốt, rồi lại tắt.

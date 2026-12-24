@@ -165,7 +165,7 @@ pub fn prepare(
 
 /// Thư mục tạm riêng cho từng test, tự xóa khi xong.
 #[cfg(test)]
-mod testing {
+pub(crate) mod testing {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
 

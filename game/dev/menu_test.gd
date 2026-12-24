@@ -6,6 +6,7 @@ extends Node
 ##   safe          cài đặt đã lưu, F11 và menu không đè được chế độ an toàn; thêm --safe-mode trước --menu-test
 ##   fps           chỉ FrameLimit quyết định FPS: menu, lái, đổi cài đặt, mất focus, đang tải; đo bằng đồng hồ thật
 ##   controls      màn hình Điều khiển: gán phím, trùng phím, về mặc định, file hỏng, lái bằng phím mới, tay cầm trong menu
+##   trip, trip_back  chuyến đang lưu: tiếp tục, hỏi lại, đóng cửa sổ, thoát giữa đường; tiến trình sau mở lại đúng chỗ, file hỏng
 ##   offer         thẻ báo bản mới trong menu chính: Cập nhật, Hủy
 ##   quit          nút Thoát phải kết thúc tiến trình
 ##   layout        mọi phần của menu nằm trong màn hình ở nhiều cỡ cửa sổ
@@ -13,9 +14,11 @@ extends Node
 ## Các bài ghi vào user://, nên scripts/test.sh đặt XDG_DATA_HOME sang thư mục tạm.
 
 const Shell := preload("res://ui/shell.gd")
+const Texts := preload("res://ui/texts.gd")
 const Click := preload("res://dev/click.gd")
 const Seat := preload("res://player/seat.gd")
 const RebindTest := preload("res://dev/rebind_test.gd")
+const TripMenuTest := preload("res://dev/trip_menu_test.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Hud := preload("res://ui/hud.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
@@ -594,6 +597,21 @@ func _test_controls() -> void:
 	await RebindTest.new(self, _shell).run()
 
 
+func _test_trip() -> void:
+	Settings.start(PackedStringArray(["--reset-settings"]))
+	await _open_shell()
+	await TripMenuTest.new(self, _shell).leave()
+	await _frames(30)
+	_check("quit_button_ends_process", false, true)
+	_finish()
+
+
+func _test_trip_back() -> void:
+	Settings.start(PackedStringArray())
+	await _open_shell()
+	await TripMenuTest.new(self, _shell).back()
+
+
 func _test_quit() -> void:
 	Settings.start(PackedStringArray(["--reset-settings"]))
 	await _open_shell()
@@ -639,6 +657,14 @@ func _test_layout() -> void:
 		var hud := Hud.new()
 		var screens := {"main": main, "pause": Shell.PauseMenu.new(), "settings": Shell.SettingsMenu.new(updater, FakeDriver.new()), "hud": hud}
 		screens.keys = Shell.KeyGuide.new()
+		var trip := {"route": "Quốc lộ 5 đoạn Hà Nội đi Hải Phòng", "distance_m": 123456.0, "saved_at": 1800000000}
+		screens.main_trip = Shell.MainMenu.new(updater)
+		screens.main_trip.set_trip(trip, false)
+		screens.main_trip.set_world_ready("")
+		screens.main_broken = Shell.MainMenu.new(updater)
+		screens.main_broken.set_trip({}, true)
+		screens.main_broken.set_world_ready("")
+		screens.confirm = Shell.ConfirmBox.new(Texts.t("trip_ask"), Texts.t("trip_ask_text") % Shell.MainMenu.trip_text(trip), "new_trip")
 		screens.controls = Shell.ControlsMenu.new()
 		screens.seat = Shell.SeatMenu.new(_shell.seat, _shell.world)
 		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)
@@ -661,8 +687,8 @@ func _test_layout() -> void:
 					smallest = minf(smallest, c.get_theme_font_size("font_size") * window.get_final_transform().get_scale().y)
 			_check("inside_%s_%s" % [size, screen], outside, [] as Array[String])
 			_check("readable_%s_%s (chữ nhỏ nhất %.1f px)" % [size, screen, smallest], smallest >= 12.0, true)
-			if screen == "main":
-				await _check_overlay_room(window, main, size)
+			if screen.begins_with("main"):
+				await _check_overlay_room(window, screens[screen], size)
 			window.remove_child(screens[screen])
 			screens[screen].queue_free()
 		window.queue_free()

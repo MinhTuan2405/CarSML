@@ -63,10 +63,15 @@ func _ready() -> void:
 	restart()
 
 
-func restart() -> void:
+## Xếp xe quanh lý trình `from`, mặc định là điểm đầu. Chỗ khác thì xe đi sau vào ở tốc độ đã nhường người chơi, vì có thể người chơi
+## đang đứng ngay trước mũi nó.
+func restart(from := _path.start) -> void:
 	for c in _cars:
-		c.s = _path.start + c.ahead
+		c.s = wrapf(from + c.ahead, END_MARGIN, _path.length - END_MARGIN)
 		c.speed = c.cruise
+	for c in _cars:
+		if from != _path.start:
+			c.speed = _wanted_speed(c, signf(c.lane))
 		c.want = c.cruise
 		c.think = THINK_PERIOD * _cars.find(c) / _cars.size()
 		_place(c)

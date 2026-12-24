@@ -501,3 +501,18 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Bó vỉa cao 15 cm có mặt vát 10 cm trong hình va chạm**, để bánh xe leo được khi chạy chậm. Nhà là hộp va chạm; cây, cột là trụ; hàng xe máy là một hộp.
 - **Không khí trong phố chỉnh từ ngoài** (`atmosphere.gd` ghi vào `Environment` đang chạy, có mức 0-1) để cao tốc giữ nguyên và V03-03 chuyển dần khi vào phố.
 - Test headless không đếm được lệnh vẽ, nên chặn số mặt lưới của cảnh (ngưỡng 900, hiện khoảng 700); số lệnh vẽ thật do `tools/shoot.sh town` và `scripts/benchmark.sh ... --town` in.
+
+## 2026-12-24: Lưu chuyến đi (V03-07)
+
+- **Lưu ở `user://saves/`, tức `%APPDATA%\CarSML\saves`**, không phải `%LOCALAPPDATA%` như đặc tả ghi. Godot đặt `user://` ở `%APPDATA%` và cài đặt, phím, tư thế ghế
+  đã nằm đó; tách riêng file lưu sang chỗ khác thì người chơi phải tìm ở hai nơi. Không lưu trong thư mục game: bản cập nhật thay file ở đó, và thư mục có thể không cho ghi.
+  Trình cập nhật chỉ đụng thư mục cài: có test đọc `apply.cmd`, và `scripts/test-update.sh` đặt sẵn một file lưu rồi so từng byte sau khi cập nhật.
+- **Lưu toàn bộ trạng thái mô phỏng**, không chỉ vị trí và tốc độ: chạy tiếp từ file trùng từng bit với xe không dừng, nên so được bằng test. Vị trí là tọa độ thế giới kèm
+  tên file tuyến và tên tuyến, không dựa vào lý trình, để mạng đường mới không làm hỏng ý nghĩa của nó.
+- **JSON có version và checksum.** Ghi vào `trip.tmp`, đẩy xuống đĩa, đổi `trip.json` cũ thành `trip.backup.json`, rồi đổi tên file mới. File hỏng, file của bản game mới hơn,
+  tuyến hay xe không còn thì đổi tên thành `trip.broken-N.json`, không xóa.
+- **Tự lưu ghi ở luồng khác.** Luồng chính chỉ chụp trạng thái và viết JSON, đo được khoảng 0,3 ms một lần (bản dev, Linux). Lúc rời game thì ghi ngay tại chỗ, xong mới thoát.
+- **Xe đang chạy lúc lưu thì mở lại ở menu tạm dừng**, giữ nguyên tốc độ. Xe đang đứng thì vào lái luôn.
+- **Chuyến chưa đi quá 5 m thì không lưu**, để mở game rồi thoát ngay không sinh ra chuyến dở. Về điểm đầu giữa đường là bỏ chuyến cũ.
+- **Hộp số của chuyến thắng cài đặt**: tiếp tục chuyến số sàn thì cài đặt đổi theo. Các hỗ trợ lái thì theo cài đặt hiện tại.
+- **Xe giao thông không lưu**, xếp lại quanh người chơi. Xe đi sau vào ở tốc độ đã nhường, vì người chơi có thể đang đứng giữa đường.

@@ -25,7 +25,7 @@ trap 'rm -rf "$users"' EXIT
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
-for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter town town_drive; do
+for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter trip town town_drive; do
   timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done
@@ -38,7 +38,7 @@ done
 XDG_DATA_HOME=$users/plain timeout 170 "$GODOT" --headless --audio-driver Dummy --path game --print-fps --quit-after 500 >"$LOG_DIR/plain-game.log" 2>&1 &
 pids[plain-game]=$!
 bad=0
-for name in smoke-linux drive-route drive-manual drive-crash drive-keys drive-controls drive-camera drive-brake drive-manual_keys drive-lights drive-gamepad drive-gamepad_parts drive-chase drive-chase_blocks drive-hill drive-shifter drive-town drive-town_drive gauges gpu-logic gpu-relaunch gpu-cap; do
+for name in smoke-linux drive-route drive-manual drive-crash drive-keys drive-controls drive-camera drive-brake drive-manual_keys drive-lights drive-gamepad drive-gamepad_parts drive-chase drive-chase_blocks drive-hill drive-shifter drive-trip drive-town drive-town_drive gauges gpu-logic gpu-relaunch gpu-cap; do
   rc=0
   wait "${pids[$name]}" || rc=$?
   (check_result "$rc" "$LOG_DIR/$name.log") || bad=1
@@ -57,11 +57,12 @@ menu_test() { # <bài> <thư mục user> [tham số Godot...]
 }
 # read phải chạy sau write, ở tiến trình khác nhưng cùng thư mục: đó là "tắt mở lại game vẫn giữ cài đặt".
 { menu_test write a; menu_test read a; } &
+{ menu_test trip trip --fixed-fps 60; menu_test trip_back trip --fixed-fps 60; } &
 for mode in broken safe fps quit layout offer update; do menu_test "$mode" "$mode" & done
 menu_test buttons buttons --fixed-fps 60 &
 menu_test controls controls --fixed-fps 60 &
 wait
-for mode in write read broken safe fps quit layout offer update buttons controls; do
+for mode in write read broken safe fps quit layout offer update buttons controls trip trip_back; do
   (check_result "$(cat "$users/$mode.rc")" "$LOG_DIR/menu-$mode.log" | grep -v 'MENU. PASS') || bad=1
 done
 [[ $bad -eq 0 ]] || die "Có bài test menu không đạt"

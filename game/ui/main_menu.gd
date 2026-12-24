@@ -13,6 +13,10 @@ const WIDTH := 500
 
 var update_card: UpdateCard
 var _start: MenuButton_
+## Chỉ hiện khi có chuyến đang lưu.
+var _continue: MenuButton_
+var _trip_line := Look.label("", 20, Look.MUTED)
+var _notice := Look.label("", 22, Look.AMBER)
 var _status := Look.label("", 22, Look.RED)
 var _ready_to_drive := false
 
@@ -43,12 +47,20 @@ func _init(updater: Node) -> void:
 	column.add_child(head)
 	column.add_child(Look.label(Texts.t("tagline"), 22, Look.MUTED))
 	_space(column, 60)
-	for item: String in ["start", "settings", "keys", "quit"]:
-		var button := MenuButton_.new(item, Texts.t(item), item == "start")
+	for item: String in ["continue", "start", "settings", "keys", "quit"]:
+		var button := MenuButton_.new(item, Texts.t(item), item in ["continue", "start"])
 		button.pressed.connect(chosen.emit.bind(item))
 		column.add_child(button)
 		if item == "start":
 			_start = button
+		elif item == "continue":
+			_continue = button
+			column.add_child(_trip_line)
+	for l: Label in [_trip_line, _notice]:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.visible = false
+	_continue.visible = false
+	column.add_child(_notice)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.visible = false
 	column.add_child(_status)
@@ -78,13 +90,32 @@ func set_world_ready(error: String) -> void:
 	focus_first()
 
 
+## `trip` là chuyến đang lưu (`saved` của system/trip_save.gd), rỗng là không có. `broken`: có file lưu mà không đọc được.
+func set_trip(trip: Dictionary, broken: bool) -> void:
+	_continue.visible = not trip.is_empty()
+	_trip_line.visible = _continue.visible
+	_trip_line.text = trip_text(trip) if _continue.visible else ""
+	_start.theme_type_variation = "" if _continue.visible else "PrimaryButton"
+	_notice.text = Texts.t("trip_broken") if broken else ""
+	_notice.visible = broken
+	_refresh()
+
+
+## Một dòng tả chuyến đang lưu: tuyến, quãng đường đã đi, lúc lưu theo giờ của máy.
+static func trip_text(trip: Dictionary) -> String:
+	var at := Time.get_datetime_dict_from_unix_time(trip.saved_at + Time.get_time_zone_from_system().bias * 60)
+	return Texts.t("trip_line") % [trip.route, ("%.1f" % (trip.distance_m / 1000.0)).replace(".", ","), "%02d:%02d ngày %d/%d" % [at.hour, at.minute, at.day, at.month]]
+
+
 ## Đang cập nhật thì chưa cho lái, vì xong là game tự mở lại.
 func _refresh() -> void:
 	_start.disabled = not _ready_to_drive or update_card.busy()
-	_start.text = Texts.t("start" if _ready_to_drive or _status.visible else "loading")
-	_start.focus_mode = Control.FOCUS_NONE if _start.disabled else Control.FOCUS_ALL
+	_start.text = Texts.t(("new_trip" if _continue.visible else "start") if _ready_to_drive or _status.visible else "loading")
+	_continue.disabled = _start.disabled
+	for b: Button in [_start, _continue]:
+		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
 
 
 func focus_first() -> void:
 	if is_inside_tree() and is_visible_in_tree() and not _start.disabled:
-		_start.grab_focus()
+		(_continue if _continue.visible else _start).grab_focus()

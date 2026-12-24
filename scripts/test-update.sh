@@ -49,6 +49,7 @@ rc=0
 docker run --rm --network none --tmpfs "/small:size=${small}m" \
   -v "$WINDOWS_OUT:/old:ro" -v "$releases:/releases:ro" -v "$work/logs:/logs" \
   -v "$ROOT/scripts/update-cases.sh:/cases.sh:ro" -v "$ROOT/crates/core/src/update/apply.cmd:/apply.cmd:ro" \
+  -v "$ROOT/crates/core/tests/data/trip_v1.json:/trip.json:ro" \
   "$TOOLCHAIN_IMAGE" bash /cases.sh "$old" "$NEW_VERSION" >"$LOG_DIR/update-windows.log" 2>&1 || rc=$?
 cat "$LOG_DIR/update-windows.log"
 [[ $rc -eq 0 ]] && grep -qx '\[UPDATE\] RESULT PASS' "$LOG_DIR/update-windows.log" || die "Test cập nhật FAIL, xem $work/logs"

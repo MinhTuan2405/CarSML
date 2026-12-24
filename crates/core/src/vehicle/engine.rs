@@ -2,6 +2,7 @@
 
 use super::driveline::RPM;
 use super::spec::Engine;
+use serde::{Deserialize, Serialize};
 
 /// Độ cứng giữ vòng không tải, N·m mỗi rad/s, và mô-men tối đa dành cho việc đó.
 const IDLE_GAIN: f64 = 4.0;
@@ -24,7 +25,7 @@ const CATCH_TIME: f64 = 0.5;
 /// Xe lăn kéo máy quay tới vòng tua này (rpm) thì máy tự nổ lại: nổ máy bằng cách thả trôi rồi nhả côn.
 const BUMP_START_RPM: f64 = 700.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EngineState {
     /// Tắt khóa điện.
     Off,
@@ -37,7 +38,7 @@ pub enum EngineState {
     Stalled,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Motor {
     pub state: EngineState,
     /// Vận tốc góc trục khuỷu, rad/s. Âm được khi máy tắt mà xe trôi ngược kéo máy quay theo.

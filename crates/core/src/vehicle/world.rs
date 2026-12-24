@@ -1,8 +1,9 @@
 //! Những gì lõi cần hỏi thế giới bên ngoài. Trong game là Jolt, trong test là hình đơn giản.
 
+use serde::{Deserialize, Serialize};
 use std::ops::{Add, Mul, Sub};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Vec3 {
     pub x: f64,
     pub y: f64,

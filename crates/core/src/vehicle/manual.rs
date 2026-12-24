@@ -3,6 +3,7 @@
 use super::driveline::{Coupling, DriverAids, RPM, Refusal, Situation};
 use super::engine::Motor;
 use super::spec::{Clutch, Transmission};
+use serde::{Deserialize, Serialize};
 
 /// Côn phải xuống quá điểm bắt đầu bám chừng này thì mới vào được số.
 const FREE_MARGIN: f64 = 0.03;
@@ -25,7 +26,7 @@ const CLOSE_TIME: f64 = 0.35;
 const ANTI_STALL_RPM: [f64; 2] = [520.0, 760.0];
 
 /// Côn và cần số. Độ bám 0 là đạp hết, 1 là dính hẳn.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ManualBox {
     pub grip: f64,
     auto_grip: f64,

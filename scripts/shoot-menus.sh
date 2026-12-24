@@ -10,6 +10,7 @@ build_linux_lib
 godot_import
 log=$LOG_DIR/menu-shots.log
 want=(menu_dang_tai huong_dan_phim dieu_khien_{cho_phim,trung_phim} co_ban_moi dang_tai_ban_moi cap_nhat_loi
+  menu_chuyen_hong {menu_co_chuyen,hoi_bo_chuyen}{,_1280,_2560}
   {menu_chinh,menu_chinh_f3,cai_dat,dieu_khien,dang_lai,dang_lai_f3,tam_dung}{,_1280,_2560} cabin_{low,medium,high} cau_bao_{trong_xe,o_menu} cai_dat_an_toan)
 [[ -z ${WM:-} ]] || want+=(toan_man_hinh)
 limit=${SHOOT_SECONDS:-600}
