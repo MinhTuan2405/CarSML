@@ -179,6 +179,17 @@ Số của vòng 1: mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lư�
 một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
 DECISIONS.md).
 
+Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
+
+| Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
+|---|---|---|---|---|
+| 1 | 80.9 | 55.9 | 48.2 | 9.0, 7.1 |
+| 2 | 70.4 | 37.8 | 22.7 | 7.1, 41.0 |
+| 3 | 84.2 | 74.6 | 69.6 | 41.0, 26.2 |
+
+Mỗi khung hình 614 lệnh vẽ, 3.66 triệu tam giác; GPU 8.15 ms cho camera chính, 1.5-1.7 ms cho một gương; 1122 MB bộ nhớ hình. Đây là số `--small-window`, chưa
+gồm khoản chép hình của Xvfb. Chạy 20 km/h dọc phố (`--town-drive`, một lần, trước lần chỉnh hình cuối): trung bình 85.9, 1% thấp 73.2.
+
 ## Xem game đang chạy trên card nào (chủ dự án làm trên laptop)
 
 Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách xác nhận:
