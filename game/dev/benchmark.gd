@@ -1,6 +1,7 @@
 extends Node
 ## Đo FPS trong cabin, ba gương đều bật, xe đang chạy. Dùng scripts/benchmark.sh, hoặc:
 ##   godot --path game --resolution 1920x1080 --disable-vsync --fixed-fps 60 -- --benchmark [ket_qua.json]
+## Thêm `--low-beam` ở cuối để bật đèn cốt, `--high-beam` để bật pha.
 ## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
 ## thời gian thì đo bằng đồng hồ thật.
 
@@ -11,6 +12,8 @@ const FrameParts := preload("res://dev/frame_parts.gd")
 const WARMUP_FRAMES := 600
 const FRAMES := 1800
 const MIRROR_FRAMES := 80
+## Tham số -> các công tắc đèn phải bấm.
+const BEAMS := {"--low-beam": ["headlamps", "headlamps"], "--high-beam": ["headlamps", "headlamps", "high"]}
 
 var _main: Node3D
 var _frame := 0
@@ -36,6 +39,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	_main.car.driver = Autopilot.new(_main.path, _main.traffic)
+	for beam: String in BEAMS:
+		if OS.get_cmdline_user_args().has(beam):
+			for control: String in BEAMS[beam]:
+				_main.car.lights.press(control)
 	_mirror_period = _main.mirrors.period
 	var views: Array[Viewport] = [get_viewport()]
 	views.append_array(_main.mirrors.viewports)
@@ -111,6 +118,7 @@ func _report() -> void:
 		"video_memory_mb": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0),
 		"objects_in_scene": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"cpu_parts_ms_average_median": _parts.summary(),
+		"lights": _main.car.lights.state.keys().filter(func(k: String) -> bool: return k in ["low", "high"] and _main.car.lights.state[k]),
 		"road_from_to": [int(_start_s), int(_main.place.x)],
 	}
 	print("[BENCH] ", JSON.stringify(result))
