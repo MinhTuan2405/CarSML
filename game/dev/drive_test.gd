@@ -10,6 +10,7 @@ extends Node
 ## gamepad  Lái hết tuyến chỉ bằng sự kiện tay cầm giả (gamepad_test.gd); gamepad_parts thử từng phần của tay cầm.
 ## chase  Lái hết tuyến ở camera sau xe, đổi góc 20 lần; chase_blocks: camera tránh cột, biển, giá long môn (chase_test.gd).
 ## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
+## net_merge, net_straight, net_left, net_seams, net_view  Mạng đường có nút giao: net_test.gd.
 ## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
 
 const Main := preload("res://main.tscn")
@@ -24,6 +25,8 @@ const OTHER_TESTS := {
 	"chase": "res://dev/chase_test.gd", "chase_blocks": "res://dev/chase_test.gd",
 	"gamepad": "res://dev/gamepad_test.gd", "gamepad_parts": "res://dev/gamepad_test.gd",
 	"hill": "res://dev/hill_test.gd", "shifter": "res://dev/shifter_test.gd",
+	"net_merge": "res://dev/net_test.gd", "net_straight": "res://dev/net_test.gd", "net_left": "res://dev/net_test.gd",
+	"net_seams": "res://dev/net_test.gd", "net_view": "res://dev/net_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2

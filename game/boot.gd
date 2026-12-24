@@ -9,6 +9,7 @@ extends Node
 ##   --update-test <http://127.0.0.1:cổng | live>    mở game bình thường rồi tự bấm Cập nhật, xem dev/update_driver.gd
 ##   --shot <thư mục> [close|drive]  chụp ảnh   --menu-shot <thư mục>  chụp các menu
 ##   --gpu-test <bài>   chọn card, giới hạn FPS, lớp F3
+##   --road-view [mã file]  xem mạng đường trong data/roads từ trên xuống
 ##   --benchmark [file.json]  đo FPS trong cabin
 ## Các bài thử chạy không vsync, không giới hạn FPS.
 
@@ -24,6 +25,7 @@ const MODES := {
 	"--shot": "res://dev/shots.gd",
 	"--benchmark": "res://dev/benchmark.gd",
 	"--gpu-test": "res://dev/gpu_test.gd",
+	"--road-view": "res://dev/road_view.gd",
 }
 
 

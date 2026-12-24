@@ -5,6 +5,7 @@ extends RefCounted
 const CORE_CLASS := "CarSmlCore"
 const CAR_CLASS := "CarSim"
 const GPU_CLASS := "CarSmlGpu"
+const ROADS_CLASS := "CarSmlRoads"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
 
@@ -13,7 +14,7 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
@@ -23,6 +24,7 @@ func run() -> int:
 		_check("launch_args", "--smoke-test" in core.call("launch_args"), true)
 		_check_updater()
 		_check_lights()
+		_check_roads()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -36,6 +38,33 @@ func _check_gpu() -> void:
 	_check("gpu_list_is_complete", list.all(func(a: Dictionary) -> bool: return a.has_all(["name", "dedicated_mb", "software", "discrete"])), true)
 	var fake: Array[Dictionary] = [{"name": "Card tích hợp", "dedicated_mb": 256, "software": false}, {"name": "Card rời", "dedicated_mb": 4096, "software": false}]
 	_check("gpu_better_index", gpu.call("better_index", "Card tích hợp", fake), 1)
+
+
+func _check_roads() -> void:
+	var roads: Object = ClassDB.instantiate("CarSmlRoads")
+	_check("roads_reject_bad_id", roads.call("load_file", "../x").size(), 1)
+	_check("roads_report_line", roads.call("load_text", "{\n\"format\": 1}")[0].line, 2)
+	_check("roads_empty_after_error", [roads.call("parts").size(), roads.call("route", "x"), roads.call("locate", Vector3.ZERO, 0.0)], [0, {}, {}])
+	_check("roads_load", roads.call("load_file", "thu_nut_giao"), [] as Array[Dictionary])
+	_check("roads_field_level", roads.call("field_level"), -1.5)
+	var parts: Array = roads.call("parts")
+	_check("roads_parts", parts.all(func(p: Dictionary) -> bool: return p.vertices.size() == p.normals.size() and p.vertices.size() % 3 == 0 and p.has("uvs") == (p.material == "asphalt")), true)
+	var solid: Dictionary = roads.call("collision")
+	_check("roads_solid", [solid.ground.size() > 1000, solid.walls.size() > 1000, roads.call("posts").size() > 1], [true, true, true])
+	_check("roads_routes", roads.call("route_ids"), PackedStringArray(["qua_cao_toc", "di_thang", "re_trai"]))
+	var route: Dictionary = roads.call("route", "re_trai")
+	_check("roads_route_arrays", [route.points.size(), route.sides.size(), route.lanes[1].size()].map(func(n: int) -> int: return n / route.points.size()), [1, 10, 1])
+	_check("roads_route_info", JSON.parse_string(route.info).destination, "Cao tốc")
+	_check("roads_locate", roads.call("locate", Vector3(1.75, -0.5, 200), 0.0).merged({"s": 60.0}, true), {"segment": "pho_nam", "s": 60.0, "x": 1.75, "lane": 1, "speed_kmh": 50.0, "junction": ""})
+	_check("roads_next_lanes", roads.call("next_lanes", "duong_dan", 1), [{"segment": "ct_2", "lane": 3, "turn": "merge", "node": "nhap"}] as Array[Dictionary])
+	_check("roads_neighbours", roads.call("neighbours", "ct_2", 3, 150.0), {"left": 2, "left_allowed": true, "right": 0, "right_allowed": false})
+	var way: PackedStringArray = roads.call("shortest", Vector3(1.75, -0.5, 200), 0.0, Vector3(1.75, -0.5, 100))
+	_check("roads_shortest", way, PackedStringArray(["pho_nam"]))
+	_check("roads_route_through", [roads.call("route_through", way, 1).error, roads.call("route_through", ["pho_nam", "ct_1"], 1).error != ""], ["", true])
+	_check("roads_debug_lists", [roads.call("nodes").size(), roads.call("segments").size(), roads.call("stop_lines").size(), roads.call("stalls").size()], [11, 11, 6, 20])
+	_check("roads_lanes_links_spots", [roads.call("lanes").size() > 30, roads.call("links").size() > 20, roads.call("spots").size()], [true, true, 11])
+	_check("roads_clear", [roads.call("is_clear", Vector3(0, 0, 200), 0.0), roads.call("is_clear", Vector3(100, 0, 150), 5.0)], [false, true])
+	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
 
 
 func _check_updater() -> void:
