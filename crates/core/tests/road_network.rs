@@ -139,7 +139,7 @@ fn locate_finds_segment_lane_and_speed() {
         net.locate(seg.curve.at(s, 1.0), None).unwrap().speed_kmh
     };
     assert_eq!(
-        (speed(100.0), speed(200.0), speed(450.0)),
+        (speed(50.0), speed(200.0), speed(450.0)),
         (50.0, 40.0, 50.0)
     );
     // Ngoài đồng, và trên cao như trên cầu vượt.

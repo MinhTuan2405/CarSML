@@ -110,7 +110,7 @@ fn speed_sign_must_match_the_limit() {
     );
     expect(&r, &["pho_nam_toc_do", "ghi 60", "50 km/h"]);
     // Đổi giới hạn của đoạn mà quên biển cũng bị bắt.
-    let r = broken("[[120, 40], [420, 50]]", "[[120, 30], [420, 50]]");
+    let r = broken("[[70, 40], [420, 50]]", "[[70, 30], [420, 50]]");
     expect(&r, &["pho_vong_40", "30 km/h"]);
     expect(&r, &["pho_vong_het_40", "trước", "30 km/h"]);
     let r = broken(r#""value": 100"#, r#""value": 105"#);
