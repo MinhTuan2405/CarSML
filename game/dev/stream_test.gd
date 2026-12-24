@@ -168,10 +168,17 @@ static func _print_of(root: Node) -> int:
 	return hash(out)
 
 
-## Đợi tới khi phần nào trong tầm cũng có và phần nào quá xa cũng đã gỡ.
+## Đợi tới khi phần nào trong tầm cũng có và phần nào quá xa cũng đã gỡ. Đợi theo đồng hồ thật, vì luồng phụ chạy theo giờ thật còn
+## headless thì tua nhanh giờ trong game.
 func _all_there() -> bool:
 	await frames(Stream.SCAN_FRAMES + 1)
-	return await wait_for(func() -> bool: return _stream.is_idle() and not _shown().any(func(p: Stream.Piece) -> bool: return p.gap > p.reach + Stream.KEEP), 40.0)
+	var until := Time.get_ticks_msec() + 40000
+	while Time.get_ticks_msec() < until:
+		if _stream.is_idle() and not _shown().any(func(p: Stream.Piece) -> bool: return p.gap > p.reach + Stream.KEEP):
+			return true
+		await frames(1)
+		OS.delay_usec(FRAME_USEC)
+	return false
 
 
 func _place(s: float) -> void:
