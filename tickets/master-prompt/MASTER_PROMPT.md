@@ -32,7 +32,7 @@ online, mua hàng trong game.
 | Ngôn ngữ | Rust cho lõi mô phỏng, gắn vào Godot bằng GDExtension. GDScript chỉ để nối giao diện và cảnh |
 | Asset | Ưu tiên model miễn phí có giấy phép cho phép phát hành lại, thiếu mới tự dựng bằng Blender. Không mua |
 | Chuẩn hình ảnh | [concept-01.png](concept-01.png). Tên "Việt Lộ" trong ảnh đổi thành CarSML |
-| GitHub | Được push code và release lên repo private `MinhTuan2405/CarSML`. Chỉ chủ dự án chuyển repo sang public |
+| GitHub | Repo `MinhTuan2405/CarSML` công khai từ 2026-12-24 theo quyết định của chủ dự án. Được push code và release lên đó. Không đưa token, mật khẩu, dữ liệu riêng vào repo |
 | Nhịp làm | Làm liên tục qua các bản, không dừng chờ duyệt. Góp ý của chủ dự án về bản nào thì xử lý ngay khi nhận được |
 
 ## 3. Kiến trúc
@@ -92,7 +92,7 @@ Chi tiết: [spec/03-giao-thong-luat.md](spec/03-giao-thong-luat.md).
 
 ## 7. Lộ trình
 
-Mỗi bản là một file ZIP chạy được trên Windows, đưa lên GitHub Release của repo private.
+Mỗi bản là một file ZIP chạy được trên Windows, đưa lên GitHub Release của repo (công khai từ 2026-12-24).
 
 | Bản | Nội dung | Xong khi |
 |---|---|---|

@@ -69,3 +69,9 @@ sửa thông số không phải build lại. Bộ ZIP phát hành phải gồm t
 ## 2026-12-24: Bật lại default-features của gdext
 
 Tắt đi thì gdext chỉ sinh vài lớp cơ bản, thiếu các lớp truy vấn vật lý mà `CarSim` cần. Lần build đầu lâu hơn khoảng một phút.
+
+## 2026-12-24: Repo chuyển sang công khai
+
+Chủ dự án yêu cầu mở public repo `MinhTuan2405/CarSML` để game tự cập nhật từ GitHub Release mà không cần token và không phải tạo repo thứ hai.
+Hệ quả: code, ticket và mọi bản ZIP đều công khai. Vì vậy xe người chơi phải đổi dáng đầu và đuôi trước bản ZIP đầu tiên (V01-15), và không được
+đưa token, mật khẩu hay dữ liệu riêng vào repo hoặc vào bản phát hành.
