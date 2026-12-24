@@ -21,7 +21,8 @@
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
 #   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
 #   traffic     : xe do máy lái: chờ đèn đỏ sau hai xe (kèm ba gương), xe ngược chiều, xe đổi làn và nhập làn trên cao tốc, ngã tư từ trên cao,
-#                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh)
+#                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh);
+#                 đèn của các xe đó: den_phanh (đang phanh, đứng chờ, đã đi), xi_nhan (sáng, tắt), dem_pho, dem_cao_toc, dem_guong, den_can_canh (từng loại xe)
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -79,9 +80,13 @@ case $mode in
     mapfile -t -O ${#want[@]} want < <(with_mirrors {nga_tu,cao_toc}_ghe_{thap,vua,cao}) ;;
   traffic)
     want=()
-    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh}"); do
+    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh,den_phanh,xi_nhan,dem_pho,dem_cao_toc,dem_guong,den_can_canh}"); do
       case $v in
         cho_den_do) want+=(cho_den_do cho_den_do_Glass{L,C,R}) ;;
+        den_phanh) want+=(den_phanh_{dang_phanh,da_di} den_phanh_dung_cho{,_GlassL,_GlassC,_GlassR}) ;;
+        xi_nhan) want+=(xi_nhan_{sang,tat}) ;;
+        dem_guong) want+=(dem_guong{,_GlassL,_GlassC,_GlassR}) ;;
+        den_can_canh) want+=(den_{dau,duoi}_{sedan,hatchback,suv,minivan,pickup,postvan,citybus}) ;;
         can_canh) want+=(can_canh_{sedan,citybus,pickup}) ;;
         *) want+=("$v") ;;
       esac
