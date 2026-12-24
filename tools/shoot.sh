@@ -19,6 +19,7 @@
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 #   route       : tuyến đang chơi: sơ đồ, rồi từng chỗ một ảnh từ ghế lái và một ảnh từ trên cao. ROUTE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh,
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
+#   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -28,7 +29,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -71,6 +72,9 @@ case $mode in
       IFS=';' read -ra free <<<"$ROUTE_CAMERA"
       for i in "${!free[@]}"; do want+=("tu_do_$i"); done
     fi ;;
+  quality)
+    want=({nga_tu,cao_toc}_{ghe,sau}_{thap,vua,cao} ghep_{nga_tu,cao_toc}_{ghe,sau})
+    mapfile -t -O ${#want[@]} want < <(with_mirrors {nga_tu,cao_toc}_ghe_{thap,vua,cao}) ;;
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}

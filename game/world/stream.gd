@@ -353,13 +353,13 @@ func _send(p: Piece, urgent: bool) -> void:
 	_making.append(p)
 
 
-## Mặt đường trước, rồi thứ đang gần nhất so với tầm của nó.
+## Mặt đường trước, biển và đèn kế đó, rồi thứ đang gần nhất so với tầm của nó.
 func _take_nearest(list: Array[Piece]) -> Piece:
 	var best := 0
 	var least := INF
 	for i in list.size():
 		var p := list[i]
-		var rank := p.gap / p.reach - (10.0 if p.solid else 0.0)
+		var rank := p.gap / p.reach - (10.0 if p.solid else (1.0 if p.kind == Lod.FIXED else 0.0))
 		if rank < least:
 			least = rank
 			best = i

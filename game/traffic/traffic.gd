@@ -5,6 +5,7 @@ extends Node3D
 const RoadPath := preload("res://world/road_path.gd")
 const Mat := preload("res://world/materials.gd")
 const Layers := preload("res://world/layers.gd")
+const Lod := preload("res://world/lod.gd")
 
 ## Cỡ thân xe [rộng, cao, dài], m, đo từ model. Dùng cho va chạm nên phải có cả khi chưa dựng model.
 const SIZES := {
@@ -27,6 +28,8 @@ const SEARCH_STEP := 5.0
 ## Người chơi cách đường của xe giao thông dưới mức này (m) thì theo dõi từng khung hình.
 const NEAR := 40.0
 const LOOK_FRAMES := 15
+## Xe ở xa hơn mức này chỉ còn vài điểm ảnh.
+const FAR := 900.0
 const AWAY := Vector2(0, 1e6)
 
 var running := true
@@ -105,6 +108,8 @@ func add_car(t: Dictionary) -> void:
 		# Model quay mặt về +Z, đường chạy theo -Z.
 		model.rotation.y = PI
 		body.add_child(model)
+		for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+			Lod.give(part, FAR)
 	else:
 		Mat.mesh_node(body, Mat.box(box.size, Mat.flat(Color(0.5, 0.5, 0.55))), Transform3D(Basis(), shape.position))
 	add_child(body)

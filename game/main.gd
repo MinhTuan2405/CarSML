@@ -152,6 +152,7 @@ func apply_quality(g: Dictionary) -> void:
 	surroundings.apply_quality(g)
 	mirrors.apply_quality(g)
 	stream.refresh()
+	Lod.refresh(traffic)
 	for c: Camera3D in find_children("*", "Camera3D", true, false):
 		# Gương đã có tầm nhìn riêng, chỉ rút ngắn chứ không nới ra.
 		var own: float = c.get_meta("own_far", c.far)
