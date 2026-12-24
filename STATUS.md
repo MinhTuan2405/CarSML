@@ -111,10 +111,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Màn hình xem mạng đường, hiện lỗi dữ liệu | `--drive-test net_view`; `tools/shoot.sh roads`, đã mở ảnh xem | PASS |
 | Cao tốc mẫu dựng từ dữ liệu mới giống bản cũ | `tools/shoot.sh`, `drive` trước và sau, đã mở ảnh so | Số lệnh vẽ ở năm góc bằng nhau: 556, 578, 354, 414, 640 |
 | Tuyến Hà Nội - Hải Phòng, chặng 1 (V03-03): tài xế máy lái từ ô đỗ tới bãi cuối, dừng ở cả 6 vạch dừng rồi đi tiếp | `--drive-test hnhp_drive`, Godot headless | PASS: 6774 m trong 394 s mô phỏng, cao nhất 100 km/h, đủ bốn bánh chạm đường, lệch làn nhiều nhất 0,54 m, vượt giới hạn nhiều nhất 2,8 km/h (lúc giảm tốc ở lối ra) |
-| Cảnh dọc tuyến: hai nhà cạnh nhau không giống nhau, không vật nào trong lòng đường, không gì che vạch dừng và chỗ đèn, chỗ biển còn trống, ánh sáng đổi dần khi ra khỏi phố | `--drive-test hnhp_scene` | PASS: dò 8396 chỗ trên 130 làn và đường rẽ |
+| Cảnh dọc tuyến: hai nhà cạnh nhau không giống nhau, không vật nào trong lòng đường, không gì che vạch dừng và chỗ đèn, chỗ biển còn trống, ánh sáng đổi dần khi ra khỏi phố | `--drive-test hnhp_scene` | PASS: mọi làn và đường rẽ, 38 dãy phố, 1572 nhà |
 | Mặt va chạm của cả mạng tuyến mới | `--drive-test hnhp_seams`: 1,0 triệu tia dò | PASS: không chỗ hở, không gờ |
 | Lưu ở giữa phố, trong bãi đỗ, trên cao tốc của tuyến mới rồi mở lại | `--drive-test hnhp_trip` | PASS: đúng chỗ, đúng tốc độ, lái tiếp được |
 | Chuyến lưu ở cao tốc mẫu vẫn tiếp tục được khi game đã mở tuyến mới; "Chuyến mới" thì về tuyến mới | `--menu-test trip_roads` | PASS |
+| Rẽ phải nhầm ở ngã tư thứ hai trong phố, GPS tính lại một lần rồi dẫn tới đích | `--drive-test hnhp_guide` | PASS. Thời gian tính lại ở luồng phụ: 7,3 ms lúc lái; từ 58 chỗ khắp mạng 7 km thì giữa 0,5 ms, lâu nhất 28 ms. Luồng chính bận 0,25 ms |
 | Hình dọc tuyến: 20 chỗ, mỗi chỗ một ảnh ghế lái và một ảnh trên cao | `tools/shoot.sh route`, đã mở từng ảnh xem | Đạt; chỗ còn yếu ghi ở mục hạn chế |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 | Chỉ đường trong lõi (V03-05) | `cargo test -p carsml-core --test road_guidance` | PASS: chỉ dẫn, đếm ngược tới 0 trên mọi tuyến, rẽ sai, lỡ lối ra, ngõ cụt, ngược chiều; mọi làn mỗi 20 m của hai mạng thử đều ra đường không quay đầu hoặc báo không có |
