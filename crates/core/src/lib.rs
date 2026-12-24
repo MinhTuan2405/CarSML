@@ -1,0 +1,6 @@
+//! Lõi mô phỏng CarSML. Không phụ thuộc Godot, test chạy được không cần GPU.
+
+pub mod units;
+
+/// Phiên bản lõi, dùng để phát hiện DLL cũ đi kèm bản game mới.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

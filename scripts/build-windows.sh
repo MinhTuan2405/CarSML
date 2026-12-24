@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Build DLL Rust bằng MinGW trong container rồi xuất build/windows/CarSML.exe bằng Godot headless.
+# --dll-only: chỉ build DLL.
+source "$(dirname "$0")/lib.sh"
+cd "$ROOT"
+"$ROOT/scripts/setup-windows-target.sh"
+
+step "Build DLL ($WINDOWS_TARGET)"
+cargo fetch --locked
+# Mount đúng đường dẫn như ngoài máy để dùng lại toolchain và cache. Target riêng vì glibc trong container khác máy.
+docker run --rm --network none -w "$ROOT" \
+  -v "$ROOT:$ROOT" -v "$CARGO_HOME:$CARGO_HOME" -v "$RUSTUP_HOME:$RUSTUP_HOME:ro" \
+  -e CARGO_HOME -e RUSTUP_HOME -e CARGO_TARGET_DIR="$ROOT/target/windows" \
+  "$TOOLCHAIN_IMAGE" bash -euo pipefail -c '
+    "$CARGO_HOME/bin/cargo" build --locked --offline --release --target "$1" -p carsml-godot
+    dll=$CARGO_TARGET_DIR/$1/release/carsml_godot.dll
+    imports=$(x86_64-w64-mingw32-objdump -p "$dll" | sed -n "s/.*DLL Name: //p")
+    echo "DLL cần:" $imports
+    # DLL của MinGW không có sẵn trên Windows, nếu cần tới thì máy người chơi không mở được game.
+    ! grep -iE "libgcc|libwinpthread|libstdc" <<<"$imports"
+  ' _ "$WINDOWS_TARGET" || die "Build DLL hỏng hoặc DLL cần thư viện MinGW"
+mkdir -p game/bin
+cp "target/windows/$WINDOWS_TARGET/release/carsml_godot.dll" game/bin/
+if [[ ${1:-} == --dll-only ]]; then exit 0; fi
+
+step "Xuất CarSML.exe"
+build_linux_lib
+godot_import
+mkdir -p "$WINDOWS_OUT"
+rm -f "$WINDOWS_OUT"/{CarSML.exe,CarSML.pck,carsml_godot.dll}
+log=$LOG_DIR/export-windows.log
+timeout 300 "$GODOT" --headless --path game --export-release Windows "$WINDOWS_OUT/CarSML.exe" >"$log" 2>&1 \
+  || { tail -40 "$log"; die "Xuất bản Windows hỏng, xem $log"; }
+# Godot có thể thoát 0 dù thiếu file, nên kiểm tra kết quả.
+for f in CarSML.exe CarSML.pck carsml_godot.dll; do
+  [[ -s $WINDOWS_OUT/$f ]] || { tail -40 "$log"; die "Thiếu $f sau khi xuất"; }
+done
+cmp game/bin/carsml_godot.dll "$WINDOWS_OUT/carsml_godot.dll"
+ls -l "$WINDOWS_OUT"

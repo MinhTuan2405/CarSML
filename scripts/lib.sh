@@ -1,0 +1,46 @@
+# Dùng chung cho các script; nạp bằng `source`, không chạy trực tiếp.
+# Biến môi trường ghi đè được: GODOT, GODOT_TEMPLATES_TPZ, CARGO_HOME, RUSTUP_HOME.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
+export PATH=$CARGO_HOME/bin:$PATH
+
+GODOT_BUILD=4.8.stable.official.6b1d9928d
+GODOT_TEMPLATES=${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable
+GODOT=${GODOT:-$HOME/opt/godot/Godot_v4.8-stable_linux.x86_64}
+GODOT_TEMPLATES_TPZ=${GODOT_TEMPLATES_TPZ:-$HOME/opt/dl/Godot_v4.8-stable_export_templates.tpz}
+WINDOWS_TARGET=x86_64-pc-windows-gnu
+WINDOWS_OUT=$ROOT/build/windows
+# Tag theo nội dung Dockerfile: sửa Dockerfile là tự dựng image mới.
+TOOLCHAIN_IMAGE=carsml-toolchain:$(sha256sum "$ROOT/scripts/docker/Dockerfile" | cut -c1-12)
+LOG_DIR=$ROOT/.scratch/logs
+mkdir -p "$LOG_DIR"
+
+step() { printf '\n==> %s\n' "$*"; }
+die() { printf 'LỖI: %s\n' "$*" >&2; exit 1; }
+
+# Editor Godot trên Linux nạp .so này khi import, nên bản Windows cũng cần nó.
+build_linux_lib() {
+  (cd "$ROOT" && cargo build --locked -p carsml-godot)
+  mkdir -p "$ROOT/game/bin"
+  cp "${CARGO_TARGET_DIR:-$ROOT/target}/debug/libcarsml_godot.so" "$ROOT/game/bin/"
+}
+
+# Clone mới chưa có .godot/, phải import trước khi chạy hoặc xuất bản.
+godot_import() {
+  local log=$LOG_DIR/import.log
+  timeout 300 "$GODOT" --headless --path "$ROOT/game" --import >"$log" 2>&1 \
+    || { tail -40 "$log"; die "Godot import hỏng, xem $log"; }
+  if grep -E 'SCRIPT ERROR|Parse Error|GDExtension.*(not found|failed)|Can.t open dynamic library' "$log"; then
+    die "Godot import có lỗi, xem $log"
+  fi
+}
+
+# Đọc log smoke test: cần đủ dòng PASS cuối và mã thoát 0.
+check_smoke() { # <mã thoát> <log>
+  cat "$2"
+  if [[ $1 -ne 0 ]] || ! tr -d '\r' <"$2" | grep -qx '\[SMOKE\] RESULT PASS'; then
+    die "Smoke test FAIL (mã thoát $1), xem $2"
+  fi
+}
