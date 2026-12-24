@@ -3,6 +3,7 @@
 
 use crate::car_sim::{data_dir, from_godot, to_godot};
 use crate::roads::CarSmlRoads;
+use crate::traffic_lamps::{BRAKE, Doing, LEFT, RIGHT, TrafficLamps};
 use carsml_core::road::LaneId;
 use carsml_core::road::curve::{flat_distance, heading_of, wrap};
 use carsml_core::traffic::map::PathKind;
@@ -27,6 +28,7 @@ struct CarSmlTraffic {
     player: Option<Player>,
     /// Chỗ các xe ở nhịp trước, xếp theo id, để vẽ chỗ ở giữa hai nhịp.
     before: Vec<Pose>,
+    lamps: TrafficLamps,
 }
 
 #[godot_api]
@@ -87,6 +89,7 @@ impl CarSmlTraffic {
             t.clear(seed as u64, clock);
         }
         self.before.clear();
+        self.lamps.clear();
     }
 
     #[func]
@@ -103,6 +106,7 @@ impl CarSmlTraffic {
             t.populate(self.player);
         }
         self.remember();
+        self.advance_lamps(0.0);
     }
 
     /// Đặt một xe ở lý trình `s` của đoạn, chạy `speed` m/s, không kiểm có đè lên xe khác không. Trả id, -1 là không đặt được.
@@ -116,6 +120,7 @@ impl CarSmlTraffic {
         };
         let id = t.place(&model.to_string(), LaneId { segment, lane }, s, speed);
         self.remember();
+        self.advance_lamps(0.0);
         id.map_or(-1, i64::from)
     }
 
@@ -158,6 +163,7 @@ impl CarSmlTraffic {
         if let Some(t) = &mut self.traffic {
             t.step(clock, self.player);
         }
+        self.advance_lamps(TICK);
     }
 
     #[func]
@@ -207,7 +213,8 @@ impl CarSmlTraffic {
     }
 
     /// Các xe cách `at` dưới `range` mét, vẽ ở giữa nhịp trước (`blend` 0) và nhịp này (1). Các mảng cùng thứ tự: `ids`, `kinds`, `at`,
-    /// `speeds` (m/s), `accelerations`, `signals` (-1 trái, 1 phải).
+    /// `speeds` (m/s), `accelerations`, `signals` (-1 trái, 1 phải), `lamps` (đèn đang sáng, đã tính nhịp nháy: 1 phanh + 2 xi nhan trái
+    /// + 4 xi nhan phải).
     #[func]
     fn near(&self, at: Vector3, range: f64, blend: f64) -> VarDictionary {
         let mut ids = PackedInt32Array::new();
@@ -216,6 +223,7 @@ impl CarSmlTraffic {
         let mut speeds = PackedFloat32Array::new();
         let mut accelerations = PackedFloat32Array::new();
         let mut signals = PackedInt32Array::new();
+        let mut lamps = PackedInt32Array::new();
         let center = from_godot(at);
         if let Some(t) = &self.traffic {
             for car in t.cars() {
@@ -229,14 +237,16 @@ impl CarSmlTraffic {
                 speeds.push(car.v as f32);
                 accelerations.push(car.a as f32);
                 signals.push(car.signal);
+                lamps.push(self.lamps.lit(car.id));
             }
         }
         vdict! {
             "ids" => &ids, "kinds" => &kinds, "at" => &poses, "speeds" => &speeds, "accelerations" => &accelerations, "signals" => &signals,
+            "lamps" => &lamps,
         }
     }
 
-    /// Một xe, cho bài thử và chụp ảnh: `model`, `at`, `speed`, `acceleration`, `signal`, `segment` và `lane` (hoặc `junction`), `why`
+    /// Một xe, cho bài thử và chụp ảnh: `model`, `at`, `speed`, `acceleration`, `signal`, `brake_lamp`, `left_lamp`, `right_lamp`, `segment` và `lane` (hoặc `junction`), `why`
     /// (điều đang giữ nó lại), `still` (giây đã đứng). Rỗng là xe đã rời mạng.
     #[func]
     fn car(&self, id: i64) -> VarDictionary {
@@ -253,6 +263,9 @@ impl CarSmlTraffic {
             "speed" => car.v,
             "acceleration" => car.a,
             "signal" => car.signal,
+            "brake_lamp" => self.lamps.lit(car.id) & BRAKE != 0,
+            "left_lamp" => self.lamps.lit(car.id) & LEFT != 0,
+            "right_lamp" => self.lamps.lit(car.id) & RIGHT != 0,
             "why" => format!("{:?}", car.why).as_str(),
             "still" => car.still,
         };
@@ -283,6 +296,17 @@ impl CarSmlTraffic {
 }
 
 impl CarSmlTraffic {
+    fn advance_lamps(&mut self, dt: f64) {
+        let Some(t) = &self.traffic else { return };
+        let doing = |c: &carsml_core::traffic::Car| Doing {
+            speed: c.v,
+            acceleration: c.a,
+            signal: c.signal,
+        };
+        self.lamps
+            .advance(dt, t.cars().iter().map(|c| (c.id, doing(c))));
+    }
+
     fn remember(&mut self) {
         if let Some(t) = &self.traffic {
             self.before.clear();

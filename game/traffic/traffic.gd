@@ -9,6 +9,7 @@ const RoadPath := preload("res://world/road_path.gd")
 const Layers := preload("res://world/layers.gd")
 const Lod := preload("res://world/lod.gd")
 const CarModel := preload("res://traffic/car_model.gd")
+const CarBeams := preload("res://traffic/car_beams.gd")
 
 ## Gầm xe cách mặt đường chừng này, m: hộp va chạm bắt đầu từ đó.
 const CLEARANCE := 0.2
@@ -37,6 +38,8 @@ var staged := Callable()
 signal hit(id: int, speed: float)
 
 var core: RefCounted
+## Đèn xe rọi mặt đường lúc trời tối. Đứng cạnh node này trong cây chứ không phải con: mỗi con trực tiếp là thân một xe.
+var beams := CarBeams.new()
 var _path: RoadPath
 var _kinds: Array[Dictionary] = []
 var _tick := 0.05
@@ -169,6 +172,8 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 	var now: Dictionary = core.call("near", eye, INF, blend)
 	var ids: PackedInt32Array = now.ids
 	var gone := _bodies.duplicate()
+	var dark := is_dark()
+	var lit := []
 	for i in ids.size():
 		var id := ids[i]
 		gone.erase(id)
@@ -186,8 +191,20 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 				continue
 			builds -= int(_dress(body))
 		body.get_child(1).show_at(distance, now.speeds[i] * delta)
+		body.get_child(1).lamps.show_lamps(now.lamps[i], dark)
+		if dark and distance < CarBeams.NEAR:
+			lit.append([distance, id, body, size_of(id).z / 2])
 	for id: int in gone:
 		_release(id)
+	if dark and beams.get_parent() == null:
+		get_parent().add_child(beams)
+	beams.follow(lit, delta)
+
+
+## Trời có đang tối không; cảnh không có trời riêng thì coi là ban ngày.
+func is_dark() -> bool:
+	var sky: Variant = get_parent().get("surroundings")
+	return sky != null and sky.is_night()
 
 
 func _take(id: int, kind: int) -> StaticBody3D:
@@ -233,6 +250,8 @@ func _exit_tree() -> void:
 		for model: Node in _models[kind]:
 			model.free()
 	_models.clear()
+	if beams.get_parent() == null:
+		beams.free()
 
 
 ## Các xe đang có: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`.

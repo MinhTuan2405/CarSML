@@ -30,7 +30,7 @@ wait_for_room() { while (($(jobs -rp | wc -l) >= at_once)); do sleep 0.2; done; 
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
-for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks poles poles_ct hill shifter trip stream_fast stream_lanes stream_rebuild stream_trip stream_levels stream_quit town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic hnhp_drive hnhp_scene hnhp_seams hnhp_trip guide_right guide_wrong_turn guide_missed_exit guide_no_way hnhp_guide signs hnhp_signs hnhp_traffic hnhp_queue hnhp_hit hnhp_posts; do
+for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks poles poles_ct hill shifter trip stream_fast stream_lanes stream_rebuild stream_trip stream_levels stream_quit town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic hnhp_drive hnhp_scene hnhp_seams hnhp_trip guide_right guide_wrong_turn guide_missed_exit guide_no_way hnhp_guide signs hnhp_signs hnhp_traffic hnhp_queue hnhp_hit hnhp_posts hnhp_lamps; do
   wait_for_room
   timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
@@ -48,7 +48,7 @@ done
 XDG_DATA_HOME=$users/plain timeout 170 "$GODOT" --headless --audio-driver Dummy --path game --print-fps --quit-after 500 >"$LOG_DIR/plain-game.log" 2>&1 &
 pids[plain-game]=$!
 bad=0
-for name in smoke-linux drive-route drive-manual drive-crash drive-keys drive-controls drive-camera drive-brake drive-manual_keys drive-lights drive-gamepad drive-gamepad_parts drive-chase drive-chase_blocks drive-poles drive-poles_ct drive-hill drive-shifter drive-trip drive-stream_fast drive-stream_lanes drive-stream_rebuild drive-stream_trip drive-stream_levels drive-stream_quit drive-town drive-town_drive drive-net_merge drive-net_straight drive-net_left drive-net_seams drive-net_view drive-net_trip drive-net_traffic drive-hnhp_drive drive-hnhp_scene drive-hnhp_seams drive-hnhp_trip drive-guide_right drive-guide_wrong_turn drive-guide_missed_exit drive-guide_no_way drive-hnhp_guide drive-signs drive-hnhp_signs drive-hnhp_traffic drive-hnhp_queue drive-hnhp_hit drive-hnhp_posts people gauges gpu-logic gpu-relaunch gpu-cap; do
+for name in smoke-linux drive-route drive-manual drive-crash drive-keys drive-controls drive-camera drive-brake drive-manual_keys drive-lights drive-gamepad drive-gamepad_parts drive-chase drive-chase_blocks drive-poles drive-poles_ct drive-hill drive-shifter drive-trip drive-stream_fast drive-stream_lanes drive-stream_rebuild drive-stream_trip drive-stream_levels drive-stream_quit drive-town drive-town_drive drive-net_merge drive-net_straight drive-net_left drive-net_seams drive-net_view drive-net_trip drive-net_traffic drive-hnhp_drive drive-hnhp_scene drive-hnhp_seams drive-hnhp_trip drive-guide_right drive-guide_wrong_turn drive-guide_missed_exit drive-guide_no_way drive-hnhp_guide drive-signs drive-hnhp_signs drive-hnhp_traffic drive-hnhp_queue drive-hnhp_hit drive-hnhp_posts drive-hnhp_lamps people gauges gpu-logic gpu-relaunch gpu-cap; do
   rc=0
   wait "${pids[$name]}" || rc=$?
   (check_result "$rc" "$LOG_DIR/$name.log") || bad=1
