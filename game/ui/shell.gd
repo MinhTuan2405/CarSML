@@ -12,6 +12,8 @@ const MainMenu := preload("res://ui/main_menu.gd")
 const PauseMenu := preload("res://ui/pause_menu.gd")
 const SettingsMenu := preload("res://ui/settings_menu.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
+const SeatMenu := preload("res://ui/seat_menu.gd")
+const Seat := preload("res://player/seat.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
 const Relaunch := preload("res://system/relaunch.gd")
 const Updater := preload("res://update/updater.gd")
@@ -38,6 +40,9 @@ var screens: Array[Node] = []
 
 ## Bảng phím của ui/key_guide.gd khi mở từ menu. Bảng này tự giữ phím và tự đóng bằng Esc.
 var key_guide: KeyGuide
+
+## Ghế và gương người chơi đã chỉnh, camera và gương cùng dùng.
+var seat := Seat.new()
 
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
@@ -92,6 +97,10 @@ func _load_world() -> void:
 	if world.error == "":
 		for key: String in Settings.SCHEMA:
 			_apply_setting(key)
+		seat.load_for(world.car.VEHICLE)
+		world.camera.use_seat(seat)
+		world.mirrors.seat = seat
+		world.keyboard.seat_pressed.connect(_open_seat)
 		_backdrop.fov = BACKDROP_FOV
 		_backdrop.near = 0.1
 		_backdrop.cull_mask = Layers.MAIN_CAMERA
@@ -121,6 +130,8 @@ func act(action: String) -> void:
 			_resume()
 		"settings":
 			_open_settings()
+		"seat":
+			_open_seat()
 		"keys":
 			_open_keys()
 		"main_menu":
@@ -236,6 +247,20 @@ func _back() -> void:
 
 func _open_settings() -> void:
 	var menu := SettingsMenu.new(updater, world.car.driver if world else null)
+	menu.chosen.connect(act)
+	_open(menu)
+
+
+## Từ menu tạm dừng thì đóng xong về menu đó; bấm phím khi đang lái thì đóng xong lái tiếp.
+func _open_seat() -> void:
+	if state == State.DRIVING:
+		if get_tree().paused:
+			return
+		state = State.PAUSED
+		get_tree().paused = true
+		_rest(true)
+	get_viewport().set_input_as_handled()
+	var menu := SeatMenu.new(seat, world)
 	menu.chosen.connect(act)
 	_open(menu)
 

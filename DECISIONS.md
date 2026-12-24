@@ -329,3 +329,18 @@ Côn (mô-men, điểm bám), vòng tua chết máy, ngưỡng tự sang số l�
 - Giữ phanh ngang dốc tối đa 3 giây, thôi giữ khi máy kéo đủ. Quá giờ thì xe trôi, như xe thật.
 - Đổi hộp số lúc đang lái thì xe đứng lại tại chỗ, đầy bình: hai bản là hai file thông số, không có cách đổi khi đang chạy.
 - Màn hình Cài đặt chia hai cột vì thêm năm hàng thì một cột cao quá màn hình.
+
+## 2026-12-24: Đèn, xi nhan, gạt mưa (V02-03)
+
+- Luật nằm ở `crates/core/src/lights.rs`: nhịp nháy, tự trả xi nhan theo góc vô lăng, gạt mưa. Godot chỉ hiện trạng thái, nên đèn ngoài, đèn báo và tiếng
+  tích tắc luôn cùng nhịp. Tiếng phát theo bộ đếm `clicks`, `strokes` của lõi.
+- Vật liệu đèn nhận ra bằng tên `Lamp_*` do `tools/restyle_sedan.py` đặt. Chỉ đèn cốt và pha đổ bóng. Vệt sáng là ảnh chiếu sinh bằng code, đèn cốt có đường cắt.
+- Hành trình cần gạt tính sẵn trong `tools/prep_player_sedan.py` để lưỡi bám kính cong (lệch nhiều nhất 7 mm), lưu thành hoạt cảnh trong model.
+- Trời tối (`--night`, `set_night`) chỉ để thử đèn, không có trong menu; ban đêm thật để phiên bản sau.
+
+## 2026-12-24: Ghế và gương (V02-04)
+
+- Mắt mặc định hạ từ 1,14 m xuống 1,095 m. Vành vô lăng nằm gần mắt hơn bảng đồng hồ, nên hạ mắt thì vành che ít đi; nâng mắt như ghi chú cũ thì che nhiều hơn.
+- Giới hạn là khoảng trống đo trên model quanh mắt: cách trần, kính, tựa đầu ít nhất 6 cm. Chỉnh ghế tới đó thì thanh trượt dừng, không cộng dồn ngầm.
+- Gương chỉnh theo góc mặt kính, hướng nhìn quay gấp đôi như phản xạ thật. Góc mở giữ nguyên nên điểm mù vẫn còn.
+- Lưu ở `user://seat.json`, khóa theo tên file xe, tách khỏi `settings.json` để mỗi xe có bộ riêng. Ghi khi đóng màn hình.

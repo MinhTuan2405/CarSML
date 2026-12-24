@@ -3,7 +3,8 @@ extends Node
 ## Chạy nền, không chặn giao diện. Lỗi nào cũng chỉ đưa `state` về FAILED; game đang chơi không bị ảnh hưởng.
 ##
 ## Nguồn đọc từ data/update.json. Quy ước bản phát hành: DECISIONS.md, mục "Tự cập nhật".
-## Khi thử: `--update-test http://127.0.0.1:<cổng>` lấy thông tin từ máy chủ giả trên máy này.
+## Khi thử: `--update-test http://127.0.0.1:<cổng>` lấy thông tin từ máy chủ giả trên máy này; `--update-test live` (hoặc không
+## ghi địa chỉ) giữ nguồn thật và danh sách máy chủ được phép như lúc chơi bình thường.
 
 signal changed
 ## Một lượt tải xong, bị hủy hoặc đứng quá lâu.
@@ -13,6 +14,7 @@ enum State { IDLE, CHECKING, CURRENT, AVAILABLE, DOWNLOADING, PREPARING, RESTART
 
 const CORE := "CarSmlUpdater"
 const TEST_FLAG := "--update-test"
+const TEST_LIVE := "live"
 const CHECK_SECONDS := 6.0
 ## Đang tải mà chừng này giây không thêm byte nào thì coi như mất mạng.
 const STALL_SECONDS := 20.0
@@ -36,6 +38,8 @@ var progress := 0.0
 var phase := "verify"
 ## Kết quả lần thay file trước: "updated", "kept_old", "broken" hoặc rỗng.
 var last_run := ""
+## Đang thử với nguồn thật (`--update-test live`).
+var live_test := false
 var http := HTTPRequest.new()
 
 var _core: Object
@@ -69,9 +73,14 @@ func setup(args: PackedStringArray, test_install_dir := "") -> bool:
 	_core = ClassDB.instantiate(CORE)
 	var origin := ""
 	var at := args.find(TEST_FLAG)
-	if at >= 0 and at + 1 < args.size():
-		origin = args[at + 1]
-		_relaunch_args = PackedStringArray(["--headless", "--", TEST_FLAG, origin])
+	if at >= 0:
+		_relaunch_args = PackedStringArray(["--headless", "--", TEST_FLAG])
+		var target := args[at + 1] if at + 1 < args.size() else TEST_LIVE
+		live_test = target == TEST_LIVE
+		# Nguồn thật thì không ghi gì sau cờ khi mở lại: bản phát hành v0.1.0 chưa hiểu chữ "live".
+		if not live_test:
+			origin = target
+			_relaunch_args.append(origin)
 	_setup_error = _core.call("open", origin, test_install_dir)
 	last_run = _core.call("take_last_run")
 	changed.emit()

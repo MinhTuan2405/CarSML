@@ -6,6 +6,9 @@
 # - Gộp thành các node mà game dùng: Body, Outside, WheelFL/FR/RL/RR, Steering, Screen, RearMirror, Speedo, GlassL/GlassR/GlassC.
 #   Outside là phần vỏ không thấy được từ ghế lái (cụm đèn, cản, lưới tản nhiệt, gầm, phanh).
 #   Bánh xe có gốc ở tâm lốp. Steering có trục Z (trong Godot) trùng trục lái, hướng về người lái.
+#   StalkL, StalkR: cần xi nhan và cần gạt mưa, gốc ở đầu trong, trục Z (trong Godot) trùng trục lái.
+#   WiperL, WiperR: hai cần gạt, gốc ở trục quay, kèm hoạt cảnh ghi hướng quay từ nằm nghỉ tới hết hành trình.
+#   Vật liệu Lamp_*: từng loại đèn, game bật tắt bằng độ phát sáng.
 #   Glass*: mặt kính của ba gương; gốc giữa kính, X sang phải và Y lên theo người nhìn vào gương, UV phủ kín 0..1.
 # - Xuất thêm bản rút gọn, không kèm ảnh, cho hình trong gương và để đổ bóng (xem LOD).
 import os
@@ -45,7 +48,7 @@ CUT = [
 LOD = [
     (r'^Caliper|^Brake Disc|^Wheelhub|Bolt|Pedal', None),
     (r'^Grille (Mesh|Trim)|^Foglight|^Headlight (Details|Projector)|^Taillight (Edge|Stop)|^Reverselight|Reflector', None),
-    (r'^Shifterknob|^SeatBelts Rear|WindsheildWiper', None),
+    (r'^Shifterknob|^SeatBelts Rear|WindsheildWiper|^Stalk|Turnsignal', None),
     (r'^MIrror_(Glass|Plastic|Black)|^Glass|_Glass_0|^Taillight glass', 0.8),
     (r'^Door (Front|Rear)( Handle)?_(Car Paint|Chrome|Black)|^(Body Frame|QuarterPanel)_Car|^QuarterPanel', 0.3),  # hông xe, ở mép gương
     (r'Car Paint', 1.0),
@@ -80,6 +83,10 @@ def group_of(name):
         return 'RearMirror'
     if re.search(OUTSIDE, name, re.I):
         return 'Outside'
+    if name.startswith('Stalk'):
+        return name.split('_')[0]
+    if name.startswith('WindsheildWiper'):
+        return 'WiperL' if 'Left' in name else 'WiperR'
     if 'infotainmentScreen' in name:
         return 'Screen'
     if 'Speedometer' in name:
@@ -431,7 +438,95 @@ def patch_textures():
     t.save()
 
 
+# ---------- Cần điều khiển và gạt mưa ----------
+def split_sides(o, names):
+    """Tách một object thành hai: phần x > 0 (bên trái xe) và phần còn lại, quanh giữa object."""
+    lo, hi = extent(o)
+    mid, parts = (lo[0] + hi[0]) / 2, []
+    for name, left in zip(names, (True, False)):
+        c = o.copy()
+        c.data = o.data.copy()
+        c.name = name
+        bpy.context.scene.collection.objects.link(c)
+        edit_keeping_normals(c.data, lambda bm, _: bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.calc_center_median().x > mid) != left], context='FACES'))
+        parts.append(c)
+    bpy.data.objects.remove(o)
+    return parts
+
+
+def stalk_frame(o, wheel):
+    """Gốc ở đầu trong của cần, trục trùng trục lái."""
+    a = np.array([v.co[:] for v in o.data.vertices])
+    inner = np.argsort(np.abs(a[:, 0] - wheel.translation.x))[:200]
+    return Matrix.Translation(Vector(a[inner].mean(0))) @ wheel.to_3x3().to_4x4()
+
+
+# Hai cần gạt quét cùng chiều, từ nằm ngang chân kính lên phía trụ A bên lái.
+WIPE_STEPS = 12
+
+
+def wiper_poses(o, glass, pivot_x, sweep):
+    """Kính cong nên trục quay cố định làm lưỡi gạt chìm vào kính hoặc hở ra. Ở mỗi góc quét, nghiêng cần một chút để lưỡi luôn
+    cách kính như lúc nằm nghỉ. Trả gốc quay và danh sách ma trận quay, từ nằm nghỉ tới hết hành trình."""
+    a = np.array([v.co[:] for v in o.data.vertices])
+    base = a[np.abs(a[:, 0] - pivot_x) < 0.02]
+    pivot = (base.min(0) + base.max(0)) / 2
+    tree = BVHTree.FromPolygons([v.co[:] for v in glass.data.vertices], [p.vertices[:] for p in glass.data.polygons])
+    reach = np.hypot(*(a - pivot)[:, :2].T)
+    blade = a[(reach > 0.25)]
+    # Chỉ lấy mép dưới của lưỡi, là phần chạm kính.
+    keys = np.round(np.hypot(*(blade - pivot)[:, :2].T) / 0.03).astype(int)
+    gap = np.array([(Vector(p) - tree.find_nearest(p)[0]).dot(tree.find_nearest(p)[1]) for p in blade.tolist()])
+    up = np.sign(np.median(gap))
+    pick = np.array([np.nonzero(keys == k)[0][np.argmin(up * gap[keys == k])] for k in np.unique(keys)])
+    tip, rest = blade[pick] - pivot, up * gap[pick]
+    normal = Vector(tree.find_nearest(Vector(blade.mean(0)))[1]) * up
+    side = normal.cross(Vector((0, 0, 1))).normalized()
+    slope = normal.cross(side)
+
+    def error(rot):
+        """Lệch của lưỡi khỏi khoảng cách kính lúc nghỉ, mét; dương là hở ra."""
+        out = []
+        for p, r in zip(tip, rest):
+            q = Vector(pivot) + rot @ Vector(p)
+            hit = tree.find_nearest(q)
+            out.append((q - hit[0]).dot(hit[1]) * up - r)
+        return np.array(out)
+    poses, tilt, worst = [], np.zeros(2), 0
+    for i in range(WIPE_STEPS + 1):
+        spin = Matrix.Rotation(np.radians(sweep) * i / WIPE_STEPS, 3, normal)
+        build = lambda t: Matrix.Rotation(t[0], 3, side) @ Matrix.Rotation(t[1], 3, slope) @ spin
+        if i:
+            for _ in range(8):  # Gauss-Newton trên hai góc nghiêng
+                e = error(build(tilt))
+                J = np.stack([(error(build(tilt + d)) - e) / 1e-3 for d in (np.array([1e-3, 0]), np.array([0, 1e-3]))], 1)
+                tilt = tilt - np.linalg.lstsq(J, e, rcond=None)[0]
+            worst = max(worst, np.abs(error(build(tilt))).max())
+        poses.append(build(tilt) if i else Matrix.Identity(3))
+    print(f'@@gạt mưa {o.name}: trục {pivot.round(3)}, quét {sweep} độ, lưỡi lệch khỏi kính nhiều nhất {worst * 1000:.1f} mm')
+    return Matrix.Translation(Vector(pivot)), poses
+
+
+def animate_wipers(wipers):
+    """Ghi hành trình thành hoạt cảnh dài 1 giây trong file glb; game chỉ lấy hướng quay ở phần hành trình đang tới."""
+    scene = bpy.context.scene
+    scene.render.fps, scene.frame_start, scene.frame_end = WIPE_STEPS, 0, WIPE_STEPS
+    for o, poses in wipers:
+        o.rotation_mode = 'QUATERNION'
+        o.animation_data_create()
+        o.animation_data.action = bpy.data.actions.new('Wipe' + o.name)
+        last = None
+        for i, R in enumerate(poses):
+            q = R.to_quaternion()
+            if last and last.dot(q) < 0:
+                q.negate()
+            last = q
+            o.rotation_quaternion = q
+            o.keyframe_insert('rotation_quaternion', frame=i)
+
+
 # ---------- Node ----------
+CONTROLS = {'StalkL', 'StalkR', 'WiperL', 'WiperR'}  # chỉ có ở bản đầy đủ
 NODES = {'Body', 'Outside', 'WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'Steering', 'Screen', 'RearMirror', 'Speedo'}
 
 
@@ -542,6 +637,10 @@ for o in meshes:
     o.data.transform(fit)
 
 named = {o.name: o for o in meshes}
+meshes.remove(named['Stalks _Steeringwheel_0'])
+for o in split_sides(named.pop('Stalks _Steeringwheel_0'), ('StalkL', 'StalkR')):
+    named[o.name] = o
+    meshes.append(o)
 STEERING_AXIS = patch_hub(named['SteeringWheel_Steeringwheel_0'], named['SteeringWheel Emblem_Steeringwheel_0'])
 for o in [o for o in meshes if re.search(LOGO, o.name, re.I)]:
     print('@@gỡ', o.name)
@@ -571,6 +670,11 @@ for o in meshes:
 frames = {g: Matrix.Translation(center([o for o in parts if o.name.startswith('Tire')]))
           for g, parts in groups.items() if g.startswith('Wheel')}
 frames['Steering'] = steering_frame(named['SteeringWheel_Steeringwheel_0'], STEERING_AXIS)
+for g in ('StalkL', 'StalkR'):
+    frames[g] = stalk_frame(named[g], frames['Steering'])
+wipes = {}
+for g, pivot_x, sweep in (('WiperL', 0.615, -78), ('WiperR', 0.067, -72)):
+    frames[g], wipes[g] = wiper_poses(groups[g][0], named['Windsheild _Glass_0'], pivot_x, sweep)
 
 spare = []  # bản sao để làm bản rút gọn, cất ngoài cảnh tới khi xuất xong bản chính
 for g, parts in groups.items():
@@ -592,7 +696,8 @@ for g, parts in groups.items():
     join(g, parts, before[g])
 for o in glasses:
     print('@@node', o.name, triangles(o.data), [round(x, 3) for x in o.location], [round(x, 3) for x in o.dimensions])
-check({'GlassL', 'GlassR', 'GlassC'})
+check({'GlassL', 'GlassR', 'GlassC'} | CONTROLS)
+animate_wipers([(bpy.data.objects[g], poses) for g, poses in wipes.items()])
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True)
 
 # ---------- Bản rút gọn ----------

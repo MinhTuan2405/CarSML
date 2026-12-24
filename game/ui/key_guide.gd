@@ -32,7 +32,7 @@ const TEXT := {
 	"choose_drive": "Đang ở số %s: giữ phanh (%s) rồi chọn D (phím %s)",
 	"close": "%s hoặc %s để đóng",
 	"unbound": "chưa gán",
-	"numpad": "Số %s (bàn phím phụ)",
+	"numpad": "Số %s (phím phụ)",
 }
 ## [tên nhóm, {hành động trong Input Map: tên hiển thị}]
 const GROUPS := [
@@ -47,9 +47,14 @@ const GROUPS := [
 	["Số sàn, nổ máy", {
 		"clutch": "Côn (giữ)", "shift_up": "Lên một số", "shift_down": "Xuống một số", "engine_start": "Nổ máy, tắt máy",
 	}],
+	["Đèn, còi, gạt mưa", {
+		"headlamps": "Đèn: tắt, vị trí, cốt", "high_beam": "Bật, tắt pha", "flash": "Nháy pha (giữ)", "turn_left": "Xi nhan trái",
+		"turn_right": "Xi nhan phải", "hazard": "Đèn khẩn cấp", "horn": "Còi (giữ)", "wiper": "Gạt mưa: gián đoạn, chậm, nhanh, tắt",
+		"wipe_once": "Gạt mưa một lần",
+	}],
 	["Góc nhìn", {
 		"look_left": "Nhìn trái (giữ)", "look_right": "Nhìn phải (giữ)", "look_back": "Nhìn sau (giữ)",
-		"change_camera": "Đổi camera trong xe, sau xe",
+		"change_camera": "Đổi camera trong xe, sau xe", "adjust_seat": "Chỉnh ghế và gương",
 	}],
 	["Trò chơi", {
 		"pause": "Tạm dừng", "restart": "Về điểm đầu", "key_guide": "Mở, đóng hướng dẫn phím",
@@ -58,7 +63,7 @@ const GROUPS := [
 ]
 const KEY_NAMES := {
 	KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_ESCAPE: "Esc", KEY_SPACE: "Phím cách",
-	KEY_CTRL: "Ctrl", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter (bàn phím phụ)", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
+	KEY_CTRL: "Ctrl", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter (phím phụ)", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
 }
 const NAVY := Color("0f1c30")
 const LINE := Color("33455f")
@@ -158,17 +163,17 @@ func _build() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _box(NAVY, 12, 44))
+	panel.add_theme_stylebox_override("panel", _box(NAVY, 12, 44, 28))
 	center.add_child(panel)
-	var page := _column(26)
+	var page := _column(16)
 	panel.add_child(page)
 	page.add_child(_label(TEXT.title, 44, Color.WHITE))
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 72)
+	columns.add_theme_constant_override("separation", 40)
 	page.add_child(columns)
-	var halves := [_column(28), _column(28)]
-	for half: Control in halves:
-		columns.add_child(half)
+	var sides := [_column(18), _column(18), _column(18)]
+	for side: Control in sides:
+		columns.add_child(side)
 	var groups := GROUPS.duplicate()
 	var unnamed := {}
 	for action in actions():
@@ -177,12 +182,12 @@ func _build() -> void:
 	if not unnamed.is_empty():
 		groups.append(["", unnamed])
 	# Nhóm nào cũng vào cột đang ngắn hơn, để bảng không dài quá màn hình.
-	var rows := [0, 0]
+	var rows := [0, 0, 0]
 	for group: Array in groups:
-		var shorter := 0 if rows[0] <= rows[1] else 1
-		rows[shorter] += group[1].size() + 1
-		_add_group(halves[shorter], group)
-	var notes := _column(8)
+		var shortest := rows.find(rows.min())
+		rows[shortest] += group[1].size() + 1
+		_add_group(sides[shortest], group)
+	var notes := _column(4)
 	page.add_child(notes)
 	var gas := keys_of("throttle")[0]
 	var brake := keys_of("brake")[0]
@@ -193,19 +198,19 @@ func _build() -> void:
 
 
 func _add_group(column: Control, group: Array) -> void:
-	var box := _column(10)
+	var box := _column(6)
 	column.add_child(box)
 	box.add_child(_label(group[0], 26, AMBER))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 5)
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
 	for action: String in group[1]:
 		if not InputMap.has_action(action):
 			continue
 		var keys := HBoxContainer.new()
-		keys.custom_minimum_size.x = 210
+		keys.custom_minimum_size.x = 90
 		keys.add_theme_constant_override("separation", 8)
 		for key in keys_of(action):
 			var cap := PanelContainer.new()
@@ -216,7 +221,7 @@ func _add_group(column: Control, group: Array) -> void:
 			cap.add_child(text)
 			keys.add_child(cap)
 		grid.add_child(keys)
-		grid.add_child(_label(title_of(action), 24, Color.WHITE))
+		grid.add_child(_label(title_of(action), 22, Color.WHITE))
 
 
 func _column(gap: int) -> VBoxContainer:

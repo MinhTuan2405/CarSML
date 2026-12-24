@@ -106,6 +106,47 @@ perf_overlay={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":4194334)]
 }
+headlamps={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":76)]
+}
+high_beam={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":75)]
+}
+flash={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":71)]
+}
+turn_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":84)]
+}
+turn_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":89)]
+}
+hazard={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":72)]
+}
+horn={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":66)]
+}
+wiper={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":86)]
+}
+wipe_once={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":78)]
+}
+adjust_seat={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194335)]
+}
+
 [physics]
 3d/physics_engine="Jolt Physics"
 [rendering]

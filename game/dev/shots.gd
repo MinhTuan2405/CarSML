@@ -1,5 +1,5 @@
 extends Node
-## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges|camera|body|manual]
+## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges|camera|body|manual|lights|seat]
 ##   (không ghi gì)  4 góc mẫu ở điểm đầu, in FPS từng góc; kèm ảnh cận ba gương
 ##   close           cận cảnh từng phần của xe
 ##   drive           tài xế máy lái hết tuyến, chụp ở vài mốc; chạy cùng --fixed-fps để nhanh và lặp lại được
@@ -7,6 +7,8 @@ extends Node
 ##   camera          góc nhìn ngoài xe, lúc đổi góc, nhìn quanh, hướng dẫn phím; nằm ở camera_shots.gd, chạy cùng --fixed-fps 60
 ##   body            thân xe chúi, ngóc, nghiêng theo hệ treo; nằm ở body_shots.gd, chạy cùng --fixed-fps 60
 ##   manual          đồng hồ và câu nhắc của xe số sàn; nằm ở manual_shots.gd, chạy cùng --fixed-fps 60
+##   lights          từng đèn lúc trời tối và ban ngày, gạt mưa, đèn báo; nằm ở light_shots.gd, chạy cùng --fixed-fps 60
+##   seat            ba tư thế ghế, gương trước và sau khi chỉnh, màn hình chỉnh; nằm ở seat_shots.gd, chạy cùng --fixed-fps 60
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
@@ -70,6 +72,14 @@ func _ready() -> void:
 	if args[-1] in ["camera", "body", "manual"]:
 		set_process(false)
 		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
+		return
+	if args[-1] == "seat":
+		set_process(false)
+		add_child(load("res://dev/seat_shots.gd").new(_dir))
+		return
+	if args[-1] == "lights":
+		set_process(false)
+		add_child(load("res://dev/light_shots.gd").new(_dir))
 		return
 	_main = Main.instantiate()
 	add_child(_main)

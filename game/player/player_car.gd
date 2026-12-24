@@ -3,12 +3,17 @@ extends Node3D
 ## khi xe đứng yên, nhún và nghiêng theo thân xe; đầu xe hướng -Z. Đây là nơi duy nhất gọi `CarSim.advance`.
 ##
 ## `driver` là đối tượng có `drive(car, delta) -> Dictionary` trả {throttle, brake, steer, handbrake, gear}; gear rỗng là
-## không đổi số, các giá trị khác xem `CarSim.request_gear`. Có thể thêm `clutch` (0..1) và `start` (nhấn nút khởi động). Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
+## không đổi số, các giá trị khác xem `CarSim.request_gear`. Có thể thêm `clutch` (0..1), `start` (nhấn nút khởi động), `presses` (tên công tắc
+## vừa bấm, xem lights.gd), `flash`, `horn`. Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
 
 const Layers := preload("res://world/layers.gd")
 const Dashboard := preload("res://player/dashboard.gd")
 const GearboxSetup := preload("res://player/gearbox_setup.gd")
 const CarAudioScript := preload("res://audio/car_audio.gd")
+
+const Lights := preload("res://player/lights.gd")
+const Wipers := preload("res://player/wipers.gd")
+const ControlAudio := preload("res://audio/control_audio.gd")
 
 const VEHICLE := "sedan_d"
 const MODEL := "res://models/player_sedan.glb"
@@ -29,6 +34,10 @@ var mirror_model: Node3D
 ## Đồng hồ và tiếng xe: chỉ xe người chơi có, xe tạo với `with_model = false` thì cả hai là null.
 var dashboard: Dashboard
 var audio: CarAudioScript
+## Đèn, xi nhan, còi, gạt mưa; cũng chỉ xe người chơi có. `wipers` là null khi chưa có model.
+var lights: Lights
+var wipers: Wipers
+var control_audio: ControlAudio
 
 var _sim: Object
 var _moving_parts: Array[Dictionary] = []
@@ -57,6 +66,13 @@ func setup(start: Transform3D, with_model := true) -> String:
 		dashboard.setup(model)
 		audio = CarAudioScript.new()
 		add_child(audio)
+		lights = Lights.new()
+		add_child(lights)
+		lights.setup(model)
+		if model:
+			wipers = Wipers.new(model)
+		control_audio = ControlAudio.new()
+		add_child(control_audio)
 	reset(start)
 	return ""
 
@@ -96,8 +112,9 @@ func _process(delta: float) -> void:
 		return
 	var throttle := 0.0
 	var brake := 0.0
+	var c := {}
 	if driver:
-		var c: Dictionary = driver.call("drive", self, delta)
+		c = driver.call("drive", self, delta)
 		throttle = c.throttle
 		brake = c.brake
 		_sim.call("set_clutch", c.get("clutch", 0.0))
@@ -111,6 +128,13 @@ func _process(delta: float) -> void:
 	if audio:
 		audio.set_engine_running(state.engine in ["cranking", "running"])
 		audio.update(state, throttle, brake, delta)
+	if lights:
+		# Phanh đỗ điện tử của xe số sàn cũng sáng đèn báo phanh tay.
+		lights.advance(delta, state, c.merged({"handbrake": 1.0}, true) if state.parking_brake else c)
+		dashboard.show_lights(lights.state)
+		control_audio.update(lights.state, delta)
+		if wipers:
+			wipers.show_at(lights.state.wiper)
 
 
 func _sync() -> void:
