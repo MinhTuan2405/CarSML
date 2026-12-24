@@ -1,9 +1,10 @@
 extends SceneTree
 ## In bảng phím cho README của gói (scripts/package.sh đọc các dòng bắt đầu bằng "@@").
-## Tên, nhóm và phím lấy từ game/ui/key_guide.gd và Input Map, nên khớp với màn hình F1.
+## Tên, nhóm, phím và nút tay cầm lấy từ game/ui/key_guide.gd và Input Map, nên khớp với màn hình F1.
 
 
-func _init() -> void:
+# Không dùng _init: lúc đó autoload Settings chưa có nên các script của game không dịch được.
+func _initialize() -> void:
 	var guide: GDScript = load("res://ui/key_guide.gd")
 	var named := {}
 	for group: Array in guide.GROUPS:
@@ -12,7 +13,8 @@ func _init() -> void:
 			if not InputMap.has_action(action):
 				continue
 			named[action] = true
-			print("@@  %s: %s" % [" hoặc ".join(guide.keys_of(action)), group[1][action]])
+			var pad: PackedStringArray = guide.names_of(action, true)
+			print("@@  %s: %s%s" % [" hoặc ".join(guide.names_of(action, false)), group[1][action], " [tay cầm: %s]" % " hoặc ".join(pad) if not pad.is_empty() else ""])
 		print("@@")
 	for action: String in guide.actions():
 		if not named.has(action):

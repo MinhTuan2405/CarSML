@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16 và V02-01 tới V02-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16 và V02-01 tới V02-05.
 
 ## Đã kiểm chứng
 
@@ -73,6 +73,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Màn hình chỉnh ghế và gương: từng nút, phím mũi tên, F4, về mặc định, đóng thì lái tiếp ở góc cũ | `--menu-test buttons` | PASS |
 | Ghế và gương giữ qua lần mở sau, riêng từng xe; file hỏng thì về mặc định | `--menu-test write` rồi `read`; `--menu-test broken` | PASS |
 | Hình ở ba tư thế ghế, ba gương trước và sau khi chỉnh | `tools/shoot.sh seat`, đã mở ảnh xem | Đạt |
+| Lái hết đoạn cao tốc mẫu chỉ bằng sự kiện tay cầm giả (cần, cò analog), có đoạn phanh xuống 40 km/h, đổi camera, xi nhan | `--drive-test gamepad`, Godot headless | PASS: 119 s, không nhịp nào ra khỏi mặt đường, không phím nào được nhấn |
+| Vùng chết, đường cong, hết cần ở 100 km/h, rút và cắm lại, số sàn bằng LB, rung khi ABS, đụng và cà hộ lan, dòng phím ở HUD theo hộp số | `--drive-test gamepad_parts` | PASS: đầu xe lệch nhiều nhất 1,7 độ. Rung mới kiểm lệnh gửi tới Godot |
+| Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
+| Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
+| Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
@@ -163,6 +168,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Côn bằng phím có dễ dùng không: mới thử bằng phím giả. Tốc độ nhả côn nằm ở đầu `game/player/manual_feet.gd`.
 - Xe giao thông húc xe người chơi vào hộ lan.
+- Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
 - FPS sau khi thêm đèn: V02-03 không chạy `scripts/benchmark.sh`. Bật cốt hoặc pha là thêm hai nguồn sáng có đổ bóng.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - FPS trên máy có màn hình thật.
@@ -170,7 +176,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tự cập nhật từ GitHub trên Windows thật (kho chứng chỉ của Windows, SmartScreen). Trong Wine đã thử được, xem bảng trên.
 - FPS ở mức đồ họa Thấp và Vừa. Mức Cao, đang là mặc định, chưa đo trên RTX 3050 Laptop.
 - Thanh âm lượng nghe có vừa tai không: mới kiểm giá trị trên AudioServer.
-- Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh, tay cầm. Vulkan đã vẽ được trong Wine có GPU.
+- Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh. Vulkan đã vẽ được trong Wine có GPU.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
@@ -187,6 +193,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
 - Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
+- Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
+  P R N D chưa có nút mặc định vì hết nút; gán được trong màn hình Điều khiển.
+- Màn hình Điều khiển chỉ đổi phím chính của mỗi hành động; phím phụ (mũi tên, phím số) chỉ đổi khi việc khác lấy mất.
 - Laptop phải chuyển card thì mỗi lần vào game là mở hai lần, thêm khoảng một lần khởi động.
 - Hộp báo lỗi khi mọi driver đều hỏng là tiếng Anh, vì nó nằm trong Godot.
 - Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
