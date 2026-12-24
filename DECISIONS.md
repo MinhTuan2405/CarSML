@@ -611,6 +611,15 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Điểm chạm lật chiều của Jolt bị bỏ** ở `car_sim.rs`: khi thân xe lún vào tường mỏng, Jolt có lúc trả hướng thoát ngược về phía tâm xe và đẩy xe xuyên qua. Lỗi có từ trước.
 - **Mạng thử ẩn bằng danh sách tên trong `route_menu.gd`**, không thêm khóa vào định dạng file đường. Chuyến đã lưu ở mạng đó vẫn tiếp tục được.
 
+## 2026-12-25: Người đi bộ và xe máy có người lái (V04-03a)
+
+- **Người dựng từ MakeHuman bằng MPFB trong Blender**, chạy không cần cửa sổ, hồ sơ Blender để riêng. Chỉ nhận món CC0; món mà bảng kê ghi CC0 nhưng trong file ghi giấy phép khác
+  (một kiểu tóc búi ghi AGPL3) thì script từ chối.
+- **Chuyển động viết bằng mã, không dùng bản thu**: bàn chân trụ được đặt đi lùi đúng bằng tốc độ ghi trong bảng nên không trượt, và không phải xét giấy phép kho chuyển động nào.
+- **Xe máy vẽ bằng mã.** Hai mẫu có trong kho tải về thì một giống xe của hãng thật và dán tem, một không phải xe máy.
+- **Lái xe là một clip theo góc lái, không theo thời gian**, để tay luôn nằm đúng tay cầm mà cảnh chơi không phải tính khớp tay.
+- **Màu áo, màu sơn là vật liệu riêng** nhân `albedo_color`: tốn thêm một lệnh vẽ mỗi người, đổi lại không phải nhân bản ảnh hay lưới.
+
 ## 2026-12-25: Ô tô, xe tải, xe buýt tự chạy (V04-01)
 
 - **Lõi quyết định mọi chuyển động, cảnh chỉ vẽ.** `crates/core/src/traffic` chạy nhịp cố định 20 lần một giây, tất định theo seed, nên 30 phút giao thông thử được trong vài

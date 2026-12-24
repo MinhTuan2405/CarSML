@@ -19,6 +19,7 @@
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 #   route       : tuyến đang chơi: sơ đồ, rồi từng chỗ một ảnh từ ghế lái và một ảnh từ trên cao. ROUTE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh,
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
+#   people      : người đi bộ và xe máy có người lái trên phố mẫu, bản gần cạnh bản xa. PEOPLE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
 #   traffic     : xe do máy lái: chờ đèn đỏ sau hai xe (kèm ba gương), xe ngược chiều, xe đổi làn và nhập làn trên cao tốc, ngã tư từ trên cao,
 #                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh);
@@ -32,7 +33,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | traffic) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -97,6 +98,9 @@ case $mode in
       lai_{nhap_lan_30,loi_ra_gan_60,bai_do_20,gieng_da_can_canh,nhap_lan_can_canh,bai_do_can_canh}
       den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
     [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
+  people)
+    want=(day_nguoi gan_xa_{nguoi,xe} nguoi_{nu_tre,ong}_toan_than {nguoi_{nam_tre,nu_tre,ong,ba,hoc_sinh,co},lai_{nam,nu}}_mat buoc_{1,2,3,4} xe_{ngang,cho_hai,can_canh,mau,den_sang} ghe_lai_{5,30}_m)
+    [[ -z ${PEOPLE_VIEWS:-} ]] || IFS=, read -ra want <<<"$PEOPLE_VIEWS" ;;
   gps)
     want=({di_thang,truoc_cho_re,truoc_loi_ra,dang_tim,duong_moi,da_den}{,_can_canh} {khong_duong,ngoai_duong,ca_tuyen,huong_bac,chi_ban_do}_can_canh
       hud_{truoc_cho_re,dang_tim,da_den}) ;;
@@ -119,6 +123,7 @@ log=$LOG_DIR/shoot-$mode.log
 limit=${SHOOT_SECONDS:-600}
 args=(--shot "$new")
 [[ $mode == views ]] || args+=("$mode")
+[[ $mode != people ]] || args=(--people "$new")
 rc=0
 XDG_DATA_HOME=$user timeout "$limit" xvfb-run -a -s '-screen 0 1920x1080x24' "$GODOT" --audio-driver Dummy --path "$ROOT/game" --resolution 1920x1080 "${fixed[@]}" \
   -- "${args[@]}" >"$log" 2>&1 || rc=$?

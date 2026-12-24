@@ -19,7 +19,8 @@ const BRAKE_OFF := 0.3
 const BLINK_HZ := 1.5
 ## Đã dịch ngang quá mức này, m, là bắt đầu sang làn.
 const MOVED := 0.1
-## Phần thống kê: số phút mô phỏng, và xi nhan phải bật trước lúc sang làn ít nhất chừng này giây (`WARN` của lõi là 1,5).
+## Phần thống kê: số phút mô phỏng, và xi nhan phải bật trước lúc sang làn ít nhất chừng này giây.
+## Đây là mức tối thiểu, không phải số của lõi: lõi báo sớm hơn thì bài vẫn đạt.
 const MINUTES := 8
 const LEAST_WARNING := 1.4
 ## Đèn phanh sáng hay tắt ngắn hơn mức này, giây, thì mắt thấy là nhấp nháy. Tài xế nhả rồi đạp lại ngay vẫn có thật, nên cho phép một phần nhỏ.

@@ -237,6 +237,9 @@ func _lights_after_rebuild() -> void:
 	_place(_main.path.starts[_main.path.segments.find("ct_2")] + 1500.0)
 	await _all_there()
 	check("lights_are_freed_far_away", signals._groups.values().any(func(g: Dictionary) -> bool: return not is_instance_valid(g.lamps)), true)
+	# Dừng đồng hồ đèn trong lúc so: khung hình báo về đây sau nhịp vật lý nhưng trước khi đèn vẽ lại, nên nếu đèn đổi màu đúng nhịp đó thì
+	# bóng còn hiện màu của nhịp trước.
+	signals.set_physics_process(false)
 	signals.time += 37.0
 	_place(_main.path.start + 150.0)
 	await frames(2)
@@ -251,6 +254,7 @@ func _lights_after_rebuild() -> void:
 			if b[2] != signals.NUMBER:
 				lit += int(signals._shown[i] > 0)
 				wrong += int((signals._shown[i] > 0) != (b[1] == int(states[b[0] * 2])))
+	signals.set_physics_process(true)
 	check("rebuilt_lights_show_this_second", [lit > 0, wrong], [true, 0])
 
 

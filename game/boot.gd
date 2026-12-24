@@ -12,6 +12,7 @@ extends Node
 ##   --road-view [mã file]  xem mạng đường trong data/roads từ trên xuống
 ##   --benchmark [file.json]  đo FPS trong cabin; thêm --town để đo ở góc phố mẫu
 ##   --town-sample      lái thử ở ngã tư đô thị mẫu, xem dev/town_sample.gd
+##   --people <test | thư mục ảnh>  kiểm hoặc chụp model người và xe máy, xem dev/people_shots.gd
 ##   --road <mã file> [--route <mã tuyến>]  mở mạng đường khác, thí dụ cao_toc_mau; có chuyến đang lưu thì chuyến đó mở sau
 ## Các bài thử chạy không vsync, không giới hạn FPS.
 
@@ -29,6 +30,7 @@ const MODES := {
 	"--gpu-test": "res://dev/gpu_test.gd",
 	"--road-view": "res://dev/road_view.gd",
 	"--town-sample": "res://dev/town_sample.gd",
+	"--people": "res://dev/people_shots.gd",
 }
 
 

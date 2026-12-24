@@ -6,3 +6,5 @@ game/models/
 /game/bin/
 /build/
 /dist/
+__pycache__/
+*.pyc
