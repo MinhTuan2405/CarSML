@@ -5,6 +5,7 @@ extends RefCounted
 const CORE_CLASS := "CarSmlCore"
 const CAR_CLASS := "CarSim"
 const GPU_CLASS := "CarSmlGpu"
+const ROADS_CLASS := "CarSmlRoads"
 const TRIP_CLASS := "CarSmlTrip"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
@@ -14,7 +15,7 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(TRIP_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
@@ -24,6 +25,7 @@ func run() -> int:
 		_check("launch_args", "--smoke-test" in core.call("launch_args"), true)
 		_check_updater()
 		_check_lights()
+		_check_roads()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -37,6 +39,33 @@ func _check_gpu() -> void:
 	_check("gpu_list_is_complete", list.all(func(a: Dictionary) -> bool: return a.has_all(["name", "dedicated_mb", "software", "discrete"])), true)
 	var fake: Array[Dictionary] = [{"name": "Card tích hợp", "dedicated_mb": 256, "software": false}, {"name": "Card rời", "dedicated_mb": 4096, "software": false}]
 	_check("gpu_better_index", gpu.call("better_index", "Card tích hợp", fake), 1)
+
+
+func _check_roads() -> void:
+	var roads: Object = ClassDB.instantiate("CarSmlRoads")
+	_check("roads_reject_bad_id", roads.call("load_file", "../x").size(), 1)
+	_check("roads_report_line", roads.call("load_text", "{\n\"format\": 1}")[0].line, 2)
+	_check("roads_empty_after_error", [roads.call("parts").size(), roads.call("route", "x"), roads.call("locate", Vector3.ZERO, 0.0)], [0, {}, {}])
+	_check("roads_load", roads.call("load_file", "thu_nut_giao"), [] as Array[Dictionary])
+	_check("roads_field_level", roads.call("field_level"), -1.5)
+	var parts: Array = roads.call("parts")
+	_check("roads_parts", parts.all(func(p: Dictionary) -> bool: return p.vertices.size() == p.normals.size() and p.vertices.size() % 3 == 0 and p.has("uvs") == (p.material == "asphalt")), true)
+	var solid: Dictionary = roads.call("collision")
+	_check("roads_solid", [solid.ground.size() > 1000, solid.walls.size() > 1000, roads.call("posts").size() > 1], [true, true, true])
+	_check("roads_routes", roads.call("route_ids"), PackedStringArray(["qua_cao_toc", "di_thang", "re_trai"]))
+	var route: Dictionary = roads.call("route", "re_trai")
+	_check("roads_route_arrays", [route.points.size(), route.sides.size(), route.lanes[1].size()].map(func(n: int) -> int: return n / route.points.size()), [1, 10, 1])
+	_check("roads_route_info", JSON.parse_string(route.info).destination, "Cao tốc")
+	_check("roads_locate", roads.call("locate", Vector3(1.75, -0.5, 200), 0.0).merged({"s": 60.0}, true), {"segment": "pho_nam", "s": 60.0, "x": 1.75, "lane": 1, "speed_kmh": 50.0, "junction": ""})
+	_check("roads_next_lanes", roads.call("next_lanes", "duong_dan", 1), [{"segment": "ct_2", "lane": 3, "turn": "merge", "node": "nhap"}] as Array[Dictionary])
+	_check("roads_neighbours", roads.call("neighbours", "ct_2", 3, 150.0), {"left": 2, "left_allowed": true, "right": 0, "right_allowed": false})
+	var way: PackedStringArray = roads.call("shortest", Vector3(1.75, -0.5, 200), 0.0, Vector3(1.75, -0.5, 100))
+	_check("roads_shortest", way, PackedStringArray(["pho_nam"]))
+	_check("roads_route_through", [roads.call("route_through", way, 1).error, roads.call("route_through", ["pho_nam", "ct_1"], 1).error != ""], ["", true])
+	_check("roads_debug_lists", [roads.call("nodes").size(), roads.call("segments").size(), roads.call("stop_lines").size(), roads.call("stalls").size()], [11, 11, 6, 20])
+	_check("roads_lanes_links_spots", [roads.call("lanes").size() > 30, roads.call("links").size() > 20, roads.call("spots").size()], [true, true, 11])
+	_check("roads_clear", [roads.call("is_clear", Vector3(0, 0, 200), 0.0), roads.call("is_clear", Vector3(100, 0, 150), 5.0)], [false, true])
+	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
 
 
 func _check_updater() -> void:
@@ -157,7 +186,7 @@ func _check_trip(car: Object) -> void:
 	var folder := OS.get_temp_dir().path_join("carsml-smoke-%d" % OS.get_process_id())
 	var trip: Object = ClassDB.instantiate(TRIP_CLASS)
 	trip.call("open", folder)
-	_check("trip_none_at_first", trip.call("look", "cao_toc_mau").has("route"), false)
+	_check("trip_none_at_first", trip.call("look", "cao_toc_mau", "mau").has("route"), false)
 	car.call("set_aids", {"auto_start": true})
 	car.call("load_vehicle", "sedan_d")
 	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 200)))
@@ -168,11 +197,11 @@ func _check_trip(car: Object) -> void:
 		car.call("advance", 1.0 / 60)
 	var lights: Object = ClassDB.instantiate("CarLights")
 	lights.call("press", "high")
-	var about := {"road": "cao_toc_mau", "route": "Thử", "vehicle": "sedan_d", "seconds": 3.0, "distance_m": 20.5}
+	var about := {"road": "cao_toc_mau", "route": "Thử", "route_id": "mau", "station": 12.5, "vehicle": "sedan_d", "seconds": 3.0, "distance_m": 20.5}
 	_check("trip_save", trip.call("save", car, lights, about, true), "")
 	_check("trip_save_in_background", [trip.call("save", car, lights, about, false), trip.call("flush")], ["", ""])
-	var seen: Dictionary = trip.call("look", "cao_toc_mau")
-	_check("trip_look", [seen.route, seen.vehicle, seen.distance_m, seen.seconds, seen.moving, seen.problems.size()], ["Thử", "sedan_d", 20.5, 3.0, true, 0])
+	var seen: Dictionary = trip.call("look", "cao_toc_mau", "mau")
+	_check("trip_look", [seen.route, seen.station, seen.vehicle, seen.distance_m, seen.seconds, seen.moving, seen.problems.size()], ["Thử", 12.5, "sedan_d", 20.5, 3.0, true, 0])
 	var then: Dictionary = car.call("get_state")
 	var at: Transform3D = car.call("get_transform")
 	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 250)))
@@ -186,9 +215,11 @@ func _check_trip(car: Object) -> void:
 	_check("trip_needs_road_under_car", trip.call("restore", lost, other) != "", true)
 	PhysicsServer3D.free_rid(empty)
 	trip.call("reject")
-	_check("trip_rejected", trip.call("look", "cao_toc_mau").has("route"), false)
+	_check("trip_rejected", trip.call("look", "cao_toc_mau", "mau").has("route"), false)
 	trip.call("save", car, lights, about, true)
-	_check("trip_on_other_road_refused", [trip.call("look", "duong_khac").has("route"), trip.call("forget")], [false, ""])
+	_check("trip_on_other_road_refused", [trip.call("look", "duong_khac", "mau").has("route"), trip.call("forget")], [false, ""])
+	trip.call("save", car, lights, about, true)
+	_check("trip_on_other_route_refused", [trip.call("look", "cao_toc_mau", "khac").has("route"), trip.call("forget")], [false, ""])
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)

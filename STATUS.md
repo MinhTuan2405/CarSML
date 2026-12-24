@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-07.
 
 ## Đã kiểm chứng
 
@@ -17,6 +17,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Lưu chuyến đi trong lõi: chụp trạng thái, nạp vào xe khác, chạy tiếp 10 giây | `cargo test -p carsml-core --test save`: số tự động, số sàn đang nửa côn, máy chết | Đạt, trùng từng bit. Số đo của xe trước và sau thay đổi giống hệt |
 | Lưu giữa tuyến, bỏ cảnh, dựng lại từ file, lái tới đích | `--drive-test trip` | PASS: lệch 0,000 mm lúc mở lại và cả sau 2 giây chạy tiếp; tới đích thì file lưu bị xóa |
+| Lưu ngay sau khi rẽ ở ngã tư của mạng thử, dựng lại cảnh, lái tới lối ra; lưu giữa ngã tư ở lượt qua thứ hai của tuyến; chuyến của tuyến khác bị từ chối | `--drive-test net_trip` | PASS: lệch 0,000 mm, đúng lượt. Bỏ phần nhớ lý trình thì FAIL ở lượt hai |
+| Xếp xe giao thông (`Traffic.restart`) ở 243 chỗ trên ba tuyến của mạng thử, rồi chạy tiếp | `--drive-test net_traffic`, xe do bài thử thêm vào | PASS: xe nào cũng ở trên làn đúng chiều, không đè nhau hay đè người chơi |
 | Tiếp tục và Chuyến mới trong menu bằng chuột, phím, tay cầm giả; về menu, Thoát, đóng cửa sổ; file hỏng | `--menu-test trip`, rồi `trip_back` ở tiến trình khác | PASS |
 | Bấm nút X của cửa sổ thật khi xe đang chạy | Game mở bình thường trên Xvfb có GPU, gửi `WM_DELETE_WINDOW` | Thoát mã 0 sau 0,9 giây, mở lại đúng quãng đường |
 | Cập nhật game không đụng chuyến đang lưu | `scripts/test-update.sh`, Wine headless | PASS: file giống từng byte, cả bản cũ và bản mới đều đọc được |
@@ -101,6 +103,13 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
 | `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | PASS; `body` 5/5 lần đủ ảnh ở tải 40-93, lần lâu nhất 162 giây kể cả chờ khóa GPU; cả 11 chế độ đủ ảnh |
 | Lớp F3 và câu báo không che logo, nút của menu chính | `--menu-test layout` ở sáu cỡ cửa sổ; ảnh `menu_chinh_f3` ở ba cỡ, đã mở xem | PASS |
+| Đọc và kiểm dữ liệu đường: mỗi loại lỗi (đoạn hở, làn không nối, bán kính nhỏ, dốc lớn, chồng lấn, gãy góc, tuyến không đi được) nêu đúng dòng và tên | `cargo test -p carsml-core --test road_errors` | 10 test đạt |
+| Đồ thị làn, định vị (mọi làn, trong nút giao), tìm đường ngắn nhất kể cả khi đi nhầm; tim đường cao tốc mẫu trùng bản cũ | `cargo test -p carsml-core --test road_network` | 10 test đạt; lệch dưới 2 mm |
+| Mặt đường không khe, không chồng; vạch nằm trên mặt đường; chỉ sửa chữ trong file dữ liệu (bán kính, thêm làn, dời nút giao) là lưới và đồ thị làn đổi | `cargo test -p carsml-core --test road_mesh` | 7 test đạt |
+| Mạng thử: rẽ phải, rẽ trái, đi thẳng ở ngã tư và ngã ba, nhập cao tốc, ra ở lối ra | `--drive-test net_merge`, `net_straight`, `net_left`, Godot headless | PASS: 152, 114, 138 s; luôn đủ bốn bánh chạm đường, lệch mặt đường dưới 1 cm |
+| Mặt va chạm dọc mọi làn, mọi đường rẽ | `--drive-test net_seams`: 518 nghìn tia dò | PASS: không chỗ hở, không gờ |
+| Màn hình xem mạng đường, hiện lỗi dữ liệu | `--drive-test net_view`; `tools/shoot.sh roads`, đã mở ảnh xem | PASS |
+| Cao tốc mẫu dựng từ dữ liệu mới giống bản cũ | `tools/shoot.sh`, `drive` trước và sau, đã mở ảnh so | Số lệnh vẽ ở năm góc bằng nhau: 556, 578, 354, 414, 640 |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
@@ -279,5 +288,10 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
+- Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
+  chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
+- Người chơi vẫn chỉ vào được cao tốc mẫu; `thu_nut_giao.json` mới mở được từ test và `--road-view`. Chuyến lưu ở mạng khác với cảnh đang mở thì bị cất đi như file không dùng
+  được, nên khi cho chọn tuyến phải mở đúng mạng của chuyến trước khi gọi `trips.setup`.
+- Xe giao thông trên tuyến có đường một chiều: xe ngược chiều biến mất ở chỗ hết làn và hiện lại ở chỗ có làn kế tiếp, người chơi đứng gần thì thấy.
 - Ngã tư đô thị mẫu (V03-01) đứng riêng, chưa nối vào tuyến chơi; chưa có xe và người chạy trên phố, đèn tín hiệu mới có hình, màn hình giữa xe để trống vì chưa có bản đồ phố.
   Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.

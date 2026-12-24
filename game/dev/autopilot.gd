@@ -32,10 +32,10 @@ func drive(car: Node3D, _delta: float) -> Dictionary:
 	var at := _path.locate(car.position, _s)
 	_s = at.x
 	var v: float = state.speed
-	var x := _path.lane_center(lane)
+	var x := _path.lane_x(at.x, lane)
 	# Bám điểm nhìn trước trên tim làn.
 	var ahead := 7.0 + 0.45 * maxf(v, 0.0)
-	var goal: Vector3 = car.global_transform.affine_inverse() * _path.at(at.x + ahead, x)
+	var goal: Vector3 = car.global_transform.affine_inverse() * _path.at(at.x + ahead, _path.lane_x(at.x + ahead, lane))
 	c.steer = clampf(atan(2.0 * WHEELBASE * goal.x / Vector2(goal.x, goal.z).length_squared()) / MAX_STEER, -1, 1)
 	var want := target_kmh / 3.6
 	var front: Dictionary = _traffic.gap_ahead(at.x, x, signf(lane), HALF_LENGTH) if _traffic else {"gap": INF, "speed": INF}

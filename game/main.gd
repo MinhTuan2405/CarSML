@@ -22,8 +22,12 @@ const KeyGuide := preload("res://ui/key_guide.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
 
 const ROAD := "cao_toc_mau"
-const START_LANE := 1
+## Lý trình lưu và lý trình dò lại lệch hơn mức này (m) thì không còn là cùng một đường.
+const SAME_STATION := 5.0
 
+## File trong data/roads/ và tuyến trong file (rỗng là tuyến đầu tiên). Đổi trước khi thêm cảnh vào cây.
+var road := ROAD
+var route := ""
 var path := RoadPath.new()
 var surroundings := Surroundings.new()
 var traffic: Traffic
@@ -49,7 +53,7 @@ var seconds := 0.0
 func _ready() -> void:
 	add_child(hud)
 	add_child(perf_overlay)
-	error = path.load_file(ROAD)
+	error = path.load_file(road, route)
 	if error == "":
 		error = _build()
 	if error != "":
@@ -92,7 +96,7 @@ func _build() -> String:
 
 
 func start_transform() -> Transform3D:
-	return path.upright(path.start, path.lane_center(START_LANE))
+	return path.upright(path.start, path.lane_x(path.start, path.start_lane))
 
 
 ## Đưa xe về điểm đầu, dừng ở số P.
@@ -109,12 +113,17 @@ func restart() -> void:
 
 
 ## Xe vừa được đặt vào giữa một chuyến đã lưu (system/trip_save.gd): các phần khác theo tới chỗ đó.
-func resume_at(trip_seconds: float) -> void:
+## `station` là lý trình lúc lưu, âm là không biết.
+func resume_at(trip_seconds: float, station := -1.0) -> void:
 	keyboard.release()
 	camera.snap()
 	has_arrived = false
 	seconds = trip_seconds
-	place.x = -1.0
+	# Tuyến có thể qua một nút giao nhiều lần, nên dò quanh lý trình đã lưu. Ra chỗ khác hẳn nghĩa là dữ liệu đường đã đổi từ lúc lưu:
+	# dò cả tuyến.
+	if station >= 0.0 and absf(path.locate(car.position, station).x - station) > SAME_STATION:
+		station = -1.0
+	place.x = station
 	_track()
 	traffic.restart(place.x)
 	hud.show_banner("")
@@ -135,4 +144,5 @@ func _process(delta: float) -> void:
 
 func _track() -> void:
 	place = path.locate(car.position, place.x if place.x > 0.0 else -1.0)
+	path.follow(place)
 	traffic.player_at = place

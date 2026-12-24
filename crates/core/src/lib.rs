@@ -2,6 +2,7 @@
 
 pub mod gpu;
 pub mod lights;
+pub mod road;
 pub mod save;
 pub mod units;
 pub mod update;

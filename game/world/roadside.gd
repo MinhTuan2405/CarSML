@@ -94,12 +94,18 @@ func _lamps() -> void:
 		var poles := []
 		var heads := []
 		for i in 5:
-			var at := path.upright(minf(s, path.length), 0)
+			var at := path.upright(minf(s, path.length), path.median_center(s))
+			# Cột đứng giữa dải phân cách; tuyến qua phố hay đường dẫn thì chỗ không có dải phân cách bỏ trống.
+			if not path.has_barrier(s):
+				s += LAMP_SPACING
+				continue
 			poles.append(at)
 			_block_pole(LAMP_RADIUS, 10.0, at)
 			for d: float in [-1.0, 1.0]:
 				heads.append(at.translated_local(Vector3(d * 2.5, 10.6, 0)))
 			s += LAMP_SPACING
+		if poles.is_empty():
+			continue
 		Mat.many(self, pole, poles)
 		Mat.many(self, head, heads).visibility_range_end = 600.0
 
@@ -109,7 +115,7 @@ func _gantry(s: float, text: String, arrow: bool) -> void:
 	var root := Node3D.new()
 	root.transform = path.upright(s, 0)
 	add_child(root)
-	var right := path.edge + 1.0
+	var right := path.edge_at(s, 1.0) + 1.0
 	for x: float in [0.0, right]:
 		_solid_part(root, Vector3(0.3, 7.6, 0.3), Vector3(x, 3.8, 0), _steel)
 	for y: float in [6.3, 7.4]:
@@ -120,7 +126,7 @@ func _gantry(s: float, text: String, arrow: bool) -> void:
 	Mat.many(root, Mat.box(Vector3(0.07, 1.45, 0.07), _steel), braces)
 	var arrow_room := 1.2 if arrow else 0.0
 	var width := maxf(5.0, 1.6 + _text_width(text, 0.99) + arrow_room)
-	var at := Vector3(path.inner_line + path.lane_width, 6.9, 0.25)
+	var at := Vector3(path.lane_x(s, 1) + path.lane_width / 2, 6.9, 0.25)
 	_sign(root, at, Vector2(width, 2.3), text, 0.99, -arrow_room / 2)
 	if arrow:
 		# Mũi tên đi thẳng là lưới, vì phông chữ của game không có ký tự mũi tên.
@@ -135,7 +141,7 @@ func _gantry(s: float, text: String, arrow: bool) -> void:
 ## Biển đứng cạnh hộ lan bên phải.
 func _board(s: float, text: String) -> void:
 	var root := Node3D.new()
-	root.transform = path.upright(s, path.edge + 1.8)
+	root.transform = path.upright(s, path.walk_at(s, 1.0) + 1.8)
 	add_child(root)
 	var size := Vector2(0.8 + _text_width(text, 0.6), 1.3)
 	for x: float in [-size.x * 0.32, size.x * 0.32]:
@@ -171,8 +177,8 @@ func _part(root: Node3D, size: Vector3, at: Vector3, material: Material) -> void
 
 ## Vạch ngang chiều đi của người chơi ở điểm đầu và điểm cuối.
 func _ground_line(s: float) -> void:
-	var from := path.inner_line + 0.1
-	var to := path.outer_line - 0.1
+	var from := path.lane_x(s, 1) - path.lane_width / 2 + 0.1
+	var to := path.lane_x(s, path.lanes) + path.lane_width / 2 - 0.1
 	var i := Mat.mesh_node(self, Mat.box(Vector3(to - from, 0.02, 0.6), _white), path.frame(s).translated_local(Vector3((from + to) / 2, 0.003, 0)))
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -187,16 +193,20 @@ func _small_posts() -> void:
 		var bands := []
 		while posts.size() < 16 and s < path.length:
 			for d: float in [-1.0, 1.0]:
-				posts.append(path.upright(s, d * (path.edge + 0.35), 0.4))
-				bands.append(path.upright(s, d * (path.edge + 0.35), 0.78))
+				var x := d * (path.edge_at(s, d) + 0.35)
+				if path.has_rail(s, d) and path.is_clear(path.at(s, x), 0.1):
+					posts.append(path.upright(s, x, 0.4))
+					bands.append(path.upright(s, x, 0.78))
 			s += 50.0
+		if posts.is_empty():
+			continue
 		for n in [Mat.many(self, post, posts), Mat.many(self, band, bands)]:
 			n.visibility_range_end = 500.0
 	var km := int(path.data.first_km)
 	s = path.start
 	while s < path.length:
 		var root := Node3D.new()
-		root.transform = path.upright(s, path.edge + 0.9)
+		root.transform = path.upright(s, path.walk_at(s, 1.0) + 0.9)
 		add_child(root)
 		_part(root, Vector3(0.55, 0.75, 0.2), Vector3(0, 0.3, 0), _white)
 		_part(root, Vector3(0.55, 0.28, 0.2), Vector3(0, 0.81, 0), Mat.flat(Color(0.75, 0.06, 0.05), 0.5))
@@ -243,13 +253,17 @@ func _trees() -> void:
 			var distant := []
 			for i in 16:
 				var d := 1.0 if _rng.randf() < 0.5 else -1.0
-				close.append(_tree_at(s, d * (path.edge + path.toe(s) + _rng.randf_range(1.5, 11.0))))
+				_add_tree(close, _tree_at(s, d * (path.edge_at(s, d) + path.toe(s) + _rng.randf_range(1.5, 11.0))))
 			for at: Transform3D in close:
 				var scale := at.basis.get_scale().y
 				_block_pole(TRUNK_RADIUS * scale, TRUNK_HEIGHT * scale, at)
 			for i in 28:
 				var d := 1.0 if _rng.randf() < 0.5 else -1.0
-				distant.append(_tree_at(s, d * _rng.randf_range(90, 330)))
+				_add_tree(distant, _tree_at(s, d * _rng.randf_range(90, 330)))
+			var area := Vector2i(int(s / TREE_AREA), kind)
+			areas.get_or_add(area, []).append_array(distant)
+			if close.is_empty():
+				continue
 			var high := Mat.many(self, near[kind], close)
 			high.visibility_range_end = TREE_NEAR
 			high.layers = Layers.DETAIL
@@ -265,11 +279,17 @@ func _trees() -> void:
 			var low := Mat.many(self, far[kind], close)
 			low.visibility_range_begin = TREE_NEAR
 			low.visibility_range_end = TREE_FAR
-			var area := Vector2i(int(s / TREE_AREA), kind)
-			areas.get_or_add(area, []).append_array(distant)
 		s += TREE_CHUNK
 	for area: Vector2i in areas:
+		if areas[area].is_empty():
+			continue
 		Mat.many(self, far[area.y], areas[area]).visibility_range_end = TREE_FAR + TREE_AREA / 4
+
+
+## Cây rơi vào đường khác của mạng thì bỏ. Số ngẫu nhiên đã lấy rồi nên các cây sau không đổi chỗ.
+func _add_tree(list: Array, at: Transform3D) -> void:
+	if path.is_clear(at.origin, 3.0):
+		list.append(at)
 
 
 func _tree_at(s: float, x: float) -> Transform3D:
@@ -396,28 +416,35 @@ func _houses() -> void:
 			var deep := _rng.randf_range(10, 15) if tube else _rng.randf_range(6, 8)
 			var h := floors * 3.4
 			var at := path.upright(clampf(s + _rng.randf_range(-60, 60), 0, path.length), side * (center + _rng.randf_range(-35, 35)))
+			var turn := side * -PI / 2 + _rng.randf_range(-0.3, 0.3)
+			var color: Color = WALLS[_rng.randi() % WALLS.size()]
+			var roof_color: Color = Color.WHITE if tube else ROOFS[_rng.randi() % ROOFS.size()]
+			if not path.is_clear(at.origin, deep / 2 + 6.0):
+				continue
 			at.origin.y = path.field_level
-			at = at.rotated_local(Vector3.UP, side * -PI / 2 + _rng.randf_range(-0.3, 0.3))
+			at = at.rotated_local(Vector3.UP, turn)
 			walls.append(at * Transform3D(Basis.from_scale(Vector3(w, h, deep)), Vector3(0, h / 2, 0)))
-			wall_colors.append(WALLS[_rng.randi() % WALLS.size()])
+			wall_colors.append(color)
 			if tube:
 				# Tum trên mái.
 				walls.append(at * Transform3D(Basis.from_scale(Vector3(w * 0.6, 2.4, 3.5)), Vector3(0, h + 1.2, -deep * 0.2)))
 				wall_colors.append(wall_colors[-1])
 			else:
 				roofs.append(at * Transform3D(Basis(Vector3.UP, PI / 2) * Basis.from_scale(Vector3(deep + 1.2, 2.4, w + 0.8)), Vector3(0, h + 1.2, 0)))
-				roof_colors.append(ROOFS[_rng.randi() % ROOFS.size()])
+				roof_colors.append(roof_color)
 			for f in floors:
 				for x: float in [-0.25, 0.25]:
 					windows.append(at * Transform3D(Basis.from_scale(Vector3(w * 0.28, 1.6, 0.1)), Vector3(x * w, f * 3.4 + 1.7, deep / 2)))
 					windows.append(at * Transform3D(Basis.from_scale(Vector3(w + 0.1, 1.5, deep * 0.12)), Vector3(0, f * 3.4 + 1.8, x * deep)))
+		s += _rng.randf_range(90, 170)
+		if walls.is_empty():
+			continue
 		Mat.many(self, unit, walls, wall_colors).visibility_range_end = 1200.0
 		if not roofs.is_empty():
 			Mat.many(self, prism, roofs, roof_colors).visibility_range_end = 1200.0
 		var n := Mat.many(self, dark, windows)
 		n.visibility_range_end = 500.0
 		n.layers = Layers.DETAIL
-		s += _rng.randf_range(90, 170)
 
 
 ## Núi đá vôi ở chân trời, hai bên và cuối tuyến.
@@ -458,6 +485,8 @@ func _mountains() -> void:
 		var end := path.frame(clampf(s, 0, path.length))
 		var at := end * Vector3(x, 0, clampf(s, 0, path.length) - s)
 		at.y = path.field_level
+		if not path.is_clear(at, w + 150.0):
+			continue
 		var area := Vector2i(floori(at.x / AREA), floori(at.z / AREA))
 		if not areas.has(area):
 			areas[area] = SurfaceTool.new()

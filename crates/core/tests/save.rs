@@ -28,6 +28,8 @@ fn trip(car: &VehicleSim, vehicle: &str) -> Trip {
         saved_at: 1_800_000_000,
         road: "cao_toc_mau".into(),
         route: "Cao tốc mẫu".into(),
+        route_id: "cao_toc_mau".into(),
+        station: Some(812.5),
         vehicle: vehicle.into(),
         seconds: 20.0,
         distance_m: car.state().distance,

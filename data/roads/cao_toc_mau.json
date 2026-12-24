@@ -1,56 +1,73 @@
 {
+  "format": "carsml-roads",
+  "version": 1,
   "ghi_chu": [
     "Đoạn cao tốc mẫu của v0.1, không phải bản sao của một đoạn đường có thật.",
-    "Đơn vị mét, tính theo lý trình s dọc tim đường. Lệch ngang dương là bên phải chiều đi của người chơi.",
-    "alignment: mỗi đoạn gồm [dài, bán kính ở cuối đoạn]. Bán kính dương là cong phải, âm là cong trái, 0 là thẳng.",
-    "Độ cong đổi đều từ cuối đoạn trước, nên đoạn nối thẳng với cong tự thành đường cong chuyển tiếp.",
-    "profile: [lý trình, cao độ]. section: mặt cắt ngang của một chiều xe chạy, tính từ tim đường ra.",
-    "traffic: lane 1 là làn trong, 2 là làn ngoài, số âm là chiều ngược lại; ahead là khoảng cách tới điểm đầu."
+    "Ý nghĩa từng khóa: README.md cùng thư mục."
   ],
   "name": "Cao tốc mẫu",
-  "destination": "Hải Phòng",
-  "start": 500,
-  "finish": 3100,
-  "limits": [320, 3500],
-  "first_km": 48,
-  "initial_radius": -900,
-  "alignment": [
-    [200, -900], [150, 0], [850, 0],
-    [150, 1400], [350, 1400], [150, 0], [250, 0],
-    [150, -1100], [400, -1100], [150, 0], [450, 0],
-    [150, 800], [600, 800]
-  ],
-  "profile": [[0, 0], [1100, 0], [1650, 5], [1850, 5], [2400, 0], [4000, 0]],
-  "section": {
-    "median_half_width": 0.7,
-    "inner_strip": 0.8,
-    "lane_width": 3.75,
-    "lanes": 2,
-    "emergency_lane": 3.0,
-    "outer_strip": 0.7,
-    "field_level": -1.5
+  "field_level": -1.5,
+  "sections": {
+    "cao_toc": {
+      "class": "expressway",
+      "speed_kmh": 100,
+      "median": {"kind": "barrier", "half_width": 0.7},
+      "right": {"lanes": 2, "lane_width": 3.75, "inner": 0.8, "shoulder": 3.0, "strip": 0.7, "border": "guardrail"}
+    }
   },
-  "gantries": [
-    {"at": 640, "text": "Hải Phòng", "arrow": true},
-    {"at": 2600, "text": "Điểm cuối 500 m"},
-    {"at": 3100, "text": "Điểm cuối"}
+  "nodes": [
+    {"id": "dau", "y": 0},
+    {"id": "cuoi", "y": 0}
   ],
-  "boards": [
-    {"at": 512, "text": "Điểm đầu"},
-    {"at": 2100, "text": "Điểm cuối 1 km"}
+  "segments": [
+    {
+      "id": "cao_toc", "name": "Cao tốc", "from": "dau", "to": "cuoi", "section": "cao_toc",
+      "alignment": {
+        "origin": {"s": 500, "at": [0, 0]},
+        "initial_radius": -900,
+        "parts": [
+          [200, -900], [150, 0], [850, 0],
+          [150, 1400], [350, 1400], [150, 0], [250, 0],
+          [150, -1100], [400, -1100], [150, 0], [450, 0],
+          [150, 800], [600, 800]
+        ]
+      },
+      "profile": [[1100, 0], [1650, 5], [1850, 5], [2400, 0]]
+    }
   ],
-  "traffic": [
-    {"model": "suv", "lane": 1, "ahead": 58, "kmh": 84},
-    {"model": "citybus", "lane": 2, "ahead": 46, "kmh": 72},
-    {"model": "sedan", "lane": 2, "ahead": -26, "kmh": 74},
-    {"model": "hatchback", "lane": 1, "ahead": -40, "kmh": 80},
-    {"model": "pickup", "lane": 2, "ahead": 420, "kmh": 70},
-    {"model": "postvan", "lane": 2, "ahead": 1100, "kmh": 68},
-    {"model": "minivan", "lane": -1, "ahead": 90, "kmh": 86},
-    {"model": "postvan", "lane": -2, "ahead": 140, "kmh": 70},
-    {"model": "sedan", "lane": -1, "ahead": 420, "kmh": 88},
-    {"model": "citybus", "lane": -2, "ahead": 700, "kmh": 72},
-    {"model": "suv", "lane": -2, "ahead": 1300, "kmh": 78},
-    {"model": "hatchback", "lane": -1, "ahead": 1900, "kmh": 84}
+  "routes": [
+    {
+      "id": "mau",
+      "name": "Cao tốc mẫu",
+      "destination": "Hải Phòng",
+      "segments": ["cao_toc"],
+      "start": 500,
+      "finish": 3100,
+      "limits": [320, 3500],
+      "first_km": 48,
+      "gantries": [
+        {"at": 640, "text": "Hải Phòng", "arrow": true},
+        {"at": 2600, "text": "Điểm cuối 500 m"},
+        {"at": 3100, "text": "Điểm cuối"}
+      ],
+      "boards": [
+        {"at": 512, "text": "Điểm đầu"},
+        {"at": 2100, "text": "Điểm cuối 1 km"}
+      ],
+      "traffic": [
+        {"model": "suv", "lane": 1, "ahead": 58, "kmh": 84},
+        {"model": "citybus", "lane": 2, "ahead": 46, "kmh": 72},
+        {"model": "sedan", "lane": 2, "ahead": -26, "kmh": 74},
+        {"model": "hatchback", "lane": 1, "ahead": -40, "kmh": 80},
+        {"model": "pickup", "lane": 2, "ahead": 420, "kmh": 70},
+        {"model": "postvan", "lane": 2, "ahead": 1100, "kmh": 68},
+        {"model": "minivan", "lane": -1, "ahead": 90, "kmh": 86},
+        {"model": "postvan", "lane": -2, "ahead": 140, "kmh": 70},
+        {"model": "sedan", "lane": -1, "ahead": 420, "kmh": 88},
+        {"model": "citybus", "lane": -2, "ahead": 700, "kmh": 72},
+        {"model": "suv", "lane": -2, "ahead": 1300, "kmh": 78},
+        {"model": "hatchback", "lane": -1, "ahead": 1900, "kmh": 84}
+      ]
+    }
   ]
 }

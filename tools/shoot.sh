@@ -12,6 +12,7 @@
 #   chase       : camera sau xe cạnh cột, dưới giá long môn, sát hộ lan, lúc đổi góc
 #   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
 #   manual      : đồng hồ và câu nhắc của xe số sàn
+#   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
@@ -22,7 +23,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | town) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | town) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -53,6 +54,10 @@ case $mode in
       chuyen_{vao_trong,ra_ngoai}_{toi_dan,doi_cho,sang_lai}) ;;
   body) want=(dung_yen{,_sau} tang_toc phanh_gap{,_ghe_lai} cua_phai{,_ghe_lai}) ;;
   manual) want=(so_san_{may_tat,so_3,chet_may} tu_dong_so_s) ;;
+  roads)
+    want=(tren_{toan_mang,nga_tu,nga_tu_gan,nga_ba,nhap,nhap_mui,het_lan,tach,bai_do,bao_loi} tren_{nga_tu,nga_ba,nhap,tach,bai_do}_chu_thich
+      lai_{toi_nga_tu,trong_nga_tu_re_phai,toi_nga_ba,duong_dan,sap_nhap,dang_nhap,sap_het_lan,toi_loi_ra,o_mui_tach,trong_loi_ra}
+      lai_{nga_tu_re_trai,nga_ba_tu_bac,pho_vong_cong}) ;;
   town)
     fixed=()
     want=(1_ghe_lai 1b_ghe_lai_vach_dung 2_doc_pho 3_ghe_lai_trai 4_ghe_lai_phai 5_ngang_tam_nguoi 6_day_nha 7_cot_dien 8_via_he_xe_may

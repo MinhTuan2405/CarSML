@@ -15,7 +15,8 @@ use crate::vehicle::VehicleSnapshot;
 use serde::{Deserialize, Serialize};
 use std::io;
 
-/// Chuyến đang chạy. Vị trí xe là tọa độ thế giới nằm trong `car`, không dùng lý trình của một tim đường nào.
+/// Chuyến đang chạy. Vị trí xe là tọa độ thế giới nằm trong `car`; `station` chỉ để biết đang ở lượt nào khi tuyến đi qua một chỗ
+/// nhiều lần.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Trip {
     /// Bản game đã ghi file, chỉ để tra cứu.
@@ -26,6 +27,12 @@ pub struct Trip {
     pub road: String,
     /// Tên tuyến để hiện cho người chơi.
     pub route: String,
+    /// Mã tuyến trong file đường. Rỗng: file ghi trước khi có mạng đường, coi như đúng tuyến.
+    #[serde(default)]
+    pub route_id: String,
+    /// Lý trình dọc tuyến lúc lưu, m.
+    #[serde(default)]
+    pub station: Option<f64>,
     /// Tên file trong `data/vehicles/`, không có đuôi.
     pub vehicle: String,
     /// Thời gian và quãng đường của chuyến. Đồng hồ quãng đường trong `car` về 0 khi đổi hộp số giữa chuyến, số này thì không.

@@ -444,6 +444,25 @@ Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" tr
 - Trên tuyến mẫu, hộ lan và dải phân cách luôn chặn camera trước khi nó tới cột. Test `chase_blocks` vì vậy bỏ hộ lan đi. Phần này có ích khi có đường không hộ lan.
 - **Tốc độ và số lấy từ `dashboard.reading()`**, không tính lại từ `state`, nên góc màn hình và bảng đồng hồ không bao giờ hiện khác nhau.
 
+## 2026-12-24: Mạng đường sinh từ dữ liệu (V03-02)
+
+- **Hình học sinh trong lõi Rust** (`crates/core/src/road/mesh.rs`), Godot chỉ gắn vật liệu. Lưới vẽ, lưới va chạm, đồ thị làn và chỗ đặt vạch lấy từ cùng một mặt cắt
+  nên không lệch nhau được, và test không cần Godot: `tests/road_mesh.rs` rải điểm khắp mạng, mỗi điểm phải có đúng một mặt đường ở đúng độ cao.
+- **Một định dạng, không giữ bộ đọc cũ.** `cao_toc_mau.json` đổi sang định dạng mới bằng khóa `alignment`, lệch tim đường cũ dưới 2 mm (so với 801 điểm ghi lại từ bản cũ).
+  Số lệnh vẽ và số tam giác ở năm góc chụp bằng đúng bản cũ.
+- Đoạn mới dùng `points` (đỉnh và bán kính): dời một nút thì đường tự đi theo. `alignment` không làm được điều đó, chỉ giữ cho tuyến đã có.
+- **Nút giao phẳng**, bằng cao độ của nút, tới 3 m sau mép. Đa giác nút dùng chung đỉnh với hàng cuối của từng nhánh nên không có khe.
+- **Chỗ nhập, tách**: mặt đường chính nới ra tới mép ngoài của đường dẫn, từ mũi tách tới nút. Đường dẫn bắt đầu bằng một hàng đỉnh chéo nằm đúng trên mặt cắt của đường
+  chính. Hai mặt đường chồng lên nhau rồi nâng nhẹ một mặt thì đơn giản hơn nhưng có gờ và nháy hình.
+- Vân nhựa tính theo tọa độ thế giới thay vì dọc đường, nên liền qua mọi mối nối. Trên đường cong vân không xoay theo đường; nhựa hạt mịn nên không nhận ra.
+- Va chạm giữ cách của v0.1: hai lớp cùng độ cao, lệch nửa nhịp, để tia dò của bánh không lọt khe. Mỗi mối nối và mỗi nút có thêm mảnh chờm qua.
+- **Tuyến đi nhìn như một con đường (s, x)** nên GPS, giao thông, tài xế máy và cảnh hai bên dùng lại được. Đường gốc của tuyến dịch êm trong 120 m sau chỗ nhập, vì tim đường
+  dẫn không trùng tim cao tốc. Mặt cắt đổi theo `s` thì hỏi `path.lane_x(s, làn)`, `edge_at(s, bên)`; các biến cũ (`path.rail`...) đúng cho tuyến có mặt cắt không đổi,
+  còn trên mạng thì `path.follow` cập nhật chúng theo chỗ xe đang ở.
+- Dữ liệu sai thì không dựng gì cả và liệt kê hết lỗi một lần. Khóa lạ cũng là lỗi, để gõ sai tên khóa thì biết.
+- **Ngưỡng kiểm (bán kính, độ dốc, tĩnh không) và kích thước vạch là số ước**, chọn để bắt lỗi nhập liệu, chưa đối chiếu quy chuẩn. V05-01 đối chiếu biển và vạch.
+- Chưa có vòng xuyến: phần này chỉ làm nếu kịp.
+
 ## 2026-12-24: Mốc 60 FPS của V01-04 đo bằng `--small-window` (V02-09)
 
 Điều phối viên quyết định: mốc tính bằng `scripts/benchmark.sh 3 --small-window`. Cảnh vẫn vẽ đủ 1920x1080 rồi thu vào cửa sổ nhỏ, bỏ khâu chép hình của Xvfb, thứ chỉ
@@ -516,3 +535,9 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Chuyến chưa đi quá 5 m thì không lưu**, để mở game rồi thoát ngay không sinh ra chuyến dở. Về điểm đầu giữa đường là bỏ chuyến cũ.
 - **Hộp số của chuyến thắng cài đặt**: tiếp tục chuyến số sàn thì cài đặt đổi theo. Các hỗ trợ lái thì theo cài đặt hiện tại.
 - **Xe giao thông không lưu**, xếp lại quanh người chơi. Xe đi sau vào ở tốc độ đã nhường, vì người chơi có thể đang đứng giữa đường.
+
+## 2026-12-24: Chuyến đi và giao thông trên mạng đường (V03-02)
+
+- **File lưu ghi thêm mã tuyến và lý trình.** Vị trí xe vẫn là tọa độ thế giới. Lý trình chỉ để biết đang ở lượt nào khi tuyến qua một nút giao nhiều lần; nó không khớp chỗ xe
+  đứng quá 5 m (dữ liệu đường đã đổi) thì bỏ qua và dò theo vị trí. Hai mục này không bắt buộc nên không tăng version của định dạng.
+- Xe giao thông ngược chiều không có làn trên đường một chiều thì nhảy tới chỗ kế tiếp có làn và còn trống. Tuyến có mặt cắt không đổi như cao tốc mẫu không đi qua nhánh này.

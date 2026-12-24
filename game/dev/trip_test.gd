@@ -1,6 +1,6 @@
 extends "res://dev/test_steps.gd"
 ## Lưu chuyến đi trong cảnh chơi thật: lái tới giữa tuyến, lưu, bỏ cả cảnh, dựng lại từ file, so trạng thái, chạy tiếp trùng với xe
-## không dừng, rồi lái tới đích. Kèm xe số sàn và file hỏng. Phần menu ở trip_menu_test.gd.
+## không dừng, rồi lái tới đích. Kèm xe số sàn và file hỏng. Phần menu ở trip_menu_test.gd, mạng đường có nút giao ở net_trip_test.gd.
 ## File lưu nằm ở thư mục tạm riêng, xóa khi xong, không đụng user:// của máy.
 
 const Main := preload("res://main.tscn")
@@ -18,6 +18,9 @@ class Steady:
 
 
 var _folder := OS.get_temp_dir().path_join("carsml-trip-%d" % OS.get_process_id())
+## File đường và tuyến của cảnh; rỗng là tuyến đầu tiên.
+var _road := "cao_toc_mau"
+var _route := ""
 var _main: Node3D
 var _trips: TripSave
 
@@ -29,15 +32,21 @@ func _ready() -> void:
 		await _manual()
 		await _broken()
 	await _close()
+	_clean()
+	finish()
+
+
+func _clean() -> void:
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder.path_join(file))
 	DirAccess.remove_absolute(_folder)
 	check("test_leaves_no_files", DirAccess.dir_exists_absolute(_folder), false)
-	finish()
 
 
 func _open() -> void:
 	_main = Main.instantiate()
+	_main.road = _road
+	_main.route = _route
 	add_child(_main)
 	check("scene_opens", _main.error, "")
 	_trips = TripSave.new(_folder)
