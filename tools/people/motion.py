@@ -268,8 +268,11 @@ def add_walk(body, name, speed, stoop):
 
 # ---- Đứng ----
 
-def add_stand(body, name, stoop, seconds=6.0):
+def add_stand(body, name, stoop, hip, seconds=6.0):
+    """Đứng chờ; `hip` là nửa bề ngang hông tính cả quần, để tay buông sát thân mà không lún vào đùi."""
     h = body.head
+    upper, fore = (h["lowerarm_l"] - h["upperarm_l"]).length, (h["hand_l"] - h["lowerarm_l"]).length
+    away = max(3.0, math.degrees(math.atan((hip + 0.018 - h["upperarm_l"].x) / (upper + 0.2 * fore))))
     frames = round(seconds * FPS)
     leg = (h["calf_l"] - h["thigh_l"]).length + (h["foot_l"] - h["calf_l"]).length
     walk = Walk(body, 1.0, 1.0, stoop)
@@ -291,7 +294,7 @@ def add_stand(body, name, stoop, seconds=6.0):
             at, out = feet[s]
             body.limb(turns, place["thigh_" + s], ("thigh_" + s, "calf_" + s, "foot_" + s), at, turn("Z", out) @ AHEAD)
             turns["foot_" + s] = turn("Z", out) @ walk.level(s)
-            body.hang_arm(turns, s, -2 + stoop * 0.5 + 1.2 * math.sin(a), 11 + stoop, 9.0, chest)
+            body.hang_arm(turns, s, -2 + stoop * 0.5 + 1.2 * math.sin(a), 8 + stoop, away, chest)
         body.key(i / FPS, turns, shift)
     return {"speed": 0.0, "seconds": round(frames / FPS, 4), "loop": True}
 

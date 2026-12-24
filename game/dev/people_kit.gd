@@ -63,6 +63,17 @@ static func steer(bike: Node3D, angle: float) -> void:
 	node.basis = (node.get_meta(&"rest") as Basis) * Basis(Vector3.UP, deg_to_rad(angle))
 
 
+## Hiện hay ẩn khẩu trang của bản gần (mặt lưới vật liệu `Mask`); người không đeo thì không có gì đổi.
+static func show_mask(node: Node3D, on: bool) -> void:
+	var mesh: MeshInstance3D = node.find_child("Near", true, false)
+	for i in mesh.mesh.get_surface_count():
+		if mesh.mesh.surface_get_material(i).resource_name == "Mask":
+			var hidden := StandardMaterial3D.new()
+			hidden.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			hidden.albedo_color.a = 0.0
+			mesh.set_surface_override_material(i, null if on else hidden)
+
+
 ## Đổi màu vật liệu tên `material` (`Paint` của xe, `Shirt` của người); mỗi màu nên dùng chung một vật liệu cho mọi bản.
 static func tint(node: Node3D, material: String, color: Color) -> void:
 	for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):

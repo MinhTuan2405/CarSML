@@ -20,8 +20,8 @@
   "nguoi_nam_tre": {
    "height": 1.67,
    "triangles": {
-    "Near": 10508,
-    "Far": 1447
+    "Near": 10509,
+    "Far": 1448
    },
    "bones": 23,
    "texture": 1024,
@@ -59,8 +59,8 @@
   "nguoi_nu_tre": {
    "height": 1.668,
    "triangles": {
-    "Near": 10229,
-    "Far": 1450
+    "Near": 10231,
+    "Far": 1451
    },
    "bones": 23,
    "texture": 1024,
@@ -88,7 +88,7 @@
    "sources": {
     "clothes/female_casualsuit01": "makehuman_system, makehuman_system_assets, CC0",
     "clothes/toigo_ballet_flats": "MargaretToigo, shoes01, CC0",
-    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyebrows/eyebrow001": "makehuman_system, makehuman_system_assets, CC0",
     "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
     "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
     "skins/young_asian_female": "makehuman_system, makehuman_system_assets, CC0"
@@ -97,8 +97,8 @@
   "nguoi_ong": {
    "height": 1.591,
    "triangles": {
-    "Near": 10379,
-    "Far": 1447
+    "Near": 10381,
+    "Far": 1450
    },
    "bones": 23,
    "texture": 1024,
@@ -137,8 +137,8 @@
   "nguoi_ba": {
    "height": 1.56,
    "triangles": {
-    "Near": 11107,
-    "Far": 1448
+    "Near": 11108,
+    "Far": 1447
    },
    "bones": 23,
    "texture": 1024,
@@ -167,7 +167,7 @@
     "clothes/female_casualsuit01": "makehuman_system, makehuman_system_assets, CC0",
     "clothes/toigo_harem_pants": "MargaretToigo, pants01, CC0",
     "clothes/toigo_mj_cloth_shoes": "MargaretToigo, shoes01, CC0",
-    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyebrows/eyebrow001": "makehuman_system, makehuman_system_assets, CC0",
     "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
     "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
     "skins/old_asian_female": "makehuman_system, makehuman_system_assets, CC0"
@@ -176,8 +176,8 @@
   "nguoi_hoc_sinh": {
    "height": 1.429,
    "triangles": {
-    "Near": 11469,
-    "Far": 1446
+    "Near": 11468,
+    "Far": 1445
    },
    "bones": 23,
    "texture": 1024,
@@ -215,7 +215,7 @@
   "nguoi_co": {
    "height": 1.597,
    "triangles": {
-    "Near": 11028,
+    "Near": 11030,
     "Far": 1449
    },
    "bones": 23,
@@ -246,7 +246,7 @@
     "clothes/female_elegantsuit01": "makehuman_system, makehuman_system_assets, CC0",
     "clothes/toigo_flats": "MargaretToigo, shoes01, CC0",
     "clothes/toigo_wool_pants": "MargaretToigo, pants01, CC0",
-    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyebrows/eyebrow001": "makehuman_system, makehuman_system_assets, CC0",
     "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
     "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
     "skins/middleage_asian_female": "makehuman_system, makehuman_system_assets, CC0"
@@ -258,7 +258,7 @@
    "height": 1.653,
    "triangles": {
     "Near": 10512,
-    "Far": 1449
+    "Far": 1450
    },
    "bones": 23,
    "texture": 1024,
@@ -308,13 +308,14 @@
    "height": 1.68,
    "triangles": {
     "Near": 11414,
-    "Far": 1447
+    "Far": 1448
    },
    "bones": 23,
    "texture": 1024,
    "materials": [
     "Person",
-    "Shirt"
+    "Shirt",
+    "Mask"
    ],
    "clips": {
     "lai_xe_so": {
@@ -348,7 +349,7 @@
     "clothes/female_casualsuit01": "makehuman_system, makehuman_system_assets, CC0",
     "clothes/female_elegantsuit01": "makehuman_system, makehuman_system_assets, CC0",
     "clothes/toigo_ballet_flats": "MargaretToigo, shoes01, CC0",
-    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyebrows/eyebrow001": "makehuman_system, makehuman_system_assets, CC0",
     "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
     "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
     "skins/young_asian_female": "makehuman_system, makehuman_system_assets, CC0"

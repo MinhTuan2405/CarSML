@@ -29,6 +29,7 @@ người và xe máy đi (không dựng khối thay), không `push_error`. Tên 
 
 - Node: `Rig` có `Skeleton3D`; `Near`, `Far` là hai lưới dùng chung bộ xương và chung một ảnh 1024. `AnimationPlayer` ở gốc.
 - Vật liệu: `Person` (da, tóc, quần, giày; cắt theo alpha) và `Shirt` (áo, vải gần trắng nhân với `albedo_color`). Bốn màu gợi ý ở `shirts` trong bảng.
+  Bản gần của `lai_nu` có thêm mặt lưới `Mask` (khẩu trang) ẩn được: `People.show_mask`; bản xa thì khẩu trang gộp luôn vào `Person`.
 - Clip, đều lặp: `dung` 6 giây (đứng chờ, đổi chân trụ nhẹ), `di_cham`, `di_nhanh`.
 - **Không trượt chân**: node phải tiến đúng `clips.<clip>.speed` (m/s) khi `speed_scale` là 1. Muốn đi nhanh gấp k thì đặt `speed_scale` là k (đẹp trong khoảng 0,85 tới 1,15).
 - Nhiều người cùng clip thì cho mỗi người bắt đầu ở một giây khác nhau.

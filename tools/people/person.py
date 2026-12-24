@@ -14,8 +14,9 @@ import zipfile
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import cast
@@ -115,6 +116,24 @@ def stripes(ground, ink, size=512):
     out[..., :3] = rgb(ground)
     x = np.arange(size) / size * 12 % 1
     out[:, x < 0.22, :3] = rgb(ink)
+    return out
+
+
+def eye_picture(size=512):
+    """Hai con mắt tự vẽ, đúng chỗ trong UV của eyes/low-poly: lòng trắng, mống nâu sẫm viền tối, đồng tử, đốm sáng.
+    Ảnh nâu của MakeHuman có mống to và tối: mắt châu Á hẹp mí nên từ một mét chỉ thấy hai hốc đen."""
+    y, x = np.mgrid[0:size, 0:size] / size
+    out = np.ones((size, size, 4), np.float32)
+    out[..., :3] = (0.90, 0.88, 0.85)
+    for cx, cy in ((0.7057, 0.7022), (0.2900, 0.2900)):
+        d = np.hypot(x - cx, y - cy)
+        ring = lambda r, soft: np.clip((r - d) / soft + 0.5, 0, 1)[..., None]
+        ray = 1 + 0.12 * np.sin(23 * np.arctan2(y - cy, x - cx))
+        iris = np.array([0.36, 0.21, 0.12]) * (1.15 - 0.45 * np.clip(d / 0.088, 0, 1) ** 3)[..., None] * ray[..., None]
+        for color, mask in ((np.array([0.16, 0.09, 0.06]), ring(0.092, 0.012)), (iris, ring(0.082, 0.010)), (np.array([0.03, 0.025, 0.025]), ring(0.034, 0.008))):
+            out[..., :3] = out[..., :3] * (1 - mask) + color * mask
+        glint = np.clip((0.013 - np.hypot(x - cx - 0.026, y - cy - 0.034)) / 0.006 + 0.5, 0, 1)[..., None]
+        out[..., :3] = out[..., :3] * (1 - glint) + 0.97 * glint
     return out
 
 
@@ -265,14 +284,15 @@ class Person:
             bpy.data.objects.remove(o)
         macro = {"proportions": 0.6, "cupsize": 0.45, "firmness": 0.6, "race": {"asian": 1.0, "caucasian": 0.0, "african": 0.0}, **spec["body"]}
         base = HumanService.create_human(macro_detail_dict=macro)
+        self._face(base)
         rig = HumanService.add_builtin_rig(base, "game_engine")
-        brow_kind = "eyebrows/" + ("eyebrow012" if spec["body"]["gender"] > 0.5 else "eyebrow010")
+        brow_kind = "eyebrows/" + ("eyebrow012" if spec["body"]["gender"] > 0.5 else "eyebrow001")
         put = lambda asset, kind: HumanService.add_mhclo_asset(src.file(asset, ".mhclo"), base, kind, 0, "NONE")
         clothes = [(p, put(p["asset"], "Clothes")) for p in spec["parts"]]
         eyes = put("eyes/low-poly", "Eyes")
         brows = put(brow_kind, "Eyebrows")
         hair = put("hair/" + spec["hair"][0], "Hair")
-        self._pose_fingers(rig, 1.2 if spec.get("rides") else 0.42)
+        self._pose_fingers(rig, 1.2 if spec.get("rides") else 0.48)
 
         # Nhóm "Delete" của bộ đồ tính cho cả bộ, mà ở đây có người chỉ mặc nửa bộ: tự tìm phần da khuất (_drop_covered).
         for m in [m for m in base.modifiers if m.name.startswith("Delete")]:
@@ -299,12 +319,7 @@ class Person:
         self.add(body, new_image("skin", skin))
         self.head = self._head_box(body)
 
-        eye = pixels(self._eye_picture())
-        eye[..., 3] = 1
-        # Tròng mắt của ảnh gốc ngả đỏ dưới nắng: kéo về nâu sẫm, lòng trắng giữ nguyên.
-        iris = np.clip((eye[..., 0] - eye[..., 2]) * 4 - 0.4, 0, 1)[..., None]
-        eye[..., :3] = eye[..., :3] * (1 - iris) + eye[..., :3].mean(-1, keepdims=True) * np.array([0.85, 0.62, 0.48]) * iris
-        self.add(eyes, new_image("eye", eye), ao=False)
+        self.add(eyes, new_image("eye", eye_picture()), ao=False)
         brow = pixels(src.picture(brow_kind))
         brow[..., :3] = rgb(spec["hair"][1]) * 0.65 + np.array([0.46, 0.34, 0.27]) * 0.35
         # Sợi mảnh bị cắt theo alpha thì đứt thành chấm: làm dày rồi trơn.
@@ -395,10 +410,14 @@ class Person:
         # Phần quần nằm sâu trong áo: bỏ, để lúc ngồi, lúc cúi không trồi ra.
         edit(pants, lambda bm: bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > hem + 0.05], context="VERTS"))
 
-    def _eye_picture(self):
-        folder = self.source.root / "eyes/materials"
-        self.source.file("eyes/low-poly", ".mhclo")
-        return str(folder / "brown_eye.png")
+    def _face(self, base):
+        """Nét mặt bình thường: mặt gốc của MakeHuman có đầu lông mày thấp và khóe miệng trễ, nhìn như đang cau."""
+        from bl_ext.user_default.mpfb.services.locationservice import LocationService
+        from bl_ext.user_default.mpfb.services.targetservice import TargetService
+        folder = pathlib.Path(LocationService.get_mpfb_data("targets"))
+        for name, weight in {**cast.FACE, **self.spec.get("face", {})}.items():
+            path = folder / f"{name}.target.gz"
+            TargetService.load_target(base, str(path), weight=weight, name=path.name.split(".")[0])
 
     def _pose_fingers(self, rig, curl):
         """Uốn ngón tay vào lòng bàn tay rồi coi đó là dáng gốc: đi bộ thì tay thả lỏng, lái xe thì nắm tay lái."""
@@ -414,11 +433,20 @@ class Person:
             sign = 1 if (Matrix.Rotation(0.1, 3, axis) @ along - along).dot(inward) > 0 else -1
             for f in FINGERS:
                 angles = (8, 22, 25) if f == "thumb" else (52, 62, 42)
+                # Dáng gốc xòe ngón: khép về phía ngón giữa trước khi uốn.
+                first, second = bones[f"{f}_01_{s}"], bones[f"{f}_02_{s}"]
+                here = second.head_local - first.head_local
+                there = bones[f"middle_02_{s}"].head_local - head("middle_01")
+                close = Quaternion().slerp(here.rotation_difference(there), 0.35 if f == "thumb" else 0.8).to_matrix()
                 for k, angle in enumerate(angles, 1):
                     pose = rig.pose.bones[f"{f}_0{k}_{s}"]
                     pose.rotation_mode = "QUATERNION"
                     local = pose.bone.matrix_local.to_3x3().inverted() @ axis
-                    pose.rotation_quaternion = Matrix.Rotation(math.radians(angle * curl) * sign, 3, local).to_quaternion()
+                    bend = Matrix.Rotation(math.radians(angle * curl) * sign, 3, local)
+                    if k == 1:
+                        rest = pose.bone.matrix_local.to_3x3()
+                        bend = bend @ (rest.inverted() @ close @ rest)
+                    pose.rotation_quaternion = bend.to_quaternion()
         bpy.context.view_layer.update()
 
     def _merge_fingers(self, rig, objs):
@@ -450,6 +478,28 @@ class Person:
         def change(bm):
             bm.faces.ensure_lookup_table()
             bmesh.ops.delete(bm, geom=[bm.faces[i] for i in drop], context="FACES")
+            # Bịt khe môi bằng chính màu môi, không thì nhìn thấu vào trong đầu.
+            layer = bm.loops.layers.uv.active
+            head = body.vertex_groups["head"].index
+            weights = bm.verts.layers.deform.active
+            left = {e for e in bm.edges if e.is_boundary and all(v[weights].get(head, 0) > 0.3 for v in e.verts)}
+            while left:
+                ring, todo = [], [left.pop()]
+                while todo:
+                    e = todo.pop()
+                    ring.append(e)
+                    near = [o for v in e.verts for o in v.link_edges if o in left]
+                    left.difference_update(near)
+                    todo += near
+                points = [v.co for e in ring for v in e.verts]
+                if abs(sum(p.x for p in points) / len(points)) > 0.004 or max(p.x for p in points) < 0.012:
+                    continue  # hốc mắt, lỗ mũi
+                known = {v: v.link_loops[0][layer].uv.copy() for e in ring for v in e.verts}
+                for face in bmesh.ops.holes_fill(bm, edges=ring, sides=0)["faces"]:
+                    face.smooth = True
+                    for loop in face.loops:
+                        loop[layer].uv = known[loop.vert]
+                print("@@ bịt khe môi:", len(ring), "cạnh, cao", round(sum(p.z for p in points) / len(points), 3))
         edit(body, change)
 
     def _head_box(self, body):
@@ -682,6 +732,7 @@ class Person:
             atlas = mesh.uv_layers.new(name="atlas")
             atlas.active = True
             atlas.active_render = True
+        self._scalp()
         everything = [o for o, _, _ in self.parts]
         # Ảnh dành chỗ theo diện tích thật; mặt được gấp ba, tóc và mũ nhỏ hơn.
         for n, obj in enumerate(everything):
@@ -706,6 +757,49 @@ class Person:
         self.atlas.filepath_raw = str(folder / f"{self.name}.png")
         self.atlas.file_format = "PNG"
         self.atlas.save()
+
+    def _scalp(self):
+        """Chân tóc: nhuộm da dưới tóc sang màu tóc, nhạt dần ra ngoài, để mép tóc cắt theo alpha không in răng cưa lên da sáng."""
+        body, hair = self.parts[0][0], self.hair
+        image = next(i for o, i, _ in self.parts if o is hair)
+        w, h = image.size
+        pic = np.empty(w * h * 4, np.float32)
+        image.pixels.foreach_get(pic)
+        pic = pic.reshape(h, w, 4)
+        mesh = hair.data
+        mesh.calc_loop_triangles()
+        loops = [t.loops[:] for t in mesh.loop_triangles]
+        tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [t.vertices[:] for t in mesh.loop_triangles])
+        uv = (mesh.uv_layers.get("own") or mesh.uv_layers["src"]).data
+        head = body.vertex_groups["head"].index
+        lo, hi = self.head
+        cover = np.zeros(len(body.data.vertices))
+        for v in body.data.vertices:
+            if v.co.z < lo.z + (hi.z - lo.z) * 0.45 or not any(g.group == head and g.weight > 0.5 for g in v.groups):
+                continue
+            hit, _, face, _ = tree.ray_cast(v.co - v.normal * 0.004, v.normal, 0.05)
+            if hit is None:
+                continue
+            a, b, c = (mesh.vertices[mesh.loops[i].vertex_index].co for i in loops[face])
+            at = barycentric_transform(hit, a, b, c, *(uv[i].uv.to_3d() for i in loops[face]))
+            cover[v.index] = pic[int(at.y % 1 * h) % h, int(at.x % 1 * w) % w, 3]
+        ends = np.array([e.vertices[:] for e in body.data.edges])
+        for _ in range(5):
+            total, count = cover.copy(), np.ones(len(cover))
+            for i, j in ((0, 1), (1, 0)):
+                np.add.at(total, ends[:, i], cover[ends[:, j]])
+                np.add.at(count, ends[:, i], 1)
+            cover = total / count
+        cover = np.clip((cover - 0.6) / 0.35, 0, 1)
+        layer = body.data.attributes.new("scalp", "FLOAT", "POINT")
+        layer.data.foreach_set("value", cover.astype(np.float32))
+        seen = pic[..., 3] > 0.5
+        t = body.data.materials[0].node_tree
+        read, mix = t.nodes.new("ShaderNodeAttribute"), t.nodes.new("ShaderNodeMix")
+        read.attribute_name, mix.data_type, mix.name = "scalp", "RGBA", "color"
+        mix.inputs[7].default_value = (*linear(pic[seen, :3].mean(0)), 1)
+        t.links.new(read.outputs["Fac"], mix.inputs[0])
+        t.links.new(t.nodes["tex"].outputs[0], mix.inputs[6])
 
     def _spread(self, obj, apart):
         """UV `atlas` = UV gốc phóng theo diện tích thật của phần đó, để pack giữ đúng tỉ lệ giữa các phần.
@@ -745,7 +839,8 @@ class Person:
             emit = t.nodes["emit"]
             for link in list(emit.inputs[0].links):
                 t.links.remove(link)
-            t.links.new(t.nodes["tex"].outputs[1 if kind == "alpha" else 0], emit.inputs[0])
+            mixed = t.nodes.get("color")
+            t.links.new(t.nodes["tex"].outputs[1] if kind == "alpha" else mixed.outputs[2] if mixed else t.nodes["tex"].outputs[0], emit.inputs[0])
         bpy.ops.object.select_all(action="DESELECT")
         for obj, _, _ in self.parts:
             if kind != "ao" or obj["ao"]:
@@ -820,7 +915,8 @@ class Person:
             c.data = obj.data.copy()
             bpy.context.scene.collection.objects.link(c)
             c.data.materials.clear()
-            c.data.materials.append(shirt if tint else person)
+            # Khẩu trang của bản gần là vật liệu riêng để ẩn được; bản xa gộp chung.
+            c.data.materials.append(shirt if tint else self._material("Mask", None) if obj.name.startswith("mask") and not limit else person)
             for layer in ("src", "own"):
                 if layer in c.data.uv_layers:
                     c.data.uv_layers.remove(c.data.uv_layers[layer])
@@ -848,6 +944,14 @@ class Person:
         assert not loose, f"{name}: {len(loose)} đỉnh không theo xương nào"
         return obj
 
+    def _hip(self, head):
+        """Nửa bề ngang của hông và đùi, tính cả quần áo, ở khoảng cao của bàn tay buông."""
+        reach = (head["lowerarm_l"] - head["upperarm_l"]).length + (head["hand_l"] - head["lowerarm_l"]).length
+        wrist = head["upperarm_l"].z - reach
+        own = {g.index for g in self.near.vertex_groups if g.name.startswith(("pelvis", "thigh", "spine"))}
+        return max(abs(v.co.x) for v in self.near.data.vertices
+                   if wrist - 0.16 < v.co.z < wrist + 0.04 and max(v.groups, key=lambda g: g.weight).group in own)
+
     def animate(self):
         body = motion.Body(self.rig, self.palms)
         clips, stoop = {}, self.spec.get("stoop", 0.0)
@@ -856,7 +960,7 @@ class Person:
                 clips.update(motion.add_ride(body, bike))
         else:
             slow, fast = self.spec["walk"]
-            clips["dung"] = motion.add_stand(body, "dung", stoop)
+            clips["dung"] = motion.add_stand(body, "dung", stoop, self._hip(body.head))
             clips["di_cham"] = motion.add_walk(body, "di_cham", slow, stoop)
             clips["di_nhanh"] = motion.add_walk(body, "di_nhanh", fast, stoop)
         self.rig.animation_data.action = None
@@ -888,7 +992,7 @@ def main():
     person.export(out)
     lo, hi = (V(f(c) for c in zip(*(v.co for v in person.near.data.vertices))) for f in (min, max))
     about = {"height": round(hi.z, 3), "triangles": {"Near": tris(person.near), "Far": tris(person.far)},
-             "bones": len(person.rig.data.bones), "texture": ATLAS, "materials": ["Person", "Shirt"], "clips": clips,
+             "bones": len(person.rig.data.bones), "texture": ATLAS, "materials": ["Person", "Shirt"] + ["Mask"] * ("khau_trang" in person.spec.get("extra", [])), "clips": clips,
              "sources": {k: f"{v['author']}, {v['pack']}, {v['license']}" for k, v in sorted(source.used.items())}}
     pathlib.Path(report).write_text(json.dumps(about, ensure_ascii=False, indent=1))
     print("@@", name, f"cao {about['height']} m, gần {about['triangles']['Near']}, xa {about['triangles']['Far']} tam giác,", ", ".join(clips))

@@ -65,6 +65,12 @@ CAST = {
         "hair": ("ponytail01", "1c1512"), "shirt": "9c4438", "extra": ["mu_bao_hiem", "khau_trang"], "longer": 0.09, "helmet": "7d2a3a", "rides": True},
 }
 
+# Nét mặt chung, tham số có sẵn của MakeHuman (0 tới 1); người nào cần khác thì thêm `face`.
+FACE = {
+    "expression/units/asian/eyebrows-left-inner-up": 0.8, "expression/units/asian/eyebrows-right-inner-up": 0.8, "eyebrows/eyebrows-trans-up": 0.2,
+    "expression/units/asian/eye-left-opened-up": 0.12, "expression/units/asian/eye-right-opened-up": 0.12,
+    "expression/units/asian/mouth-corner-puller": 0.12, "expression/units/asian/mouth-compression": 0.3, "mouth/mouth-angles-up": 0.25}
+
 # Kích thước xe dùng chung cho lưới xe và dáng ngồi: (y, z) hay (x, y, z), gốc trên mặt đất ở giữa hai trục bánh.
 BIKES = {
     "xe_so": {
