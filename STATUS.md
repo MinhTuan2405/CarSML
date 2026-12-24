@@ -253,6 +253,19 @@ Có xe do máy lái (V04-01), 2026-12-25, `scripts/benchmark.sh 3 --small-window
 Lần đầu của loạt sau bắt đầu lúc tải CPU 31 trên 32 luồng, nên có 29 khung dài hơn 50 ms trong 300 m đầu; hai lần sau tải dưới 3 thì không khung nào quá 33 ms. Hai loạt không cùng
 chuyến lái: tài xế máy giờ dừng đèn đỏ và bám xe trước nên ở trong phố lâu hơn. Phần giao thông tốn 0,2 ms mỗi khung hình ở luồng chính.
 
+Đèn xe do máy lái (V04-06), cùng lệnh, cùng máy, 2026-12-25, tải CPU 3-8 trừ chỗ ghi riêng:
+
+| Bản | FPS trung bình | 1% thấp |
+|---|---|---|
+| Trước, ban ngày | 80,1 (lúc máy đang biên dịch, tải 12) / 88,8 / 89,2 | 40,2 / 64,2 / 67,7 |
+| Sau, ban ngày | 86,7 / 86,5 / 86,8 | 45,9 / 59,4 / 56,6 |
+| Một cặp đo liền nhau, trước rồi sau | 86,7 rồi 85,4 | 58,4 rồi 59,8 |
+| Sau, `--night --low-beam` | 79,2 | 53,0 |
+
+Đèn làm chậm khoảng 1-3 FPS ban ngày; số lệnh vẽ nhiều nhất không tăng (2034 trước, 2026 sau), ban đêm 2530. 1% thấp dao động theo tải
+máy, cặp đo liền nhau không thấy giảm. Số nguồn sáng rọi đường, đo ở phố lúc đêm (`--at pho --night --low-beam`, hai lần mỗi mức): 1 nguồn 71,6 / 70,8 FPS, GPU 8,8 ms; 4 nguồn
+71,7 / 70,5, 9,0 ms; 8 nguồn 71,6 / 71,6, 9,0 ms.
+
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
 | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
@@ -314,6 +327,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Côn bằng phím có dễ dùng không: mới thử bằng phím giả. Tốc độ nhả côn nằm ở đầu `game/player/manual_feet.gd`.
 - Xe giao thông húc xe người chơi vào hộ lan.
+- Vì sao ban đêm lệnh vẽ lên 2530: bóng của đèn cốt và quầng sáng là suy đoán, chưa đo tách riêng.
 - FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
 - Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
 - GPS với người thật ngồi lái: chữ có đủ to trên màn hình 15 inch không, báo làn có đủ sớm không.

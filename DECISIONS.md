@@ -653,5 +653,6 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   cần tấm phát sáng thay thế. Kính đỏ phía sau vừa là đèn hậu vừa là đèn phanh (`Lamp_Tail`, hai mức sáng).
 - **Lúc mở game các mặt `Lamp_*` được gộp lại thành một lưới**, mã đèn ghi ở UV2: để riêng từng vật liệu thì mỗi xe thêm 5 đến 8 lệnh vẽ. Đèn nào sáng là `instance uniform`, cả dòng xe dùng chung vật liệu.
 - **Quầng sáng là bốn ô vuông trong một lưới**, chỉ vẽ ban đêm, không nhỏ hơn 1,1 % khoảng cách để đèn xe ở xa vẫn là một điểm sáng. Gương không có hiệu ứng glow nên quầng này cũng là thứ làm đèn xe sau nổi lên trong gương.
-- **Nhiều nhất bốn xe gần nhất trong 90 m có nguồn sáng thật**, một nguồn mỗi xe, không bóng đổ, sáng dần và tắt dần trong 0,4 giây khi đổi xe.
+- **Nhiều nhất bốn xe gần nhất trong 90 m có nguồn sáng thật**, một nguồn mỗi xe, không bóng đổ, sáng dần và tắt dần trong 0,4 giây khi đổi xe. Từ 1 lên 4 nguồn GPU thêm 0,2 ms,
+  lên 8 không thấy thêm (có thể vì ít khi đủ tám xe trong tầm); giữ 4 vì xe thứ năm trở đi đã xa, vệt sáng khó thấy.
 - Đèn phanh và xi nhan phát sáng ở mức 4,5 và 5, thấp hơn xe người chơi (9 tới 14): cao hơn thì AgX làm màu đỏ, vàng bạc thành trắng.
