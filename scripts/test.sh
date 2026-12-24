@@ -21,11 +21,15 @@ godot_import
 # user:// của mỗi bài nằm ở thư mục tạm, không đụng cài đặt của người đang dùng máy.
 users=$(mktemp -d)
 trap 'rm -rf "$users"' EXIT
-# Các bài không đụng nhau và không cần GPU nên chạy cùng lúc.
+# Các bài không đụng nhau và không cần GPU nên chạy cùng lúc, nhiều nhất chừng này bài: mỗi bài dựng cả cảnh, tốn tới gần 1 GB RAM, và hơn 50
+# bài một lúc từng làm máy dùng chung hết RAM.
+at_once=${TESTS_AT_ONCE:-24}
+wait_for_room() { while (($(jobs -rp | wc -l) >= at_once)); do sleep 0.2; done; }
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
 for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter trip stream_fast stream_lanes stream_rebuild stream_trip stream_levels stream_quit town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic hnhp_drive hnhp_scene hnhp_seams hnhp_trip guide_right guide_wrong_turn guide_missed_exit guide_no_way hnhp_guide signs hnhp_signs hnhp_traffic hnhp_queue hnhp_hit; do
+  wait_for_room
   timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done
