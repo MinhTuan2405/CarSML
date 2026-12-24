@@ -6,7 +6,7 @@ source "$(dirname "$0")/lib.sh"
 "$ROOT/scripts/setup-windows-target.sh"
 
 step "Smoke test và test lái trên bản Windows bằng Wine"
-rm -f "$LOG_DIR"/{smoke,drive}-windows.{log,rc}
+rm -f "$LOG_DIR"/{smoke,drive,gpu-logic,gpu-relaunch,plain-game}-windows.{log,rc} "$LOG_DIR/user-log-windows.log"
 # Chạy từ thư mục khác, trong đường dẫn có dấu và khoảng trắng (mục 53).
 docker run --rm --network none -v "$WINDOWS_OUT:/src:ro" -v "$LOG_DIR:/logs" "$TOOLCHAIN_IMAGE" bash -c '
   dir="/games/Trò chơi/CarSML"
@@ -19,8 +19,15 @@ docker run --rm --network none -v "$WINDOWS_OUT:/src:ro" -v "$LOG_DIR:/logs" "$T
   }
   run smoke-windows 90 --smoke-test &
   run drive-windows 170 --fixed-fps 60 -- --drive-test route &
+  run gpu-logic-windows 120 -- --gpu-test logic &
+  run gpu-relaunch-windows 170 -- --gpu-test relaunch &
   wait
+  # Chạy riêng để file log của người chơi là của đúng lần này.
+  run plain-game-windows 120 --print-fps --quit-after 400
+  find "$WINEPREFIX/drive_c/users" -path "*CarSML/logs/godot.log" -exec cp {} /logs/user-log-windows.log \;
 '
-for name in smoke-windows drive-windows; do
+for name in smoke-windows drive-windows gpu-logic-windows gpu-relaunch-windows; do
   check_result "$(cat "$LOG_DIR/$name.rc")" "$LOG_DIR/$name.log"
 done
+check_frame_limit "$LOG_DIR/plain-game-windows.log"
+grep '^\[GPU\] Card: ' "$LOG_DIR/user-log-windows.log" || die "File log của người chơi không có thông tin card"

@@ -38,5 +38,9 @@ done
 # CarSim đọc thông số xe từ thư mục data cạnh exe.
 rm -rf "$WINDOWS_OUT/data"
 cp -r data "$WINDOWS_OUT/data"
+# Đường vào chế độ an toàn khi driver làm game chết trước cả lúc đọc được --safe-mode; tham số như game/system/safe_mode.gd.
+printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' \
+  'start "" CarSML.exe --rendering-method gl_compatibility --rendering-driver opengl3 --windowed --resolution 1280x720 -- --safe-mode' \
+  >"$WINDOWS_OUT/CarSML-an-toan.bat"
 cmp game/bin/carsml_godot.dll "$WINDOWS_OUT/carsml_godot.dll"
 ls -l "$WINDOWS_OUT"
