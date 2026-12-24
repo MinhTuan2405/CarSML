@@ -22,6 +22,8 @@ const PLAYER_HALF := Vector2(0.95, 2.5)
 ## Mỗi xe nhìn đường lại sau chừng này giây, lệch nhau để không dồn vào một khung hình.
 const THINK_PERIOD := 0.1
 const END_MARGIN := 20.0
+## Dò từng bước này (m) để tìm chỗ có làn và còn trống.
+const SEARCH_STEP := 5.0
 
 var running := true
 ## Xe người chơi, để xe sau biết mà nhường. `player_at` là (lý trình, lệch ngang), main.gd cập nhật mỗi khung hình.
@@ -38,29 +40,34 @@ func _init(road_path: RoadPath) -> void:
 
 func _ready() -> void:
 	for t: Dictionary in _path.data.traffic:
-		# Không dùng AnimatableBody3D: nó làm Jolt thức ở mọi nhịp và chia việc cho mọi luồng dù không có gì để giải (V02-09). Xe
-		# người chơi chỉ dò hình dạng, không cần vận tốc của vật; không có vật rắn nào trong cảnh bị xe này đẩy.
-		var body := StaticBody3D.new()
-		body.collision_layer = Layers.SOLID
-		body.collision_mask = 0
-		var size: Vector3 = SIZES[t.model]
-		var box := BoxShape3D.new()
-		box.size = size - Vector3(0, CLEARANCE, 0)
-		var shape := CollisionShape3D.new()
-		shape.shape = box
-		shape.position.y = (size.y + CLEARANCE) / 2
-		body.add_child(shape)
-		var file := "res://models/%s.glb" % t.model
-		if ResourceLoader.exists(file):
-			var model: Node3D = load(file).instantiate()
-			# Model quay mặt về +Z, đường chạy theo -Z.
-			model.rotation.y = PI
-			body.add_child(model)
-		else:
-			Mat.mesh_node(body, Mat.box(box.size, Mat.flat(Color(0.5, 0.5, 0.55))), Transform3D(Basis(), shape.position))
-		add_child(body)
-		_cars.append({"body": body, "lane": int(t.lane), "length": size.z, "width": size.x, "cruise": t.kmh / 3.6, "ahead": t.ahead})
+		add_car(t)
 	restart()
+
+
+## Thêm một xe theo khuôn `traffic` của file đường; gọi `restart` sau khi thêm xong.
+func add_car(t: Dictionary) -> void:
+	# Không dùng AnimatableBody3D: nó làm Jolt thức ở mọi nhịp và chia việc cho mọi luồng dù không có gì để giải (V02-09). Xe
+	# người chơi chỉ dò hình dạng, không cần vận tốc của vật; không có vật rắn nào trong cảnh bị xe này đẩy.
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.SOLID
+	body.collision_mask = 0
+	var size: Vector3 = SIZES[t.model]
+	var box := BoxShape3D.new()
+	box.size = size - Vector3(0, CLEARANCE, 0)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position.y = (size.y + CLEARANCE) / 2
+	body.add_child(shape)
+	var file := "res://models/%s.glb" % t.model
+	if ResourceLoader.exists(file):
+		var model: Node3D = load(file).instantiate()
+		# Model quay mặt về +Z, đường chạy theo -Z.
+		model.rotation.y = PI
+		body.add_child(model)
+	else:
+		Mat.mesh_node(body, Mat.box(box.size, Mat.flat(Color(0.5, 0.5, 0.55))), Transform3D(Basis(), shape.position))
+	add_child(body)
+	_cars.append({"body": body, "lane": int(t.lane), "length": size.z, "width": size.x, "cruise": t.kmh / 3.6, "ahead": t.ahead})
 
 
 ## Xếp xe quanh lý trình `from`, mặc định là điểm đầu. Chỗ khác thì xe đi sau vào ở tốc độ đã nhường người chơi, vì có thể người chơi
@@ -69,6 +76,8 @@ func restart(from := _path.start) -> void:
 	for c in _cars:
 		c.s = wrapf(from + c.ahead, END_MARGIN, _path.length - END_MARGIN)
 		c.speed = c.cruise
+		if not _path.has_lanes(c.s, signf(c.lane)):
+			_enter(c)
 	for c in _cars:
 		if from != _path.start:
 			c.speed = _wanted_speed(c, signf(c.lane))
@@ -92,7 +101,26 @@ func _process(delta: float) -> void:
 			c.s = END_MARGIN
 		elif c.s < END_MARGIN:
 			c.s = _path.length - END_MARGIN
+		if not _path.has_lanes(c.s, way):
+			_enter(c)
 		_place(c)
+
+
+## Tuyến qua đường một chiều thì xe ngược chiều không có làn ở đó: đưa xe tới chỗ kế tiếp, theo chiều nó chạy, có làn và còn trống.
+func _enter(c: Dictionary) -> void:
+	var way := signf(c.lane)
+	for i in ceili(_path.length / SEARCH_STEP):
+		c.s = wrapf(c.s + way * SEARCH_STEP, END_MARGIN, _path.length - END_MARGIN)
+		if _path.has_lanes(c.s, way) and _is_free(c):
+			return
+
+
+func _is_free(c: Dictionary) -> bool:
+	var x := _path.lane_x(c.s, c.lane)
+	for other in _cars:
+		if other != c and other.lane * c.lane > 0 and absf(_path.lane_x(c.s, other.lane) - x) < 2.4 and absf(other.s - c.s) < (other.length + c.length) / 2 + GAP:
+			return false
+	return player == null or absf(player_at.y - x) > 2.4 or absf(player_at.x - c.s) > c.length + GAP
 
 
 func _wanted_speed(c: Dictionary, way: float) -> float:

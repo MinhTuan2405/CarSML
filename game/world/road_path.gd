@@ -10,6 +10,8 @@ const STEP := 1.0
 const RAIL_BULGE := 0.085
 ## Số cột của `sides` ở mỗi bên: median, inner_line, outer_line, border, edge.
 const SIDE_VALUES := 5
+## Phần xe chạy hẹp hơn mức này (m) thì chưa phải một làn.
+const MIN_LANE := 3.0
 
 ## Cả mạng đường (`CarSmlRoads`): lưới, định vị theo làn, tìm đường. Xem crates/godot/src/roads.rs.
 var net: RefCounted
@@ -151,6 +153,11 @@ func lane_x(s: float, lane: int) -> float:
 	if uniform:
 		return lane_center(lane)
 	return _sample(_lanes[lane], s)
+
+
+## Ở lý trình s có làn chạy chiều `way` không (1 cùng chiều tuyến, -1 ngược lại). Đường dẫn một chiều thì không có làn ngược.
+func has_lanes(s: float, way: float) -> bool:
+	return uniform or _side(s, way, 2) - _side(s, way, 1) > MIN_LANE
 
 
 ## Lệch ngang nên chạy để đi hết tuyến: đúng làn trước khi rẽ, nhập, tách.
