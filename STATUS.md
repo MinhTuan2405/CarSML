@@ -17,6 +17,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Lưu chuyến đi trong lõi: chụp trạng thái, nạp vào xe khác, chạy tiếp 10 giây | `cargo test -p carsml-core --test save`: số tự động, số sàn đang nửa côn, máy chết | Đạt, trùng từng bit. Số đo của xe trước và sau thay đổi giống hệt |
 | Lưu giữa tuyến, bỏ cảnh, dựng lại từ file, lái tới đích | `--drive-test trip` | PASS: lệch 0,000 mm lúc mở lại và cả sau 2 giây chạy tiếp; tới đích thì file lưu bị xóa |
+| Lưu ngay sau khi rẽ ở ngã tư của mạng thử, dựng lại cảnh, lái tới lối ra; lưu giữa ngã tư ở lượt qua thứ hai của tuyến; chuyến của tuyến khác bị từ chối | `--drive-test net_trip` | PASS: lệch 0,000 mm, đúng lượt. Bỏ phần nhớ lý trình thì FAIL ở lượt hai |
+| Xếp xe giao thông (`Traffic.restart`) ở 243 chỗ trên ba tuyến của mạng thử, rồi chạy tiếp | `--drive-test net_traffic`, xe do bài thử thêm vào | PASS: xe nào cũng ở trên làn đúng chiều, không đè nhau hay đè người chơi |
 | Tiếp tục và Chuyến mới trong menu bằng chuột, phím, tay cầm giả; về menu, Thoát, đóng cửa sổ; file hỏng | `--menu-test trip`, rồi `trip_back` ở tiến trình khác | PASS |
 | Bấm nút X của cửa sổ thật khi xe đang chạy | Game mở bình thường trên Xvfb có GPU, gửi `WM_DELETE_WINDOW` | Thoát mã 0 sau 0,9 giây, mở lại đúng quãng đường |
 | Cập nhật game không đụng chuyến đang lưu | `scripts/test-update.sh`, Wine headless | PASS: file giống từng byte, cả bản cũ và bản mới đều đọc được |
@@ -288,6 +290,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
-- Người chơi vẫn chỉ vào được cao tốc mẫu; `thu_nut_giao.json` mới mở được từ test và `--road-view`.
+- Người chơi vẫn chỉ vào được cao tốc mẫu; `thu_nut_giao.json` mới mở được từ test và `--road-view`. Chuyến lưu ở mạng khác với cảnh đang mở thì bị cất đi như file không dùng
+  được, nên khi cho chọn tuyến phải mở đúng mạng của chuyến trước khi gọi `trips.setup`.
+- Xe giao thông trên tuyến có đường một chiều: xe ngược chiều biến mất ở chỗ hết làn và hiện lại ở chỗ có làn kế tiếp, người chơi đứng gần thì thấy.
 - Ngã tư đô thị mẫu (V03-01) đứng riêng, chưa nối vào tuyến chơi; chưa có xe và người chạy trên phố, đèn tín hiệu mới có hình, màn hình giữa xe để trống vì chưa có bản đồ phố.
   Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.

@@ -535,3 +535,9 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Chuyến chưa đi quá 5 m thì không lưu**, để mở game rồi thoát ngay không sinh ra chuyến dở. Về điểm đầu giữa đường là bỏ chuyến cũ.
 - **Hộp số của chuyến thắng cài đặt**: tiếp tục chuyến số sàn thì cài đặt đổi theo. Các hỗ trợ lái thì theo cài đặt hiện tại.
 - **Xe giao thông không lưu**, xếp lại quanh người chơi. Xe đi sau vào ở tốc độ đã nhường, vì người chơi có thể đang đứng giữa đường.
+
+## 2026-12-24: Chuyến đi và giao thông trên mạng đường (V03-02)
+
+- **File lưu ghi thêm mã tuyến và lý trình.** Vị trí xe vẫn là tọa độ thế giới. Lý trình chỉ để biết đang ở lượt nào khi tuyến qua một nút giao nhiều lần; nó không khớp chỗ xe
+  đứng quá 5 m (dữ liệu đường đã đổi) thì bỏ qua và dò theo vị trí. Hai mục này không bắt buộc nên không tăng version của định dạng.
+- Xe giao thông ngược chiều không có làn trên đường một chiều thì nhảy tới chỗ kế tiếp có làn và còn trống. Tuyến có mặt cắt không đổi như cao tốc mẫu không đi qua nhánh này.
