@@ -6,6 +6,23 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
 export PATH=$CARGO_HOME/bin:$PATH
 
+# rustc ghi đường dẫn file nguồn vào thông báo panic và thông tin debug, nên mọi lần dựng đều đổi đường dẫn máy dựng thành
+# đường dẫn chung. Nhiều quy tắc cùng khớp thì quy tắc đứng sau thắng. Dùng CARGO_ENCODED_RUSTFLAGS để đường dẫn có
+# khoảng trắng không bị tách; nó che RUSTFLAGS nên chép RUSTFLAGS vào cuối.
+rust_flags=()
+remap_path() { [[ -z $1 || $1 == / ]] || rust_flags+=("--remap-path-prefix=$1=$2"); }
+remap_path "$HOME" /home/build
+remap_path "$RUSTUP_HOME" /rustup
+remap_path "$CARGO_HOME" /cargo
+remap_path "$ROOT" /carsml
+# Mã sinh ra (OUT_DIR) nằm trong thư mục target, có thể ở ngoài repo.
+remap_path "${CARGO_TARGET_DIR:-}" /carsml/target
+remap_path "${WINDOWS_TARGET_DIR:-}" /carsml/target
+read -ra extra_flags <<<"${RUSTFLAGS:-}"
+rust_flags+=(${extra_flags[@]+"${extra_flags[@]}"})
+CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; echo "${rust_flags[*]}")
+export CARGO_ENCODED_RUSTFLAGS
+
 GODOT_BUILD=4.8.stable.official.6b1d9928d
 GODOT_TEMPLATES=${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable
 GODOT=${GODOT:-$HOME/opt/godot/Godot_v4.8-stable_linux.x86_64}

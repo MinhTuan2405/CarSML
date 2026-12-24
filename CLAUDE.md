@@ -102,6 +102,7 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 
 ## Quy tắc
 
+- Không đưa đường dẫn máy dựng vào bản phát hành: mọi lần dựng Rust đi qua `scripts/lib.sh` (`--remap-path-prefix`), `scripts/test-package.sh` kiểm cả gói.
 - Đổi version thì sửa cả `Cargo.toml` và `config/version` trong `game/project.godot`; smoke test báo FAIL nếu lệch.
 - Thêm hàm vào cầu nối thì thêm một dòng kiểm tra trong `game/smoke_test.gd`.
 - Hiện tên phím cho người chơi thì gọi `KeyGuide.keys_of(hành động)`, không viết tay: phím đổi được, và người chơi có thể đang dùng tay cầm.
