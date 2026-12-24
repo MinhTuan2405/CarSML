@@ -147,6 +147,26 @@ adjust_seat={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":4194335)]
 }
+gps_zoom={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":90)]
+}
+gps_turn={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":85)]
+}
+gps_overview={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":79), Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":1.0)]
+}
+gps_guidance={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":80)]
+}
+gps_power={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194333)]
+}
 
 [layer_names]
 3d_physics/layer_1="Vật cản của xe và camera"
