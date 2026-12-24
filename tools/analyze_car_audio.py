@@ -120,6 +120,13 @@ hard = (near(ratio, 3, np.min) > 0.10) & (np.interp(ts, T, S["slip"]) > 1.5)
 rolling, sliding = prominence[calm & moving], prominence[hard & moving]
 check("no_squeal_without_sliding", np.percentile(rolling, 99) < 16,
       f"{len(rolling)} khung, độ nhô trung vị {np.median(rolling):.1f} dB, phân vị 99 {np.percentile(rolling, 99):.1f} dB")
+# Đạp ga từ đứng yên: bánh trước trượt tới khoảng 9% do kiểm soát lực kéo, vẫn không được nghe rít.
+for name in ("accel", "accel2"):
+    a, b = span(name)
+    x = prominence[(ts > a) & (ts < b)]
+    level = S["squeal"][step == name].max()
+    check(f"no_squeal_in_{name}", len(x) > 10 and np.percentile(x, 99) < 16 and level < 0.01,
+          f"{len(x)} khung, độ nhô phân vị 99 {np.percentile(x, 99):.1f} dB, mức rít cao nhất {level:.3f}")
 for name in ("brake", "slide"):
     a, b = span(name)
     x = prominence[hard & moving & (ts > a) & (ts < b)]

@@ -101,6 +101,14 @@ func _check_tires_and_wind() -> void:
 	_check("ABS braking squeals", abs_squeal > 0.1 and _volume("tire_squeal") > -20.0)
 	_settle(_state(2000.0, 100.0, 20.0), 0.0)
 	_check("locked wheels squeal more", _audio.squeal_level > abs_squeal)
+	# Kiểm soát lực kéo của lõi giữ bánh dẫn động trượt tới 0.4 m/s + 9% tốc độ: tăng tốc bình thường, không được rít.
+	for kmh: float in [3.0, 15.0, 30.0, 50.0, 70.0]:
+		_settle(_state(4000.0, kmh, 0.55 + 0.09 * kmh / 3.6), 1.0)
+		_check("no squeal at full throttle, %d km/h" % kmh, _audio.squeal_level < 0.001)
+		_settle(_state(2000.0, kmh, 0.11 * maxf(kmh / 3.6, 4.0)), 0.0, 5.0, 1.0)
+		_check("same speed under ABS squeals", _audio.squeal_level > 0.05)
+	_settle(_state(4000.0, 60.0, 5.0), 1.0)
+	_check("sliding with throttle squeals", _audio.squeal_level > 0.3)
 	_settle(_state(2000.0, -20.0), 0.0)
 	_check("reverse rolls", _audio.roll_level > 0.05)
 	_settle(_state(2000.0, 100.0, 0.0, 0), 0.0)
@@ -128,9 +136,9 @@ func _state(rpm: float, kmh := 0.0, slip := 0.0, wheels := 4) -> Dictionary:
 	}
 
 
-func _settle(state: Dictionary, throttle: float, seconds := 5.0) -> void:
+func _settle(state: Dictionary, throttle: float, seconds := 5.0, brake := 0.0) -> void:
 	for i in int(seconds * 60):
-		_audio.update(state, throttle, 0.0, 1.0 / 60)
+		_audio.update(state, throttle, brake, 1.0 / 60)
 
 
 func _volume(player: String) -> float:
