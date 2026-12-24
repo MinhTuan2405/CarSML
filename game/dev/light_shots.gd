@@ -12,7 +12,7 @@ const LAMP_FRONT := [Vector3(-1.35, 0.95, -3.4), Vector3(-0.72, 0.72, -2.1), 34.
 const LAMP_REAR := [Vector3(-1.2, 1.0, 3.5), Vector3(-0.55, 0.8, 2.2), 34.0]
 const MIRROR := [Vector3(-1.55, 1.2, -1.25), Vector3(-0.93, 1.03, -0.58), 34.0]
 const WIPERS := [Vector3(-1.2, 1.9, -2.6), Vector3(0, 1.1, -0.8), 45.0]
-const DASH := [Vector3(-0.383, 1.12, 0.0), Vector3(-0.383, 0.86, -0.8), 34.0]
+const DASH := [Vector3(-0.383, 1.08, 0.0), Vector3(-0.383, 0.86, -0.8), 34.0]
 
 ## [tên, trời tối, góc máy, công tắc bấm, điều khiển giữ, số]
 const SHOTS := [
