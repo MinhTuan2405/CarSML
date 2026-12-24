@@ -27,7 +27,7 @@ hay Direct3D, cửa sổ, âm thanh, tay cầm.
 ## 2026-12-24: Cảnh khởi động `boot.tscn`
 
 `--smoke-test` phải chạy được trong bản đã xuất và không nạp model. Autoload không ngăn được cảnh chính nạp theo, nên cảnh chính là
-`boot.tscn`, rồi mới chuyển sang `sample.tscn`. Smoke test gọi lớp Rust qua `ClassDB` để khi thiếu DLL thì báo FAIL, không hỏng script.
+`boot.tscn`, rồi mới chuyển sang `main.tscn` (trước V01-06 là `sample.tscn`). Smoke test gọi lớp Rust qua `ClassDB` để khi thiếu DLL thì báo FAIL, không hỏng script.
 
 ## 2026-12-24: Hai crate, `.so` bản dev và `.dll` bản release
 
@@ -69,6 +69,43 @@ sửa thông số không phải build lại. Bộ ZIP phát hành phải gồm t
 ## 2026-12-24: Bật lại default-features của gdext
 
 Tắt đi thì gdext chỉ sinh vài lớp cơ bản, thiếu các lớp truy vấn vật lý mà `CarSim` cần. Lần build đầu lâu hơn khoảng một phút.
+
+## 2026-12-24: Tuyến đường là dữ liệu JSON, cảnh dựng bằng code
+
+`data/roads/cao_toc_mau.json` ghi các đoạn thẳng, cong (độ cong đổi đều nên có đường cong chuyển tiếp), cao độ, mặt cắt, biển và xe. Lưới và va chạm
+sinh từ đó lúc mở cảnh. JSON vì Godot đọc được sẵn, Rust sau này cũng đọc được; GDScript không có bộ đọc TOML. Mọi vật đặt theo (lý trình, lệch
+ngang) nên đổi tuyến không phải dời từng vật.
+
+Hai đầu tuyến không có tường chắn: đi quá `limits` thì xe được đưa về điểm đầu. Đường còn kéo dài thêm vài trăm mét và cong khuất nên không thấy mép.
+
+## 2026-12-24: Va chạm của đường
+
+- Mỗi hàng hộ lan là một lưới liền suốt tuyến, mặt va chạm trùng chỗ gân tôn nhô ra nhất. Ghép từng hộp thì xe cà dọc dễ vấp vào đầu hộp kế tiếp.
+- Dải phân cách giữa là một khối đặc giữa hai mặt hộ lan.
+- Mặt đường có hai lớp tam giác cùng độ cao, lệch nhau nửa nhịp. Với một lớp, tia dò của bánh xe thỉnh thoảng lọt đúng khe giữa hai tam giác và bánh
+  bị coi là hẫng trong một nhịp (test đâm hộ lan bắt được, 3 lần trong 12 xe).
+
+## 2026-12-24: Bóng đổ bốn tầng, tầng đầu chỉ 2.2 m
+
+Bóng gợn sóng trên tấm cửa, vô lăng, trụ A là do tầng bóng gần nhất dài 16 m, mỗi điểm bóng khoảng 2 cm. Giờ các tầng kết thúc ở 2.2, 14, 60 và 220 m: cabin
+nằm trọn trong tầng đầu, cảnh xa vẫn có bóng. Bóng của xe người chơi do bản rút gọn đổ. Bản rút gọn phải kín: bỏ màn hình giữa hay nắp hộc là có đốm nắng lọt vào cabin.
+
+## 2026-12-24: Giảm tải gương
+
+Trước đây mỗi khung hình vẽ 31.9 triệu tam giác, vì xe gần hai triệu tam giác bị vẽ lại cho ba gương và cho bốn tầng bóng của từng khung nhìn.
+
+- Mỗi khung hình vẽ lại đúng một gương, luân phiên. Ở 60 FPS mỗi gương được 20 hình một giây.
+- Gương vẽ xe rút gọn (`volvo_lod.glb`), cây lưới thưa, không có SSAO, SSIL, glow. Độ phân giải theo cỡ gương trên màn hình.
+- Ảnh gương hiện trên đúng mặt kính của model, tách ra khi dựng. Hướng nhìn chỉnh riêng trong `mirrors.gd`, không theo vị trí đầu người lái.
+- Ngồi trong xe thì tắt phần vỏ và bánh không thấy được từ ghế lái. Lưới gốc không bị cắt.
+- Bỏ SSR ở mọi góc nhìn (nhựa khô không phản chiếu, còn cạnh nhỏ trong cabin bị rắc chấm sáng) và bỏ kiểu bóng mềm dần theo khoảng cách.
+  Tổng cộng khoảng 1.3 ms GPU mỗi khung.
+
+## 2026-12-24: Cách đo FPS
+
+`scripts/benchmark.sh` cho mỗi khung hình đúng 1/60 giây trong game (`--fixed-fps 60`), nên lần nào cũng vẽ cùng một loạt khung hình; thời gian đo bằng
+đồng hồ thật. Server không có màn hình nên hình đi qua Xvfb. Cảnh rỗng ở 1080p qua Xvfb đã mất 5-6.5 ms mỗi khung vì phải chép hình ra RAM, trong khi ở
+320x180 chỉ 0.4 ms. Số FPS báo cáo là số thô, đã gồm khoản đó.
 
 ## 2026-12-24: Repo chuyển sang công khai
 

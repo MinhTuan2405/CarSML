@@ -35,7 +35,8 @@ Xe người chơi, từ "Volvo S90 Recharge (Free)" của lazercar (`tools/prep_
 - Làm phẳng ảnh pháp tuyến bị nhiễu ở trần và trụ A.
 - Giảm lưới ở phần khuất hoặc nhìn từ xa (gầm, phanh, sàn, ghế sau, cửa sau, trong cụm đèn, mâm, lốp). Vỏ xe, cửa trước,
   táp-lô, vô lăng, ghế trước, trần và trụ, gương, lưới tản nhiệt giữ lưới gốc.
-- Đổi kích thước về dài 4,96 m, đặt gốc giữa xe trên mặt đất, gộp thành các node Body, Wheel*, Steering, MirrorGlass, Screen,
-  RearMirror, Speedo.
+- Đổi kích thước về dài 4,96 m, đặt gốc giữa xe trên mặt đất, gộp thành các node Body, Outside, Wheel*, Steering, Screen,
+  RearMirror, Speedo, Glass* (mặt kính ba gương).
+- Làm thêm bản rút gọn (`volvo_lod.glb`) để vẽ trong gương và đổ bóng.
 
 Xe giao thông, từ hai bộ của Comrade1280 (`tools/prep_traffic.py`): tách từng xe thành file riêng, đặt lại gốc và hướng.

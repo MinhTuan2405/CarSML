@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-06, V01-04 và V01-10.
 
 ## Đã kiểm chứng
 
@@ -8,15 +8,18 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 |---|---|---|
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
 | Xuất `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll` | `scripts/build-windows.sh` | Đạt; DLL chỉ cần thư viện có sẵn của Windows |
-| Bản Windows mở được, hàm Rust chạy đúng | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS |
-| Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, khoảng 73 giây |
+| Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
+| Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
-| Cảnh mẫu vẫn mở qua `boot.tscn` | Chạy headless 30 khung hình với model của nhánh look-sample | Không có lỗi script |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | 33 test đạt |
 | `CarSim` chạy trong Godot: tăng tốc, đụng tường, lùi | Smoke test, Linux và Wine | PASS |
+| Lái hết đoạn cao tốc mẫu (2.6 km) | `scripts/test.sh`: tài xế máy lái bằng `CarSim.set_input`, có xe giao thông | PASS: 111 s, cao nhất 90 km/h, không nhịp nào ra khỏi mặt đường hay hẫng bánh, không khựng (giảm tốc mạnh nhất 0.4 m/s²) |
+| Đâm chéo vào hộ lan ngoài và dải phân cách | `scripts/test.sh`: 12 lần, 45-125 km/h, nhiều góc | PASS: không xuyên, không rơi, lấn sâu nhất 1.6 cm; cà nhẹ thì xe vẫn trượt đi tiếp |
+| Bàn phím: ga, phanh, lái, P R N D, phanh tay | `scripts/test.sh`: gửi phím giả vào game | PASS |
+| Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
 | `CarSim` với hộ lan mỏng 2 cm và 30 cm, vào ở 132 km/h | Script tạm, Godot headless, cả Jolt và GodotPhysics | Không xuyên, lấn sâu nhất 1.5 mm |
 
-Lần thử clone mới (ở V01-02) dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
+Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
 | Mô-đun tiếng xe `game/audio/car_audio.gd` | `scripts/test.sh`, driver âm thanh Dummy | PASS |
 | Tiếng máy, lốp, gió khi nổ máy, tăng tốc, phanh gấp, trượt | `tools/record_car_audio.sh`: `CarSim` thật chạy 37 giây, thu ra WAV rồi đo bằng script | PASS, xem dưới |
@@ -46,24 +49,56 @@ Lần thử clone mới (ở V01-02) dùng lại cache cargo, toolchain, export 
 
 Đạp hết ga từ lúc đứng yên cũng có tiếng rít nhỏ tới khoảng 50 km/h, vì bánh trước trong `CarSim` trượt thật (kiểm soát lực kéo giữ quanh 9%).
 
+### FPS trong cabin (V01-04)
+
+`scripts/benchmark.sh`, 1920x1080, tắt vsync, ba gương bật, xe chạy 750 m trong giao thông. Máy: server huyqdinh, RTX 3060, Ryzen 9 5950X.
+Server dùng chung: GPU rảnh trước mọi lần đo (0-1 %), nhưng CPU thì người khác dùng nhiều. Dưới đây là đủ 12 lần đo, không bỏ lần nào.
+
+| Loạt | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước khi đo (32 luồng) |
+|---|---|---|---|---|---|
+| 12:45 | 1 | 66.0 | 31.6 | 25.1 | 9.9 |
+| | 2 | 70.0 | 56.5 | 50.1 | 9.6 |
+| | 3 | 67.4 | 55.1 | 50.5 | 6.9 |
+| 12:51 | 1 | 65.2 | 28.4 | 9.8 | 7.5 |
+| | 2 | 37.6 | 9.8 | 4.0 | 9.1, lên 34 trong lúc đo |
+| | 3 | 71.4 | 46.5 | 34.4 | 34.1, xuống 21 trong lúc đo |
+| 12:59 | 1 | 43.5 | 16.5 | 12.5 | 27.7 |
+| | 2 | 42.0 | 17.9 | 13.2 | 36.5 |
+| | 3 | 38.5 | 13.6 | 11.4 | 37.4 |
+| 13:06 | 1 | 59.8 | 44.4 | 33.6 | 16.7 |
+| | 2 | 42.0 | 21.8 | 18.4 | 14.8, lên 29 trong lúc đo |
+| | 3 | 40.9 | 18.2 | 9.4 | 29.5, lên 40 trong lúc đo |
+
+Khi tải CPU dưới 10 suốt lúc đo thì trung bình 65-70 FPS, đạt mốc 60. Khi máy bị chiếm gần hết CPU thì còn 38-44 FPS. Chưa có loạt nào đo lúc máy rảnh hẳn;
+nên chạy lại `scripts/benchmark.sh` khi server vắng.
+
+Mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gương được vẽ lại, giống nhau ở mọi lần. GPU mất 7.0-8.2 ms cho camera chính, 0.5-0.7 ms cho
+một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
+DECISIONS.md).
+
 ## Chưa kiểm chứng
 
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
-- Cảm giác lái: chưa ai lái `CarSim` trong cảnh, mới có test tự động.
-
+- Cảm giác lái: mới có tài xế máy và phím giả, chưa có người ngồi lái.
+- Xe giao thông húc xe người chơi vào hộ lan.
+- FPS trên máy có màn hình thật.
 - Chạy trên Windows thật.
 - Mở cửa sổ và vẽ hình ở bản Windows (Vulkan, Direct3D), âm thanh, tay cầm. Wine mới chạy headless.
-- Bản Windows có kèm `game/models/`: các lần xuất tới giờ không có model xe, nên exe đó chưa mở được cảnh mẫu đầy đủ.
-- FPS: chưa đo thêm. Mốc cũ là 27-30 FPS ở 1080p trên RTX 3060 khi bật ba gương (V01-04 xử lý).
+- Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
 
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
-- `game/project.godot` chưa đặt `physics/3d/physics_engine`, nên game đang chạy GodotPhysics chứ không phải Jolt như master prompt. `CarSim` chạy
-  đúng với cả hai; cần thêm `3d/physics_engine="Jolt Physics"` khi gắn xe vào cảnh.
-- `CarSim` chưa gắn vào `sample.tscn`.
 - `CarAudio` chưa gắn vào cảnh chơi; cách gắn ghi ở đầu `game/audio/car_audio.gd`. Tải máy đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
+- 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
+- Bảng đồng hồ vẫn là ảnh tĩnh, luôn hiện số 0 (V01-07); tốc độ đang xem ở góc dưới màn hình.
+- Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
+- Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
+- Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hướng nhìn gương cố định, chưa chỉnh được.
+- Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
+- Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
+- `volvo.glb` dựng trước V01-06 thiếu mặt kính gương tách riêng: checkout khác phải chạy lại `tools/build_models.sh volvo`.
 - Góc lái không tự giảm theo tốc độ: giữ phím lái hết cỡ ở tốc độ cao thì xe trượt đầu. V01-08 lo phần này cho bàn phím.
 - Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
   xe tham chiếu.

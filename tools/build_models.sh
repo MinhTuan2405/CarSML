@@ -16,7 +16,7 @@ run() { # tên script nguồn tham số...
 }
 
 pids=()
-if [ "$WHAT" != traffic ]; then rm -f "$OUT"/volvo*; run volvo tools/prep_volvo.py volvo.glb "$OUT/volvo.glb" & pids+=($!); fi
+if [ "$WHAT" != traffic ]; then rm -f "$OUT"/volvo*; run volvo tools/prep_volvo.py volvo.glb "$OUT/volvo.glb" "$OUT/volvo_lod.glb" & pids+=($!); fi
 if [ "$WHAT" != volvo ]; then
   run carpack tools/prep_traffic.py carpack.glb "$OUT" Sedan,Hatchback,SUV,Pickup,minivan & pids+=($!)
   run service tools/prep_traffic.py service.glb "$OUT" citybus,postvan & pids+=($!)

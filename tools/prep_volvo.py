@@ -1,8 +1,12 @@
 # Dựng xe người chơi từ model gốc (Volvo S90 của lazercar, CC BY 4.0).
-#   blender -b --python tools/prep_volvo.py -- <volvo.glb gốc> <game/models/volvo.glb>
+#   blender -b --python tools/prep_volvo.py -- <volvo.glb gốc> <game/models/volvo.glb> <game/models/volvo_lod.glb>
 # - Phần nhìn gần giữ nguyên lưới gốc. Phần khuất hoặc nhìn từ xa mới cắt, mỗi phần có mức lệch cho phép (mm).
 # - Gỡ logo và chữ hiệu ở cả lưới lẫn texture, rồi vá kín chỗ gỡ.
-# - Gộp thành các node mà game dùng: Body, WheelFL/FR/RL/RR, Steering, MirrorGlass, Screen, RearMirror, Speedo.
+# - Gộp thành các node mà game dùng: Body, Outside, WheelFL/FR/RL/RR, Steering, Screen, RearMirror, Speedo, GlassL/GlassR/GlassC.
+#   Outside là phần vỏ không thấy được từ ghế lái (cụm đèn, cản, lưới tản nhiệt, gầm, phanh).
+#   Bánh xe có gốc ở tâm lốp. Steering có trục Z (trong Godot) trùng trục lái, hướng về người lái.
+#   Glass*: mặt kính của ba gương; gốc giữa kính, X sang phải và Y lên theo người nhìn vào gương, UV phủ kín 0..1.
+# - Xuất thêm bản rút gọn, không kèm ảnh, cho hình trong gương và để đổ bóng (xem LOD).
 import re
 import sys
 import time
@@ -14,7 +18,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 
-SRC, OUT = sys.argv[sys.argv.index('--') + 1:]
+SRC, OUT, OUT_LOD = sys.argv[sys.argv.index('--') + 1:]
 LENGTH = 4.96  # chiều dài xe thật, mét
 
 # Object bị gỡ. FrontCamera là miếng nhựa đỡ logo, bỏ logo thì nó trơ ra giữa lưới tản nhiệt.
@@ -31,6 +35,34 @@ CUT = [
     (r'^Rim (FL|FR|RL|RR)', 0.3),
 ]
 
+# Bản rút gọn: (mẫu tên object, mức lệch mm; None là bỏ hẳn). Dòng khớp đầu tiên được dùng.
+# Phần ngoài thấy được ở mép gương giữ sát hơn; nội thất chỉ còn để đổ bóng nên cắt mạnh.
+LOD = [
+    (r'^Exhaust|^Caliper|^Brake Disc|^Wheelhub|Bolt|Pedal', None),
+    (r'^Emitters|^Misc|Reflector|^Diffuser|^Side Diffuser|^Plastic bits|^Lightbulb|^Foglight|TurnSignal|Turnsignal', None),
+    (r'^Shell Headlight|^Shifterknob|^SeatBelts Rear|^Glass Runninglight|^Frame|WindsheildWiper', None),
+    (r'^MIrror_(Glass|Plastic|Black)|^Glass|_Glass_0|^Taillight glass', 0.8),
+    (r'^Door (Front|Rear)( Handle)?_(Car Paint|Chrome|Black)|^(Body Frame|QuarterPanel)_Car|^QuarterPanel', 0.3),  # hông xe, ở mép gương
+    (r'Car Paint', 1.0),
+    (r'_rubber_|_Chrome_|^Door', 2.0),
+    (r'^Tire|^Rim', 8.0),
+    (r'Seat|^Underbody|null|Carpet', 5.0),
+    # Táp-lô che nắng cho hộp giữa và chỗ để chân: hở vài milimét là có đốm nắng lọt vào.
+    (r'Dashboard|InfoTainment|Speedo|LeafCatcher', 1.0),
+    (r'^SteeringWheel|^MIrror|^Rearview', 1.0),
+    (r'', 2.5),
+]
+# Mỗi vật liệu là một lệnh vẽ cho từng gương và từng tầng bóng, nên bản rút gọn gộp các vật liệu gần giống nhau.
+LOD_MATERIALS = {
+    'rubber': 'Black_Glossy', 'Metal_Black_Rough': 'Black_Glossy', 'null': 'Black_Glossy', 'Black_Glass': 'Black_Glossy',
+    'Plastic': 'Black_Glossy', 'Glass_headlights': 'Glass', 'Glass_Taillight': 'Glass',
+    'Shell': 'LodInterior', 'DoorPanelRear': 'LodInterior', 'DoorPanelFront': 'LodInterior', 'Front_Seat': 'LodInterior',
+    'infotainmentScreen': 'LodInterior', 'Speedometer': 'LodInterior', 'Rear_Seats': 'LodInterior', 'Dashboard': 'LodInterior', 'CenterConsole': 'LodInterior', 'Steeringwheel': 'LodInterior',
+}
+
+# Phần vỏ không thấy được từ ghế lái, chiếm khoảng một phần tư số tam giác: game tắt đi khi camera ở trong xe.
+OUTSIDE = 'headlight|taillight|foglight|grille|bumper|underbody|exhaust|runninglight|reverselight|caliper|brake disc|wheelhub'
+
 
 def group_of(name):
     """Node trong game mà object thuộc về."""
@@ -39,10 +71,10 @@ def group_of(name):
         return 'Wheel' + m[1]
     if name.startswith('SteeringWheel'):
         return 'Steering'
-    if name.startswith(('MIrror_Glass', 'MIrror_Chrome')):
-        return 'MirrorGlass'
     if name.startswith('RearviewMirror_'):
         return 'RearMirror'
+    if re.search(OUTSIDE, name, re.I):
+        return 'Outside'
     if 'infotainmentScreen' in name:
         return 'Screen'
     if 'Speedometer' in name:
@@ -137,7 +169,7 @@ def copy_normals(src, dst):
 RATIO = {}
 
 
-def cut(o, mm):
+def cut(o, mm, lo=0.05, steps=4, keep_normals=True):
     """Giảm lưới mà 99,8% điểm lệch không quá mm so với bản gốc (điểm tệ nhất 3 lần mm); pháp tuyến lấy lại từ bản gốc."""
     src = o.copy()
     src.data = o.data.copy()
@@ -153,16 +185,15 @@ def cut(o, mm):
         base.attributes.remove(base.attributes['custom_normal'])
     pts = [v.co for v in base.vertices][::max(1, len(base.vertices) // 15000)]
     kind = re.sub('FL|FR|RL|RR', '', o.name)  # bốn bánh giống nhau: dò một lần
-    lo, hi, best = 0.05, 1.0, None
-    if kind in RATIO:
-        lo = hi = RATIO[kind]
-    for _ in range(1 if lo == hi else 4):
-        r = (lo * hi) ** 0.5
+    hi, best = 1.0, None
+    known = RATIO.get(kind)
+    for _ in range(1 if known else steps):
+        r = known or (lo * hi) ** 0.5
         o.data = base.copy()
         modifier(o, 'DECIMATE', ratio=r)
         tree = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
         d = np.array([tree.find_nearest(p)[3] for p in pts]) * 1000
-        if np.percentile(d, 99.8) <= mm and d.max() <= mm * 3:
+        if known or np.percentile(d, 99.8) <= mm and d.max() <= mm * 3:
             hi, best = r, o.data
             RATIO[kind] = r
         else:
@@ -171,7 +202,11 @@ def cut(o, mm):
         o.data = src.data
     else:
         o.data = best
-        copy_normals(src.data, o.data)
+        if keep_normals:
+            copy_normals(src.data, o.data)
+        else:
+            o.data.shade_smooth()
+            o.data.set_sharp_from_angle(angle=0.7)
     bpy.data.objects.remove(src)
 
 
@@ -229,7 +264,7 @@ def thin_plate(xy, val):
 
 
 def patch_hub(o, emblem):
-    """Bỏ hốc tròn chứa logo giữa vô lăng, phủ bằng mặt cong mịn nối liền với phần da xung quanh."""
+    """Bỏ hốc tròn chứa logo giữa vô lăng, phủ bằng mặt cong mịn nối liền với phần da xung quanh. Trả hướng trục lái."""
     E = np.array([v.co for v in emblem.data.vertices])
     c = (E.min(0) + E.max(0)) / 2
     n = np.linalg.svd(E - E.mean(0))[2][2]
@@ -316,6 +351,7 @@ def patch_hub(o, emblem):
                 l[uv].uv = np.array([1, *co[i]]) @ lin
         print(f'@@va vô lăng: bỏ {len(dead)} mặt, thêm {len(tri)}, viền {nb} đỉnh, mẫu {len(ring)}')
     edit_keeping_normals(o.data, fn)
+    return n
 
 
 # ---------- Vá texture ----------
@@ -433,6 +469,73 @@ def patch_textures():
     t.save()
 
 
+# ---------- Node ----------
+def center(objs):
+    lo, hi = zip(*(extent(o) for o in objs))
+    return Vector((np.min(lo, 0) + np.max(hi, 0)) / 2)
+
+
+def place(o, frame):
+    """Đặt gốc và hướng của node mà không làm lưới xê dịch."""
+    o.data.transform(frame.inverted())
+    o.matrix_world = frame
+
+
+def steering_frame(wheel, axis):
+    """Gốc ở tâm vành, trục -Y của Blender (Z của Godot) theo trục lái."""
+    x = Vector((-1, 0, 0))  # bên phải của người lái
+    y = -Vector(axis)
+    z = x.cross(y).normalized()
+    R = Matrix((x, y, z)).transposed()
+    p = np.array([R.transposed() @ v.co for v in wheel.data.vertices])
+    return Matrix.Translation(R @ Vector((p.min(0) + p.max(0)) / 2)) @ R.to_4x4()
+
+
+def split_glass(o, name, want):
+    """Tách các mặt kính (want(tâm, pháp tuyến)) thành node riêng, UV trải phẳng theo mép kính."""
+    m = o.data
+    keep = [p.index for p in m.polygons if want(p.center, p.normal)]
+    # Chỉ lấy mặt phẳng lớn nhất: vỏ gương cũng có vài mặt quay cùng hướng nhưng nằm ở độ sâu khác.
+    big = max(keep, key=lambda i: m.polygons[i].area)
+    n, at = m.polygons[big].normal.copy(), m.polygons[big].center.copy()
+    keep = [i for i in keep if abs((m.polygons[i].center - at).dot(n)) < 0.002]
+    n = sum((m.polygons[i].normal * m.polygons[i].area for i in keep), Vector()).normalized()
+    x = (-n).cross(Vector((0, 0, 1))).normalized()
+    R = Matrix((x, -n, x.cross(-n))).transposed()
+    ids = sorted({v for i in keep for v in m.polygons[i].vertices})
+    p = np.array([R.transposed() @ m.vertices[i].co for i in ids])
+    lo, hi = p.min(0), p.max(0)
+    new = bpy.data.meshes.new(name)
+    at = {v: k for k, v in enumerate(ids)}
+    new.from_pydata((p - (lo + hi) / 2).tolist(), [], [[at[v] for v in m.polygons[i].vertices] for i in keep])
+    uv = new.uv_layers.new()
+    for l in new.loops:
+        uv.data[l.index].uv = (p[l.vertex_index] - lo)[[0, 2]] / (hi - lo)[[0, 2]]
+    new.materials.append(m.materials[0])
+    new.shade_flat()
+    g = bpy.data.objects.new(name, new)
+    bpy.context.scene.collection.objects.link(g)
+    g.matrix_world = Matrix.Translation(R @ Vector((lo + hi) / 2)) @ R.to_4x4()
+    dead = set(keep)
+    edit_keeping_normals(m, lambda bm, _: bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in dead], context='FACES'))
+    return g
+
+
+def join(name, parts, before):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    if len(parts) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = name
+    place(o, frames[name]) if name in frames else bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+    bpy.context.view_layer.update()
+    print('@@node', name, before, '->', triangles(o.data), [round(x, 3) for x in o.location], [round(x, 3) for x in o.dimensions])
+    return o
+
+
 # ---------- Chạy ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -463,7 +566,7 @@ for o in meshes:
 
 named = {o.name: o for o in meshes}
 patch_grille(named['Grille_Black Glossy_0'])
-patch_hub(named['SteeringWheel_Steeringwheel_0'], named['SteeringWheel Emblem_Steeringwheel_0'])
+STEERING_AXIS = patch_hub(named['SteeringWheel_Steeringwheel_0'], named['SteeringWheel Emblem_Steeringwheel_0'])
 for o in [o for o in meshes if re.search(LOGO, o.name, re.I)]:
     print('@@gỡ', o.name)
     meshes.remove(o)
@@ -481,15 +584,52 @@ for o in meshes:
         cut(o, mm)
         print(f'@@cắt {name}: {n} -> {triangles(o.data)} (cho lệch {mm} mm) {time.time() - t:.1f}s', flush=True)
     groups.setdefault(g, []).append(o)
+
+# Gốc và hướng của node quay được: tính một lần, dùng cho cả hai bản.
+frames = {g: Matrix.Translation(center([o for o in parts if o.name.startswith('Tire')]))
+          for g, parts in groups.items() if g.startswith('Wheel')}
+frames['Steering'] = steering_frame(named['SteeringWheel_Steeringwheel_0'], STEERING_AXIS)
+
+spare = []  # bản sao để làm bản rút gọn, cất ngoài cảnh tới khi xuất xong bản chính
 for g, parts in groups.items():
-    bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    if len(parts) > 1:
-        bpy.ops.object.join()
-    o = bpy.context.view_layer.objects.active
-    o.name = o.data.name = g
-    bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
-    print('@@node', g, before[g], '->', triangles(o.data), [round(x, 3) for x in o.location], [round(x, 3) for x in o.dimensions])
+        mm = next(mm for pat, mm in LOD if re.search(pat, o.name))
+        if mm:
+            c = o.copy()
+            c.data = o.data.copy()
+            c['kind'], c['mm'] = o.name, mm
+            spare.append((g, c))
+
+glasses = [split_glass(named['MIrror_Chrome_0'], 'GlassL', lambda c, n: c.x > 0),
+           split_glass(named['MIrror_Chrome_0'], 'GlassR', lambda c, n: c.x < 0),
+           split_glass(named['RearviewMirror_Shell_0'], 'GlassC', lambda c, n: n.dot(Vector((0.13, 0.98, -0.12)).normalized()) > 0.998)]
+groups['Body'] = [o for o in groups['Body'] if len(o.data.polygons)]
+for g, parts in groups.items():
+    join(g, parts, before[g])
+for o in glasses:
+    print('@@node', o.name, triangles(o.data), [round(x, 3) for x in o.location], [round(x, 3) for x in o.dimensions])
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True)
+
+# ---------- Bản rút gọn ----------
+for o in list(bpy.data.objects):
+    if o.name in bpy.context.scene.objects:
+        bpy.data.objects.remove(o)
+RATIO.clear()
+groups = {}
+for g, o in spare:
+    bpy.context.scene.collection.objects.link(o)
+    o.name = o['kind']
+    if triangles(o.data) > 300:
+        cut(o, o['mm'], 0.004, 5, 'Car Paint' in o.name)
+    for slot in o.material_slots:
+        to = LOD_MATERIALS.get(slot.material.name)
+        if to:
+            slot.material = bpy.data.materials.get(to) or bpy.data.materials.new(to)
+    for uv in list(o.data.uv_layers)[1:]:
+        o.data.uv_layers.remove(uv)
+    groups.setdefault(g, []).append(o)
+total = 0
+for g, parts in groups.items():
+    total += triangles(join(g, parts, sum(triangles(o.data) for o in parts)).data)
+print('@@bản rút gọn:', total, 'tam giác')
+bpy.ops.export_scene.gltf(filepath=OUT_LOD, export_format='GLB', export_yup=True, export_image_format='NONE')
