@@ -225,6 +225,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
+- Godot headless sập một lần (signal 11) trong bài `manual_keys` khi chạy `build-all.sh` lúc tải máy 94: một luồng phụ của engine gọi `propagate_notification` lên `/root`.
+  Chạy lại 32 lần (nửa trên V02-08, nửa trên main) không gặp nữa; chưa rõ nguyên nhân.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet. Xe vẫn chưa va vào cột, biển, cây. Trên tuyến hiện tại các vật này đều nằm sau hộ lan
   nên hộ lan đã chặn camera trước.
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
