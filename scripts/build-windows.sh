@@ -20,10 +20,13 @@ mkdir -p "$target"
 
 step "Build DLL ($WINDOWS_TARGET)"
 cargo fetch --locked
-# Mount đúng đường dẫn như ngoài máy để dùng lại toolchain và cache. Target riêng vì glibc trong container khác máy.
-docker run --rm --network none -w "$ROOT" \
-  -v "$ROOT:$ROOT" -v "$target:$target" -v "$CARGO_HOME:$CARGO_HOME" -v "$RUSTUP_HOME:$RUSTUP_HOME:ro" \
-  -e CARGO_HOME -e RUSTUP_HOME -e CARGO_TARGET_DIR="$target" \
+# Trong container mọi thứ nằm ở đường dẫn trung tính. --remap-path-prefix không đủ: tên ký hiệu của thư viện import (raw-dylib)
+# được đặt theo đường dẫn file tạm trong thư mục target, nên phải giấu chính đường dẫn đó. Vì vậy trong container cũng không cần
+# cờ remap, chỉ chuyển RUSTFLAGS của người dựng. Target riêng vì glibc trong container khác máy.
+CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; echo "${extra_flags[*]}")
+docker run --rm --network none -w /carsml \
+  -v "$ROOT:/carsml" -v "$target:/carsml-target" -v "$CARGO_HOME:/cargo" -v "$RUSTUP_HOME:/rustup:ro" \
+  -e CARGO_HOME=/cargo -e RUSTUP_HOME=/rustup -e CARGO_ENCODED_RUSTFLAGS -e CARGO_TARGET_DIR=/carsml-target \
   "$TOOLCHAIN_IMAGE" bash -euo pipefail -c '
     "$CARGO_HOME/bin/cargo" build --locked --offline --release --target "$1" -p carsml-godot
     dll=$CARGO_TARGET_DIR/$1/release/carsml_godot.dll

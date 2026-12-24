@@ -11,6 +11,37 @@ work=$ROOT/.scratch/package-test
 rm -rf "${work:?}"
 mkdir -p "$work"
 
+# Không file nào trong gói được chứa dữ liệu của máy dựng này, lấy lúc chạy: tên tài khoản ở bất kỳ dạng nào, và HOME,
+# CARGO_HOME, RUSTUP_HOME, gốc repo, cả dạng đã đổi mọi ký tự không phải chữ, số thành _ (tên ký hiệu trong DLL). Không phân biệt
+# hoa thường. Đường dẫn của máy khác (CarSML.exe là export template của Godot, có /home/runner) không tính.
+check_paths() { # <thư mục đã giải nén>
+  python3 -I - "$1" "$(id -un)" "$HOME" "$CARGO_HOME" "$RUSTUP_HOME" "$ROOT" <<'PY'
+import os, re, sys
+top, user, *dirs = sys.argv[1:]
+# Trùng đúng đường dẫn trung tính của scripts/lib.sh và build-windows.sh thì không phải dữ liệu riêng.
+neutral = ("", "/", "/home/build", "/cargo", "/rustup", "/carsml")
+needles = [d.encode() for d in dirs if d not in neutral]
+needles += [re.sub(rb"[^0-9A-Za-z]", b"_", d) for d in needles]
+# Tên chung thì có sẵn trong nhiều file; HOME vẫn được tìm ở trên.
+if user.lower() not in ("build", "runner", "root", "user", "admin"):
+    needles.append(user.encode())
+patterns = [re.compile(re.escape(n), re.IGNORECASE) for n in needles]
+bad = 0
+for folder, _, files in os.walk(top):
+    for name in files:
+        path = os.path.join(folder, name)
+        with open(path, "rb") as f:
+            data = f.read()
+        hits = {m.start() for p in patterns for m in p.finditer(data)}
+        if hits:
+            bad += 1
+            print(f"FAIL đường dẫn máy dựng: {os.path.relpath(path, top)}: {len(hits)} chuỗi")
+if bad:
+    sys.exit(1)
+print("PASS đường dẫn máy dựng: không file nào trong gói chứa")
+PY
+}
+
 # Kiểm gói trong <thư mục> rồi giải nén vào <đích> còn trống. Mọi lỗi phải qua die: ca âm gọi hàm này trong `if`,
 # ở đó `set -e` không có tác dụng.
 check_package() { # <thư mục> <đích>
@@ -36,6 +67,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 PY
   mkdir -p "$to" && [[ -z $(ls -A "$to") ]] || die "Thư mục giải nén $to không trống"
   unzip -q "$from/$name" -d "$to" || die "Không giải nén được"
+  check_paths "$to" || die "Gói có đường dẫn của máy dựng"
 
   # Đúng danh sách file, không thiếu không thừa.
   expected=$( { printf '%s\n' CarSML.exe CarSML.pck carsml_godot.dll CarSML-an-toan.bat CREDITS.md README-VI.txt \
@@ -86,6 +118,19 @@ cp "$dist/$name" "$work/nodata/"
 zip -q -d "$work/nodata/$name" 'CarSML/data/*'
 (cd "$work/nodata" && sha256sum "$name" >SHA256SUMS)
 expect_fail nodata "Danh sách file trong ZIP sai"
+# DLL mang dữ liệu của máy dựng: đường dẫn home dạng Linux và Windows; tên ký hiệu thư viện import theo đường dẫn target.
+leak_case() { # <tên ca> <chuỗi chèn vào DLL>...
+  local case=$work/$1; shift
+  mkdir -p "$case/add/CarSML"
+  cp "$work/unzipped/CarSML/carsml_godot.dll" "$case/add/CarSML/"
+  printf '\0%s' "$@" >>"$case/add/CarSML/carsml_godot.dll"
+  cp "$dist/$name" "$case/"
+  (cd "$case/add" && zip -q "../$name" CarSML/carsml_godot.dll)
+  (cd "$case" && sha256sum "$name" >SHA256SUMS)
+  expect_fail "$(basename "$case")" "FAIL đường dẫn máy dựng: CarSML/carsml_godot.dll: "
+}
+leak_case leak "$HOME/.cargo/registry/src/lib.rs" "C:\\Users\\$(id -un)\\lib.rs"
+leak_case leak_symbol "_head_$(printf %s "$ROOT" | tr -c 'A-Za-z0-9' _)_target_windows_release_build_out_rustcAbc123"
 
 step "Mở CarSML.exe từ thư mục vừa giải nén bằng Wine: smoke test và lái hết tuyến"
 "$ROOT/scripts/setup-windows-target.sh"

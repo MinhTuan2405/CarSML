@@ -476,6 +476,32 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Log của `build-all.sh` không được có ERROR, WARNING ngoài danh sách `expected_warnings`** trong `scripts/lib.sh`. Dòng do ca âm gây ra vẫn in, có `[MONG ĐỢI]` ở đầu.
 - Lớp F3 dời sang phải cột nút khi menu chính đang mở; lúc lái giữ chỗ cũ.
 
+## 2026-12-24: Bản phát hành không mang đường dẫn máy dựng (V02-09b)
+
+- `carsml_godot.dll` của gói 0.2.0 đầu tiên chứa 136 chuỗi `/home/<tên tài khoản>`: rustc ghi đường dẫn file nguồn vào thông báo panic. `scripts/lib.sh` đặt
+  `--remap-path-prefix` cho bản `.so` (DLL: xem gạch đầu dòng dưới): repo thành `/carsml`, `CARGO_HOME` thành `/cargo`, `RUSTUP_HOME` thành `/rustup`, phần còn lại
+  của home thành `/home/build`. Thông báo panic vẫn còn đủ tên file và dòng. Không dùng `.cargo/config.toml` vì nó không nhận biến môi trường. Gõ `cargo` tay thì không
+  có cờ này, nên cargo dựng lại khi đổi qua lại với script.
+- `scripts/test-package.sh` quét mọi file trong gói, chỉ tìm dữ liệu của máy đang dựng (HOME, CARGO_HOME, RUSTUP_HOME, gốc repo, tên tài khoản), lấy lúc chạy.
+  `/home/runner` trong `CarSML.exe` là của máy dựng export template Godot, không tính. Phần nén bên trong PCK không quét được theo cách này.
+- DLL vẫn còn 20 chuỗi `_head__home_<tài khoản>_...`: tên ký hiệu của thư viện import (raw-dylib) đặt theo đường dẫn file tạm trong thư mục target, dấu `/` đã
+  thành `_`, nên remap không đổi được. `build-windows.sh` nay gắn repo, target, `CARGO_HOME`, `RUSTUP_HOME` vào `/carsml`, `/carsml-target`, `/cargo`, `/rustup` trong
+  container, nên trong đó không có đường dẫn riêng nào để ghi và không cần remap. Không chọn gỡ bảng ký hiệu (strip): mất tên hàm trong backtrace, mà đường dẫn vẫn
+  đi vào bản dựng. `test-package.sh` tìm tên tài khoản ở mọi dạng, không phân biệt hoa thường, và các đường dẫn ở cả dạng đổi thành `_`.
+
+## 2026-12-24: Bộ dựng phố Việt Nam (V03-01)
+
+- **Mọi nhà, cột, cây, xe máy sinh bằng mã từ tham số và seed**, không dùng model tải về: không có bộ nhà ống Việt Nam nào vừa đủ biến thể vừa rõ giấy phép, và tuyến 5-8 km
+  cần nhiều nhà khác nhau hơn số model có thể chứa trong gói.
+- **Một vật liệu, một `Texture2DArray` 16 lớp cho mọi thứ đục.** Mỗi khối phố dài 27 m gộp thành một lưới `base`, một lưới `detail` ẩn sau 75 m, một lưới biển hiệu, một lưới lá.
+  Màu, loại bề mặt, độ bóng nằm trong đỉnh. Nhờ vậy cả ngã tư khoảng 600 lệnh vẽ tính cả bóng đổ và gương. Ai thêm vật liệu riêng cho từng nhà thì test `town` báo FAIL.
+- **LOD cộng thêm, không thay lưới**: khối xa chỉ mất phần chi tiết nên không thấy nhà đổi hình. Cây, xe máy là `MultiMesh` có bản gần và bản xa.
+- **Dây điện nở ra cho đủ một điểm ảnh trong shader**, vì dây 1 cm ở xa mảnh hơn điểm ảnh và đứt nét. Phản chiếu của dây và lá để gần 0: nhìn sượt thì chúng trắng xóa.
+- **Nhà chọn kiểu ngay khi gọi `create`**, lưới tính sau và chạy được ở luồng phụ. `seen` dùng chung giữa các dãy nên thứ tự gọi phải cố định thì kết quả mới lặp lại được.
+- **Bó vỉa cao 15 cm có mặt vát 10 cm trong hình va chạm**, để bánh xe leo được khi chạy chậm. Nhà là hộp va chạm; cây, cột là trụ; hàng xe máy là một hộp.
+- **Không khí trong phố chỉnh từ ngoài** (`atmosphere.gd` ghi vào `Environment` đang chạy, có mức 0-1) để cao tốc giữ nguyên và V03-03 chuyển dần khi vào phố.
+- Test headless không đếm được lệnh vẽ, nên chặn số mặt lưới của cảnh (ngưỡng 900, hiện khoảng 700); số lệnh vẽ thật do `tools/shoot.sh town` và `scripts/benchmark.sh ... --town` in.
+
 ## 2026-12-24: Lưu chuyến đi (V03-07)
 
 - **Lưu ở `user://saves/`, tức `%APPDATA%\CarSML\saves`**, không phải `%LOCALAPPDATA%` như đặc tả ghi. Godot đặt `user://` ở `%APPDATA%` và cài đặt, phím, tư thế ghế

@@ -5,11 +5,14 @@ extends Node
 ## `--small-window`: vẫn vẽ đủ 1080p nhưng thu vào cửa sổ 320x180, để gần như bỏ khoản chép hình của Xvfb mà máy có màn hình thật không có.
 ## Mốc 60 FPS của V01-04 tính bằng cách này (quyết định của điều phối viên, 2026-12-24, xem DECISIONS.md). Báo số FPS nào cũng phải nói rõ đo
 ## bằng cách nào: `--small-window` hay cửa sổ Xvfb 1080p.
+## `--town`: đo ở góc phố mẫu (dev/town_sample.gd), xe đứng tại vạch dừng; `--town-drive`: xe chạy dọc phố.
 ## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
 ## thời gian thì đo bằng đồng hồ thật.
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
+const TownSample := preload("res://dev/town_sample.gd")
+const TownDriver := preload("res://dev/town_driver.gd")
 const FrameParts := preload("res://dev/frame_parts.gd")
 
 const WARMUP_FRAMES := 600
@@ -43,13 +46,24 @@ func _ready() -> void:
 		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 		window.content_scale_size = RENDER_SIZE
 		window.size = SMALL_WINDOW
-	_main = Main.instantiate()
+	var args := OS.get_cmdline_user_args()
+	var in_town := args.has("--town") or args.has("--town-drive")
+	_main = TownSample.new() if in_town else Main.instantiate()
 	add_child(_main)
 	if _main.error != "" or _main.car.model == null or _main.mirrors.viewports.size() != 3:
 		printerr("[BENCH] cần đủ model xe và ba gương, chạy tools/build_models.sh trước")
 		get_tree().quit(1)
 		return
-	_main.car.driver = Autopilot.new(_main.path, _main.traffic)
+	if args.has("--town-drive"):
+		var start: Transform3D = _main.start_transform()
+		start.origin.z = 112.0
+		_main.car.reset(start)
+		_main.car.driver = TownDriver.new(TownSample.LANE, 20.0)
+	elif in_town:
+		_main.car.reset(_main.stop_transform())
+		_main.car.driver = null
+	else:
+		_main.car.driver = Autopilot.new(_main.path, _main.traffic)
 	for beam: String in BEAMS:
 		if OS.get_cmdline_user_args().has(beam):
 			for control: String in BEAMS[beam]:
@@ -136,6 +150,7 @@ func _report() -> void:
 		"video_memory_mb": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0),
 		"objects_in_scene": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"cpu_parts_ms_average_median": _parts.summary(),
+		"scene": "town" if _main is TownSample else "highway",
 		"lights": _main.car.lights.state.keys().filter(func(k: String) -> bool: return k in ["low", "high"] and _main.car.lights.state[k]),
 		"road_from_to": [int(_start_s), int(_main.place.x)],
 	}

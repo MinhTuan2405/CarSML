@@ -12,6 +12,7 @@
 #   chase       : camera sau xe cạnh cột, dưới giá long môn, sát hộ lan, lúc đổi góc
 #   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
 #   manual      : đồng hồ và câu nhắc của xe số sàn
+#   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -21,7 +22,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | town) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -52,6 +53,11 @@ case $mode in
       chuyen_{vao_trong,ra_ngoai}_{toi_dan,doi_cho,sang_lai}) ;;
   body) want=(dung_yen{,_sau} tang_toc phanh_gap{,_ghe_lai} cua_phai{,_ghe_lai}) ;;
   manual) want=(so_san_{may_tat,so_3,chet_may} tu_dong_so_s) ;;
+  town)
+    fixed=()
+    want=(1_ghe_lai 1b_ghe_lai_vach_dung 2_doc_pho 3_ghe_lai_trai 4_ghe_lai_phai 5_ngang_tam_nguoi 6_day_nha 7_cot_dien 8_via_he_xe_may
+      9_tu_tren_cao 10_cua_hang 11_pho_ngang 12_duong_cong 13_duong_cong_tren_cao)
+    [[ -z ${TOWN_VIEWS:-} ]] || IFS=, read -ra want <<<"$TOWN_VIEWS" ;;
 esac
 
 require_models
