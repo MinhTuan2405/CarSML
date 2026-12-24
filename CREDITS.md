@@ -8,6 +8,21 @@ dựng lại bằng `tools/build_models.sh`.
 - [Generic civil service vehicles pack](https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465) của Comrade1280, CC BY 4.0
 - Ảnh bề mặt clean_asphalt, aerial_grass_rock và trời kloofendal_48d_partly_cloudy_puresky: Poly Haven, CC0
 - Phông Be Vietnam Pro: SIL OFL 1.1
+- Âm thanh xe trong `game/audio/`: tự tổng hợp (generated locally), xem bảng dưới
+
+## Âm thanh
+
+Mọi file do `tools/synth_car_audio.py` tính ra từ sóng sin và nhiễu ngẫu nhiên, không dùng bản thu, thư viện mẫu hay game nào
+khác. Không có giấy phép của bên thứ ba phải tuân theo.
+
+| File | Nội dung | Nguồn |
+|---|---|---|
+| `engine_on_*.wav` (6 file, 840-6300 rpm) | Máy bốn xi lanh khi đạp ga | generated locally |
+| `engine_off_*.wav` (6 file, 840-6300 rpm) | Máy khi nhả ga | generated locally |
+| `starter.wav` | Củ đề | generated locally |
+| `tire_roll.wav` | Lốp lăn trên nhựa | generated locally |
+| `tire_squeal.wav` | Lốp rít khi trượt | generated locally |
+| `wind.wav` | Gió | generated locally |
 
 ## Phần đã chỉnh sửa
 
