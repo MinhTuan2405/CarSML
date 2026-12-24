@@ -645,8 +645,8 @@ func _test_layout() -> void:
 			window.add_child(screens[screen])
 			if screen == "hud":
 				hud.show_banner("Đã đến điểm cuối   12:34\nNhấn Enter để chạy lại")
-				if hud.has_method("show_drive"):
-					hud.call("show_drive", {"speed_kmh": 188.0, "selector": "D"}, 1000.0, "2,6 km")
+				hud.drive.visible = true
+				hud.show_drive({"speed_number": 188, "gear_text": "D8", "engine_text": "Chết máy"})
 			elif screens[screen].has_method("open"):
 				screens[screen].call("open")
 			await _frames(3)
