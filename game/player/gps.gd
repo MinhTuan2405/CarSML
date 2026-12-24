@@ -51,6 +51,8 @@ func setup(car: Node3D, road_path: RoadPath) -> void:
 	i.position = screen.position * Vector3(-1, 1, -1) + Vector3(0, 0, 0.012)
 	i.rotation.x = -atan2(0.081, 0.198)
 	car.add_child(i)
+	# Có hình đúng ngay cả khi cảnh còn đứng yên, chưa ai gọi show_position.
+	show_position(road_path.start, 0.0)
 
 
 func show_position(s: float, delta: float) -> void:
