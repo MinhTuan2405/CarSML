@@ -19,8 +19,10 @@ var _path: RoadPath
 var _s := -1.0
 
 
-func _init(path: RoadPath) -> void:
+## `from` là lý trình lúc bắt đầu lái, khi không phải ở điểm đầu.
+func _init(path: RoadPath, from := -1.0) -> void:
 	_path = path
+	_s = from
 
 
 func drive(car: Node3D, _delta: float) -> Dictionary:
