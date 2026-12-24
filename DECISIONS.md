@@ -344,3 +344,11 @@ Côn (mô-men, điểm bám), vòng tua chết máy, ngưỡng tự sang số l�
 - Giới hạn là khoảng trống đo trên model quanh mắt: cách trần, kính, tựa đầu ít nhất 6 cm. Chỉnh ghế tới đó thì thanh trượt dừng, không cộng dồn ngầm.
 - Gương chỉnh theo góc mặt kính, hướng nhìn quay gấp đôi như phản xạ thật. Góc mở giữ nguyên nên điểm mù vẫn còn.
 - Lưu ở `user://seat.json`, khóa theo tên file xe, tách khỏi `settings.json` để mỗi xe có bộ riêng. Ghi khi đóng màn hình.
+
+## 2026-12-24: Dọn thư mục build (V02-10)
+
+- Nhánh "đã gộp và có commit riêng" là đầu nhánh đã nằm trong `main` nhưng ngoài chuỗi first-parent của `main`. Chỉ so với đầu `main` thì worktree tạo trước lần
+  gộp gần nhất, chưa commit gì, sẽ bị coi là đã gộp. Đổi lại, nhánh gộp kiểu fast-forward cũng bị bỏ qua: repo này gộp bằng merge commit.
+- Chỉ xóa sáu đường dẫn dựng lại được. Đường dẫn là symlink hoặc có file trong git thì giữ.
+- Với `--main`, chính script và các tiến trình cha của nó không tính là đang dùng checkout chính, vì lệnh thường được gõ ngay tại đó.
+- Tiến trình chỉ được nhận ra qua thư mục làm việc: tiến trình đứng nơi khác mà ghi vào worktree thì không thấy, khi đó dùng `--keep`.

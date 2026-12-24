@@ -75,6 +75,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Hình ở ba tư thế ghế, ba gương trước và sau khi chỉnh | `tools/shoot.sh seat`, đã mở ảnh xem | Đạt |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
+| Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
 ### Số đo của sedan D (mô phỏng)
 

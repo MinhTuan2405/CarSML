@@ -25,6 +25,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `tools/shoot.sh [close\|drive\|gauges\|lights\|seat]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, hoặc ghế và gương (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual` |
 | `tools/record_car_audio.sh` | Thu tiếng xe theo kịch bản 37 giây rồi đo bản thu |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
+| `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
 | `scripts/setup-windows-target.sh` | Giải nén export template, dựng image MinGW + Wine (hai lệnh trên tự gọi) |
 
 Log nằm trong `.scratch/logs/`. Đường dẫn công cụ đổi bằng biến môi trường `GODOT`, `GODOT_TEMPLATES_TPZ`, `CARGO_HOME`, `RUSTUP_HOME`;
@@ -98,4 +99,5 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Dáng đầu, đuôi, mâm xe người chơi vẽ bằng số trong `tools/restyle_sedan.py`. Sửa file này hay `tools/prep_player_sedan.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `player_sedan_lod.glb` thì game cảnh báo trong log.
+- Sau mỗi lần gộp nhánh vào main và đã kiểm xong: `scripts/clean-worktrees.sh --apply`. Báo cáo, log, ảnh trong `.scratch/` giữ lại.
 - Tiêu đề commit bắt đầu bằng mã ticket, viết tiếng Anh.
