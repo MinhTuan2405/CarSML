@@ -10,11 +10,13 @@ const Road := preload("res://world/road.gd")
 const Roadside := preload("res://world/roadside.gd")
 const Traffic := preload("res://traffic/traffic.gd")
 const PlayerCar := preload("res://player/player_car.gd")
-const DriverCamera := preload("res://player/driver_camera.gd")
+const CarCamera := preload("res://player/car_camera.gd")
 const Mirrors := preload("res://player/mirrors.gd")
 const Gps := preload("res://player/gps.gd")
 const Keyboard := preload("res://player/keyboard.gd")
 const Hud := preload("res://ui/hud.gd")
+const Hint := preload("res://ui/hint.gd")
+const KeyGuide := preload("res://ui/key_guide.gd")
 
 const ROAD := "cao_toc_mau"
 const START_LANE := 1
@@ -23,11 +25,13 @@ var path := RoadPath.new()
 var surroundings := Surroundings.new()
 var traffic: Traffic
 var car := PlayerCar.new()
-var camera := DriverCamera.new()
+var camera := CarCamera.new()
 var mirrors := Mirrors.new()
 var gps := Gps.new()
 var keyboard := Keyboard.new()
 var hud := Hud.new()
+var hint := Hint.new()
+var key_guide := KeyGuide.new()
 ## Vị trí xe trên tuyến: (lý trình, lệch ngang).
 var place := Vector2.ZERO
 var has_arrived := false
@@ -56,8 +60,7 @@ func _build() -> String:
 	if problem != "":
 		return problem
 	car.driver = keyboard
-	car.add_child(camera)
-	car.set_seen_from_inside(true)
+	camera.setup(car, keyboard, traffic)
 	var cabin_light := OmniLight3D.new()
 	cabin_light.position = Vector3(0, 1.35, 0.1)
 	cabin_light.omni_range = 2.2
@@ -66,8 +69,12 @@ func _build() -> String:
 	cabin_light.light_cull_mask = PlayerCar.Layers.PLAYER_FULL
 	car.add_child(cabin_light)
 	# Gương và GPS đứng sau xe trong cây để thấy vị trí xe của chính khung hình đang vẽ.
-	for n: Node in [mirrors, gps, keyboard]:
+	for n: Node in [mirrors, gps, keyboard, hint, key_guide]:
 		add_child(n)
+	keyboard.camera_pressed.connect(camera.switch)
+	keyboard.restart_pressed.connect(restart)
+	keyboard.hint.connect(hint.show_hint)
+	keyboard.guide_pressed.connect(key_guide.open)
 	mirrors.setup(car, surroundings.mirror_environment())
 	gps.setup(car, path)
 	traffic.player = car
@@ -81,7 +88,9 @@ func start_transform() -> Transform3D:
 
 ## Đưa xe về điểm đầu, dừng ở số P.
 func restart() -> void:
+	keyboard.release()
 	car.reset(start_transform())
+	camera.snap()
 	traffic.restart()
 	has_arrived = false
 	_seconds = 0.0
@@ -105,8 +114,3 @@ func _process(delta: float) -> void:
 func _track() -> void:
 	place = path.locate(car.position, place.x if place.x > 0.0 else -1.0)
 	traffic.player_at = place
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_accept") and event.physical_keycode != KEY_SPACE:
-		restart()

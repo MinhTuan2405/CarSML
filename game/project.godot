@@ -8,6 +8,79 @@ config/features=PackedStringArray("4.8")
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/vsync/vsync_mode=0
+[input]
+throttle={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":87), Object(InputEventKey,"device":-1,"physical_keycode":4194320)]
+}
+brake={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":83), Object(InputEventKey,"device":-1,"physical_keycode":4194322)]
+}
+steer_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":65), Object(InputEventKey,"device":-1,"physical_keycode":4194319)]
+}
+steer_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":68), Object(InputEventKey,"device":-1,"physical_keycode":4194321)]
+}
+handbrake={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":32)]
+}
+gear_p={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":49)]
+}
+gear_r={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":50)]
+}
+gear_n={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":51)]
+}
+gear_d={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":52)]
+}
+lever_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+}
+lever_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":70)]
+}
+look_left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":44), Object(InputEventKey,"device":-1,"physical_keycode":4194442)]
+}
+look_right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":46), Object(InputEventKey,"device":-1,"physical_keycode":4194444)]
+}
+look_back={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":47), Object(InputEventKey,"device":-1,"physical_keycode":4194440)]
+}
+change_camera={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":67)]
+}
+pause={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194305)]
+}
+restart={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194309), Object(InputEventKey,"device":-1,"physical_keycode":4194310)]
+}
+key_guide={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194332)]
+}
 [physics]
 3d/physics_engine="Jolt Physics"
 [rendering]

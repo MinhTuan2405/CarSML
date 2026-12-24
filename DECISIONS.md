@@ -112,3 +112,17 @@ Trước đây mỗi khung hình vẽ 31.9 triệu tam giác, vì xe gần hai t
 Chủ dự án yêu cầu mở public repo `MinhTuan2405/CarSML` để game tự cập nhật từ GitHub Release mà không cần token và không phải tạo repo thứ hai.
 Hệ quả: code, ticket và mọi bản ZIP đều công khai. Vì vậy xe người chơi phải đổi dáng đầu và đuôi trước bản ZIP đầu tiên (V01-15), và không được
 đưa token, mật khẩu hay dữ liệu riêng vào repo hoặc vào bản phát hành.
+
+## 2026-12-24: Bàn phím và hỗ trợ sang số
+
+- Góc lái lớn nhất tính từ gia tốc ngang 6 m/s² ở tốc độ hiện tại, cộng 1.2 độ bù góc trượt của lốp. Độ nhạy chỉ đổi tốc độ quay vô lăng, không đổi
+  góc lớn nhất, nên đặt mức nào giữ hết phím cũng không trượt.
+- Hỗ trợ sang số bật sẵn, vì người chơi thử trên Windows nhấn W ở số P mà xe không đi. Nó chỉ bấm hộ: phanh và gạt số vẫn đi qua `set_input` và
+  `request_gear`, luật khóa số của lõi giữ nguyên. Tự gạt số bằng tay thì hỗ trợ đứng ngoài cho tới khi nhả cả ga lẫn phanh.
+
+## 2026-12-24: Một camera, hai góc
+
+- Một `Camera3D` trượt giữa hai góc, đi vòng qua nóc xe. Đổi qua lại giữa hai camera thì luôn có một khung hình nhảy.
+- Camera ngoài lùi ra từ điểm trên nóc xe, dò bằng một cây cột cao từ mặt đường tới camera. Hộ lan thấp hơn camera, nên chỉ dò quanh camera thì nó
+  sẽ đứng bên kia hộ lan.
+- `cast_motion` của Jolt trả 1.0 (đường trống) khi hình đã chạm vật ngay từ đầu. Phải hỏi thêm `intersect_shape`.

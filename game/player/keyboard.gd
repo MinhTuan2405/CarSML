@@ -1,36 +1,181 @@
 extends Node
-## Bàn phím tối thiểu để lái thử. Bộ phím đầy đủ và làm mượt theo tốc độ là V01-08.
-##   W/↑ ga, S/↓ phanh, A D/← → lái, Space phanh tay, 1 2 3 4 = P R N D
+## Bàn phím: đọc các hành động trong Input Map (mục [input] của project.godot), làm mượt rồi trả cho xe qua `drive`.
+## Tên hiển thị của từng hành động nằm ở ui/key_guide.gd. Thêm hành động thì thêm ở cả ba nơi: Input Map, xử lý ở đây,
+## tên ở key_guide.gd; `--drive-test controls` báo FAIL nếu thiếu.
 
-## Mỗi giây chân ga, chân phanh, vô lăng đi được bao nhiêu phần hành trình.
-const PEDAL_RATE := 3.0
-const STEER_RATE := 1.6
-## Ở tốc độ này (km/h) góc lái tối đa còn một nửa, để giữ phím không làm xe trượt đầu ngay.
-const STEER_HALF_KMH := 35.0
-const GEARS := {KEY_1: "P", KEY_2: "R", KEY_3: "N", KEY_4: "D"}
+signal pause_pressed
+signal restart_pressed
+signal camera_pressed
+signal guide_pressed
+## Câu nhắc cho người lái, ví dụ khi cần số không gạt được. ui/hint.gd hiện nó vài giây.
+signal hint(text: String)
+
+const DriverCamera := preload("res://player/driver_camera.gd")
+const KeyGuide := preload("res://ui/key_guide.gd")
+
+## Mỗi giây chân ga, chân phanh đi được bao nhiêu phần hành trình khi nhấn và khi nhả.
+const PEDAL_PRESS := 2.5
+const PEDAL_RELEASE := 5.0
+## Giữ phím thì sau chừng này giây vô lăng tới góc lớn nhất của tốc độ đó (ở `steer_sensitivity` 1); nhả thì về giữa nhanh hơn.
+const STEER_SECONDS := 0.65
+const CENTER_SECONDS := 0.4
+## Góc lái lớn nhất theo tốc độ: đủ để vào cua với gia tốc ngang này (m/s²), cộng một phần bù góc trượt của lốp (độ).
+## Giữ hết phím thì xe cua gắt mà bánh trước chưa trượt.
+const CORNERING := 6.0
+const SLIP_ALLOWANCE := 1.2
+const WHEELBASE := 2.941
+const MAX_STEER := deg_to_rad(35.0)
+## Gạt số mà chân phanh chưa xuống tới thì giữ yêu cầu thêm chừng này giây.
+const GEAR_WAIT := 0.3
+## Hỗ trợ sang số: chậm hơn mức này (m/s) là đứng yên; đứng yên mà vẫn giữ phanh lâu chừng này giây thì vào R.
+const STANDSTILL := 0.3
+const REVERSE_AFTER := 0.4
+const SHIFT_BRAKE := 0.3
+const LEVER := ["P", "R", "N", "D"]
+const GEARS := {"gear_p": "P", "gear_r": "R", "gear_n": "N", "gear_d": "D"}
+
+## Độ nhạy lái, phần cài đặt gán vào: nhân với tốc độ quay vô lăng. Không đổi góc lái lớn nhất nên mức cao vẫn không trượt.
+var steer_sensitivity := 1.0:
+	set(value):
+		steer_sensitivity = clampf(value, 0.5, 2.0)
+
+## Hỗ trợ sang số, phần cài đặt gán vào. Bật: nhấn ga ở P, N thì tự vào D; dừng rồi giữ phanh thì vào R, lúc đó phím phanh
+## thành ga lùi và phím ga thành phanh. Tắt: tự gạt số, phải giữ phanh như xe thật.
+var gear_assist := true
 
 var _throttle := 0.0
 var _brake := 0.0
 var _steer := 0.0
 var _gear := ""
+var _gear_wait := 0.0
+## Số nấc cần gạt đã bấm mà chưa xử lý, dương là về phía D.
+var _lever := 0
+## Đang lùi có hỗ trợ: phím ga và phím phanh đổi việc cho nhau.
+var _swapped := false
+## Người chơi vừa tự gạt số: hỗ trợ đứng ngoài cho tới khi nhả cả ga lẫn phanh.
+var _by_hand := false
+var _held_still := 0.0
+## Đã nhắc cho lần nhấn ga này rồi.
+var _reminded := false
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key.pressed and not key.echo and GEARS.has(key.physical_keycode):
-		_gear = GEARS[key.physical_keycode]
+	if not event.is_pressed() or event.is_echo():
+		return
+	for action: String in GEARS:
+		if event.is_action(action):
+			_ask_gear(GEARS[action])
+	if event.is_action("lever_up"):
+		_lever -= 1
+	elif event.is_action("lever_down"):
+		_lever += 1
+	elif event.is_action("change_camera"):
+		camera_pressed.emit()
+	elif event.is_action("restart"):
+		restart_pressed.emit()
+	elif event.is_action("key_guide"):
+		guide_pressed.emit()
+	elif event.is_action("pause"):
+		pause_pressed.emit()
+
+
+## Thả hết bàn đạp, trả lái, bỏ yêu cầu gạt số. Gọi khi đưa xe về điểm đầu.
+func release() -> void:
+	_throttle = 0.0
+	_brake = 0.0
+	_steer = 0.0
+	_gear = ""
+	_lever = 0
+	_swapped = false
+	_by_hand = false
+	_held_still = 0.0
 
 
 func drive(car: Node3D, delta: float) -> Dictionary:
-	_throttle = move_toward(_throttle, _pressed(KEY_W, KEY_UP), PEDAL_RATE * delta)
-	_brake = move_toward(_brake, _pressed(KEY_S, KEY_DOWN), PEDAL_RATE * delta)
-	var most := 1.0 / (1.0 + pow(absf(car.state.speed_kmh) / STEER_HALF_KMH, 2.0))
-	var want := (_pressed(KEY_D, KEY_RIGHT) - _pressed(KEY_A, KEY_LEFT)) * most
-	_steer = move_toward(_steer, want, STEER_RATE * maxf(most, 0.15) * delta)
-	var gear := _gear
-	_gear = ""
-	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": 1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0, "gear": gear}
+	var gas := Input.get_action_strength("throttle")
+	var stop := Input.get_action_strength("brake")
+	var shift := _assisted_gear(car.state, gas, stop, delta) if gear_assist else ""
+	if not gear_assist or car.state.selector != "R":
+		_swapped = false
+	_throttle = _pedal(_throttle, stop if _swapped else gas, delta)
+	_brake = _pedal(_brake, gas if _swapped else stop, delta)
+	if shift != "":
+		# Gạt số thì chân phải ở phanh, như người lái thật.
+		_throttle = 0.0
+		_brake = maxf(_brake, SHIFT_BRAKE)
+		_swapped = shift == "R"
+	else:
+		shift = _wanted_gear(car.state, delta)
+		_remind_gear(car.state.selector, gas)
+	var most := steer_limit(car.state.speed)
+	var want := Input.get_axis("steer_left", "steer_right") * most
+	var outward := want * _steer >= 0.0 and absf(want) > absf(_steer)
+	_steer = move_toward(_steer, want, most / (STEER_SECONDS if outward else CENTER_SECONDS) * steer_sensitivity * delta)
+	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": Input.get_action_strength("handbrake"), "gear": shift}
 
 
-func _pressed(a: Key, b: Key) -> float:
-	return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
+## Hướng nhìn đang giữ, camera đọc mỗi khung hình.
+func look() -> DriverCamera.Look:
+	if Input.is_action_pressed("look_back"):
+		return DriverCamera.Look.BACK
+	var side := Input.get_axis("look_left", "look_right")
+	if side == 0.0:
+		return DriverCamera.Look.AHEAD
+	return DriverCamera.Look.LEFT if side < 0.0 else DriverCamera.Look.RIGHT
+
+
+## Phần góc lái được dùng ở tốc độ này (m/s), 0..1.
+static func steer_limit(speed: float) -> float:
+	var turn := atan(WHEELBASE * CORNERING / maxf(speed * speed, 0.01)) + deg_to_rad(SLIP_ALLOWANCE)
+	return minf(turn / MAX_STEER, 1.0)
+
+
+func _pedal(at: float, want: float, delta: float) -> float:
+	return move_toward(at, want, (PEDAL_PRESS if want > at else PEDAL_RELEASE) * delta)
+
+
+## Số mà hỗ trợ muốn vào ngay ở khung hình này, rỗng là không đổi.
+func _assisted_gear(state: Dictionary, gas: float, stop: float, delta: float) -> String:
+	if gas == 0.0 and stop == 0.0:
+		_by_hand = false
+		_swapped = state.selector == "R"
+	var still: bool = absf(state.speed) < STANDSTILL
+	_held_still = _held_still + delta if still and stop > 0.0 and gas == 0.0 else 0.0
+	if _by_hand or _gear != "" or _lever != 0 or not still:
+		return ""
+	if gas > 0.0 and stop == 0.0 and state.selector != "D":
+		return "D"
+	if _held_still > REVERSE_AFTER and state.selector != "R":
+		return "R"
+	return ""
+
+
+func _ask_gear(gear: String) -> void:
+	_gear = gear
+	_gear_wait = GEAR_WAIT
+	_by_hand = true
+
+
+func _wanted_gear(state: Dictionary, delta: float) -> String:
+	if _lever != 0:
+		# Bấm liên tiếp thì đi tiếp từ số đang chờ.
+		var from := LEVER.find(_gear if _gear != "" else state.selector)
+		_ask_gear(LEVER[clampi(from + _lever, 0, LEVER.size() - 1)])
+		_lever = 0
+	_gear_wait -= delta
+	if _gear == state.selector:
+		_gear = ""
+	elif _gear != "" and _gear_wait <= 0.0:
+		var needs_stop: bool = _gear == "P" or absf(state.speed) > STANDSTILL
+		hint.emit(KeyGuide.TEXT.stop_first % _gear if needs_stop else KeyGuide.TEXT.brake_first % [state.selector, KeyGuide.keys_of("brake")[0], _gear])
+		_gear = ""
+	return _gear
+
+
+## Nhấn ga ở P, N mà không có gì tự vào số thì nhắc, mỗi lần nhấn một câu.
+func _remind_gear(selector: String, gas: float) -> void:
+	if gas == 0.0:
+		_reminded = false
+	elif not _reminded and _gear == "" and selector in ["P", "N"]:
+		_reminded = true
+		hint.emit(KeyGuide.TEXT.choose_drive % [selector, KeyGuide.keys_of("brake")[0], KeyGuide.keys_of("gear_d")[0]])

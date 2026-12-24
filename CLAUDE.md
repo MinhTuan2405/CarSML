@@ -49,13 +49,14 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương |
 | `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy |
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
-| `player/keyboard.gd` | Bàn phím. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
-| `player/driver_camera.gd` | Góc ghế lái. Camera ngoài phải gọi `car.set_seen_from_inside(false)` |
+| `player/keyboard.gd` | Bàn phím: làm mượt, giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
+| `player/car_camera.gd` | Camera duy nhất của người chơi, trượt giữa `driver_camera.gd` (ghế lái, nhìn quanh) và `chase_camera.gd` (sau xe, tránh vật cản); tự gọi `car.set_seen_from_inside` |
 | `player/dashboard.gd` | Bảng đồng hồ sau vô lăng; `reading()` trả điều bảng đang hiện |
 | `audio/car_audio.gd` | Tiếng máy, lốp, gió; `player_car.gd` tạo và cập nhật |
 | `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
 | `ui/hud.gd` | Chữ trên màn hình |
+| `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
@@ -64,6 +65,8 @@ Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.
 
 - Đổi version thì sửa cả `Cargo.toml` và `config/version` trong `game/project.godot`; smoke test báo FAIL nếu lệch.
 - Thêm hàm vào cầu nối thì thêm một dòng kiểm tra trong `game/smoke_test.gd`.
+- Thêm phím: khai báo trong `[input]` của `project.godot`, xử lý ở `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
+  `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
 - Smoke test và test lái không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Sửa `tools/prep_volvo.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `volvo_lod.glb` thì game cảnh báo trong log.

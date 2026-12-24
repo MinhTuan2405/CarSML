@@ -18,14 +18,14 @@ godot_import
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
-for mode in route crash keys; do
-  timeout 170 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
+for mode in route crash keys controls camera; do
+  timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done
 timeout 170 "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game res://dev/gauge_test.tscn >"$LOG_DIR/gauges.log" 2>&1 &
 pids[gauges]=$!
 bad=0
-for name in smoke-linux drive-route drive-crash drive-keys gauges; do
+for name in smoke-linux drive-route drive-crash drive-keys drive-controls drive-camera gauges; do
   rc=0
   wait "${pids[$name]}" || rc=$?
   (check_result "$rc" "$LOG_DIR/$name.log") || bad=1
