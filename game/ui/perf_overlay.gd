@@ -8,6 +8,13 @@ const Startup := preload("res://system/startup.gd")
 const ACTION := "perf_overlay"
 const REFRESH_SECONDS := 0.5
 const NOTICE_SECONDS := 15.0
+const MARGIN := 24.0
+## Chỗ của câu báo khi lái: bên phải lớp F3, bên trái gương trong xe.
+const MESSAGE_AT := Vector2(620, 24)
+
+## Bề ngang cột nút của menu chính khi nó đang mở, vỏ game đặt; bằng 0 khi không có cột đó. Lớp F3 đứng bên phải cột để không che
+## logo và nút, câu báo xuống dưới lớp F3.
+var menu_width := 0.0
 
 var info := _panel(Color("f2a71b"))
 var message := _panel(Color("e0562f"))
@@ -23,16 +30,14 @@ func _ready() -> void:
 	# Dưới bảng hướng dẫn phím (20).
 	layer = 15
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	info.position = Vector2(24, 24)
 	info.visible = false
 	add_child(info)
-	# Bên phải lớp F3 và cột nút của menu chính, bên trái gương trong xe.
-	message.position = Vector2(620, 24)
 	message.custom_minimum_size.x = 670
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(message)
 	message.text = Startup.notice
 	message.visible = message.text != ""
+	_arrange()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -48,6 +53,7 @@ func toggle() -> void:
 
 ## Đo bằng đồng hồ thật, `delta` bị Godot làm mượt.
 func _process(delta: float) -> void:
+	_arrange()
 	if message.visible:
 		_notice_left -= delta
 		message.visible = _notice_left > 0.0
@@ -66,6 +72,13 @@ func _process(delta: float) -> void:
 		info.text = "\n".join(lines)
 		info.reset_size()
 		_restart()
+
+
+func _arrange() -> void:
+	info.position = Vector2(menu_width + MARGIN, MARGIN)
+	message.position = MESSAGE_AT
+	if menu_width > 0.0 and info.visible:
+		message.position = info.position + Vector2(0, info.size.y + MARGIN / 2)
 
 
 func _restart() -> void:

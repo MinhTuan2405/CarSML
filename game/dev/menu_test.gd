@@ -18,6 +18,7 @@ const Seat := preload("res://player/seat.gd")
 const RebindTest := preload("res://dev/rebind_test.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Hud := preload("res://ui/hud.gd")
+const PerfOverlay := preload("res://ui/perf_overlay.gd")
 const Updater := preload("res://update/updater.gd")
 const FakeReleases := preload("res://dev/fake_releases.gd")
 const GpuInfo := preload("res://system/gpu_info.gd")
@@ -660,9 +661,35 @@ func _test_layout() -> void:
 					smallest = minf(smallest, c.get_theme_font_size("font_size") * window.get_final_transform().get_scale().y)
 			_check("inside_%s_%s" % [size, screen], outside, [] as Array[String])
 			_check("readable_%s_%s (chữ nhỏ nhất %.1f px)" % [size, screen, smallest], smallest >= 12.0, true)
+			if screen == "main":
+				await _check_overlay_room(window, main, size)
 			window.remove_child(screens[screen])
 			screens[screen].queue_free()
 		window.queue_free()
+
+
+## Lớp F3 và câu báo lúc mở game không đè lên thứ gì của menu chính, và nằm trọn trong cửa sổ.
+func _check_overlay_room(window: Window, main: Control, size: Vector2i) -> void:
+	var overlay := PerfOverlay.new()
+	window.add_child(overlay)
+	overlay.menu_width = Shell.MainMenu.WIDTH
+	overlay.toggle()
+	overlay.info.text += "\nCard: " + LONG_CARD.name
+	overlay.message.text = "Câu báo dài để thử xuống dòng khi mở game trên card tích hợp. ".repeat(3)
+	overlay.message.visible = true
+	await _frames(3)
+	var covered: Array[String] = []
+	var area := Rect2(Vector2.ZERO, window.get_visible_rect().size)
+	for label: Label in [overlay.info, overlay.message]:
+		if not area.encloses(label.get_global_rect()):
+			covered.append("ngoài cửa sổ %s" % label.get_global_rect())
+		for c: Control in main.find_children("*", "Control", true, false):
+			if c.is_visible_in_tree() and (c is Label or c is BaseButton or c is Shell.MainMenu.Logo) and c.get_global_rect().intersects(label.get_global_rect()):
+				covered.append("%s %s" % [c.name, c.get_global_rect()])
+	if overlay.info.get_global_rect().intersects(overlay.message.get_global_rect()):
+		covered.append("câu báo đè lên lớp F3")
+	_check("f3_clear_of_menu_%s" % size, covered, [] as Array[String])
+	overlay.free()
 
 
 # --- Cập nhật

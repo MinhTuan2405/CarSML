@@ -12,7 +12,7 @@ extends Node
 ## Lượt 1 có thể đã chạy dở, lượt 2 hạ tiếng về 0, lượt 3 gỡ khỏi danh sách.
 const MIXES_TO_RELEASE := 4
 ## Không có luồng trộn (rút thiết bị, --write-movie) thì không chờ mãi.
-const LIMIT_USEC := 1_000_000
+const LIMIT_USEC := 3_000_000
 
 
 func _init() -> void:
