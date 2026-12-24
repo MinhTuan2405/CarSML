@@ -20,6 +20,31 @@ mkdir -p "$LOG_DIR"
 step() { printf '\n==> %s\n' "$*"; }
 die() { printf 'LỖI: %s\n' "$*" >&2; exit 1; }
 
+app_version() { sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1; }
+config_version() { sed -n 's/^config\/version="\(.*\)"/\1/p' "$ROOT/game/project.godot"; }
+
+# Model mà game tải lúc chạy: đường dẫn viết trong script của game và tên xe giao thông trong dữ liệu tuyến.
+required_models() {
+  {
+    grep -rhoE --include='*.gd' 'res://models/[A-Za-z0-9_]+\.glb' "$ROOT/game" | sed 's|.*/||'
+    grep -hoE '"model": *"[A-Za-z0-9_]+"' "$ROOT"/data/roads/*.json | sed 's/.*: *"\(.*\)"/\1.glb/'
+  } | sort -u
+}
+
+require_models() {
+  local m missing=()
+  for m in $(required_models); do
+    [[ -s $ROOT/game/models/$m ]] || missing+=("$m")
+  done
+  ((${#missing[@]} == 0)) || die "Thiếu model trong game/models/: ${missing[*]}. Chạy tools/build_models.sh rồi thử lại."
+}
+
+# Dấu vân tay của mọi thứ đi vào bản Windows, để biết build/windows/ còn đúng với mã nguồn không.
+source_fingerprint() {
+  (cd "$ROOT" && find Cargo.toml Cargo.lock rust-toolchain.toml crates data game scripts/build-windows.sh scripts/lib.sh \
+    \( -path game/bin -o -path game/.godot \) -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+}
+
 # Editor Godot trên Linux nạp .so này khi import, nên bản Windows cũng cần nó.
 build_linux_lib() {
   (cd "$ROOT" && cargo build --locked -p carsml-godot)

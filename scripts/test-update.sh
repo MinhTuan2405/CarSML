@@ -17,7 +17,7 @@ old=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 sed -i "s/^version = \"$old\"/version = \"$NEW_VERSION\"/" "$work/src/Cargo.toml"
 sed -i "s|^config/version=.*|config/version=\"$NEW_VERSION\"|" "$work/src/game/project.godot"
 sed -i "/^name = \"carsml-/{n;s/\"$old\"/\"$NEW_VERSION\"/}" "$work/src/Cargo.lock"
-CARGO_TARGET_DIR=$ROOT/target WINDOWS_TARGET_DIR=$ROOT/target/windows "$work/src/scripts/build-windows.sh" \
+CARGO_TARGET_DIR=$ROOT/target WINDOWS_TARGET_DIR=$ROOT/target/windows "$work/src/scripts/build-windows.sh" --allow-missing-models \
   >"$LOG_DIR/update-build.log" 2>&1 || { tail -40 "$LOG_DIR/update-build.log"; die "Không dựng được bản $NEW_VERSION"; }
 
 step "Đóng gói theo quy ước phát hành"

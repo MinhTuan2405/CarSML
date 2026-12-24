@@ -13,7 +13,8 @@ trap 'kill "$dll" 2>/dev/null || true' EXIT
 wait "$dll" || { cat "$LOG_DIR/build-dll.log"; die "Build DLL hỏng"; }
 trap - EXIT
 
-"$S/build-windows.sh"
+# Clone mới chưa có game/models/ vẫn phải build và test được.
+"$S/build-windows.sh" --allow-missing-models
 "$S/test-windows.sh"
 "$S/test-update.sh"
 step "XONG: build và test toàn bộ đều đạt"

@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 # Build DLL Rust bằng MinGW trong container rồi xuất build/windows/CarSML.exe bằng Godot headless.
 # --dll-only: chỉ build DLL.
+# --allow-missing-models: xuất cả khi thiếu game/models/ (bản để thử trên clone mới, không có hình xe; không đem phát hành).
 source "$(dirname "$0")/lib.sh"
 cd "$ROOT"
+dll_only= allow_missing=
+for arg in "$@"; do
+  case $arg in
+    --dll-only) dll_only=1 ;;
+    --allow-missing-models) allow_missing=1 ;;
+    *) die "Không hiểu tham số $arg" ;;
+  esac
+done
+# Kiểm trước khi build để khỏi chờ rồi mới biết.
+[[ $dll_only || $allow_missing ]] || require_models
 target=${WINDOWS_TARGET_DIR:-$ROOT/target/windows}
 mkdir -p "$target"
 "$ROOT/scripts/setup-windows-target.sh"
@@ -23,13 +34,13 @@ docker run --rm --network none -w "$ROOT" \
   ' _ "$WINDOWS_TARGET" || die "Build DLL hỏng hoặc DLL cần thư viện MinGW"
 mkdir -p game/bin
 cp "$target/$WINDOWS_TARGET/release/carsml_godot.dll" game/bin/
-if [[ ${1:-} == --dll-only ]]; then exit 0; fi
+if [[ $dll_only ]]; then exit 0; fi
 
 step "Xuất CarSML.exe"
 build_linux_lib
 godot_import
 mkdir -p "$WINDOWS_OUT"
-rm -f "$WINDOWS_OUT"/{CarSML.exe,CarSML.pck,carsml_godot.dll}
+rm -f "${WINDOWS_OUT:?}"/{CarSML.exe,CarSML.pck,carsml_godot.dll} "${WINDOWS_OUT:?}.stamp"
 log=$LOG_DIR/export-windows.log
 timeout 300 "$GODOT" --headless --path game --export-release Windows "$WINDOWS_OUT/CarSML.exe" >"$log" 2>&1 \
   || { tail -40 "$log"; die "Xuất bản Windows hỏng, xem $log"; }
@@ -45,4 +56,6 @@ printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' \
   'start "" CarSML.exe --rendering-method gl_compatibility --rendering-driver opengl3 --windowed --resolution 1280x720 -- --safe-mode' \
   >"$WINDOWS_OUT/CarSML-an-toan.bat"
 cmp game/bin/carsml_godot.dll "$WINDOWS_OUT/carsml_godot.dll"
+# package.sh chỉ dùng lại bản này khi dấu còn khớp. Bản thiếu model không được đánh dấu.
+if (require_models) 2>/dev/null; then source_fingerprint >"$WINDOWS_OUT.stamp"; fi
 ls -l "$WINDOWS_OUT"

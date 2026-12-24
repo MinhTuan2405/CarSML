@@ -243,3 +243,10 @@ rồi dựng lại:
   Đuôi xe: dải đèn ngang suốt bề rộng, biển số chuyển từ cản lên nắp cốp, cản liền với tấm khuếch tán đen, không lộ ống xả. Mâm chín nan thẳng.
 - Giữ nguyên tên node, gốc tọa độ và chiều dài 4,96 m. Script dừng nếu thiếu node, sai chiều dài hoặc còn tên hãng trong tên node, vật liệu.
 - Tên file model là `player_sedan`, vì `sedan.glb` đã là xe giao thông. File nguồn tải về vẫn mang tên gốc `volvo.glb` để tra được với `CREDITS.md`.
+
+## 2026-12-24: Đóng gói (V01-12)
+
+- `scripts/package.sh` chỉ chép những file kể tên vào ZIP, nên file thừa trong `build/windows/` không lọt ra bản công khai.
+- `build/windows.stamp` giữ dấu vân tay mã nguồn, dữ liệu và model của bản đã xuất; lệch thì đóng gói sẽ build lại. Bản xuất thiếu model không có dấu.
+- Danh sách model bắt buộc lấy từ đường dẫn `res://models/` trong script và tên xe giao thông trong `data/roads/`, không liệt kê tay.
+- Xe giao thông thiếu model thì game vẽ hộp mà không cảnh báo, nên `test-package.sh` tìm tên từng model trong `CarSML.pck`.
