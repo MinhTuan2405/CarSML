@@ -18,6 +18,7 @@ func _ready() -> void:
 	for id: String in ["aid_clutch", "aid_start", "aid_stall", "aid_hill", "aid_shift"]:
 		Settings.set_value(id, false)
 	var main: Node3D = Main.instantiate()
+	main.road = "cao_toc_mau"
 	add_child(main)
 	main.traffic.free()
 	main.set_process(false)

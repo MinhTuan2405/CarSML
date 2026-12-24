@@ -17,6 +17,7 @@ func _init(dir: String) -> void:
 
 func _ready() -> void:
 	_main = Main.instantiate()
+	_main.road = "cao_toc_mau"
 	add_child(_main)
 	if _main.error != "":
 		get_tree().quit(1)

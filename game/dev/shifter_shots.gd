@@ -37,6 +37,7 @@ func _init(dir: String) -> void:
 func _ready() -> void:
 	Settings.set_value("gearbox", "manual")
 	var main: Node3D = Main.instantiate()
+	main.road = "cao_toc_mau"
 	add_child(main)
 	main.traffic.free()
 	main.set_process(false)

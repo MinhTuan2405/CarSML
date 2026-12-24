@@ -76,7 +76,7 @@ expect shoot_unlisted_image 1 "ngoài danh sách: la" extra "$shoot" body "$shot
 expect shoot_unknown_mode 1 "Không hiểu chế độ 'bodi'" none "$shoot" bodi
 # Mọi chế độ đều có danh sách: Godot giả không ra ảnh nào thì chế độ nào cũng phải kêu thiếu.
 FAKE_FILES=
-for mode in '' close drive gauges lights seat shifter camera chase body manual roads; do
+for mode in '' close drive gauges lights seat shifter camera chase body manual roads route; do
   expect "shoot_${mode:-views}_has_a_list" 1 "ảnh: " none "$shoot" $mode "$shots/"
 done
 expect menus_missing 1 "menu_chinh_f3_1280" none "$menus" "$shots"
