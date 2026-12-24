@@ -1,10 +1,12 @@
 extends Node
-## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges|camera|lights|seat]
+## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges|camera|body|manual|lights|seat]
 ##   (không ghi gì)  4 góc mẫu ở điểm đầu, in FPS từng góc; kèm ảnh cận ba gương
 ##   close           cận cảnh từng phần của xe
 ##   drive           tài xế máy lái hết tuyến, chụp ở vài mốc; chạy cùng --fixed-fps để nhanh và lặp lại được
 ##   gauges          góc ghế lái lúc 0, 60, 100 km/h, lúc lùi và lúc đánh lái; in số của lõi và số trên bảng để so với ảnh
 ##   camera          góc nhìn ngoài xe, lúc đổi góc, nhìn quanh, hướng dẫn phím; nằm ở camera_shots.gd, chạy cùng --fixed-fps 60
+##   body            thân xe chúi, ngóc, nghiêng theo hệ treo; nằm ở body_shots.gd, chạy cùng --fixed-fps 60
+##   manual          đồng hồ và câu nhắc của xe số sàn; nằm ở manual_shots.gd, chạy cùng --fixed-fps 60
 ##   lights          từng đèn lúc trời tối và ban ngày, gạt mưa, đèn báo; nằm ở light_shots.gd, chạy cùng --fixed-fps 60
 ##   seat            ba tư thế ghế, gương trước và sau khi chỉnh, màn hình chỉnh; nằm ở seat_shots.gd, chạy cùng --fixed-fps 60
 
@@ -67,9 +69,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
-	if args[-1] == "camera":
+	if args[-1] in ["camera", "body", "manual"]:
 		set_process(false)
-		add_child(load("res://dev/camera_shots.gd").new(_dir))
+		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
 		return
 	if args[-1] == "seat":
 		set_process(false)

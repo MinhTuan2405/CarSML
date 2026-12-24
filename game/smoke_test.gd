@@ -84,9 +84,69 @@ func _check_car() -> void:
 	_check("car_burns_fuel", slow.fuel_used_l > 0.0, true)
 	_check("car_same_at_30_and_120_fps", slow.end.distance_to(fast.end) < 1e-4 and absf(slow.reverse_kmh - fast.reverse_kmh) < 1e-4, true)
 
+	_check_suspension(car)
+	_check_manual(car)
+
 	for rid in rids:
 		PhysicsServer3D.free_rid(rid)
 	PhysicsServer3D.free_rid(space)
+
+
+## Phanh gấp trên đường khô rồi đường ướt: thân xe chúi, tải dồn ra trước, đường ướt phanh dài hơn.
+func _check_suspension(car: Object) -> void:
+	var stops := {}
+	for grip: float in [1.0, 0.7]:
+		car.call("set_road_grip", grip)
+		# Lùi xa bức tường của bài trước.
+		car.call("reset", Transform3D(Basis(), Vector3(0, 0, 200)))
+		car.call("set_input", 0.0, 1.0, 0.0, 0.0)
+		car.call("request_gear", "D")
+		car.call("set_input", 1.0, 0.0, 0.0, 0.0)
+		for i in 6 * 60:
+			car.call("advance", 1.0 / 60)
+		var loaded: Dictionary = car.call("get_state")
+		_check("car_engine_load_grip_%s" % grip, loaded.engine_load > 0.3 and loaded.engine_torque > 50.0, true)
+		car.call("set_input", 0.0, 1.0, 0.0, 0.0)
+		var speed: float = loaded.speed
+		var from: float = loaded.distance_m
+		for i in 60:
+			car.call("advance", 1.0 / 60)
+		var s: Dictionary = car.call("get_state")
+		_check("car_dives_when_braking_grip_%s" % grip, s.pitch < -0.008 and s.wheel_travel[0] > 0.01 and s.wheel_load[0] > s.wheel_load[2] and s.abs_active, true)
+		_check("car_state_is_complete", s.has_all(["roll", "traction_control_active"]), true)
+		while s.speed > 0.1:
+			car.call("advance", 1.0 / 60)
+			s = car.call("get_state")
+		stops[grip] = (s.distance_m - from) / (speed * speed)
+	_check("car_stops_later_on_wet_road", stops[0.7] > stops[1.0] * 1.2, true)
+	car.call("set_road_grip", 1.0)
+
+
+## Xe số sàn qua cầu nối: máy tắt, đề, bị từ chối số khi chưa đạp côn, rồi nhả côn không ga thì chết máy.
+func _check_manual(car: Object) -> void:
+	car.call("set_aids", {})
+	_check("manual_load_vehicle", car.call("load_vehicle", "sedan_d_mt"), "")
+	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 200)))
+	var s: Dictionary = car.call("get_state")
+	_check("manual_starts_switched_off", [s.manual, s.needs_clutch, s.needs_shifting, s.engine, s.selector, s.gears], [true, true, true, "off", "N", 6])
+	_check("manual_state_is_complete", s.has_all(["clutch_grip", "input_rpm", "max_rpm", "parking_brake", "hill_hold", "auto_start"]), true)
+	car.call("set_clutch", 1.0)
+	car.call("set_input", 0.0, 1.0, 0.0, 0.0)
+	_check("manual_press_start", car.call("press_start"), true)
+	for i in 90:
+		car.call("advance", 1.0 / 60)
+	_check("manual_engine_runs", car.call("get_state").engine, "running")
+	car.call("set_clutch", 0.0)
+	car.call("set_input", 0.0, 0.0, 0.0, 0.0)
+	_check("manual_gear_needs_clutch", [car.call("request_gear", "1"), car.call("get_state").refusal], [false, "clutch"])
+	car.call("set_clutch", 1.0)
+	car.call("set_input", 0.0, 0.0, 0.0, 0.0)
+	_check("manual_first_gear", [car.call("request_gear", "+"), car.call("get_state").gear], [true, 1])
+	car.call("set_clutch", 0.0)
+	car.call("set_input", 0.0, 0.0, 0.0, 0.0)
+	for i in 60:
+		car.call("advance", 1.0 / 60)
+	_check("manual_dumped_clutch_stalls", car.call("get_state").engine, "stalled")
 
 
 ## Đạp hết ga vào tường, dừng lại, rồi lùi ra. Trả các số đo dọc đường.

@@ -55,6 +55,12 @@ static func _build() -> Theme:
 		"normal": _box(NAVY_LIGHT, LINE, 2, 6, 18, 8), "hover": _box(Color("20375a"), MUTED, 2, 6, 18, 8),
 		"pressed": _box(AMBER, AMBER, 2, 6, 18, 8), "disabled": _box(NAVY_LIGHT, LINE, 2, 6, 18, 8),
 	}, WHITE, INK)
+	# Ô phím trong màn hình Điều khiển: hẹp, sáng vàng khi đang chờ phím mới.
+	t.set_type_variation("KeyButton", "Button")
+	_button(t, "KeyButton", {
+		"normal": _box(NAVY_LIGHT, LINE, 1, 6, 8, 5), "hover": _box(Color("20375a"), MUTED, 1, 6, 8, 5),
+		"pressed": _box(AMBER, AMBER, 1, 6, 8, 5), "disabled": _box(Color(NAVY_LIGHT, 0.4), Color(LINE, 0.4), 1, 6, 8, 5),
+	}, WHITE, INK)
 	for state: String in ["slider", "grabber_area", "grabber_area_highlight"]:
 		var bar := _box(LINE if state == "slider" else AMBER, Color.TRANSPARENT, 0, 4, 0, 4)
 		t.set_stylebox(state, "HSlider", bar)

@@ -1,19 +1,26 @@
 extends Node
-## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|crash|keys|controls|camera|lights
+## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|manual|crash|keys|controls|camera|brake|manual_keys|lights|gamepad|gamepad_parts
 ## route  Tài xế máy lái từ điểm đầu tới điểm cuối bằng `CarSim.set_input`, có giao thông: phải tới đích, không rời mặt
 ##        đường, không khựng vì vật vô hình, không đụng xe khác.
+## manual  Cùng tuyến với xe số sàn, tắt hết hỗ trợ: tài xế máy tự nổ máy, đạp côn, sang số (manual_pilot.gd).
 ## crash  Nhiều xe lao chéo vào hộ lan ngoài và dải phân cách ở cả hai chiều đường: phải chạm, bị chặn, không xuyên, không
 ##        rơi. Chạy cùng lúc trên đường không có giao thông; chúng không đụng nhau vì CarSim chỉ va với vật trong thế giới
 ##        vật lý.
 ## keys   Giả lập nhấn phím qua hệ thống input của Godot: vào D, chạy, lái hai bên, phanh dừng, vào R, lùi.
-## controls, camera, lights  Nằm ở controls_test.gd, camera_test.gd và lights_test.gd.
+## gamepad  Lái hết tuyến chỉ bằng sự kiện tay cầm giả (gamepad_test.gd); gamepad_parts thử từng phần của tay cầm.
+## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
 
 const Main := preload("res://main.tscn")
 const PlayerCar := preload("res://player/player_car.gd")
 const Autopilot := preload("res://dev/autopilot.gd")
+const ManualPilot := preload("res://dev/manual_pilot.gd")
 const CrashDriver := preload("res://dev/crash_driver.gd")
 
-const OTHER_TESTS := {"controls": "res://dev/controls_test.gd", "camera": "res://dev/camera_test.gd", "lights": "res://dev/lights_test.gd"}
+const OTHER_TESTS := {
+	"controls": "res://dev/controls_test.gd", "camera": "res://dev/camera_test.gd", "brake": "res://dev/brake_test.gd",
+	"manual_keys": "res://dev/manual_test.gd", "lights": "res://dev/lights_test.gd",
+	"gamepad": "res://dev/gamepad_test.gd", "gamepad_parts": "res://dev/gamepad_test.gd",
+}
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2
 const HALF_LENGTH := 4.963 / 2
@@ -61,6 +68,8 @@ var _off_road := 0
 var _ground_error := 0.0
 var _top_kmh := 0.0
 var _smallest_gap := INF
+var _top_gear := 0
+var _stalls := 0
 var _next_mark := 0.0
 var _keys := []
 var _seen := {"d_without_brake": false, "top": 0.0, "right": 0.0, "left": 0.0, "stopped": false, "reverse": 0.0}
@@ -92,6 +101,11 @@ func _ready() -> void:
 			_add_crash(c)
 	else:
 		_main.car.driver = Autopilot.new(_main.path, _main.traffic)
+		if _mode == "manual":
+			_main.car.driver = ManualPilot.new(_main.car.driver)
+			_main.car.set_aids({})
+			_check("loads_manual_car", _main.car.use_vehicle("sedan_d_mt"), "")
+			_check("engine_is_off_at_first", _main.car.state.engine, "off")
 
 
 func _add_crash(c: Array) -> void:
@@ -173,6 +187,8 @@ func _watch_player(delta: float) -> void:
 		_hardest_at = at.x
 	_speed = v
 	_top_kmh = maxf(_top_kmh, car.state.speed_kmh)
+	_top_gear = maxi(_top_gear, car.state.gear)
+	_stalls += int(car.state.engine == "stalled")
 	var lateral := absf(at.y)
 	if car.state.wheels_on_ground < 4 or lateral + HALF_WIDTH > _main.path.rail or lateral - HALF_WIDTH < _main.path.median:
 		_off_road += 1
@@ -210,6 +226,10 @@ func _watch_crash(c: Dictionary, delta: float) -> void:
 
 func _report_route() -> void:
 	print("[DRIVE] %.1f s mô phỏng, nhanh nhất %.1f km/h, chậm gấp nhất %.1f m/s² ở s=%.0f, gần xe trước nhất %.1f m" % [_seconds, _top_kmh, _hardest, _hardest_at, _smallest_gap])
+	if _mode == "manual":
+		print("[DRIVE] số sàn: đề %d lần, sang số %d lần, số cao nhất %d" % [_main.car.driver.starts, _main.car.driver.shifts, _top_gear])
+		_check("starts_once_and_never_stalls", [_main.car.driver.starts, _stalls], [1, 0])
+		_check("uses_the_gears", _top_gear >= 5, true)
 	_check("reaches_finish", _main.has_arrived, true)
 	_check("stays_on_road", _off_road, 0)
 	_check("follows_ground_within_5cm", _ground_error < 0.05, true)

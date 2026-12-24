@@ -14,6 +14,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/check-environment.sh` | Báo công cụ còn thiếu |
 | `scripts/test.sh` | fmt, clippy, test lõi, build `.so`, smoke test, test lái và test menu trong Godot headless trên Linux |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
+| `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
 | `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. Không đưa lên mạng |
 | `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, rồi cho bản 0.0.1 tự cập nhật lên đúng ZIP đó; kèm ca âm |
@@ -22,9 +23,10 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU) |
 | `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). `--small-window` gần như bỏ khoản chép hình của Xvfb, là số phụ |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, hoặc ghế và gương (cần GPU) |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, hoặc ghế và gương (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual` |
 | `tools/record_car_audio.sh` | Thu tiếng xe theo kịch bản 37 giây rồi đo bản thu |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
+| `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
 | `scripts/setup-windows-target.sh` | Giải nén export template, dựng image MinGW + Wine (hai lệnh trên tự gọi) |
 
 Log nằm trong `.scratch/logs/`. Đường dẫn công cụ đổi bằng biến môi trường `GODOT`, `GODOT_TEMPLATES_TPZ`, `CARGO_HOME`, `RUSTUP_HOME`;
@@ -36,11 +38,13 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 
 - `crates/core`: lõi mô phỏng, Rust thuần. Không thêm phụ thuộc Godot. Logic và test nằm ở đây.
 - `crates/core/src/vehicle`: vật lý xe, chạy nhịp cố định 60 Hz. Hỏi mặt đường và vật cản qua trait `World`.
+  `body.rs` vật rắn, `suspension.rs` treo, `tire.rs` lốp, `sim.rs` gom lực, `driveline.rs` cần số và số tự động, `manual.rs` số sàn, côn, hỗ trợ, `engine.rs` máy,
+  `sim/wheels.rs` phanh và tốc độ bánh, `sim/collide.rs` va chạm.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
 - `crates/core/src/update`: tự cập nhật: đọc bản phát hành, so version, checksum, giải nén an toàn, `apply.cmd` thay file.
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
   `CarLights` (đèn; `car_lights.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`).
-- `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`. `data/roads/*.json`: tuyến đường (tim đường, mặt cắt, biển, xe
+- `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: tuyến đường (tim đường, mặt cắt, biển, xe
   giao thông). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
 - `scripts/`: build và test. `tools/`: tải và xử lý model, chụp ảnh.
@@ -57,7 +61,12 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
 | `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy |
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
-| `player/keyboard.gd` | Bàn phím: làm mượt, giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
+| `player/keyboard.gd` | Bàn phím và tay cầm: làm mượt phím (cần, cò analog thì đi thẳng), giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
+| `input/bindings.gd` | Gán phím, nút: đổi chỗ khi trùng, về mặc định, lưu ở `user://controls.json`. Input Map là nơi giữ kết quả; mặc định là `[input]` của `project.godot` |
+| `input/gamepad.gd` | Tay cầm: vùng chết, đường cong lái, nút đang giữ, cắm rút; `Gamepad.in_use` là người chơi đang dùng tay cầm |
+| `input/rumble.gd` | Rung khi ABS, va chạm, cà hộ lan |
+| `player/manual_feet.gd` | Phần số sàn của bàn phím và tay cầm: chân côn, phím lên xuống số, nút khởi động, câu nhắc về máy và số |
+| `player/gearbox_setup.gd` | Đưa cài đặt hộp số và hỗ trợ vào xe, đổi file thông số khi người chơi đổi hộp số |
 | `player/car_camera.gd` | Camera duy nhất của người chơi, trượt giữa `driver_camera.gd` (ghế lái, nhìn quanh) và `chase_camera.gd` (sau xe, tránh vật cản); tự gọi `car.set_seen_from_inside` |
 | `player/dashboard.gd` | Bảng đồng hồ sau vô lăng; `reading()` trả điều bảng đang hiện; kim vẽ tối đa 30 lần/giây, thứ cần hiện ngay thì gọi `request_redraw()` |
 | `player/seat.gd` | Tư thế ghế, hướng gương: giới hạn, lưu riêng từng xe ở `user://seat.json`. `EYE` là mắt mặc định |
@@ -73,6 +82,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
 | `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus. Nơi duy nhất gán `Engine.max_fps`; nơi khác gọi `FrameLimit.ask()` |
 | `system/safe_mode.gd` | `--safe-mode`; `SETTINGS` là các cài đặt mà `Settings` khóa lại trong lần chạy đó |
+| `ui/controls_menu.gd` | Màn hình Điều khiển: ô phím, ô tay cầm của mọi hành động, cài đặt tay cầm |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. Tải `main.tscn` một lần; ở menu thì cảnh đứng yên làm nền |
 | `ui/settings.gd` | Autoload `Settings`: cài đặt có lưu, bảng mức đồ họa, cửa sổ. Thêm cài đặt: xem đầu file |
@@ -81,7 +91,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
-| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test menu, máy chủ phát hành giả, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), test tay cầm (`gamepad_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 
@@ -89,10 +99,12 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 
 - Đổi version thì sửa cả `Cargo.toml` và `config/version` trong `game/project.godot`; smoke test báo FAIL nếu lệch.
 - Thêm hàm vào cầu nối thì thêm một dòng kiểm tra trong `game/smoke_test.gd`.
-- Thêm phím: khai báo trong `[input]` của `project.godot`, xử lý ở `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
+- Hiện tên phím cho người chơi thì gọi `KeyGuide.keys_of(hành động)`, không viết tay: phím đổi được, và người chơi có thể đang dùng tay cầm.
+- Thêm phím: khai báo trong `[input]` của `project.godot` (nút tay cầm nếu còn nút trống), xử lý ở `_press` của `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
   `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
 - Chế độ thử trong `MODES` của `boot.gd` chạy không vsync, không giới hạn FPS; chỉ game mở bình thường mới qua `system/startup.gd`.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Dáng đầu, đuôi, mâm xe người chơi vẽ bằng số trong `tools/restyle_sedan.py`. Sửa file này hay `tools/prep_player_sedan.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `player_sedan_lod.glb` thì game cảnh báo trong log.
+- Sau mỗi lần gộp nhánh vào main và đã kiểm xong: `scripts/clean-worktrees.sh --apply`. Báo cáo, log, ảnh trong `.scratch/` giữ lại.
 - Tiêu đề commit bắt đầu bằng mã ticket, viết tiếng Anh.

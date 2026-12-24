@@ -3,6 +3,7 @@
 source "$(dirname "$0")/lib.sh"
 S=$ROOT/scripts
 "$S/check-environment.sh"
+"$S/test-clean-worktrees.sh"
 "$S/setup-windows-target.sh"
 
 # DLL Windows và phần Linux không đụng nhau nên build cùng lúc.

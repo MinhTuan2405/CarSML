@@ -12,7 +12,9 @@ Cần Windows 10 hoặc 11, 64 bit, card đồ họa có driver mới.
 PHÍM
 @KEYS@
 Đi: giữ W, xe tự vào số D. Lùi: dừng hẳn rồi giữ S thêm nửa giây.
-Trong game nhấn F1 để xem lại bảng phím.
+Trong game nhấn F1 để xem lại bảng phím. Đổi phím: Cài đặt, nút "Điều khiển, gán phím".
+Tay cầm kiểu Xbox: chưa thử với thiết bị thật. Cần trái lái, RT ga, LT phanh, cần phải nhìn quanh, Start tạm dừng;
+trong menu dùng D-pad, A để chọn, B để quay lại.
 
 KHI CÓ TRỤC TRẶC
 - Không vẽ được hình hoặc game tắt ngay: chạy CarSML-an-toan.bat.

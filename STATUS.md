@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-03 và V02-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-06 và V02-10.
 
 ## Đã kiểm chứng
 
@@ -15,7 +15,15 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
-| Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | 33 test đạt |
+| Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
+| Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
+| Phanh gấp từ 100 km/h trong cảnh chơi: thân xe chúi, quãng phanh khớp lõi | `--drive-test brake`, Godot headless | PASS: 36,47 m, chúi nhất 2,4 độ |
+| Nhìn thấy thân xe chúi khi phanh, nghiêng khi cua | `--shot <thư mục> body`, đã mở ảnh xem | Đạt |
+| Hộp số tự động, số sàn, côn, chết máy, đề-pa ngang dốc, hỗ trợ (mục 19) | `cargo test -p carsml-core --test gearbox`: 28 test | Đạt |
+| Lái hết đoạn cao tốc mẫu bằng số sàn, tắt hết hỗ trợ: tự nổ máy, đạp côn, lên tới số 5 | `--drive-test manual`, Godot headless | PASS: 111 s, đề một lần, không chết máy |
+| Số sàn bằng phím: đề-pa đúng thì đi; nhả côn không ga thì chết máy, có câu nhắc, đồng hồ và tiếng máy theo đúng; đề lại đi tiếp | `--drive-test manual_keys` | PASS |
+| Đổi hộp số và từng hỗ trợ trong Cài đặt tác động ngay lên xe, và giữ qua lần mở sau | `--drive-test manual_keys`; `--menu-test buttons`, `write` rồi `read` | PASS |
+| Hình đồng hồ số sàn, câu nhắc chết máy, màn hình Cài đặt hai cột, bảng phím | `--shot <thư mục> manual`, `scripts/shoot-menus.sh`, đã mở ảnh xem | Đúng |
 | `CarSim` chạy trong Godot: tăng tốc, đụng tường, lùi | Smoke test, Linux và Wine | PASS |
 | Lái hết đoạn cao tốc mẫu (2.6 km) | `scripts/test.sh`: tài xế máy lái bằng `CarSim.set_input`, có xe giao thông | PASS: 111 s, cao nhất 90 km/h, không nhịp nào ra khỏi mặt đường hay hẫng bánh, không khựng (giảm tốc mạnh nhất 0.4 m/s²) |
 | Đâm chéo vào hộ lan ngoài và dải phân cách | `scripts/test.sh`: 12 lần, 45-125 km/h, nhiều góc | PASS: không xuyên, không rơi, lấn sâu nhất 1.6 cm; cà nhẹ thì xe vẫn trượt đi tiếp |
@@ -58,26 +66,44 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Bật từng đèn: đúng nguồn sáng, đúng vật liệu trên xe, đúng đèn báo trên bảng đồng hồ, và chỉ những thứ đó | `--drive-test lights`: 12 trường hợp, đọc `dashboard.reading()` và lưới của xe | PASS |
 | Xi nhan 1,5 Hz, đèn báo cùng nhịp đèn ngoài, mỗi lần đổi một tiếng; tự trả sau khi cua hai bên, chuyển làn nhẹ thì không trả | `--drive-test lights` | PASS |
 | Hai cần gạt quét hết tầm rồi về chỗ | `--drive-test lights`: quét 79 và 76 độ | PASS |
+| Người lái thấy hai cần gạt quét qua kính | `--drive-test lights`: dò tia từ mắt tới lưới cần ở giữa hành trình, cố tình ẩn cần thì FAIL; ảnh `ngay_gat_mua_cabin` | PASS (cần `game/models/`, clone mới thì bỏ qua) |
+| Cần xi nhan và cần gạt mưa trên trục lái quay đúng góc, đúng chiều | `--drive-test lights`: 7,4 độ mỗi bên, 3,4 độ mỗi nấc | PASS (cần `game/models/`) |
 | Đèn chiếu lên mặt đường và hộ lan khi trời tối, pha xa hơn cốt; ban ngày đèn vẫn trông sáng; đèn phanh, lùi, xi nhan | `tools/shoot.sh lights`, đã mở ảnh xem | Đạt. Trời tối chỉ có trong dev |
 | Chỉnh ghế, gương: đúng chiều, đúng lượng, mắt không ra khỏi khoảng trống của cabin; mỗi khung vẫn vẽ một gương | `--drive-test camera` | PASS |
 | Màn hình chỉnh ghế và gương: từng nút, phím mũi tên, F4, về mặc định, đóng thì lái tiếp ở góc cũ | `--menu-test buttons` | PASS |
 | Ghế và gương giữ qua lần mở sau, riêng từng xe; file hỏng thì về mặc định | `--menu-test write` rồi `read`; `--menu-test broken` | PASS |
 | Hình ở ba tư thế ghế, ba gương trước và sau khi chỉnh | `tools/shoot.sh seat`, đã mở ảnh xem | Đạt |
+| Lái hết đoạn cao tốc mẫu chỉ bằng sự kiện tay cầm giả (cần, cò analog), có đoạn phanh xuống 40 km/h, đổi camera, xi nhan | `--drive-test gamepad`, Godot headless | PASS: 119 s, không nhịp nào ra khỏi mặt đường, không phím nào được nhấn |
+| Vùng chết, đường cong, hết cần ở 100 km/h, rút và cắm lại, số sàn bằng LB, rung khi ABS, đụng và cà hộ lan, dòng phím ở HUD theo hộp số | `--drive-test gamepad_parts` | PASS: đầu xe lệch nhiều nhất 1,7 độ. Rung mới kiểm lệnh gửi tới Godot |
+| Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
+| Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
+| Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
+| Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
 ### Số đo của sedan D (mô phỏng)
 
-| Số đo | Kết quả | Bảng thông số xe tham chiếu |
-|---|---|---|
-| 0-50 km/h | 2.95 s | không có |
-| 0-100 km/h | 7.00 s | 6.8 s |
-| Phanh 100-0 km/h, gồm độ trễ chân phanh | 38.5 m | 35 m |
-| Đường kính quay đầu giữa hai lề | 11.65 m | 11.4-11.8 m |
-| Thả trôi 100-50 km/h ở N / ở D | 1575 m / 975 m | không có |
-| Tự bò ở D | 6.4 km/h | không có |
-| Tiêu hao ở 90 km/h đều | 5.8 l/100 km | không có số cùng điều kiện |
-| Kịch bản 35 s ở 30 so với 60, 120, 144 FPS và FPS thất thường | lệch 0 (ngưỡng 1e-6 m, rad, m/s) | |
+| Số đo | v0.1 | Từ V02-06 | Bảng thông số xe tham chiếu |
+|---|---|---|---|
+| 0-50 km/h | 2,95 s | 2,83 s | không có |
+| 0-100 km/h | 7,00 s | 7,02 s | 6,8 s |
+| Tốc độ tối đa | khoảng 267 km/h | 229 km/h, máy tự giảm ga ở 230; không giới hạn thì 242 | 230 km/h |
+| Phanh 100-0 km/h, gồm độ trễ chân phanh | 38,5 m | 36,5 m | 35 m |
+| Phanh 50-0 km/h | chưa đo | 10,3 m | không có |
+| Phanh 100-0 km/h đường ướt (độ bám 0,7) | chưa có | 50,2 m | không có |
+| Đường kính quay đầu giữa hai lề | 11,65 m | 11,65 m | 11,4-11,8 m |
+| Thả trôi 100-50 km/h ở N / ở D | 1575 / 975 m | 1355 / 876 m | không có |
+| Chúi khi phanh gấp / nghiêng khi cua | không có | 2,0 độ / 4,3 độ mỗi g | không có |
+| Gia tốc ngang lớn nhất | 7,8 m/s² | 9,1 m/s² | không có |
+| Dốc lớn nhất đề-pa lên được / tốc độ trên dốc 6 % | chưa đo | 40 % / 200 km/h | không có |
+| Thả lái 10 s ở 100 km/h, đường phẳng | chưa đo | lệch 0 m | không có |
+| Tự bò ở D / R | 6,4 km/h / chưa đo | 5,9 / 7,6 km/h | không có |
+| Tiêu hao ở 90 km/h đều | 5,8 l/100 km | 6,6 l/100 km | không có số cùng điều kiện |
+| Kịch bản 35 s ở 30 so với 60, 120, 144 FPS và FPS thất thường | lệch 0 | lệch 0 (ngưỡng 1e-6 m, rad, m/s) | |
+
+Bản số sàn (cùng xe, hộp số khác): 0-100 km/h 8,6 s với cách sang số của test; nhả ga ở 60 km/h chậm lại 0,31 / 0,50 / 0,76 m/s² ở số 5 / 3 / 2; đề-pa đúng
+giật 2,1 m/s², nhả côn đột ngột giật 4,6 m/s² rồi chết máy; dốc 10 % nhả phanh 2 giây tụt 1,25 m, có hỗ trợ thì không tụt.
 
 ### Số đo tiếng xe (bản thu, chưa ai nghe bằng tai)
 
@@ -154,21 +180,23 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
+- Côn bằng phím có dễ dùng không: mới thử bằng phím giả. Tốc độ nhả côn nằm ở đầu `game/player/manual_feet.gd`.
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
+- Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
 - Tự cập nhật từ GitHub trên Windows thật (kho chứng chỉ của Windows, SmartScreen). Trong Wine đã thử được, xem bảng trên.
 - FPS ở mức đồ họa Thấp và Vừa. Mức Cao, đang là mặc định, chưa đo trên RTX 3050 Laptop.
 - Thanh âm lượng nghe có vừa tai không: mới kiểm giá trị trên AudioServer.
-- Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh, tay cầm. Vulkan đã vẽ được trong Wine có GPU.
+- Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh. Vulkan đã vẽ được trong Wine có GPU.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
 
-- Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
-  mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
+- Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
+- Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
 - Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
   từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ.
@@ -179,6 +207,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
 - Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
+- Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
+  P R N D chưa có nút mặc định vì hết nút; gán được trong màn hình Điều khiển.
+- Màn hình Điều khiển chỉ đổi phím chính của mỗi hành động; phím phụ (mũi tên, phím số) chỉ đổi khi việc khác lấy mất.
 - Laptop phải chuyển card thì mỗi lần vào game là mở hai lần, thêm khoảng một lần khởi động.
 - Hộp báo lỗi khi mọi driver đều hỏng là tiếng Anh, vì nó nằm trong Godot.
 - Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
@@ -188,5 +219,5 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe giao thông chưa có đèn phanh, xi nhan (để v0.4). Game chưa có ban đêm, nên đèn pha chỉ thấy rõ trong ảnh thử của dev.
 - Ghế trong model không tách riêng nên chỉnh ghế chỉ dời mắt; lùi được 5 cm là tới tựa đầu.
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
-- Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
-  xe tham chiếu.
+- Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
+- Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.

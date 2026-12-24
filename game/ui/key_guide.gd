@@ -4,18 +4,38 @@ extends CanvasLayer
 
 signal closed
 
+const Bindings := preload("res://input/bindings.gd")
+const Gamepad := preload("res://input/gamepad.gd")
+
 ## Mọi chữ của màn hình này và các câu nhắc của bàn phím, để sau thêm tiếng Anh.
 const TEXT := {
 	"title": "Hướng dẫn phím",
 	"how_to_go": "Đi: giữ %s, xe tự vào số D. Dừng: giữ %s.",
 	"how_to_reverse": "Lùi: dừng hẳn, giữ %s thêm nửa giây để vào số R; khi lùi thì %s là ga, %s là phanh. Đi tới lại: dừng hẳn rồi giữ %s.",
-	"by_hand": "Tự gạt số, hoặc khi tắt hỗ trợ sang số: xe dừng hẳn, giữ %s rồi chọn số.",
+	"by_hand": "Tự gạt số, hoặc khi tắt mục Tự vào D, R: xe dừng hẳn, giữ %s rồi chọn số.",
 	"brake_first": "Đang ở số %s: giữ phanh (%s) rồi chọn %s",
 	"stop_first": "Dừng hẳn xe rồi mới vào được số %s",
+	"manual": "Số sàn: giữ %s, nhấn %s vào số 1, giữ %s rồi nhả %s. Không có ga mà nhả côn thì chết máy.",
+	"clutch_first": "Giữ côn (%s) rồi mới vào được số %s",
+	"over_rev_refused": "Xe đang chạy quá nhanh để vào số %s",
+	"no_gear": "Không còn số nào nữa",
+	"no_park": "Xe số sàn không có số P: về N và kéo phanh tay",
+	"drive_first": "Vào D (phím %s) rồi mới lên xuống số được",
+	"neutral_first": "Về P hoặc N rồi mới nổ máy được",
+	"stalled": "Chết máy.",
+	"stalled_auto": "Chết máy. Giữ côn (%s), máy sẽ tự nổ lại",
+	"no_fuel": "Hết xăng nên máy tắt",
+	"power_on": "Đã bật điện.",
+	"engine_off": "Máy chưa nổ.",
+	"start_manual": "Giữ côn (%s) rồi nhấn %s để nổ máy",
+	"start_auto": "Ở P, giữ phanh (%s) rồi nhấn %s để nổ máy",
+	"choose_first": "Đang ở mo: giữ côn (%s) rồi vào số 1 (phím %s)",
+	"choose_first_easy": "Đang ở mo: vào số 1 (phím %s)",
+	"over_rev": "Máy quá vòng tua: đạp côn, lên số cao hơn",
 	"choose_drive": "Đang ở số %s: giữ phanh (%s) rồi chọn D (phím %s)",
 	"close": "%s hoặc %s để đóng",
 	"unbound": "chưa gán",
-	"numpad": "Số %s (bàn phím phụ)",
+	"numpad": "Số %s (phím phụ)",
 }
 ## [tên nhóm, {hành động trong Input Map: tên hiển thị}]
 const GROUPS := [
@@ -24,8 +44,11 @@ const GROUPS := [
 		"handbrake": "Phanh tay (giữ)",
 	}],
 	["Hộp số", {
-		"gear_p": "P: đỗ xe", "gear_r": "R: lùi", "gear_n": "N: số không", "gear_d": "D: chạy tới",
+		"gear_p": "P: đỗ xe", "gear_r": "R: lùi", "gear_n": "N: số không", "gear_d": "D: chạy tới, nhấn lần nữa: S",
 		"lever_up": "Gạt cần số lên một nấc, về phía P", "lever_down": "Gạt cần số xuống một nấc, về phía D",
+	}],
+	["Số sàn, nổ máy", {
+		"clutch": "Côn (giữ)", "shift_up": "Lên một số", "shift_down": "Xuống một số", "engine_start": "Nổ máy, tắt máy",
 	}],
 	["Đèn, còi, gạt mưa", {
 		"headlamps": "Đèn: tắt, vị trí, cốt", "high_beam": "Bật, tắt pha", "flash": "Nháy pha (giữ)", "turn_left": "Xi nhan trái",
@@ -43,7 +66,18 @@ const GROUPS := [
 ]
 const KEY_NAMES := {
 	KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_ESCAPE: "Esc", KEY_SPACE: "Phím cách",
-	KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter (bàn phím phụ)", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
+	KEY_CTRL: "Ctrl", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter (phím phụ)", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
+}
+const PAD_BUTTONS := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "Nhấn cần trái", JOY_BUTTON_RIGHT_STICK: "Nhấn cần phải", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_DPAD_UP: "D-pad ↑", JOY_BUTTON_DPAD_DOWN: "D-pad ↓", JOY_BUTTON_DPAD_LEFT: "D-pad ←", JOY_BUTTON_DPAD_RIGHT: "D-pad →",
+}
+## Trục -> tên khi đẩy về phía âm, phía dương.
+const PAD_AXES := {
+	JOY_AXIS_LEFT_X: ["Cần trái ←", "Cần trái →"], JOY_AXIS_LEFT_Y: ["Cần trái ↑", "Cần trái ↓"],
+	JOY_AXIS_RIGHT_X: ["Cần phải ←", "Cần phải →"], JOY_AXIS_RIGHT_Y: ["Cần phải ↑", "Cần phải ↓"],
+	JOY_AXIS_TRIGGER_LEFT: ["LT", "LT"], JOY_AXIS_TRIGGER_RIGHT: ["RT", "RT"],
 }
 const NAVY := Color("0f1c30")
 const LINE := Color("33455f")
@@ -85,20 +119,28 @@ func _exit_tree() -> void:
 
 ## Đang mở thì giữ hết phím nhấn cho mình, kẻo Esc vừa đóng bảng vừa mở menu.
 func _input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.is_pressed():
+	if not visible or not (event is InputEventKey or event is InputEventJoypadButton) or not event.is_pressed():
 		return
 	get_viewport().set_input_as_handled()
-	if not event.is_echo() and (event.is_action("key_guide") or event.is_action("pause")):
+	if not event.is_echo() and (event.is_action("ui_cancel") or event.is_action("key_guide") or event.is_action("pause")):
 		close()
 
 
 ## Các hành động của game trong Input Map, bỏ các hành động ui_* có sẵn của Godot.
 static func actions() -> Array[String]:
-	var found: Array[String] = []
-	for action in InputMap.get_actions():
-		if not action.begins_with("ui_"):
-			found.append(String(action))
-	return found
+	return Bindings.actions()
+
+
+## GROUPS, thêm một nhóm cho hành động chưa đặt tên nếu có.
+static func all_groups() -> Array:
+	var groups := GROUPS.duplicate()
+	var unnamed := {}
+	for action in actions():
+		if title_of(action) == action:
+			unnamed[action] = action
+	if not unnamed.is_empty():
+		groups.append(["", unnamed])
+	return groups
 
 
 static func title_of(action: String) -> String:
@@ -109,16 +151,29 @@ static func title_of(action: String) -> String:
 	return action
 
 
-static func keys_of(action: String) -> PackedStringArray:
+## Tên các phím đang gán trên bàn phím, hoặc các nút trên tay cầm.
+static func names_of(action: String, pad: bool) -> PackedStringArray:
 	var names := PackedStringArray()
-	for event in InputMap.action_get_events(action):
-		names.append(key_name(event))
+	for code: Variant in Bindings.codes(action, pad):
+		names.append(key_name(Bindings.event_of(code)))
+	return names
+
+
+## Tên để hiện cho người chơi: theo thiết bị đang dùng; tay cầm chưa có nút cho việc này thì ghi phím. Luôn có ít nhất một tên.
+static func keys_of(action: String) -> PackedStringArray:
+	var names := names_of(action, Gamepad.in_use)
+	if names.is_empty() and Gamepad.in_use:
+		names = names_of(action, false)
 	if names.is_empty():
 		names.append(TEXT.unbound)
 	return names
 
 
 static func key_name(event: InputEvent) -> String:
+	if event is InputEventJoypadButton and PAD_BUTTONS.has(event.button_index):
+		return PAD_BUTTONS[event.button_index]
+	if event is InputEventJoypadMotion and PAD_AXES.has(event.axis):
+		return PAD_AXES[event.axis][0 if event.axis_value < 0.0 else 1]
 	var key := event as InputEventKey
 	if key == null:
 		return event.as_text()
@@ -149,25 +204,24 @@ func _build() -> void:
 	panel.add_child(page)
 	page.add_child(_label(TEXT.title, 44, Color.WHITE))
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 72)
+	columns.add_theme_constant_override("separation", 40)
 	page.add_child(columns)
-	var halves := [_column(18), _column(18)]
-	for half: Control in halves:
-		columns.add_child(half)
-	var groups := GROUPS.duplicate()
-	var unnamed := {}
-	for action in actions():
-		if title_of(action) == action:
-			unnamed[action] = action
-	if not unnamed.is_empty():
-		groups.append(["", unnamed])
-	for i in groups.size():
-		_add_group(halves[i / 2 % 2], groups[i])
+	var sides := [_column(18), _column(18), _column(18)]
+	for side: Control in sides:
+		columns.add_child(side)
+	var groups := all_groups()
+	# Nhóm nào cũng vào cột đang ngắn hơn, để bảng không dài quá màn hình.
+	var rows := [0, 0, 0]
+	for group: Array in groups:
+		var shortest := rows.find(rows.min())
+		rows[shortest] += group[1].size() + 1
+		_add_group(sides[shortest], group)
 	var notes := _column(4)
 	page.add_child(notes)
 	var gas := keys_of("throttle")[0]
 	var brake := keys_of("brake")[0]
-	for note: String in [TEXT.how_to_go % [gas, brake], TEXT.how_to_reverse % [brake, brake, gas, gas], TEXT.by_hand % brake]:
+	for note: String in [TEXT.how_to_go % [gas, brake], TEXT.how_to_reverse % [brake, brake, gas, gas], TEXT.by_hand % brake,
+			TEXT.manual % [keys_of("clutch")[0], keys_of("shift_up")[0], gas, keys_of("clutch")[0]]]:
 		notes.add_child(_label(note, 22, Color("b9c6d8")))
 	page.add_child(_label(TEXT.close % [keys_of("key_guide")[0], keys_of("pause")[0]], 22, AMBER))
 
@@ -178,14 +232,14 @@ func _add_group(column: Control, group: Array) -> void:
 	box.add_child(_label(group[0], 26, AMBER))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 4)
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
 	for action: String in group[1]:
 		if not InputMap.has_action(action):
 			continue
 		var keys := HBoxContainer.new()
-		keys.custom_minimum_size.x = 210
+		keys.custom_minimum_size.x = 90
 		keys.add_theme_constant_override("separation", 8)
 		for key in keys_of(action):
 			var cap := PanelContainer.new()
@@ -196,7 +250,7 @@ func _add_group(column: Control, group: Array) -> void:
 			cap.add_child(text)
 			keys.add_child(cap)
 		grid.add_child(keys)
-		grid.add_child(_label(title_of(action), 24, Color.WHITE))
+		grid.add_child(_label(title_of(action), 22, Color.WHITE))
 
 
 func _column(gap: int) -> VBoxContainer:

@@ -20,26 +20,56 @@ track_rear = 1.629         # [hãng] mâm 17-18 inch
 mass = 1850.0              # [ước] xe khoảng 1775 kg (hãng ghi 1770-2075 tùy bản) và người lái 75 kg
 front_weight_share = 0.57  # [ước] phần tải tĩnh trên cầu trước
 com_height = 0.54          # [ước]
-yaw_inertia = 3250.0       # [ước] kg·m²
-drag_coefficient = 0.27    # [hãng] 0.26-0.29 tùy bản
-frontal_area = 2.28        # [ước] m²
+yaw_inertia = 3250.0       # [ước] kg·m², quanh trục đứng
+pitch_inertia = 3000.0     # [ước] kg·m², quanh trục ngang (chúi, ngóc)
+roll_inertia = 680.0       # [ước] kg·m², quanh trục dọc (lắc ngang)
+drag_coefficient = 0.29    # [hãng] 0.26-0.29 tùy bản; lấy bản mâm lớn
+frontal_area = 2.30        # [ước] m², khoảng 85% rộng nhân cao
 
 [tire]
 radius = 0.335             # [ước] bán kính lăn khi chịu tải, lốp ngoài khoảng 0.34
 wheel_inertia = 1.3        # [ước] kg·m², mỗi bánh cả mâm và đĩa phanh
-grip = 1.09                # [ước] hệ số bám cực đại trên nhựa khô
+grip = 1.17                # [ước] hệ số bám cực đại khi phanh, kéo trên nhựa khô; lốp 205/60R15 đo được 1.17 dọc, 1.03 ngang (DECISIONS.md)
+lateral_grip = 1.09        # [ước] hệ số bám cực đại khi cua
 load_sensitivity = 0.10    # [ước] bám giảm bao nhiêu khi tải tăng gấp đôi
 longitudinal_stiffness = 22.0      # [ước] lực dọc / tải, trên một đơn vị trượt
 cornering_stiffness_front = 13.0   # [ước] lực ngang / tải, trên một rad góc trượt; đã gồm độ mềm hệ lái
 cornering_stiffness_rear = 17.0    # [ước]
-rolling_resistance = 0.010 # [ước]
+rolling_resistance = 0.010 # [ước] khi chạy chậm
+rolling_resistance_speed = 5.5e-6  # [ước] cản lăn tăng thêm theo bình phương tốc độ, trên mỗi (m/s)²
+
+[suspension]
+# Chọn theo tần số nhún của sedan thoải mái: trước khoảng 1.25 Hz, sau khoảng 1.4 Hz; lắc ngang khoảng 4 độ ở 1 g.
+anti_pitch = 0.25          # [ước] phần chúi/ngóc do hình học cần treo gánh
+
+[suspension.front]
+spring_rate = 32500.0      # [ước] N/m tại bánh
+bump_damping = 1900.0      # [ước] N·s/m khi nén
+rebound_damping = 3700.0   # [ước] N·s/m khi hồi
+anti_roll_rate = 10500.0   # [ước] N trên mỗi mét chênh độ nén hai bánh
+bump_travel = 0.075        # [ước] m, tới khi chạm cao su
+droop_travel = 0.09        # [ước] m, tới khi bánh rời đất
+bump_stop_rate = 300000.0  # [ước] N/m
+roll_center = 0.06         # [ước] m
+
+[suspension.rear]
+spring_rate = 30500.0      # [ước]
+bump_damping = 1700.0      # [ước]
+rebound_damping = 3200.0   # [ước]
+anti_roll_rate = 4500.0    # [ước]
+bump_travel = 0.080        # [ước]
+droop_travel = 0.10        # [ước]
+bump_stop_rate = 300000.0  # [ước]
+roll_center = 0.10         # [ước]
 
 [engine]
-# Mô-men toàn tải [rpm, N·m]. [hãng] 350 N·m từ 1500 đến 4800, 187 kW tại 5500 (= 325 N·m). Các điểm khác [ước].
-torque_curve = [[600, 130], [1000, 220], [1500, 350], [4800, 350], [5500, 325], [6000, 285], [6500, 235]]
+# Mô-men toàn tải [rpm, N·m]. [hãng] 350 N·m từ 1500 đến 4800, 187 kW tại 5500 (= 325 N·m), 294 N·m tại 6000 (đọc trên đồ thị). Các điểm khác [ước].
+torque_curve = [[600, 130], [1000, 220], [1500, 350], [4800, 350], [5500, 325], [6000, 294], [6500, 200]]
 idle_rpm = 850.0           # [hãng] 850 ± 100
 max_rpm = 6500.0           # [ước] cắt nhiên liệu từ đây
-inertia = 0.20             # [ước] kg·m², cả bánh đà và biến mô
+stall_rpm = 450.0          # [ước] máy đang nổ mà quay chậm hơn mức này thì chết
+speed_limit_kmh = 230.0    # [ước] máy tự giảm ga ở đây; 230 là tốc độ tối đa [hãng], còn việc do điện tử giới hạn là suy ra (DECISIONS.md)
+inertia = 0.20             # [ước] kg·m², cả bánh đà và biến mô (bản số sàn: cả côn)
 friction_torque = 22.0     # [ước] ma sát và bơm khí khi nhả ga, ở 0 rpm
 friction_torque_per_krpm = 6.5     # [ước] tăng thêm mỗi 1000 rpm
 indicated_efficiency = 0.38        # [ước] hiệu suất chỉ thị, dùng tính nhiên liệu
@@ -49,7 +79,10 @@ driven_axle = "front"      # [hãng]
 ratios = [5.250, 3.029, 1.950, 1.457, 1.221, 1.000, 0.809, 0.673]  # [hãng]
 reverse_ratio = 4.015      # [hãng]
 final_drive = 3.075        # [hãng]
-efficiency = 0.92          # [ước]
+efficiency = 0.90          # [ước] từ trục khuỷu tới bánh, gồm bơm dầu hộp số
+
+[transmission.gearbox.automatic]
+idle_rpm_in_gear = 780.0   # [ước] không tải khi gài R, D; EPA đo hộp cùng tỉ số: 601 so với 654 ở N, tức 0.92 lần
 stall_rpm = 2500.0         # [ước] vòng tua dừng của biến mô khi toàn tải
 stall_torque_ratio = 1.8   # [ước]
 shift_time = 0.25          # [ước]

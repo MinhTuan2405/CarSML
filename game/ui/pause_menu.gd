@@ -10,7 +10,8 @@ const Texts := preload("res://ui/texts.gd")
 var _first: Button
 
 
-func _init() -> void:
+## `note` là lý do game tự dừng, nếu có.
+func _init(note := "") -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = Look.theme()
 	var shade := ColorRect.new()
@@ -26,6 +27,12 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 16)
 	panel.add_child(column)
 	column.add_child(Look.label(Texts.t("paused"), 44))
+	if note != "":
+		var why := Look.label(note, 22, Look.AMBER)
+		why.name = "note"
+		why.custom_minimum_size.x = 400
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(why)
 	for item: String in ["resume", "restart", "seat", "settings", "keys", "main_menu", "quit"]:
 		var button := MenuButton_.new(item, Texts.t(item), item == "resume")
 		button.pressed.connect(chosen.emit.bind(item))

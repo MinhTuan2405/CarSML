@@ -3,7 +3,9 @@
 mod common;
 
 use carsml_core::units::{kmh_to_ms, ms_to_kmh};
-use carsml_core::vehicle::{Controls, Selector, TICK, VehicleSim};
+use carsml_core::vehicle::{
+    BodyBox, Contact, Controls, Ground, Selector, TICK, Vec3, VehicleSim, World,
+};
 use common::*;
 
 /// Động năng của thân xe và của bốn bánh đang quay.
@@ -122,5 +124,46 @@ fn steering_into_the_rail_never_gets_through() {
                 assert!(x < 4.01, "lái {steer}: xuyên lan can {x}");
             }
         }
+    }
+}
+
+/// Hộ lan như Godot trả lời: ngoài mặt đứng còn báo cả mặt trên (cao 0.8 m) của khối hộ lan.
+struct RailWithTop(TestWorld);
+
+impl World for RailWithTop {
+    fn ground(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<Ground> {
+        self.0.ground(x, z, top, bottom)
+    }
+
+    fn contacts(&self, body: &BodyBox, out: &mut Vec<Contact>) {
+        self.0.contacts(body, out);
+        if let Some(side) = out.first().copied() {
+            let bottom = body.center.y - body.half_extents.y;
+            out.push(Contact {
+                point: Vec3::new(side.point.x, 0.8, side.point.z),
+                normal: Vec3::UP,
+                depth: 0.8 - bottom,
+            });
+        }
+    }
+}
+
+#[test]
+fn never_climbs_on_top_of_the_rail() {
+    let mut car = cruising(120.0);
+    let mut world = RailWithTop(flat());
+    world.0.walls.push(Wall {
+        min: (4.0, -5000.0),
+        max: (4.3, 5000.0),
+    });
+    for _ in 0..(6.0 / TICK) as usize {
+        car.set_controls(Controls {
+            steer: 0.1,
+            ..pedals(0.6, 0.0)
+        });
+        car.advance(TICK, &world);
+        let s = car.state();
+        assert!(s.pose.position.y.abs() < 0.1, "{s:?}");
+        assert!(corners(&car).iter().all(|(x, _)| *x < 4.02));
     }
 }

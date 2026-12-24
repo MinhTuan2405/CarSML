@@ -5,6 +5,7 @@ extends Node
 ##   buttons       bấm chuột giả vào từng nút của từng màn hình, nút nào không có tác dụng là FAIL
 ##   safe          cài đặt đã lưu, F11 và menu không đè được chế độ an toàn; thêm --safe-mode trước --menu-test
 ##   fps           chỉ FrameLimit quyết định FPS: menu, lái, đổi cài đặt, mất focus, đang tải; đo bằng đồng hồ thật
+##   controls      màn hình Điều khiển: gán phím, trùng phím, về mặc định, file hỏng, lái bằng phím mới, tay cầm trong menu
 ##   offer         thẻ báo bản mới trong menu chính: Cập nhật, Hủy
 ##   quit          nút Thoát phải kết thúc tiến trình
 ##   layout        mọi phần của menu nằm trong màn hình ở nhiều cỡ cửa sổ
@@ -14,6 +15,8 @@ extends Node
 const Shell := preload("res://ui/shell.gd")
 const Click := preload("res://dev/click.gd")
 const Seat := preload("res://player/seat.gd")
+const RebindTest := preload("res://dev/rebind_test.gd")
+const Bindings := preload("res://input/bindings.gd")
 const Hud := preload("res://ui/hud.gd")
 const Updater := preload("res://update/updater.gd")
 const FakeReleases := preload("res://dev/fake_releases.gd")
@@ -27,6 +30,8 @@ const FrameLimit := preload("res://system/frame_limit.gd")
 const OTHER := {
 	"graphics": "low", "fullscreen": false, "vsync": false, "fps_limit": "30", "volume_master": 0.5, "volume_car": 0.25,
 	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false,
+	"pad_dead_zone": 0.2, "pad_steer_curve": 2.5, "pad_rumble": false,
+	"gearbox": "manual", "aid_clutch": false, "aid_start": false, "aid_stall": false, "aid_hill": false, "aid_shift": true,
 }
 const SEAT := {"seat_height": 0.03, "seat_forward": 0.05, "seat_recline": -3.0, "head_tilt": 4.0, "GlassL_x": -2.5, "GlassR_y": 3.0}
 const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440)]
@@ -108,6 +113,9 @@ func _test_write() -> void:
 	for key: String in SEAT:
 		seat.set_value(key, SEAT[key])
 	seat.save()
+	Bindings.assign("horn", KEY_K)
+	Bindings.assign("hazard", "a3-")
+	Bindings.save()
 	# Thoát ngay, không chờ hẹn giờ lưu: lưu lúc thoát cũng phải đủ.
 
 
@@ -118,6 +126,7 @@ func _test_read() -> void:
 	await _open_shell()
 	_check_world_applied()
 	_check_seat("seat_kept_after_restart", SEAT)
+	_check("bindings_kept_after_restart", [Bindings.codes("horn", false), Bindings.codes("high_beam", false), Bindings.codes("hazard", true)], [[KEY_K], [KEY_B], ["a3-"]])
 	Settings.reset()
 	_check("reset_restores_defaults", _values(), Settings.defaults())
 	_check_applied()
@@ -386,6 +395,8 @@ func _test_buttons() -> void:
 			_shell.act("main_menu")
 		_back_to_first())
 	await _press_all("settings", func() -> void:
+		if not _shell.screens.is_empty() and _shell.screens[-1] is Shell.ControlsMenu:
+			_shell.act("back")
 		if _shell.screens.is_empty() or _shell.screens[-1] is not Shell.SettingsMenu:
 			_shell.act("settings"))
 	var info := GpuInfo.read()
@@ -481,7 +492,7 @@ func _press_all(screen: String, open: Callable) -> void:
 			# Bài `quit` bấm nút này ở tiến trình riêng.
 			_check("%s_quit_enabled" % screen, c.disabled, false)
 			continue
-		if c is Button and c.toggle_mode and c.button_pressed:
+		if c is Button and c.toggle_mode and c.button_pressed and c.button_group:
 			# Lựa chọn đang bật sẵn: chọn cái khác trước.
 			for other: Button in c.button_group.get_buttons():
 				if other != c:
@@ -576,6 +587,12 @@ func _test_offer() -> void:
 	_check("cancel_leaves_nothing", _tree(install), ["CarSML.exe=cũ"])
 
 
+func _test_controls() -> void:
+	Settings.start(PackedStringArray(["--reset-settings"]))
+	await _open_shell()
+	await RebindTest.new(self, _shell).run()
+
+
 func _test_quit() -> void:
 	Settings.start(PackedStringArray(["--reset-settings"]))
 	await _open_shell()
@@ -621,6 +638,7 @@ func _test_layout() -> void:
 		var hud := Hud.new()
 		var screens := {"main": main, "pause": Shell.PauseMenu.new(), "settings": Shell.SettingsMenu.new(updater, FakeDriver.new()), "hud": hud}
 		screens.keys = Shell.KeyGuide.new()
+		screens.controls = Shell.ControlsMenu.new()
 		screens.seat = Shell.SeatMenu.new(_shell.seat, _shell.world)
 		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)
 		for screen: String in screens:

@@ -5,7 +5,7 @@ extends Node
 ## Chỉ hoạt động sau khi `start()` được gọi (boot.gd gọi khi mở game bình thường). Test lái, chụp ảnh và đo FPS không gọi, nên
 ## chúng luôn chạy với giá trị mặc định và không đụng tới file của người chơi.
 ##
-## Thêm cài đặt: thêm một dòng ở SCHEMA, áp nó trong `_apply`, thêm hàng ở ui/settings_menu.gd và chữ ở ui/texts.gd.
+## Thêm cài đặt: thêm một dòng ở SCHEMA, áp nó trong `_apply`, thêm hàng ở ui/settings_menu.gd (tay cầm: ui/controls_menu.gd) và chữ ở ui/texts.gd.
 
 signal changed(key: String)
 
@@ -26,7 +26,16 @@ const SCHEMA := {
 	"volume_car": {"default": 1.0, "min": 0.0, "max": 1.0},
 	"steer_sensitivity": {"default": 1.0, "min": 0.5, "max": 2.0},
 	"gear_assist": {"default": true},
+	"gearbox": {"default": "auto", "options": ["auto", "manual"]},
+	"aid_clutch": {"default": true},
+	"aid_start": {"default": true},
+	"aid_stall": {"default": true},
+	"aid_hill": {"default": true},
+	"aid_shift": {"default": false},
 	"check_updates": {"default": true},
+	"pad_dead_zone": {"default": 0.12, "min": 0.0, "max": 0.4},
+	"pad_steer_curve": {"default": 1.7, "min": 1.0, "max": 3.0},
+	"pad_rumble": {"default": true},
 }
 
 ## Mức đồ họa. "high" là đúng cấu hình trong project.godot và world/environment.gd, cũng là mức mà benchmark đo.
@@ -243,7 +252,7 @@ static func _valid(key: String, v: Variant) -> bool:
 
 
 ## Áp phần thuộc về cửa sổ, âm thanh và bộ vẽ chung. Phần nằm trong cảnh chơi (nắng, sương, bộ lái) do ui/shell.gd áp khi
-## nghe `changed`.
+## nghe `changed`; hộp số và hỗ trợ lái do player/gearbox_setup.gd.
 func _apply(key: String) -> void:
 	if not _started:
 		return

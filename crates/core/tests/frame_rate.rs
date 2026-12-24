@@ -17,6 +17,7 @@ fn driver(second: usize) -> (Controls, Option<Selector>) {
         brake,
         steer,
         handbrake,
+        clutch: 0.0,
     };
     match second {
         0 => (c(0.0, 1.0, 0.0, 0.0), Some(Selector::D)),

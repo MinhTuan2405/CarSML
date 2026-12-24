@@ -16,11 +16,19 @@ pub struct SlipStiffness {
     pub lat: f64,
 }
 
-/// `v_long`, `v_lat` là vận tốc điểm chạm theo hướng bánh, `v_rim` là tốc độ mặt lốp, `load` là tải (N).
+/// Hệ số bám cực đại khi chỉ trượt dọc (phanh, kéo) và khi chỉ trượt ngang (cua). Lốp thật bám dọc tốt hơn ngang.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Grip {
+    pub long: f64,
+    pub lat: f64,
+}
+
+/// `peak` là hệ số bám cực đại (xem `grip`), `v_long`, `v_lat` là vận tốc điểm chạm theo hướng bánh, `v_rim` là tốc độ
+/// mặt lốp, `load` là tải (N). Lực gộp dọc và ngang không ra ngoài elip ma sát có hai bán trục `peak.long * load`, `peak.lat * load`.
 pub fn slip_stiffness(
     tire: &Tire,
     cornering: f64,
-    nominal_load: f64,
+    peak: Grip,
     load: f64,
     v_long: f64,
     v_lat: f64,
@@ -30,10 +38,9 @@ pub fn slip_stiffness(
         return SlipStiffness::default();
     }
     let v_ref = v_long.hypot(LOW_SPEED);
-    let grip = grip(tire, nominal_load, load);
     let x = tire.longitudinal_stiffness * (v_rim - v_long) / v_ref;
     let y = cornering * v_lat / v_ref;
-    let demand = x.hypot(y) / grip;
+    let demand = (x / peak.long).hypot(y / peak.lat);
     // f(d)/d với f = sin(C·atan(d/C)): dốc 1 tại gốc, đỉnh 1, rồi giảm khi trượt nhiều.
     let ratio = if demand < 1e-6 {
         1.0
@@ -47,9 +54,14 @@ pub fn slip_stiffness(
     }
 }
 
-/// Hệ số bám cực đại ở mức tải này.
-pub fn grip(tire: &Tire, nominal_load: f64, load: f64) -> f64 {
-    tire.grip * (1.0 - tire.load_sensitivity * (load / nominal_load - 1.0)).clamp(0.5, 1.5)
+/// Hệ số bám cực đại ở mức tải này, trên mặt đường có độ bám `surface` so với nhựa khô.
+pub fn grip(tire: &Tire, nominal_load: f64, load: f64, surface: f64) -> Grip {
+    let scale =
+        surface * (1.0 - tire.load_sensitivity * (load / nominal_load - 1.0)).clamp(0.5, 1.5);
+    Grip {
+        long: scale * tire.grip,
+        lat: scale * tire.lateral_grip,
+    }
 }
 
 #[cfg(test)]
@@ -60,17 +72,20 @@ mod tests {
         Tire {
             radius: 0.33,
             wheel_inertia: 1.3,
-            grip: 1.0,
+            grip: 1.1,
+            lateral_grip: 1.0,
             load_sensitivity: 0.1,
             longitudinal_stiffness: 22.0,
             cornering_stiffness_front: 14.0,
             cornering_stiffness_rear: 14.0,
             rolling_resistance: 0.01,
+            rolling_resistance_speed: 0.0,
         }
     }
 
     fn force(v_long: f64, v_lat: f64, v_rim: f64) -> (f64, f64) {
-        let k = slip_stiffness(&tire(), 14.0, 4500.0, 4500.0, v_long, v_lat, v_rim);
+        let peak = grip(&tire(), 4500.0, 4500.0, 1.0);
+        let k = slip_stiffness(&tire(), 14.0, peak, 4500.0, v_long, v_lat, v_rim);
         (k.long * (v_rim - v_long), -k.lat * v_lat)
     }
 
@@ -88,10 +103,20 @@ mod tests {
             for v_lat in [-20.0, -1.0, 0.0, 0.3, 8.0] {
                 for v_rim in [-30.0, 0.0, 2.0, 60.0] {
                     let (fx, fy) = force(v_long, v_lat, v_rim);
-                    assert!(fx.hypot(fy) <= 4500.0 + 1e-6);
+                    assert!((fx / 1.1).hypot(fy) <= 4500.0 + 1e-6);
                 }
             }
         }
+    }
+
+    #[test]
+    fn grips_harder_along_than_across() {
+        let best =
+            |f: &dyn Fn(f64) -> f64| (1..200).map(|i| f(f64::from(i) * 0.05)).fold(0.0, f64::max);
+        let along = best(&|slip| force(20.0, 0.0, 20.0 + slip).0);
+        let across = best(&|slip| -force(20.0, slip, 20.0).1);
+        assert!((along / 4950.0 - 1.0).abs() < 0.001, "{along}");
+        assert!((across / 4500.0 - 1.0).abs() < 0.001, "{across}");
     }
 
     #[test]
@@ -100,6 +125,6 @@ mod tests {
         let (_, locked) = force(20.0, 1.5, 0.0);
         assert!(locked.abs() < 0.2 * free.abs(), "{locked} {free}");
         // Khóa bánh thì lực còn khoảng 80% đỉnh.
-        assert!((0.75..0.9).contains(&(force(20.0, 0.0, 0.0).0.abs() / 4500.0)));
+        assert!((0.75..0.9).contains(&(force(20.0, 0.0, 0.0).0.abs() / 4950.0)));
     }
 }

@@ -7,14 +7,6 @@ use carsml_core::units::{kmh_to_ms, ms_to_kmh};
 use carsml_core::vehicle::{Controls, Selector, TICK, VehicleSim};
 use common::*;
 
-fn assert_between(what: &str, value: f64, low: f64, high: f64) {
-    println!("{what}: {value:.2} (cho phép {low}-{high})");
-    assert!(
-        (low..=high).contains(&value),
-        "{what} = {value}, cần {low}-{high}"
-    );
-}
-
 fn time_to(kmh: f64) -> f64 {
     let mut car = ready(Selector::D);
     car.set_controls(pedals(1.0, 0.0));
@@ -41,7 +33,7 @@ fn holding_speed(car: &VehicleSim, kmh: f64, steer: f64) -> Controls {
 fn accelerates_like_the_reference_car() {
     // Hãng ghi 0-100 trong 6.8 s. Xe ở đây chở thêm người và có độ trễ chân ga.
     assert_between("0-50 km/h, s", time_to(50.0), 2.4, 3.8);
-    assert_between("0-100 km/h, s", time_to(100.0), 6.3, 7.8);
+    assert_between("0-100 km/h, s", time_to(100.0), 6.5, 7.1);
 }
 
 #[test]
@@ -54,13 +46,24 @@ fn brakes_from_100_in_a_realistic_distance() {
     assert_between(
         "Phanh 100-0 km/h, m",
         car.state().distance - start,
-        34.0,
-        41.0,
+        33.0,
+        37.0,
     );
 
-    let stopped = car.state().pose;
+    // Thân xe còn nhún lại sau khi dừng, nhưng xe không trôi; hết nhún thì đứng im tuyệt đối. Đo ở tầm trọng tâm: gốc `pose` nằm
+    // sát đường nên tự quét gần 2 cm khi thân xe hết chúi, dù bánh không nhúc nhích.
+    let middle = |car: &VehicleSim| {
+        let pose = car.state().pose;
+        pose.position + pose.axes()[1] * car.spec().body.com_height
+    };
+    let stopped = middle(&car);
+    run(&mut car, &flat(), 4.0);
+    let still = car.state().pose;
+    let drift = middle(&car) - stopped;
+    assert!(drift.x.hypot(drift.z) < 0.002, "{drift:?}");
+    assert!(drift.y.abs() < 0.02, "{drift:?}");
     run(&mut car, &flat(), 5.0);
-    assert_eq!(car.state().pose, stopped, "đã dừng thì không được trôi");
+    assert_eq!(car.state().pose, still, "đã dừng thì không được trôi");
 }
 
 #[test]
@@ -246,7 +249,7 @@ fn creeps_from_standstill_and_brake_holds_it() {
     assert_eq!(car.state().speed, 0.0, "đạp phanh ở D thì đứng yên");
     car.set_controls(Controls::default());
     run(&mut car, &flat(), 15.0);
-    assert_between("Tốc độ bò, km/h", ms_to_kmh(car.state().speed), 4.0, 9.0);
+    assert_between("Tốc độ bò, km/h", ms_to_kmh(car.state().speed), 5.0, 8.0);
 }
 
 #[test]
@@ -336,9 +339,9 @@ fn falls_when_the_ground_ends_and_lands_again() {
     car.set_controls(pedals(0.6, 0.0));
     run_until(&mut car, &world, 10.0, |c| c.state().wheels_on_ground == 0);
     let t = run_until(&mut car, &world, 5.0, |c| c.state().wheels_on_ground == 4);
-    // Rơi tự do 5 m mất 1.01 s; mũi xe chúi xuống trước nên chạm sớm hơn.
-    assert_between("Thời gian rơi 5 m, s", t, 0.7, 1.05);
-    run(&mut car, &world, 0.5);
+    // Rơi tự do 5 m mất 1.01 s. Tính tới khi cả bốn bánh chạm: đuôi xe rời mép sau cùng, chạm sau cùng.
+    assert_between("Thời gian rơi 5 m, s", t, 0.8, 1.2);
+    run(&mut car, &world, 4.0);
     assert!((car.state().pose.position.y + 5.0).abs() < 0.01);
 }
 
@@ -374,6 +377,7 @@ fn survives_random_and_invalid_input() {
         brake: -5.0,
         steer: 9.0,
         handbrake: f64::INFINITY,
+        clutch: f64::NAN,
     });
     car.advance(f64::NAN, &flat());
     car.advance(-1.0, &flat());
@@ -388,6 +392,7 @@ fn survives_random_and_invalid_input() {
             brake: (random() - 0.7).max(0.0),
             steer: random() * 2.0 - 1.0,
             handbrake: (random() - 0.8).max(0.0) * 5.0,
+            clutch: 0.0,
         });
         car.select([Selector::P, Selector::R, Selector::N, Selector::D][(random() * 4.0) as usize]);
         run(&mut car, &flat(), 0.1);

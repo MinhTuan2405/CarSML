@@ -276,6 +276,79 @@ tốn nhất là vẽ lại bảng đồng hồ (1.6 ms CPU, 2.4 ms thời gian 
 - `benchmark.sh --small-window` vẽ cảnh ở 1080p rồi thu vào cửa sổ 320x180, gần như bỏ khâu chép hình. Đây là số phụ. Không dùng `force_draw(false)` để bỏ khâu
   đó: đã thử, có khung hình gương không được vẽ mà số vẫn đẹp. Benchmark giờ báo lỗi nếu có gương không được vẽ.
 
+## 2026-12-24: Thân xe 6 bậc tự do tựa trên bốn hệ treo (V02-01)
+
+Thay mục "Mức chi tiết của vật lý xe v0.1".
+
+- Thân xe là một vật rắn (quaternion, ba mô-men quán tính). Mỗi bánh có lò xo, giảm chấn nén và hồi, thanh cân bằng, cao su chặn hai đầu. Bánh không có
+  khối lượng riêng theo phương đứng: nó luôn bám mặt đường trong hành trình, nên không mô phỏng được bánh tự rung (khoảng 11 Hz ở xe thật).
+- Lực lốp đặt đúng chỗ lốp chạm đường, vuông góc và song song với mặt đường ở đó. Chuyển tải, chúi, nghiêng, dốc tự sinh ra từ đó, không còn công thức
+  chuyển tải riêng. Phần chuyển tải đi qua cần treo (tâm lắc, `anti_pitch`) cộng thẳng vào tải bánh.
+- `World::ground` trả độ cao, pháp tuyến và độ bám, hỏi một lần mỗi nhịp cho mỗi bánh; trong nhịp coi mặt đường dưới bánh là phẳng. Gờ cao thì bánh lăn lên
+  dần chứ không nhảy.
+- Xe đứng yên: ma sát nghỉ giữ phần trượt, thân xe vẫn nhún tới khi lò xo tắt rồi dừng hẳn, nên không rung và không bò.
+- Đụng vật đứng: xung lực đặt ngang tầm trọng tâm và chỉ đẩy ngang. Hộp va chạm cứng không bẹp như đầu xe thật, đặt lực đúng điểm chạm thì xe lộn vòng.
+- Điểm chạm "mặt đường" sâu quá 10 cm bị bỏ: Godot báo cả mặt trên của khối hộ lan, đẩy theo nó thì xe bắn lên trời (test đâm hộ lan bắt được).
+
+**Giữ 8 bước con (480 Hz).** Chạy cùng bộ test với số bước khác nhau:
+
+| Bước con | 0-100 km/h | Phanh 100-0 | Lún khi rơi 0,5 m | Test hỏng |
+|---|---|---|---|---|
+| 1 | 6,92 s | 35,69 m | 141 mm | có |
+| 2 | 7,08 s | 37,19 m | 141 mm | có |
+| 4 | 7,18 s | 38,05 m | 143 mm | có |
+| 8 | 7,23 s | 38,58 m | 143 mm | không |
+| 16 | 7,25 s | 38,80 m | 142 mm | không |
+| 32 | 7,27 s | 38,96 m | 142 mm | không |
+
+8 bước lệch 1 % so với 32 bước. Treo không cần nhanh vậy; ABS và lốp mới cần.
+
+## 2026-12-24: Thông số treo và tốc độ tối đa (V02-01)
+
+Không tìm số lò xo, giảm chấn của xe tham chiếu nên mọi số trong `[suspension]` là `[ước]`, chọn theo đặc tính chung của sedan êm: tần số nhún khoảng
+1,25 Hz trước và 1,4 Hz sau, giảm chấn khoảng 0,23 khi nén và 0,45 khi hồi, nghiêng khoảng 4 độ mỗi g, chúi khoảng 1,8 độ khi phanh 1 g.
+
+Tốc độ tối đa từ 267 xuống 237 km/h (hãng ghi 230) bằng thông số, không chặn cứng: hệ số cản 0,29 (đầu trên của khoảng 0,26-0,29 hãng ghi), diện tích cản
+2,30 m², cản lăn tăng theo bình phương tốc độ, hiệu suất truyền động 0,90, mô-men giảm nhanh hơn sau 5500 vòng/phút. Cái giá là 0-100 km/h từ 7,00 lên
+7,23 s, xa số 6,8 s của hãng hơn.
+
+Độ bám đường ướt trong test là 0,7 lần đường khô: mức thường gặp của nhựa ướt, chưa có trượt nước.
+
+## 2026-12-24: Đường truyền độ bám mặt đường (V02-01)
+
+Cả tuyến: khóa `"grip"` trong `data/roads/*.json`, không ghi là 1 (nhựa khô). `player_car.gd` đọc rồi gọi `CarSim.set_road_grip`. Từng chỗ: `set_meta("grip", ...)`
+trên thân va chạm của mặt đường, nhân với độ bám cả tuyến. Chưa tuyến nào dùng.
+
+## 2026-12-24: Bản số sàn lấy tỉ số truyền của xe cùng hãng (V02-02)
+
+Xe tham chiếu máy xăng T5 đời 2018 không bán bản số sàn. `sedan_d_mt.toml` lấy hộp 6 cấp M66H và truyền lực cuối 4,267 của S60 T4 2016 (cùng hãng, máy xăng
+2.0 tăng áp, cầu trước), ghi `[hãng]`:
+[thông số S60 2016](https://www.volvoclub.org.uk/press/volvo2016/168622_Volvo_S60_model_year_2016_Technical_specifications.pdf). Không lấy hộp M66F của
+[S90 máy dầu](https://www.volvoclub.org.uk/pdf/s90/206053_Volvo_S90_Model_Year_2018_Technical_Specifications.pdf) vì tỉ số đó hợp với máy dầu vòng tua thấp.
+Côn (mô-men, điểm bám), vòng tua chết máy, ngưỡng tự sang số là `[ước]`. Hai file xe chỉ được khác nhau ở `[transmission]`; test lõi so từng mục.
+
+## 2026-12-24: Côn, chết máy và an toàn hộp số (V02-02)
+
+- Côn là ma sát khô làm mượt: mô-men tối đa tỉ lệ bình phương độ bám, giải ẩn chung với bánh và máy như biến mô, nên không rung ở 480 Hz.
+- Máy chết khi đang nổ mà quay dưới 450 vòng/phút, hoặc hết xăng. Máy tắt vẫn hãm bằng ma sát khô; xe lăn kéo máy quay trên 700 vòng/phút thì máy nổ lại.
+- Nút khởi động như xe bấm nút: đạp côn (tự động: đạp phanh ở P, N) thì đề, không đạp thì chỉ bật điện. Đang chạy thì không tắt máy được.
+- Về số thấp làm máy quá vòng tua: hộp tự động và côn tự động từ chối; tự đạp côn thì vẫn vào được như xe thật, vòng tua vọt, bánh trước trượt, có câu nhắc.
+  Không mô phỏng hỏng máy.
+- Số sàn không có P. Đặt xe xuống thì phanh đỗ điện tử kéo sẵn, nhả khi đạp phanh hoặc vào số.
+- Trong `get_state`, `selector` của số sàn là R, N hoặc D (số tiến bất kỳ), số cụ thể ở `gear`, để phần cũ chỉ cần biết tiến hay lùi vẫn chạy.
+- Lõi mặc định máy nổ sẵn; game thì theo cài đặt "Tự nổ máy".
+
+## 2026-12-24: Phím côn và các hỗ trợ (V02-02)
+
+- Phím: côn Ctrl (Shift thì Windows bật Sticky Keys khi bấm nhiều lần), E lên số, Q xuống số, X nổ máy.
+- Phím chỉ có nhấn và nhả, nên chân côn do `manual_feet.gd` làm: giữ ga mà nhả phím thì côn dừng ở điểm bám tới khi xe bắt kịp máy; không ga mà nhả phím
+  thì chân bật khỏi côn và máy chết. Tay cầm, vô lăng sau này gọi thẳng `CarSim.set_clutch`.
+- Mặc định vẫn là số tự động, nhấn W là đi. Kiểu lái "Người mới" bật mọi hỗ trợ trừ tự sang số, vì chọn số sàn là muốn tự sang số; "Thực tế" tắt hết, kể cả
+  tự vào D, R và máy nổ sẵn.
+- Giữ phanh ngang dốc tối đa 3 giây, thôi giữ khi máy kéo đủ. Quá giờ thì xe trôi, như xe thật.
+- Đổi hộp số lúc đang lái thì xe đứng lại tại chỗ, đầy bình: hai bản là hai file thông số, không có cách đổi khi đang chạy.
+- Màn hình Cài đặt chia hai cột vì thêm năm hàng thì một cột cao quá màn hình.
+
 ## 2026-12-24: Đèn, xi nhan, gạt mưa (V02-03)
 
 - Luật nằm ở `crates/core/src/lights.rs`: nhịp nháy, tự trả xi nhan theo góc vô lăng, gạt mưa. Godot chỉ hiện trạng thái, nên đèn ngoài, đèn báo và tiếng
@@ -290,3 +363,59 @@ tốn nhất là vẽ lại bảng đồng hồ (1.6 ms CPU, 2.4 ms thời gian 
 - Giới hạn là khoảng trống đo trên model quanh mắt: cách trần, kính, tựa đầu ít nhất 6 cm. Chỉnh ghế tới đó thì thanh trượt dừng, không cộng dồn ngầm.
 - Gương chỉnh theo góc mặt kính, hướng nhìn quay gấp đôi như phản xạ thật. Góc mở giữ nguyên nên điểm mù vẫn còn.
 - Lưu ở `user://seat.json`, khóa theo tên file xe, tách khỏi `settings.json` để mỗi xe có bộ riêng. Ghi khi đóng màn hình.
+
+## 2026-12-24: Dọn thư mục build (V02-10)
+
+- Nhánh "đã gộp và có commit riêng" là đầu nhánh đã nằm trong `main` nhưng ngoài chuỗi first-parent của `main`. Chỉ so với đầu `main` thì worktree tạo trước lần
+  gộp gần nhất, chưa commit gì, sẽ bị coi là đã gộp. Đổi lại, nhánh gộp kiểu fast-forward cũng bị bỏ qua: repo này gộp bằng merge commit.
+- Chỉ xóa sáu đường dẫn dựng lại được. Đường dẫn là symlink hoặc có file trong git thì giữ.
+- Với `--main`, chính script và các tiến trình cha của nó không tính là đang dùng checkout chính, vì lệnh thường được gõ ngay tại đó.
+- Tiến trình chỉ được nhận ra qua thư mục làm việc: tiến trình đứng nơi khác mà ghi vào worktree thì không thấy, khi đó dùng `--keep`.
+
+## 2026-12-24: Chỉnh số đo xe về gần số hãng (V02-06)
+
+Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" trong mục "Thông số treo và tốc độ tối đa". Từng thay đổi, đo riêng trên xe trước V02-06:
+
+| Thay đổi | 0-100 km/h | Phanh 100-0 | Bò ở R | Tốc độ tối đa |
+|---|---|---|---|---|
+| Trước V02-06 | 7,23 s | 38,58 m | 8,34 km/h | 236,6 km/h |
+| Bám dọc 1,09 lên 1,17 | 7,08 s | 36,49 m | 8,34 | 236,6 |
+| Mô-men ở 6000 vòng/phút 265 lên 294 N·m | 7,17 s | 38,55 m | 8,34 | 241,8 |
+| Không tải khi gài số 850 xuống 780 vòng/phút | 7,23 s | 38,55 m | 7,60 | 236,6 |
+| Cả ba, và giới hạn 230 km/h | 7,02 s | 36,47 m | 7,60 | 228,9 |
+
+- **Bám dọc và bám ngang là hai số** (`tire.grip`, `tire.lateral_grip`), giới hạn lực gộp là elip. Trước đó dùng chung 1,09, vừa cho cua, nên phanh và kéo
+  thiếu bám. ABS đã giữ bánh ở khoảng 98-99 % đỉnh nên không có gì để sửa ở đó. 1,17 là số của một lốp du lịch 205/60R15 trong
+  [file Magic Formula 5.2](https://eng-tips.com/threads/pacejka-coefficents-for-lateral-dynamics.348016) (dọc 1,1703, ngang 1,0283); không phải lốp của xe
+  tham chiếu nên vẫn ghi `[ước]`. Bám ngang giữ 1,09 để cua không đổi.
+- **Mô-men 294 N·m ở 6000 vòng/phút** đọc trên đồ thị trong bảng thông số của hãng. Số cũ 265 là ước lượng, hạ thấp để kéo tốc độ tối đa xuống.
+- **Không tải thấp hơn khi gài R, D** (`idle_rpm_in_gear`): EPA đo hộp UB80E, có tỉ số truyền gần như trùng hộp của xe này, 601 vòng/phút ở D so với 654 ở N
+  ([SAE 2020-01-1286](https://www.epa.gov/sites/default/files/2020-05/documents/sae-2020-01-1286-benchmark-2018-toyota-camry-ub80e-eight-speed-auto-trans.pdf),
+  bảng 5). Lấy cùng tỉ lệ 0,92. Ở P, N vẫn 850.
+- **Giữ hiệu suất truyền lực 0,90.** Hình 9 của tài liệu EPA cho khoảng 0,88-0,91 ở số 1 tới số 3, là các số dùng khi chạy 0-100.
+- **Tốc độ tối đa do điện tử giới hạn** (`engine.speed_limit_kmh`): ga giảm dần trong 1 m/s quanh 230 km/h, không phanh. Bảng của hãng không ghi điều này; đó
+  là suy luận: cùng thân xe, bản D4 140 kW cũng đạt 230 và D5 173 kW đạt 240, nên bản 187 kW dừng ở 230 không phải vì cản gió. Muốn bỏ thì đặt số thật lớn.
+- Phanh vẫn dài hơn số hãng 1,5 m, trong khi riêng lúc phanh chưa ăn hết đã mất khoảng 2 m (`BRAKE_LAG` 0,08 s). Không hạ độ trễ hay nâng độ bám thêm để khớp hẳn.
+- **Côn giải ẩn bằng độ dốc cát tuyến** (mô-men chia độ trượt, như lốp) thay cho tiếp tuyến. Lỗi có từ V02-02: côn trượt hẳn thì tiếp tuyến bằng 0, mô-men đảo
+  chiều mỗi bước con, nên sau khi chết máy bánh trước có thể quay ngược còn xe trôi thêm vài giây (10 trong 236 cách nhả côn). Độ bám dọc mới làm test
+  `manual_keys` rơi đúng vào lỗi này.
+
+## 2026-12-24: Tay cầm (V02-05)
+
+- Một bộ lái cho cả hai thiết bị: `keyboard.gd` hỏi thêm `input/gamepad.gd`, nên hỗ trợ sang số, câu nhắc, số sàn dùng chung. Không có "chế độ tay cầm": ga, phanh
+  lấy cái lớn hơn, lái theo cần khi cần ra khỏi vùng chết. Đang lái bằng cần mà nhấn một phím thì xe không mất lái.
+- Cần và cò đi thẳng vào `set_input`. Cần nhân với giới hạn lái theo tốc độ như phím; lõi vẫn giới hạn tốc độ quay vô lăng. Nút gán cho ga, lái thì làm mượt như phím.
+- Nút mặc định: RT ga, LT phanh, cần trái lái, A phanh tay, B và X lên xuống số, LB côn, RB nổ máy, Y camera, D-pad trái phải xi nhan, D-pad lên đèn, View và D-pad
+  xuống gạt cần số (để tắt hỗ trợ vẫn rời P được), nhấn cần trái còi, cần phải nhìn quanh, nhấn cần phải nhìn sau, Start tạm dừng.
+- Côn là nút: `manual_feet.gd` nhả côn thay người chơi, như phím Ctrl.
+- Rung: lõi không báo va chạm ra ngoài, nên nhận ra bằng vận tốc đổi quá 25 m/s² và bằng khoảng cách góc xe tới mặt hộ lan. Ngưỡng là số ước.
+- Rút tay cầm đang dùng thì buông hết và tạm dừng kèm lý do. Nút giữ từ trong menu bị bỏ qua tới khi nhả, để A ở "Tiếp tục" không kéo phanh tay.
+
+## 2026-12-24: Gán lại phím (V02-05)
+
+- Mọi hành động chung một ngữ cảnh vì đều dùng được khi đang lái; phím của menu (`ui_*`) là ngữ cảnh khác nên không tính là trùng.
+- Mỗi hành động một ô bàn phím: đổi phím chính, giữ phím phụ. Trùng thì hỏi, đồng ý thì hành động kia nhận phím cũ, nên đổi chỗ không làm việc nào mất phím nếu
+  bên lấy đã có phím.
+- Khóa Esc, Start (tạm dừng) và F11, để luôn mở được menu.
+- `user://controls.json` chỉ ghi hành động khác mặc định, nên bản sau đổi mặc định thì người chưa đổi vẫn nhận. Đọc xong mà hai hành động chung phím thì cái đã đổi về mặc
+  định. `--reset-settings` xóa cả phím đã gán; nút "Khôi phục mặc định" trong Cài đặt thì không, màn hình Điều khiển có nút riêng.
