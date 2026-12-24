@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 
 
 func _wanted_speed(c: Dictionary, way: float) -> float:
-	var ahead := gap_ahead(c.s, _path.lane_center(c.lane), way, c.length / 2, c)
+	var ahead := gap_ahead(c.s, _path.lane_x(c.s, c.lane), way, c.length / 2, c)
 	if ahead.gap > GAP + HEADWAY * c.speed + 20.0:
 		return c.cruise
 	return clampf(ahead.speed + (ahead.gap - GAP - HEADWAY * c.speed) * 0.4, 0.0, c.cruise)
@@ -100,7 +100,7 @@ func _wanted_speed(c: Dictionary, way: float) -> float:
 func gap_ahead(s: float, x: float, way: float, half_length: float, asking: Variant = null) -> Dictionary:
 	var best := {"gap": INF, "speed": INF}
 	for c in _cars:
-		if c != asking and signf(c.lane) == way and absf(_path.lane_center(c.lane) - x) < 2.4:
+		if c != asking and signf(c.lane) == way and absf(_path.lane_x(s, c.lane) - x) < 2.4:
 			_nearer(best, (c.s - s) * way - c.length / 2 - half_length, c.speed)
 	if asking != null and player:
 		# Xe người chơi nằm chéo thì chiếm bề ngang nhiều hơn; nhường theo đúng phần đường nó đang chắn.
@@ -120,7 +120,7 @@ func _nearer(best: Dictionary, gap: float, speed: float) -> void:
 
 func _place(c: Dictionary) -> void:
 	var f := _path.frame(c.s)
-	f.origin = f * Vector3(_path.lane_center(c.lane), 0, 0)
+	f.origin = f * Vector3(_path.lane_x(c.s, c.lane), 0, 0)
 	if c.lane < 0:
 		f.basis = f.basis * Basis(Vector3.UP, PI)
 	c.body.transform = f

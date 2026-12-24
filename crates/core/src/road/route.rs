@@ -2,11 +2,11 @@
 //! Kèm tìm đường ngắn nhất và chọn làn để đi hết tuyến.
 
 use super::curve::{Curve, STEP, right_of};
-use super::data::{self, At, TrafficCar};
+use super::data::{self, At, Border, MedianKind, TrafficCar};
 use super::lanes::{LaneId, SOLID_BEFORE_STOP};
 use super::network::{Network, side_of};
 use super::place::Place;
-use super::shape::smooth;
+use super::shape::{LEFT, smooth};
 use crate::vehicle::Vec3;
 use serde::Serialize;
 use std::cmp::Ordering;
@@ -66,6 +66,9 @@ pub struct RouteSide {
     pub border: f64,
     pub edge: f64,
     pub walk: f64,
+    /// Có hộ lan ở mép ngoài, có hộ lan ở dải phân cách.
+    pub rail: bool,
+    pub barrier: bool,
 }
 
 impl RouteSide {
@@ -92,6 +95,9 @@ impl RouteSide {
             border,
             edge,
             walk,
+            // Trong nút giao không có hộ lan.
+            rail: false,
+            barrier: false,
         }
     }
 }
@@ -537,14 +543,28 @@ impl Route {
                     let v = seg.side_at(along, side);
                     // Lệch của đường gốc làm một bên hẹp lại, bên kia rộng ra.
                     let shift = f64::from(way) * self.step_shift(net, step, t);
+                    // Chỗ nhập, tách: hộ lan ngoài là của đường dẫn, còn đường dẫn thì hở bên trái.
+                    let edge = net.paved_edge(at.segment, side, along);
+                    let open = side == LEFT
+                        && [0, 1].iter().any(|end| {
+                            seg.ends[*end].skew.is_some_and(|k| {
+                                if *end == 0 {
+                                    along < k.left
+                                } else {
+                                    along > k.left
+                                }
+                            })
+                        });
                     RouteSide {
                         lanes: v.lanes,
                         median: v.median - shift,
                         inner_line: v.inner_line() - shift,
                         outer_line: v.outer_line() - shift,
-                        border: v.border - shift,
-                        edge: net.paved_edge(at.segment, side, along) - shift,
-                        walk: v.walk - shift,
+                        border: v.border + edge - v.edge - shift,
+                        edge: edge - shift,
+                        walk: v.walk.max(edge) - shift,
+                        rail: seg.sides[side].own.border == Border::Guardrail && !open,
+                        barrier: seg.median == Some(MedianKind::Barrier),
                     }
                 },
                 RouteSide::mix,
@@ -699,6 +719,10 @@ pub struct Sign {
 }
 
 impl RouteInfo {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("tuyến chỉ có số và chữ")
+    }
+
     /// Lỗi kèm khóa con trong file.
     pub(super) fn new(net: &Network, data: &data::Route) -> Result<Self, (String, String)> {
         let mut steps = Vec::new();

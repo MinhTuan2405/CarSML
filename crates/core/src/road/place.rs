@@ -172,6 +172,24 @@ impl Network {
     }
 }
 
+impl Network {
+    /// Độ cao mặt đất tại một điểm: mặt đường, mái taluy dốc 1:2 hoặc đồng. Đường chồng khác mức thì lấy mức cao nhất.
+    pub fn ground_height(&self, p: Vec3) -> f64 {
+        self.segments
+            .iter()
+            .enumerate()
+            .filter(|(_, seg)| seg.verge)
+            .map(|(i, seg)| {
+                let (s, x) = seg.curve.project(p, 0.0, seg.length());
+                let side = side_of(if x >= 0.0 { 1 } else { -1 });
+                let edge = seg.side_at(s, side).walk.max(self.paved_edge(i, side, s));
+                let level = seg.curve.point(s);
+                level.y - (flat_distance(p, level) - edge).max(0.0) / 2.0
+            })
+            .fold(self.field_level, f64::max)
+    }
+}
+
 /// Điểm nằm trong đa giác trên mặt bằng.
 pub(super) fn inside(outline: &[Vec3], p: Vec3) -> bool {
     let mut odd = false;

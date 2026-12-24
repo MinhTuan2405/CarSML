@@ -378,11 +378,11 @@ fn read_vehicle(id: &str) -> Result<VehicleSpec, String> {
     VehicleSpec::from_toml(&text).map_err(|e| format!("{path:?}: {e}"))
 }
 
-fn to_godot(v: Vec3) -> Vector3 {
+pub(crate) fn to_godot(v: Vec3) -> Vector3 {
     Vector3::new(v.x as f32, v.y as f32, v.z as f32)
 }
 
-fn from_godot(v: Vector3) -> Vec3 {
+pub(crate) fn from_godot(v: Vector3) -> Vec3 {
     Vec3::new(v.x.into(), v.y.into(), v.z.into())
 }
 
