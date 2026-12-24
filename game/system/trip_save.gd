@@ -48,7 +48,7 @@ func setup(world: Node3D) -> void:
 
 ## Đọc lại chuyến đang lưu vào `saved` và `broken`.
 func look() -> void:
-	saved = _core.call("look", _world.ROAD)
+	saved = _core.call("look", _world.road, _world.path.data.id)
 	for problem: String in saved.problems:
 		print("[TRIP] Bỏ qua ", problem)
 	broken = not saved.has("route") and not saved.problems.is_empty()
@@ -75,7 +75,7 @@ func resume() -> bool:
 		saved = {}
 		broken = true
 		return false
-	_world.resume_at(saved.seconds)
+	_world.resume_at(saved.seconds, saved.station)
 	distance = saved.distance_m
 	_drive()
 	return true
@@ -96,7 +96,10 @@ func save(wait := true) -> void:
 	if distance < MIN_DISTANCE:
 		return
 	var start := Time.get_ticks_usec()
-	var about := {"road": _world.ROAD, "route": _world.path.data.name, "vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance}
+	var about := {
+		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.place.x,
+		"vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance,
+	}
 	var error: String = _world.car.save_trip(_core, about, wait)
 	last_usec = Time.get_ticks_usec() - start
 	saves += 1

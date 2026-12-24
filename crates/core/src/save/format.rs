@@ -113,6 +113,8 @@ pub(super) mod tests {
             saved_at: 1_800_000_000,
             road: "cao_toc_mau".into(),
             route: "Cao tốc mẫu".into(),
+            route_id: "cao_toc_mau".into(),
+            station: Some(812.5),
             vehicle: "sedan_d".into(),
             seconds: 12.5,
             distance_m,
@@ -132,6 +134,8 @@ pub(super) mod tests {
         assert_eq!(after.distance_m.to_bits(), before.distance_m.to_bits());
         assert_eq!(after.car, before.car);
         assert_eq!(after.route, before.route);
+        assert_eq!(after.route_id, before.route_id);
+        assert_eq!(after.station, before.station);
         assert_eq!(after.lights.turn(), Some(Side::Left));
     }
 
@@ -161,6 +165,16 @@ pub(super) mod tests {
         let mut value = serde_json::to_value(trip(3.0)).unwrap();
         value["phat_nguoi"] = json!([1, 2]);
         assert_eq!(decode(&sealed(VERSION, &value)).unwrap().distance_m, 3.0);
+    }
+
+    #[test]
+    fn file_without_route_id_and_station_is_still_read() {
+        let mut old = serde_json::to_value(trip(3.0)).unwrap();
+        let map = old.as_object_mut().unwrap();
+        map.remove("route_id");
+        map.remove("station");
+        let new = decode(&sealed(VERSION, &old)).unwrap();
+        assert_eq!((new.route_id.as_str(), new.station), ("", None));
     }
 
     #[test]
