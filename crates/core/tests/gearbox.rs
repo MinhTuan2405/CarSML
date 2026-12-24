@@ -163,6 +163,25 @@ fn dumping_the_clutch_jerks_and_stalls() {
 }
 
 #[test]
+fn stalled_car_stops_however_the_clutch_was_dumped() {
+    // Lỗi cũ: tùy tốc độ nhả côn, mô-men côn đảo chiều mỗi bước con, bánh trước quay ngược và xe trôi mấy giây sau khi chết máy.
+    let mut stalls = 0;
+    for step in 1..=60 {
+        let seconds = 4.0 / f64::from(step);
+        let mut car = manual(DriverAids::NONE);
+        in_gear(&mut car, &flat(), 1);
+        release_clutch(&mut car, &flat(), 0.0, seconds);
+        if car.state().engine == EngineState::Stalled {
+            stalls += 1;
+            run(&mut car, &flat(), 1.0);
+            let s = car.state();
+            assert!(s.speed.abs() < 0.02, "nhả côn trong {seconds:.2} s: {s:?}");
+        }
+    }
+    assert!(stalls > 30, "{stalls}");
+}
+
+#[test]
 fn slow_release_without_gas_creeps_away() {
     let mut car = manual(DriverAids::NONE);
     in_gear(&mut car, &flat(), 1);

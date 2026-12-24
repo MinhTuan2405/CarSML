@@ -481,14 +481,14 @@ impl Driveline {
         if self.gear == 0 {
             return Coupling::default();
         }
-        linearize(
-            self.motor.speed,
-            turbine_speed,
-            |engine, turbine| match &spec.transmission.gearbox {
-                Gearbox::Automatic(a) => self.converter_torque(spec, a, engine, turbine),
-                Gearbox::Manual(c) => self.manual.torque(c, engine, turbine),
-            },
-        )
+        match &spec.transmission.gearbox {
+            Gearbox::Automatic(a) => {
+                linearize(self.motor.speed, turbine_speed, |engine, turbine| {
+                    self.converter_torque(spec, a, engine, turbine)
+                })
+            }
+            Gearbox::Manual(c) => self.manual.coupling(c, self.motor.speed, turbine_speed),
+        }
     }
 
     fn converter_torque(
