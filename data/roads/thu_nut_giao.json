@@ -3,7 +3,8 @@
   "version": 1,
   "ghi_chu": [
     "Mạng thử của V03-02: ngã tư phố 2 làn x 2 làn, ngã ba, đường dẫn nhập vào cao tốc và một lối ra, có dốc và cong.",
-    "Trục: x sang đông, z xuống nam. Phố nằm phía nam cao tốc; cao tốc chạy về đông."
+    "Trục: x sang đông, z xuống nam. Phố nằm phía nam cao tốc; cao tốc chạy về đông.",
+    "Biển (V03-04) đặt để thử đủ loại, dày hơn ngoài đời. Giây của đèn là số [ước], riêng xanh tối thiểu 15 giây theo quy chuẩn."
   ],
   "name": "Mạng thử nút giao",
   "field_level": -1.5,
@@ -39,8 +40,21 @@
   "nodes": [
     {"id": "dau_nam", "at": [0, 260], "y": -0.5},
     {"id": "dau_tay", "at": [-300, 40], "y": 1.0},
-    {"id": "nga_tu", "at": [0, 0], "y": 0, "junction": {"corner_radius": 8, "crosswalks": true}},
-    {"id": "nga_ba", "at": [300, -60], "y": 5, "junction": {"corner_radius": 9, "crosswalks": true}},
+    {"id": "nga_tu", "at": [0, 0], "y": 0, "junction": {
+      "corner_radius": 8, "crosswalks": true,
+      "signals": {"offset": 0, "yellow": 3, "all_red": 2, "phases": [
+        {"green": 22, "arms": ["pho_nam", "pho_vong"]},
+        {"green": 22, "arms": ["pho_tay", "pho_dong"]},
+        {"green": 15, "arms": ["pho_tay", "pho_dong"], "turns": ["left"]}
+      ]}
+    }},
+    {"id": "nga_ba", "at": [300, -60], "y": 5, "junction": {
+      "corner_radius": 9, "crosswalks": true,
+      "signals": {"offset": 25, "yellow": 3, "all_red": 2, "phases": [
+        {"green": 25, "arms": ["pho_dong"]},
+        {"green": 20, "arms": ["pho_vong"]}
+      ]}
+    }},
     {"id": "ct_tay", "at": [-200, -300], "y": 1},
     {"id": "nhap", "at": [760, -300], "y": 4, "ramps": {"duong_dan": 3}},
     {"id": "het_lan_nhap", "at": [1060, -300], "y": 4},
@@ -52,41 +66,96 @@
   "segments": [
     {
       "id": "pho_nam", "name": "Phố Nam", "from": "dau_nam", "to": "nga_tu", "section": "pho",
-      "slots": [{"id": "bien_pho_nam", "kind": "sign", "s": 150, "side": "right"}]
+      "slots": [
+        {"id": "bien_pho_nam", "kind": "sign", "s": 150, "side": "right", "signs": [{"code": "W.209", "extra": {"code": "S.502", "text": "100 m"}}]},
+        {"id": "pho_nam_toc_do", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
+        {"id": "pho_nam_cam_do", "kind": "sign", "s": 100, "side": "right", "signs": [{"code": "P.130", "extra": {"code": "S.503a"}}]},
+        {"id": "pho_nam_chi_huong", "kind": "sign", "s": 205, "side": "right", "signs": [{"code": "I.414d", "groups": [{"arrow": "up", "lines": ["PHỐ VÒNG 400 m"]}, {"arrow": "left", "lines": ["PHỐ TÂY 300 m"]}, {"arrow": "right", "lines": ["PHỐ ĐÔNG 300 m", "CAO TỐC 800 m"]}]}]},
+        {"id": "pho_nam_ten", "kind": "sign", "s": 238, "side": "right", "signs": [{"code": "TEN_PHO", "text": ["PHỐ NAM"]}]},
+        {"id": "pho_nam_cam_nguoc", "kind": "sign", "s": 40, "side": "left", "signs": [{"code": "P.130"}]}
+      ]
     },
     {
       "id": "pho_tay", "name": "Phố Tây", "from": "dau_tay", "to": "nga_tu", "section": "pho",
-      "points": [{"at": [-180, 40], "radius": 60}, {"at": [-90, 0], "radius": 80}]
+      "points": [{"at": [-180, 40], "radius": 60}, {"at": [-90, 0], "radius": 80}],
+      "slots": [
+        {"id": "pho_tay_ngoat", "kind": "sign", "s": 96, "side": "right", "signs": [{"code": "W.201a"}]},
+        {"id": "pho_tay_quay_dau", "kind": "sign", "s": 200, "side": "right", "signs": [{"code": "P.124a", "extra": {"code": "S.509b", "text": "GIỜ CAO ĐIỂM"}}]},
+        {"id": "pho_tay_nguoi_di_bo", "kind": "sign", "s": 245, "side": "right", "signs": [{"code": "W.224"}]},
+        {"id": "pho_tay_uu_tien", "kind": "sign", "s": 210, "side": "left", "signs": [{"code": "I.401", "extra": {"code": "S.506a"}}]}
+      ]
     },
     {
       "id": "pho_dong", "name": "Phố Đông", "from": "nga_tu", "to": "nga_ba", "section": "pho",
-      "points": [{"at": [110, 0], "radius": 60, "spiral": 15}, {"at": [190, -60], "radius": 60, "spiral": 15}]
+      "points": [{"at": [110, 0], "radius": 60, "spiral": 15}, {"at": [190, -60], "radius": 60, "spiral": 15}],
+      "slots": [
+        {"id": "pho_dong_toc_do", "kind": "sign", "s": 40, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
+        {"id": "pho_dong_hep", "kind": "sign", "s": 75, "side": "right", "signs": [{"code": "W.203c"}]},
+        {"id": "pho_dong_nguong", "kind": "sign", "s": 250, "side": "right", "signs": [{"code": "I.414c", "groups": [{"arrow": "up", "lines": ["CAO TỐC 700 m", "LỐI RA 2 km"]}, {"arrow": "left", "lines": ["PHỐ VÒNG 100 m"]}]}]},
+        {"id": "pho_dong_sang_ngang", "kind": "sign", "s": 285, "side": "right", "signs": [{"code": "I.423b"}]},
+        {"id": "pho_dong_nguoc", "kind": "sign", "s": 150, "side": "left", "signs": [{"code": "P.127", "value": 50}, {"code": "W.201b"}]},
+        {"id": "pho_dong_re_phai", "kind": "sign", "s": 60, "side": "left", "signs": [{"code": "P.123b", "extra": {"code": "S.509b", "text": "XE TẢI"}}]}
+      ]
     },
     {
       "id": "pho_vong", "name": "Phố Vòng", "from": "nga_ba", "to": "nga_tu", "section": "pho",
       "points": [{"at": [300, -200], "radius": 40}, {"at": [0, -200], "radius": 40}],
       "profile": [[300, 1.5]],
-      "speeds": [[120, 40], [420, 50]]
+      "speeds": [[120, 40], [420, 50]],
+      "slots": [
+        {"id": "pho_vong_ngoat", "kind": "sign", "s": 40, "side": "right", "signs": [{"code": "W.201a", "extra": {"code": "S.502", "text": "60 m"}}]},
+        {"id": "pho_vong_40", "kind": "sign", "s": 112, "side": "right", "signs": [{"code": "P.127", "value": 40, "extra": {"code": "S.502", "text": "10 m"}}]},
+        {"id": "pho_vong_het_40", "kind": "sign", "s": 420, "side": "right", "signs": [{"code": "DP.134", "value": 40}]},
+        {"id": "pho_vong_het_cam", "kind": "sign", "s": 450, "side": "right", "signs": [{"code": "DP.135"}]},
+        {"id": "pho_vong_re_trai", "kind": "sign", "s": 555, "side": "right", "signs": [{"code": "P.123a"}]},
+        {"id": "pho_vong_thang_phai", "kind": "sign", "s": 575, "side": "right", "signs": [{"code": "R.301f"}]},
+        {"id": "pho_vong_dung_lai", "kind": "sign", "s": 300, "side": "left", "signs": [{"code": "R.122"}]},
+        {"id": "pho_vong_nhuong", "kind": "sign", "s": 350, "side": "left", "signs": [{"code": "W.208", "extra": {"code": "S.506b"}}]},
+        {"id": "pho_vong_hep", "kind": "sign", "s": 250, "side": "left", "signs": [{"code": "W.203a"}]}
+      ]
     },
     {
       "id": "duong_dan", "name": "Đường dẫn cao tốc", "from": "nga_ba", "to": "nhap", "section": "duong_dan",
       "points": [{"at": [440, -60], "radius": 70, "spiral": 20}, {"at": [560, -262], "radius": 100, "spiral": 20}],
       "speeds": [[330, 80]],
+      "slots": [
+        {"id": "duong_dan_cam_nguoc", "kind": "sign", "s": 30, "side": "left", "direction": -1, "signs": [{"code": "P.102"}]},
+        {"id": "duong_dan_hep", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "W.203b"}]},
+        {"id": "duong_dan_ngoat", "kind": "sign", "s": 85, "side": "right", "signs": [{"code": "W.201a"}]},
+        {"id": "duong_dan_bat_dau", "kind": "sign", "s": 300, "side": "right", "signs": [{"code": "IE.452", "number": "CT.00", "text": ["CAO TỐC THỬ", "EXPRESSWAY"], "value": 50}]}
+      ],
       "lead": {"length": 50, "radius": 400}
     },
     {"id": "ct_1", "name": "Cao tốc thử", "from": "ct_tay", "to": "nhap", "section": "cao_toc"},
-    {"id": "ct_2", "name": "Cao tốc thử", "from": "nhap", "to": "het_lan_nhap", "section": "cao_toc_lan_phu"},
+    {
+      "id": "ct_2", "name": "Cao tốc thử", "from": "nhap", "to": "het_lan_nhap", "section": "cao_toc_lan_phu",
+      "slots": [
+        {"id": "ct_2_toc_do", "kind": "sign", "s": 250, "side": "right", "signs": [{"code": "P.127", "value": 100}]}
+      ]
+    },
     {
       "id": "ct_3", "name": "Cao tốc thử", "from": "het_lan_nhap", "to": "mo_lan_ra", "section": "cao_toc",
-      "points": [{"at": [1300, -300], "radius": 900, "spiral": 60}]
+      "points": [{"at": [1300, -300], "radius": 900, "spiral": 60}],
+      "slots": [
+        {"id": "ct_3_loi_ra_1km", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "IE.454", "text": ["PHỐ NAM", "PHỐ TÂY", "PHỐ ĐÔNG"], "km": 1}]}
+      ]
     },
-    {"id": "ct_4", "name": "Cao tốc thử", "from": "mo_lan_ra", "to": "tach", "section": "cao_toc_lan_phu"},
+    {
+      "id": "ct_4", "name": "Cao tốc thử", "from": "mo_lan_ra", "to": "tach", "section": "cao_toc_lan_phu",
+      "slots": [
+        {"id": "ct_4_loi_ra", "kind": "sign", "s": 150, "side": "right", "mount": "post", "signs": [{"code": "IE.474"}]}
+      ]
+    },
     {"id": "ct_5", "name": "Cao tốc thử", "from": "tach", "to": "ct_dong", "section": "cao_toc"},
     {
       "id": "loi_ra", "name": "Lối ra", "from": "tach", "to": "cuoi_loi_ra", "section": "duong_dan",
       "points": [{"at": [2060, -130], "radius": 90, "spiral": 20}],
       "speed_kmh": 60,
       "speeds": [[120, 40]],
+      "slots": [
+        {"id": "loi_ra_huong", "kind": "sign", "s": 75, "side": "left", "signs": [{"code": "IE.464b", "text": ["PHỐ NAM"]}]},
+        {"id": "loi_ra_het_cao_toc", "kind": "sign", "s": 200, "side": "right", "signs": [{"code": "IE.453c"}]}
+      ],
       "lead": {"length": 50, "radius": 400}
     }
   ],

@@ -6,6 +6,8 @@ use super::network::{Arm, Network, NodeKind, Segment, side_of};
 
 /// Đoạn cuối trước vạch dừng kẻ vạch liền, không được đổi làn.
 pub const SOLID_BEFORE_STOP: f64 = 30.0;
+/// Hai đường xe chạy gần nhau dưới mức này (m) là cắt nhau.
+const CROSSING: f64 = 1.5;
 
 /// Một làn của một đoạn. `lane` dương chạy theo chiều `from` → `to`, âm là ngược lại; 1 là làn trong cùng.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -247,6 +249,22 @@ pub(super) fn link_curve(segments: &[Segment], from: (LaneId, Arm), to: (LaneId,
     };
     let ((p0, h0), (p1, h1)) = (place(from), place(to));
     Curve::joining(p0, h0, p1, h1)
+}
+
+/// Hai đường đi qua nút có cắt hay nhập vào nhau không. Rẽ trái nhường xe đi ngược chiều thì không tính: hai bên cùng xanh là bình
+/// thường, người rẽ tự nhường.
+pub fn cross(a: &Link, b: &Link) -> bool {
+    let (Some(p), Some(q)) = (&a.curve, &b.curve) else {
+        return false;
+    };
+    let facing = wrap(p.headings[0] - q.headings[0]).abs() > 135_f64.to_radians();
+    let turns_left = |l: &Link| matches!(l.turn, Turn::Left | Turn::UTurn);
+    if facing && (turns_left(a) || turns_left(b)) {
+        return false;
+    }
+    p.points
+        .iter()
+        .any(|u| q.points.iter().any(|v| (*u - *v).length() < CROSSING))
 }
 
 impl Network {

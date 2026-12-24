@@ -11,6 +11,7 @@ use super::network::*;
 use super::place::Grid;
 use super::route::RouteInfo;
 use super::shape::{Blend, LEFT, MAX_LANES, RIGHT, SideShape, SideSpec};
+use crate::signals::{Movement, Phase, Plan};
 use crate::vehicle::Vec3;
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -22,6 +23,8 @@ const CROSSWALK_GAP: f64 = 0.6;
 const CROSSWALK_WIDTH: f64 = 3.0;
 const STOP_GAP: f64 = 1.2;
 const STOP_WIDTH: f64 = 0.4;
+/// Xanh ngắn nhất, giây: QCVN 41:2024/BGTVT, phụ lục A.
+const MIN_GREEN: f64 = 15.0;
 
 /// Một lỗi trong dữ liệu.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,6 +56,13 @@ pub(super) struct Problems {
 }
 
 impl Problems {
+    pub fn new(text: &str) -> Self {
+        Self {
+            lines: line_map(text),
+            found: Vec::new(),
+        }
+    }
+
     /// `key` là đường dẫn trong file, ví dụ `segments/3`.
     pub fn add(&mut self, key: &str, place: String, reason: String) {
         self.add_at(key, place, reason, None);
@@ -121,10 +131,7 @@ impl Network {
                 at: None,
             }]
         })?;
-        let mut problems = Problems {
-            lines: line_map(text),
-            found: Vec::new(),
-        };
+        let mut problems = Problems::new(text);
         build(&file, &mut problems)
     }
 }
@@ -175,6 +182,7 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
                 id: file.nodes[i].id.clone(),
                 at: nodes[i],
                 arms: kinds[i].arms.clone(),
+                signals: None,
                 kind: match (&kinds[i].role, shape) {
                     (_, Some(shape)) => NodeKind::Junction(shape),
                     (Role::Ramps { .. }, _) => NodeKind::Ramps,
@@ -201,6 +209,11 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
     check::geometry(file, &network, problems);
     check::lanes(file, &network, problems);
     problems.done()?;
+    let plans = make_plans(file, &network.segments, &network.links, problems);
+    problems.done()?;
+    for (node, plan) in network.nodes.iter_mut().zip(plans) {
+        node.signals = plan;
+    }
     network.grid = Grid::new(&network);
     for (i, route) in file.routes.iter().enumerate() {
         match RouteInfo::new(&network, route) {
@@ -544,6 +557,10 @@ fn new_segment(file: &File, ids: &Ids, i: usize, curve: Curve) -> Segment {
                 s: slot.s,
                 side: slot.side,
                 offset: slot.offset,
+                direction: slot.direction,
+                signs: slot.signs.clone(),
+                size: slot.size.clone(),
+                mount: slot.mount.clone(),
             })
             .collect(),
     }
@@ -1391,6 +1408,111 @@ fn make_links(
                 }
             }
         }
+    }
+    out
+}
+
+/// Đọc chu kỳ đèn của các nút: đổi tên đoạn ra số thứ tự, và không cho hai luồng cắt nhau xanh cùng lúc.
+fn make_plans(
+    file: &File,
+    segments: &[Segment],
+    links: &[Link],
+    problems: &mut Problems,
+) -> Vec<Option<Plan>> {
+    let mut out = Vec::new();
+    for (node, data) in file.nodes.iter().enumerate() {
+        let Some(signals) = data.junction.as_ref().and_then(|j| j.signals.as_ref()) else {
+            out.push(None);
+            continue;
+        };
+        let key = format!("nodes/{node}/junction/signals");
+        let mut bad = |sub: &str, reason: String| {
+            problems.add(&format!("{key}{sub}"), node_name(file, node), reason);
+        };
+        // Các luồng có thật ở nút này.
+        let mut moves: Vec<Movement> = Vec::new();
+        for l in links.iter().filter(|l| l.node == node) {
+            if !moves.contains(&(l.from.segment, l.turn)) {
+                moves.push((l.from.segment, l.turn));
+            }
+        }
+        if signals.phases.is_empty()
+            || !(3.0..=6.0).contains(&signals.yellow)
+            || !(0.0..=10.0).contains(&signals.all_red)
+        {
+            bad(
+                "",
+                "đèn: cần ít nhất một pha, yellow 3-6 giây, all_red 0-10 giây".into(),
+            );
+        }
+        let phase_moves = |phase: &data::SignalPhase| -> Vec<Movement> {
+            moves
+                .iter()
+                .copied()
+                .filter(|(segment, turn)| {
+                    let id = &segments[*segment].id;
+                    let special = |p: &data::SignalPhase| {
+                        p.arms.contains(id) && p.turns.iter().any(|t| t == turn.name())
+                    };
+                    phase.arms.contains(id)
+                        && if phase.turns.is_empty() {
+                            !signals.phases.iter().any(special)
+                        } else {
+                            special(phase)
+                        }
+                })
+                .collect()
+        };
+        let mut phases = Vec::new();
+        for (i, phase) in signals.phases.iter().enumerate() {
+            let sub = format!("/phases/{i}");
+            if phase.green < MIN_GREEN {
+                bad(&sub, format!("đèn: xanh ít nhất {MIN_GREEN} giây"));
+            }
+            for arm in &phase.arms {
+                if !moves.iter().any(|(s, _)| segments[*s].id == *arm) {
+                    bad(
+                        &sub,
+                        format!("đèn: không có xe nào từ đoạn \"{arm}\" đi vào nút này"),
+                    );
+                }
+            }
+            for turn in &phase.turns {
+                if !["straight", "left", "right", "u_turn"].contains(&turn.as_str()) {
+                    bad(&sub, format!("đèn: không có hướng \"{turn}\""));
+                }
+            }
+            let green = phase_moves(phase);
+            if green.is_empty() {
+                bad(&sub, "đèn: pha không cho luồng nào đi".into());
+            }
+            let on = |l: &&Link| l.node == node && green.contains(&(l.from.segment, l.turn));
+            let mut told = false;
+            for a in links.iter().filter(on) {
+                for b in links.iter().filter(on) {
+                    if !told && a.from.segment < b.from.segment && lanes::cross(a, b) {
+                        told = true;
+                        let name = |l: &Link| {
+                            format!("\"{}\" {}", segments[l.from.segment].id, l.turn.name())
+                        };
+                        bad(
+                            &sub,
+                            format!("đèn: {} và {} cắt nhau mà cùng xanh", name(a), name(b)),
+                        );
+                    }
+                }
+            }
+            phases.push(Phase {
+                green: phase.green,
+                moves: green,
+            });
+        }
+        out.push(Some(Plan {
+            offset: signals.offset,
+            yellow: signals.yellow,
+            all_red: signals.all_red,
+            phases,
+        }));
     }
     out
 }

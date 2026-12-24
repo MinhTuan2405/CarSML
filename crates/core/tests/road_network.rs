@@ -255,7 +255,12 @@ fn stop_lines_and_spots() {
     assert_eq!(net.stop_lines().len(), 6);
     let spots = net.spots();
     let count = |kind: &str| spots.iter().filter(|s| s.kind == kind).count();
-    assert_eq!((count("signal"), count("sign"), count("speed")), (6, 1, 4));
+    // Phố Vòng: chỗ đổi giới hạn có biển khai tay cho chiều đi, chiều về tự sinh. Hai đường dẫn mỗi đường một biển.
+    let slots: usize = net.segments.iter().map(|s| s.slots.len()).sum();
+    assert_eq!(
+        (count("signal"), count("sign"), count("speed")),
+        (6, slots, 4)
+    );
     for s in &spots {
         let seg = &net.segments[s.segment];
         assert!(
