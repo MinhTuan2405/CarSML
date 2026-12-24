@@ -256,3 +256,18 @@ rồi dựng lại:
   `LICENSE.txt`, `COPYRIGHT.txt` của Godot 4.8-stable và giấy phép MinGW-w64 runtime của image build. Đổi bản Godot hay image thì chép lại các file này.
 - Phông: dòng bản quyền đọc từ bảng `name` của `game/tex/font.ttf`, kèm nguyên văn `OFL-1.1.txt` (bản đi theo toolchain Rust). Đổi hay thêm phông thì
   `licenses.py` dừng cho tới khi được cập nhật.
+
+## 2026-12-24: Giảm thời gian CPU mỗi khung hình (V01-04 vòng 2)
+
+Bật tắt từng phần ngay trong một tiến trình, bỏ khâu đưa hình lên màn hình và thu nhỏ hình để GPU không che mất CPU, thì thấy script chỉ mất dưới 1 ms;
+tốn nhất là vẽ lại bảng đồng hồ (1.6 ms CPU, 2.4 ms thời gian thật) và cây ở xa (1.8 ms).
+
+- Bảng đồng hồ chỉ vẽ lại tối đa 30 lần mỗi giây khi kim nhích ít. Chữ đổi, hoặc kim lệch quá 3° so với hình đang hiện, thì vẽ ngay; thứ mới cần hiện tức thì
+  (đèn báo) thì gọi `request_redraw()`. Hết ga rồi phanh gấp: kim vòng tua nhảy nhiều nhất 8.3° giữa hai lần vẽ, bằng đúng khi vẽ mọi khung hình; nếu chỉ
+  giới hạn 30 lần mà không có luật 3° thì là 14.9°. `reading()` vẫn cập nhật mọi khung hình.
+- Cây mức xa chỉ còn một vật liệu: thân lấy màu từ đỉnh, đọc ô trắng thêm vào ảnh lá. Cây cách đường trên 90 m gộp theo khu 400 m, tầm nhìn nới 100 m để không
+  cây nào biến mất sớm hơn trước. Mỗi khung thêm khoảng 9 % tam giác, đổi lấy ít lệnh vẽ hơn.
+- Cột đèn và hai cần là một lưới; mặt đường, vạch, hộ lan chia đoạn 400 m thay vì 200 m.
+- GPS vẽ đường một lần cho cả tuyến rồi xoay và dời, không vẽ lại từng điểm năm lần mỗi giây.
+- `benchmark.gd` in thêm thời gian từng phần (`cpu_parts_ms_average_median`, xem `dev/frame_parts.gd`). "cpu luồng chính" gồm cả lúc driver chờ GPU và chép hình
+  qua Xvfb, nên không phải thời gian CPU thuần của game.

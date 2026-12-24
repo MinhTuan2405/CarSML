@@ -58,7 +58,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
 | `player/keyboard.gd` | Bàn phím: làm mượt, giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
 | `player/car_camera.gd` | Camera duy nhất của người chơi, trượt giữa `driver_camera.gd` (ghế lái, nhìn quanh) và `chase_camera.gd` (sau xe, tránh vật cản); tự gọi `car.set_seen_from_inside` |
-| `player/dashboard.gd` | Bảng đồng hồ sau vô lăng; `reading()` trả điều bảng đang hiện |
+| `player/dashboard.gd` | Bảng đồng hồ sau vô lăng; `reading()` trả điều bảng đang hiện; kim vẽ tối đa 30 lần/giây, thứ cần hiện ngay thì gọi `request_redraw()` |
 | `audio/car_audio.gd` | Tiếng máy, lốp, gió; `player_car.gd` tạo và cập nhật |
 | `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
@@ -75,6 +75,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/main_menu.gd`, `pause_menu.gd`, `settings_menu.gd`, `update_card.gd` | Từng màn hình; màu và kiểu nút ở `ui/menu_theme.gd` |
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
+| `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test menu, máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
