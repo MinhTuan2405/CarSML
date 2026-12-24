@@ -23,7 +23,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU) |
 | `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). `--small-window` gần như bỏ khoản chép hình của Xvfb, là số phụ |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, hoặc ghế và gương (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual` |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, hoặc ghế và gương (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual`; camera sau xe: `chase` |
 | `tools/record_car_audio.sh` | Thu tiếng xe theo kịch bản 37 giây rồi đo bản thu |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
@@ -57,9 +57,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 |---|---|
 | `world/road_path.gd` | Đọc dữ liệu tuyến, tính tim đường. Muốn đặt gì theo đường thì hỏi file này bằng (lý trình `s`, lệch ngang `x`) |
 | `world/road.gd` | Mặt đường, vạch, hộ lan, dải phân cách và va chạm của chúng |
-| `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi |
+| `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi. Thêm cột hay biển gần đường thì gọi `_solid_part`, `_block_pole` để camera tránh |
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
-| `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy |
+| `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy; lớp va chạm `SOLID` (xe va vào) và `CAMERA_ONLY` (chỉ camera sau xe tránh) |
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
 | `player/keyboard.gd` | Bàn phím và tay cầm: làm mượt phím (cần, cò analog thì đi thẳng), giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
 | `input/bindings.gd` | Gán phím, nút: đổi chỗ khi trùng, về mặc định, lưu ở `user://controls.json`. Input Map là nơi giữ kết quả; mặc định là `[input]` của `project.godot` |
@@ -67,7 +67,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `input/rumble.gd` | Rung khi ABS, va chạm, cà hộ lan |
 | `player/manual_feet.gd` | Phần số sàn của bàn phím và tay cầm: chân côn, phím lên xuống số, nút khởi động, câu nhắc về máy và số |
 | `player/gearbox_setup.gd` | Đưa cài đặt hộp số và hỗ trợ vào xe, đổi file thông số khi người chơi đổi hộp số |
-| `player/car_camera.gd` | Camera duy nhất của người chơi, trượt giữa `driver_camera.gd` (ghế lái, nhìn quanh) và `chase_camera.gd` (sau xe, tránh vật cản); tự gọi `car.set_seen_from_inside` |
+| `player/car_camera.gd` | Camera duy nhất của người chơi, đổi góc bằng chuyển cảnh ngắn giữa `driver_camera.gd` (ghế lái, nhìn quanh) và `chase_camera.gd` (sau xe, tránh vật cản); tự gọi `car.set_seen_from_inside` |
 | `player/dashboard.gd` | Bảng đồng hồ sau vô lăng; `reading()` trả điều bảng đang hiện; kim vẽ tối đa 30 lần/giây, thứ cần hiện ngay thì gọi `request_redraw()` |
 | `player/seat.gd` | Tư thế ghế, hướng gương: giới hạn, lưu riêng từng xe ở `user://seat.json`. `EYE` là mắt mặc định |
 | `player/lights.gd`, `player/wipers.gd` | Đèn (vật liệu `Lamp_*`, nguồn sáng, cần xi nhan) và cần gạt mưa; `car.lights.state` là trạng thái mới nhất |
@@ -75,7 +75,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `audio/control_audio.gd` | Tiếng xi nhan, còi, gạt mưa |
 | `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
-| `ui/hud.gd` | Chữ trên màn hình |
+| `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
 | `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi sau `Settings.start` và trước `Shell`: ghi log card, rồi các file dưới |
 | `system/gpu_info.gd` | `read()` trả tên, loại card, driver, vsync cho lớp F3 và menu cài đặt |
@@ -91,7 +91,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
-| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), test tay cầm (`gamepad_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 
