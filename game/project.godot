@@ -3,11 +3,12 @@ config_version=5
 config/name="CarSML"
 config/version="0.1.0"
 run/main_scene="res://boot.tscn"
+run/flush_stdout_on_print=true
 config/features=PackedStringArray("4.8")
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080
-window/vsync/vsync_mode=0
+window/vsync/vsync_mode=1
 [input]
 throttle={
 "deadzone": 0.5,
@@ -81,9 +82,14 @@ key_guide={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":4194332)]
 }
+perf_overlay={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194334)]
+}
 [physics]
 3d/physics_engine="Jolt Physics"
 [rendering]
+rendering_device/driver.windows="vulkan"
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

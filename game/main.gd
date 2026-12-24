@@ -17,6 +17,7 @@ const Keyboard := preload("res://player/keyboard.gd")
 const Hud := preload("res://ui/hud.gd")
 const Hint := preload("res://ui/hint.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
+const PerfOverlay := preload("res://ui/perf_overlay.gd")
 
 const ROAD := "cao_toc_mau"
 const START_LANE := 1
@@ -32,6 +33,7 @@ var keyboard := Keyboard.new()
 var hud := Hud.new()
 var hint := Hint.new()
 var key_guide := KeyGuide.new()
+var perf_overlay := PerfOverlay.new()
 ## Vị trí xe trên tuyến: (lý trình, lệch ngang).
 var place := Vector2.ZERO
 var has_arrived := false
@@ -43,6 +45,7 @@ var _seconds := 0.0
 
 func _ready() -> void:
 	add_child(hud)
+	add_child(perf_overlay)
 	error = path.load_file(ROAD)
 	if error == "":
 		error = _build()
