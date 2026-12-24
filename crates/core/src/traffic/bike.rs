@@ -44,6 +44,8 @@ const GIVE_UP: f64 = 14.0;
 const IMPATIENT: f64 = 8.0;
 /// Mũi xe cách vạch dưới mức này, m, là đang đứng đầu hàng.
 const FRONT: f64 = 4.0;
+/// Lệch ra ngoài chỗ lọt chừng này, m, thì vẫn đi được: mép đường đã chừa rộng hơn thế.
+const TIGHT: f64 = 0.12;
 /// Tâm xe qua vạch quá chừng này, m, thì tính là đã sang làn bên.
 const OVER: f64 = 0.06;
 /// Lách sang làn bên cần chừng này mét.
@@ -336,6 +338,25 @@ impl Traffic {
         from.stop.map_or(0.0, |s| s.1) - from.length()
     }
 
+    /// Có xe máy chưa được đi đứng chắn phía trước ô tô này, mũi xe gần vạch hơn.
+    fn bike_in_front(&self, car: usize) -> bool {
+        let Some(a) = self.approach(car) else {
+            return false;
+        };
+        let lane = self.map.paths[a.link].previous[0];
+        self.slots[lane].iter().any(|s| {
+            let Who::Car(j) = s.who else { return false };
+            j != car
+                && self.is_bike(j)
+                && self.cars[j].grant.is_none()
+                && self.approach(j).is_some_and(|b| {
+                    self.same_way_in(a, b)
+                        && b.position + self.half(j) > a.position + self.half(car)
+                })
+                && !self.apart(car, j)
+        })
+    }
+
     /// Chưa kể quyền đã cấp: xe `j` được đi trước xe `i`, khi hai xe vào nút từ cùng một làn.
     pub(super) fn goes_first(&self, j: usize, i: usize) -> bool {
         if self.hooked_by(i, j) {
@@ -351,6 +372,7 @@ impl Traffic {
                 && self.cars[car].held_up > IMPATIENT
                 // Đang đứng sau xe khác thì chưa phải đầu hàng: xe ấy lại chờ xe máy này thì ba bên chờ vòng tròn.
                 && !matches!(self.cars[car].why, Why::Behind(_))
+                && !self.bike_in_front(car)
                 && self
                     .approach(car)
                     .is_some_and(|a| a.position + self.half(car) > self.line_position(a) - FRONT)
@@ -751,21 +773,39 @@ impl Traffic {
         let car = &self.cars[i];
         let half = self.half_along(i);
         let now = self.band(i);
+        // Không lấy `now`: nó đã phình ra theo thân xe chéo trong cua, xe sẽ nhích dần vào sát xe bên cạnh.
+        let held = self.reserved(i, car.ride.map_or(0.0, |r| r.target));
+        let turning = matches!(self.map.paths[car.path].kind, PathKind::Link(_));
+        let waiting = |k: usize| matches!((self.approach(i), self.approach(k)), (Some(a), Some(b)) if self.same_way_in(a, b));
         things.iter().all(|t| {
-            // Hai xe máy cùng đứng, mũi xe kia chớm đuôi mình: nhích sang sát nó cũng được, vì đi tới là hết ngang nhau.
-            let edging = t.bike && car.v < 0.5 && t.v < 0.1 && t.from + t.to < -1.6;
-            let room = if edging {
-                0.08
+            // Đang rời xa nó thì chỉ đuôi xe văng lại một chút, `band` đã tính phần ấy.
+            let away = if band.1 - now.1 > now.0 - band.0 {
+                t.hi <= now.0
+            } else {
+                t.lo >= now.1
+            };
+            // Hai xe máy cùng bò thì lách sát nhau được, như khi dồn lại ở vạch.
+            let creeping = t.bike && car.v < 1.0 && t.v < 1.0;
+            let room = if away {
+                0.05
+            } else if creeping && turning {
+                // Trong cua hai thân xe chéo nhau.
+                0.2
+            } else if creeping {
+                0.1
             } else {
                 self.side_room(i, t.bike) + SPARE / 2.0
             };
-            if !t.meets(band, room) || (band.0 >= now.0 - 0.01 && band.1 <= now.1 + 0.01) {
+            if !t.meets(band, room) || (band.0 >= held.0 - 0.01 && band.1 <= held.1 + 0.01) {
                 return true;
             }
             // Đã vướng nhau thì xe sau đang bám xe trước rồi. Nhưng hai xe ngang hông mà cùng đòi chỗ của nhau thì không ai được lấn thêm.
             let abreast = t.from < half + 0.2 && t.to > -half - 0.2;
             if !abreast && t.meets(now, room - DEEP) {
-                return true;
+                // Nó giữ cả bề ngang đường rẽ nhưng thân còn ở bên cạnh thì phải còn đủ chỗ phanh mới dời ra sau nó.
+                return t.touches(now, room - DEEP)
+                    || !t.ahead()
+                    || car.v <= follow::safe(&car.style, t.from - half, t.v, TICK);
             }
             // Đã có thứ tự vào nút thì không chen ngược thứ tự ấy, nếu không hai bên và xe hướng khác chờ vòng tròn.
             if let Who::Car(k) = t.who {
@@ -781,8 +821,9 @@ impl Traffic {
                             && !(self.cars[k].v > 0.5
                                 && self.room_before_narrow(i).is_some_and(|room| room < 1.0))
                     }
-                    (Some(_), None) => t.ahead(),
-                    (None, Some(_)) => !t.ahead(),
+                    // Xe đã qua khỏi nút cũng không còn quyền, nhưng nó không chờ gì nữa.
+                    (Some(_), None) => t.ahead() && waiting(k),
+                    (None, Some(_)) => !t.ahead() && waiting(i),
                     _ => false,
                 };
                 if turned {
@@ -899,15 +940,20 @@ impl Traffic {
                 - 0.2 * (x - ride.x).abs()
                 - useless
         };
-        let tilt = half * SLANT.min(SIDEWAYS / car.v.max(0.1));
+        // Dời ít thì nghiêng ít, xem `ride_on`.
+        let tilt = |aside: f64| {
+            half * SLANT
+                .min(SIDEWAYS / car.v.max(0.1))
+                .min((1.6 * bend * aside).sqrt())
+        };
         let borders = self.borders(i);
         let mut best: Option<(f64, f64)> = None;
         // Chỗ tốt nhất mà chưa phải sang làn khác, để đi trong lúc báo trước.
         let mut best_here: Option<(f64, f64)> = None;
         for (n, &x) in open.iter().enumerate() {
             let (a, b) = self.reserved(i, x);
-            let shifting = (x - ride.x).abs() > 0.05;
-            let pad = if shifting { tilt } else { 0.0 };
+            let aside = (x - ride.x).abs();
+            let pad = if aside > 0.05 { tilt(aside) } else { 0.0 };
             if n > 0 && !self.may_take(i, (a - pad, b + pad), &things) {
                 continue;
             }
@@ -1155,17 +1201,25 @@ impl Traffic {
         let ride = car.ride.as_ref()?;
         let (half, w) = (self.half(i), self.half_width(i));
         let next = self.next_path(i, car.path);
+        let path = &self.map.paths[car.path];
         let bend = self.sharpest_bend(i, car.v);
         let mut worst: Option<f64> = None;
         for n in 1..=self.narrow_ahead(i) as u32 {
-            let Some((lo, hi)) = self.room_at(i, next, half + f64::from(n), 0.0) else {
+            // Chỉ mép đường mới chặn được xe. Phần thuộc làn khác thì `corridor` đã tránh khi chọn chỗ; ở nút mà lỡ còn đứng bên ấy thì
+            // cứ đi tới, vượt khỏi xe cạnh rồi dời vào, chứ đứng lại là hai xe chờ nhau mãi.
+            let ahead = car.u + half + f64::from(n) - path.length();
+            let (lo, hi) = if ahead <= 0.0 {
+                path.hard_room(path.length() + ahead)
+            } else if let Some(next) = next.filter(|&p| ahead <= self.map.paths[p].length()) {
+                self.map.paths[next].hard_room(ahead)
+            } else {
                 break;
             };
             let out = |x: f64| (x + w - hi).max(lo - x + w);
             let shift = room_to_shift(out(ride.x).max(0.0), bend);
             let room = f64::from(n) - shift;
             // Đã giữ được chỗ lọt thì chỉ chậm lại khi dời không kịp.
-            let least = if out(ride.target) > 0.06 {
+            let least = if out(ride.target) > TIGHT {
                 room
             } else if out(ride.x) > 0.06 && room < -0.5 {
                 // Đang dời vào chỗ lọt: bò tới cho dời xong, đứng im thì không bao giờ dời được.

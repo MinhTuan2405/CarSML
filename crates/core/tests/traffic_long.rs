@@ -148,14 +148,15 @@ fn paths_join_without_a_step() {
     }
 }
 
-/// Dò ca hiếm khi sửa luật chạy: 25 seed khác, đủ mạng và mật độ. Chạy tay, `FIRST` là seed đầu:
+/// Dò ca hiếm khi sửa luật chạy: 28 seed khác (`SEEDS` để đổi), đủ mạng và mật độ. Chạy tay, `FIRST` là seed đầu:
 /// `FIRST=500 cargo test -p carsml-core --test traffic_long many -- --ignored --nocapture`.
 #[test]
-#[ignore = "150 lượt 30 phút, chỉ chạy khi sửa luật chạy"]
+#[ignore = "308 lượt 30 phút, khoảng ba phút, chỉ chạy khi sửa luật chạy"]
 fn many_more_seeds() {
-    let first: u64 = std::env::var("FIRST").map_or(100, |v| v.parse().unwrap());
+    let number = |name: &str, usual: u64| std::env::var(name).map_or(usual, |v| v.parse().unwrap());
+    let (first, seeds) = (number("FIRST", 100), number("SEEDS", 28));
     let failed = std::sync::atomic::AtomicUsize::new(0);
-    let jobs: Vec<(&str, usize, usize, u64)> = (first..first + 25)
+    let jobs: Vec<(&str, usize, usize, u64)> = (first..first + seeds)
         .flat_map(|s| {
             [
                 ("ha_noi_hai_phong_01", 80, 0, s),
@@ -174,7 +175,7 @@ fn many_more_seeds() {
         .collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|scope| {
-        for _ in 0..12 {
+        for _ in 0..number("THREADS", 12) {
             scope.spawn(|| {
                 loop {
                     let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -183,6 +184,7 @@ fn many_more_seeds() {
                     };
                     if std::panic::catch_unwind(|| half_an_hour(road, seed, cars, bikes)).is_err() {
                         failed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        println!("LỖI Ở: {road} {cars} {bikes} {seed}");
                     }
                 }
             });

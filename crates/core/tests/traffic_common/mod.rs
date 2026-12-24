@@ -273,7 +273,8 @@ impl Audit {
             };
             // Làn đang đi hết thì xe máy chỉ đổi cách tính, bánh không qua vạch nào.
             // Làn vừa mở thêm ở bên phải cũng vậy: xe đi theo mép đường đang rộng ra.
-            let edge = map.paths[old.path].is_dead_end() || (car.u < 5.0 && path.near[0].is_some());
+            let opened = car.u < 15.0 && old.front - front > 5.0;
+            let edge = map.paths[old.path].is_dead_end() || opened;
             if bike == 1 && edge {
                 self.along_edge += 1;
             } else {

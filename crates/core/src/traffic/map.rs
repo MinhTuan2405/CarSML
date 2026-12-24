@@ -98,6 +98,8 @@ pub struct Path {
     /// Mép trái và mép phải của phần đường mà thân xe máy được chiếm ở từng điểm, so với tim đường; gồm mọi làn cùng chiều và lề. Rỗng ở
     /// đường xe máy không đi.
     room: Vec<(f64, f64)>,
+    /// Như `room` nhưng chỉ kể mép đường. Khác nhau ở đường rẽ, chỗ `room` còn giữ xe máy trong làn của mình.
+    hard: Vec<(f64, f64)>,
     /// Đường cùng chiều bên trái và bên phải.
     pub near: [Option<Adjacent>; 2],
 }
@@ -124,12 +126,26 @@ impl Path {
 
     /// Phần đường mà thân xe máy được chiếm ở chỗ `u`: (mép trái, mép phải) so với tim đường.
     pub fn room(&self, u: f64) -> (f64, f64) {
-        let Some(last) = self.room.len().checked_sub(1) else {
+        self.between(&self.room, u)
+    }
+
+    /// Chỗ `u` rộng tới đâu nếu chỉ kể mép đường: ra ngoài là lên vỉa hè, không phải chỉ là lấn sang chỗ người khác.
+    pub fn hard_room(&self, u: f64) -> (f64, f64) {
+        let own = if self.hard.is_empty() {
+            &self.room
+        } else {
+            &self.hard
+        };
+        self.between(own, u)
+    }
+
+    fn between(&self, room: &[(f64, f64)], u: f64) -> (f64, f64) {
+        let Some(last) = room.len().checked_sub(1) else {
             return (0.0, 0.0);
         };
         let t = (u / self.curve.step).clamp(0.0, last as f64);
         let i = (t as usize).min(last - 1);
-        let (a, b, f) = (self.room[i], self.room[i + 1], t - i as f64);
+        let (a, b, f) = (room[i], room[i + 1], t - i as f64);
         (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)
     }
 
@@ -500,6 +516,7 @@ fn add_link(paths: &mut Vec<Path>, net: &Network, link: usize, curve: &Curve) ->
         turn: l.turn,
         bearing: wrap(curve.headings[curve.headings.len() - 1] - curve.headings[0]),
         room: Vec::new(),
+        hard: Vec::new(),
         near: [None, None],
     });
     paths.len() - 1
@@ -591,6 +608,7 @@ fn lane_path(net: &Network, id: LaneId) -> Path {
         turn: Turn::Through,
         bearing: 0.0,
         room,
+        hard: Vec::new(),
         near: [None, None],
     }
 }
@@ -653,24 +671,25 @@ fn keep_apart(paths: &mut [Path], link: PathId) {
         return;
     }
     let (from, to) = (paths[link].previous[0], paths[link].next[0]);
-    let entry = |u: f64| {
-        let out = ASTRIDE * (1.0 - u / GATHER).max(0.0);
-        own_room(&paths[from], paths[from].length(), [out; 2])
-    };
-    let step = paths[link].curve.step;
-    let entries: Vec<_> = (0..paths[link].room.len())
-        .map(|i| entry(i as f64 * step))
-        .collect();
+    let end = paths[from].length();
     // Ra tới đường mới thì còn dời tiếp được, nên chỉ kể mép đường, không kể vạch giữa hai làn.
-    let b = paths[to].room(0.0);
+    let out = paths[to].room(0.0);
+    let astride: Vec<_> = (0..paths[link].room.len())
+        .map(|i| {
+            let left = 1.0 - i as f64 * paths[link].curve.step / GATHER;
+            own_room(&paths[from], end, [ASTRIDE * left.max(0.0); 2])
+        })
+        .collect();
     let path = &mut paths[link];
-    // Hẹp như đầu hẹp hơn ngay từ lúc vào: ba hàng xe máy không phải dồn lại giữa nút, chỗ không ai nhường được ai.
-    for (room, a) in path.room.iter_mut().zip(entries) {
+    path.hard = path.room.clone();
+    // Vào nút thì còn được đứng trên vạch như lúc chờ, rồi thu về trong làn. Còn đầu ra mà hẹp hơn thì hẹp như thế ngay từ lúc vào:
+    // các hàng xe máy không phải dồn lại ở giữa nút, là chỗ không ai nhường được ai.
+    for (room, own) in path.room.iter_mut().zip(astride) {
         if path.near[0].is_none() {
-            room.0 = room.0.max(a.0.max(b.0));
+            room.0 = room.0.max(own.0).max(out.0);
         }
         if path.near[1].is_none() {
-            room.1 = room.1.min(a.1.min(b.1));
+            room.1 = room.1.min(own.1).min(out.1);
         }
     }
 }
