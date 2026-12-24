@@ -56,6 +56,8 @@ func _ready() -> void:
 	await _check_blink()
 	await _check_self_cancel()
 	await _check_wipers()
+	await _check_wipers_from_seat()
+	await _check_stalks()
 	_check_night()
 	finish()
 
@@ -185,6 +187,82 @@ func _check_wipers() -> void:
 	_hands.presses = ["wiper", "wiper"]
 	await seconds(2.0)
 	check("wiper_parks", [_car.lights.state.wiper_mode, _car.lights.state.wiper], ["off", 0.0])
+
+
+## Người lái phải thấy cả hai cần khi chúng ở giữa hành trình: đúng lớp vẽ, nằm trong khung hình, có mặt trước hướng về mắt, và
+## không bị vật đục nào của xe che. Kính thì nhìn xuyên được.
+func _check_wipers_from_seat() -> void:
+	if _car.model == null:
+		return
+	await _all_off()
+	var camera: Camera3D = _main.camera
+	check("driver_camera_in_cabin", camera.current and camera.in_cabin, true)
+	_hands.presses = ["wipe_once"]
+	check("wiper_reaches_middle", await wait_for(func() -> bool: return _car.lights.state.wiper > 0.5, 2.0), true)
+	var eye := camera.global_position
+	var walls: Array[Array] = []
+	for m: MeshInstance3D in _car.model.find_children("*", "MeshInstance3D", true, false):
+		if m.is_visible_in_tree() and m.layers & camera.cull_mask and m.name not in ["WiperL", "WiperR"]:
+			var faces := _opaque_faces(m)
+			if not faces.is_empty():
+				var solid := TriangleMesh.new()
+				solid.create_from_faces(faces)
+				walls.append([m.global_transform.affine_inverse(), solid])
+	for part: String in ["WiperL", "WiperR"]:
+		var m: MeshInstance3D = _car.model.find_child(part, true, false)
+		var seen := 0
+		var tried := 0
+		if m.is_visible_in_tree() and m.layers & camera.cull_mask:
+			var faces := _opaque_faces(m)
+			for i in range(0, faces.size(), 3):
+				var a := m.global_transform * faces[i]
+				var b := m.global_transform * faces[i + 1]
+				var c := m.global_transform * faces[i + 2]
+				var middle := (a + b + c) / 3.0
+				if not Plane(a, b, c).is_point_over(eye):
+					continue
+				tried += 1
+				if camera.is_position_in_frustum(middle) and walls.all(func(w: Array) -> bool: return w[1].intersect_segment(w[0] * eye, w[0] * middle).is_empty()):
+					seen += 1
+		print("[DRIVE] %s ở giữa hành trình: từ ghế lái thấy %d/%d tam giác quay về phía mắt" % [part, seen, tried])
+		check(part + "_seen_from_driver_seat", tried > 0 and seen > tried * 0.5, true)
+
+
+func _opaque_faces(m: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in m.mesh.get_surface_count():
+		var material := m.get_active_material(i) as BaseMaterial3D
+		if material and material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var arrays := m.mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if arrays[Mesh.ARRAY_INDEX] == null:
+			out.append_array(points)
+		else:
+			for index: int in arrays[Mesh.ARRAY_INDEX]:
+				out.append(points[index])
+	return out
+
+
+## Cần xi nhan và cần gạt mưa trên trục lái quay đúng góc, đúng chiều. Dương là ngược chiều kim đồng hồ theo mắt người lái, nên xi nhan trái
+## là cần bên trái gạt xuống.
+func _check_stalks() -> void:
+	if _car.model == null:
+		return
+	await _all_off()
+	await seconds(0.5)
+	var left: Node3D = _car.model.find_child("StalkL", true, false)
+	var right: Node3D = _car.model.find_child("StalkR", true, false)
+	var rest := [left.basis, right.basis]
+	# [công tắc, góc cần trái, góc cần phải], bấm nối tiếp nhau.
+	for step: Array in [["turn_left", 7.4, 0.0], ["turn_right", -7.4, 0.0], ["turn_right", 0.0, 0.0], ["wiper", 0.0, 3.4], ["wiper", 0.0, 6.9], ["wiper", 0.0, 10.3], ["wiper", 0.0, 0.0]]:
+		_hands.presses = [step[0]]
+		await seconds(1.0)
+		var angles := [left, right].map(func(s: Node3D) -> float:
+			return rad_to_deg((rest[0 if s == left else 1].inverse() * s.basis).get_euler().z))
+		var name_ := "stalks_%s_%s_%s" % [step[0], _car.lights.state.turn, _car.lights.state.wiper_mode]
+		print("[DRIVE] %s: cần trái %.1f, cần phải %.1f độ" % [name_, angles[0], angles[1]])
+		check(name_, absf(angles[0] - step[1]) < 0.1 and absf(angles[1] - step[2]) < 0.1, true)
 
 
 func _check_night() -> void:

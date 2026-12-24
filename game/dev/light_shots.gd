@@ -14,7 +14,8 @@ const MIRROR := [Vector3(-1.55, 1.2, -1.25), Vector3(-0.93, 1.03, -0.58), 34.0]
 const WIPERS := [Vector3(-1.2, 1.9, -2.6), Vector3(0, 1.1, -0.8), 45.0]
 const DASH := [Vector3(-0.383, 1.08, 0.0), Vector3(-0.383, 0.86, -0.8), 34.0]
 
-## [tên, trời tối, góc máy, công tắc bấm, điều khiển giữ, số]
+## [tên, trời tối, góc máy, công tắc bấm, điều khiển giữ, số]. `wiper_at`: chờ cần nằm nghỉ, bấm, rồi chụp khi cần đi lên
+## tới phần hành trình này.
 const SHOTS := [
 	["dem_tat_den", true, CABIN, [], {}, "P"],
 	["dem_cot_cabin", true, CABIN, ["headlamps", "headlamps"], {}, "P"],
@@ -35,9 +36,11 @@ const SHOTS := [
 	["ngay_dong_ho", false, DASH, [], {"handbrake": 1.0}, "P"],
 	["ngay_cabin", false, CABIN, [], {}, "P"],
 	["ngay_gat_mua_nghi", false, WIPERS, [], {}, "P"],
-	["ngay_gat_mua_1", false, WIPERS, ["wipe_once"], {"wait": 0.27}, "P"],
-	["ngay_gat_mua_2", false, WIPERS, [], {"wait": 0.33}, "P"],
-	["ngay_gat_mua_cabin", false, CABIN, ["wipe_once"], {"wait": 0.4}, "P"],
+	["ngay_gat_mua_1", false, WIPERS, ["wipe_once"], {"wiper_at": 0.35}, "P"],
+	["ngay_gat_mua_2", false, WIPERS, ["wipe_once"], {"wiper_at": 0.75}, "P"],
+	["ngay_gat_mua_cabin", false, CABIN, ["wipe_once"], {"wiper_at": 0.5}, "P"],
+	["ngay_gat_mua_cabin_het_tam", false, CABIN, ["wipe_once"], {"wiper_at": 0.97}, "P"],
+	["dem_gat_mua_cabin", true, CABIN, ["wipe_once"], {"wiper_at": 0.5}, "P"],
 ]
 
 
@@ -90,14 +93,24 @@ func _ready() -> void:
 			await _wait(0.4)
 			_main.car.get("_sim").call("request_gear", shot[5])
 		hands.held = shot[4]
-		hands.presses = shot[3].duplicate()
-		await _wait(shot[4].get("wait", 0.8))
+		if shot[4].has("wiper_at"):
+			await _wait(0.8)
+			while _main.car.lights.state.wiper > 0.0:
+				await get_tree().process_frame
+			# Ở khung hình cuối của lượt gạt, vị trí đã là 0 mà lượt chưa xong thì lần bấm sẽ bị bỏ qua.
+			await _wait(0.1)
+			hands.presses = shot[3].duplicate()
+			while _main.car.lights.state.wiper < shot[4].wiper_at:
+				await get_tree().process_frame
+		else:
+			hands.presses = shot[3].duplicate()
+			await _wait(0.8)
 		# Xi nhan đang tắt nhịp thì chờ tới lúc sáng.
-		while _main.car.lights.state.turn != "" and not (_main.car.lights.state.turn_left or _main.car.lights.state.turn_right):
+		while not shot[4].has("wiper_at") and _main.car.lights.state.turn != "" and not (_main.car.lights.state.turn_left or _main.car.lights.state.turn_right):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, shot[0]])
-		print("@@%s %s" % [shot[0], _on(_main.car.lights.state)])
+		print("@@%s %s gạt mưa %.2f" % [shot[0], _on(_main.car.lights.state), _main.car.lights.state.wiper])
 		if shot[0] in ["dem_phanh", "dem_lui"]:
 			for v: SubViewport in _main.mirrors.viewports:
 				var image := v.get_texture().get_image()
