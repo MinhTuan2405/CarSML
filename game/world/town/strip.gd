@@ -61,6 +61,8 @@ const BIKE_NEAR := 24.0
 const BIKE_END := 130.0
 const TREE_NEAR := 42.0
 const TREE_END := 700.0
+## Xa hơn tầm đổ bóng của mức đồ họa cao nhất (settings.gd) cộng nửa khúc dãy phố thì khỏi vẽ bóng.
+const TREE_SHADOW_END := 260.0
 ## Chỉ khi có `view_end`.
 const WIRE_END := 160.0
 const SIGN_END := 260.0
@@ -540,9 +542,18 @@ func _show(c: Dictionary) -> void:
 		var mirror := scatter(self, meshes[1], c.trees[kind])
 		mirror.visibility_range_end = TREE_NEAR
 		mirror.layers = Layers.MIRROR_ONLY
+		mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var far := scatter(self, meshes[1], c.trees[kind])
 		far.visibility_range_begin = TREE_NEAR
 		far.visibility_range_end = minf(TREE_END, _o.view_end) if _o.view_end > 0.0 else TREE_END
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Bóng của cây xa, và của mọi cây trong gương.
+		for layer: int in [Layers.DETAIL, Layers.MIRROR_ONLY]:
+			var solid := scatter(self, meshes[2], c.trees[kind])
+			solid.visibility_range_begin = TREE_NEAR if layer == Layers.DETAIL else 0.0
+			solid.visibility_range_end = TREE_SHADOW_END
+			solid.layers = layer
+			solid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## Nhiều bản của một lưới; `colors` là màu riêng từng bản, vào `INSTANCE_CUSTOM`.
