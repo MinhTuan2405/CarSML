@@ -12,10 +12,13 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 |---|---|
 | `scripts/build-all.sh` | Build và test toàn bộ, chạy được từ clone mới. Chạy trước khi merge |
 | `scripts/check-environment.sh` | Báo công cụ còn thiếu |
-| `scripts/test.sh` | fmt, clippy, test lõi, build `.so`, smoke test Godot headless trên Linux |
+| `scripts/test.sh` | fmt, clippy, test lõi, build `.so`, smoke test và test lái trong Godot headless trên Linux |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe` |
-| `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container và chạy smoke test |
+| `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container, chạy smoke test và lái hết tuyến |
+| `scripts/benchmark.sh [số lần]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU) |
+| `tools/shoot.sh [close\|drive]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, hoặc dọc tuyến (cần GPU) |
+| `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/setup-windows-target.sh` | Giải nén export template, dựng image MinGW + Wine (hai lệnh trên tự gọi) |
 
 Log nằm trong `.scratch/logs/`. Đường dẫn công cụ đổi bằng biến môi trường `GODOT`, `GODOT_TEMPLATES_TPZ`, `CARGO_HOME`, `RUSTUP_HOME`;
@@ -28,9 +31,29 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `crates/core`: lõi mô phỏng, Rust thuần. Không thêm phụ thuộc Godot. Logic và test nằm ở đây.
 - `crates/core/src/vehicle`: vật lý xe, chạy nhịp cố định 60 Hz. Hỏi mặt đường và vật cản qua trait `World`.
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, và `CarSim` (xe; cách dùng ở `car_sim.rs`).
-- `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`. Bản xuất chép `data/` ra cạnh exe.
-- `game/`: project Godot. `boot.tscn` là cảnh khởi động: có `--smoke-test` thì chạy `smoke_test.gd` rồi thoát, không thì mở `sample.tscn`.
+- `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`. `data/roads/*.json`: tuyến đường (tim đường, mặt cắt, biển, xe
+  giao thông). Bản xuất chép `data/` ra cạnh exe.
+- `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở `main.tscn`.
 - `scripts/`: build và test. `tools/`: tải và xử lý model, chụp ảnh.
+
+### Cảnh chơi trong `game/`
+
+`main.gd` chỉ ghép các phần và theo dõi vị trí trên tuyến (đã đến, về điểm đầu). Mỗi việc một file:
+
+| File | Việc |
+|---|---|
+| `world/road_path.gd` | Đọc dữ liệu tuyến, tính tim đường. Muốn đặt gì theo đường thì hỏi file này bằng (lý trình `s`, lệch ngang `x`) |
+| `world/road.gd` | Mặt đường, vạch, hộ lan, dải phân cách và va chạm của chúng |
+| `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi |
+| `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương |
+| `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy |
+| `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
+| `player/keyboard.gd` | Bàn phím. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
+| `player/driver_camera.gd` | Góc ghế lái. Camera ngoài phải gọi `car.set_seen_from_inside(false)` |
+| `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
+| `traffic/traffic.gd` | Vài xe chạy đều theo làn |
+| `ui/hud.gd` | Chữ trên màn hình |
+| `dev/` | Tài xế máy, test lái, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 
@@ -38,6 +61,7 @@ Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.
 
 - Đổi version thì sửa cả `Cargo.toml` và `config/version` trong `game/project.godot`; smoke test báo FAIL nếu lệch.
 - Thêm hàm vào cầu nối thì thêm một dòng kiểm tra trong `game/smoke_test.gd`.
-- Smoke test không được dùng `game/models/` (clone mới không có).
-- Server dùng chung GPU: build và test chỉ chạy Godot `--headless`.
+- Smoke test và test lái không được cần `game/models/` (clone mới không có).
+- Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
+- Sửa `tools/prep_volvo.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `volvo_lod.glb` thì game cảnh báo trong log.
 - Tiêu đề commit bắt đầu bằng mã ticket, viết tiếng Anh.
