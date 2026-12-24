@@ -1,0 +1,114 @@
+extends Node3D
+## Cảnh chơi: ghép đường, cảnh, xe người chơi, gương, giao thông và giao diện, theo dõi vị trí trên tuyến.
+## Mỗi phần nằm ở file riêng; file này chỉ nối chúng lại.
+
+signal arrived
+
+const RoadPath := preload("res://world/road_path.gd")
+const Surroundings := preload("res://world/environment.gd")
+const Road := preload("res://world/road.gd")
+const Roadside := preload("res://world/roadside.gd")
+const Traffic := preload("res://traffic/traffic.gd")
+const PlayerCar := preload("res://player/player_car.gd")
+const DriverCamera := preload("res://player/driver_camera.gd")
+const Mirrors := preload("res://player/mirrors.gd")
+const Gps := preload("res://player/gps.gd")
+const Keyboard := preload("res://player/keyboard.gd")
+const Hud := preload("res://ui/hud.gd")
+
+const ROAD := "cao_toc_mau"
+const START_LANE := 1
+
+var path := RoadPath.new()
+var surroundings := Surroundings.new()
+var traffic: Traffic
+var car := PlayerCar.new()
+var camera := DriverCamera.new()
+var mirrors := Mirrors.new()
+var gps := Gps.new()
+var keyboard := Keyboard.new()
+var hud := Hud.new()
+## Vị trí xe trên tuyến: (lý trình, lệch ngang).
+var place := Vector2.ZERO
+var has_arrived := false
+## Nội dung lỗi khi không mở được cảnh.
+var error := ""
+
+var _seconds := 0.0
+
+
+func _ready() -> void:
+	add_child(hud)
+	error = path.load_file(ROAD)
+	if error == "":
+		error = _build()
+	if error != "":
+		push_error(error)
+		hud.show_banner("Không mở được đường chạy:\n" + error)
+		set_process(false)
+
+
+func _build() -> String:
+	traffic = Traffic.new(path)
+	for n: Node in [surroundings, Road.new(path), Roadside.new(path), traffic, car]:
+		add_child(n)
+	var problem := car.setup(start_transform())
+	if problem != "":
+		return problem
+	car.driver = keyboard
+	car.add_child(camera)
+	car.set_seen_from_inside(true)
+	var cabin_light := OmniLight3D.new()
+	cabin_light.position = Vector3(0, 1.35, 0.1)
+	cabin_light.omni_range = 2.2
+	cabin_light.light_energy = 0.35
+	cabin_light.light_color = Color(0.9, 0.95, 1)
+	cabin_light.light_cull_mask = PlayerCar.Layers.PLAYER_FULL
+	car.add_child(cabin_light)
+	# Gương và GPS đứng sau xe trong cây để thấy vị trí xe của chính khung hình đang vẽ.
+	for n: Node in [mirrors, gps, keyboard]:
+		add_child(n)
+	mirrors.setup(car, surroundings.mirror_environment())
+	gps.setup(car, path)
+	traffic.player = car
+	_track()
+	return ""
+
+
+func start_transform() -> Transform3D:
+	return path.upright(path.start, path.lane_center(START_LANE))
+
+
+## Đưa xe về điểm đầu, dừng ở số P.
+func restart() -> void:
+	car.reset(start_transform())
+	traffic.restart()
+	has_arrived = false
+	_seconds = 0.0
+	place.x = path.start
+	hud.show_banner("")
+
+
+func _process(delta: float) -> void:
+	_track()
+	gps.show_position(place.x, delta)
+	var left := path.finish - place.x
+	hud.show_drive(car.state, left, Gps.distance_text(left))
+	if not has_arrived:
+		_seconds += delta if absf(car.state.speed_kmh) > 0.1 or _seconds > 0.0 else 0.0
+		if place.x >= path.finish:
+			has_arrived = true
+			hud.show_banner("Đã đến điểm cuối   %d:%02d\nNhấn Enter để chạy lại" % [int(_seconds) / 60, int(_seconds) % 60])
+			arrived.emit()
+	if place.x < path.limit_min or place.x > path.limit_max:
+		restart()
+
+
+func _track() -> void:
+	place = path.locate(car.position, place.x if place.x > 0.0 else -1.0)
+	traffic.player_at = place
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_accept") and event.physical_keycode != KEY_SPACE:
+		restart()
