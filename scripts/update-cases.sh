@@ -30,8 +30,8 @@ serve() { # <thư mục phát hành> <cổng>
 }
 server_copy() { mkdir -p "$GAME/../server" && cp -r /old/. "$GAME/../server/"; }
 play() { # <cổng>: mở game từ thư mục khác, chờ dòng RESULT kể cả của bản được mở lại
-  (cd / && timeout 170 wine "$GAME/CarSML.exe" --headless -- --update-test "http://127.0.0.1:$1") >"/logs/game-$1.log" 2>&1
-  for _ in $(seq 180); do grep -q RESULT "$LOG" 2>/dev/null && break; sleep 0.5; done
+  (cd / && timeout "${PLAY_LIMIT:-170}" wine "$GAME/CarSML.exe" --headless -- --update-test "http://127.0.0.1:$1") >"/logs/game-$1.log" 2>&1
+  for _ in $(seq "${PLAY_LIMIT:-90}"); do sleep 0.5; grep -q RESULT "$LOG" 2>/dev/null && break; sleep 0.5; done
   cp "$LOG" "/logs/player-$1.log" 2>/dev/null || echo "không có log" >"/logs/player-$1.log"
 }
 
@@ -46,9 +46,11 @@ update_ok() {
   expect offer_seen "^thấy 'Có bản mới v$NEW', bấm 'Cập nhật'" "$LOG"
   expect new_version_reopened "^mở game version=$NEW core=$NEW last_run=updated graphics=low" "$LOG"
   expect new_version_is_latest "^RESULT đang dùng bản mới nhất" "$LOG"
-  for file in CarSML.exe CarSML.pck carsml_godot.dll data/update.json; do
+  local file
+  # Mọi file của bản mới, kể cả file bản cũ chưa có, phải nằm đúng chỗ.
+  while read -r file; do
     same "replaced_$file" "$GAME/$file" "/releases/ok/CarSML/$file"
-  done
+  done < <(cd /releases/ok/CarSML && find . -type f | sed 's|^\./||' | sort)
   [[ $(cat "$USER_DIR/settings.json") == "$settings_before" ]] && pass settings_untouched || fail settings_untouched
   [[ -f $GAME/ghi\ chú.txt ]] && pass player_files_untouched || fail player_files_untouched
   sleep 2

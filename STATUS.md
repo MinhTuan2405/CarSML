@@ -1,12 +1,15 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-11, V01-14 và V01-16.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14 và V01-16.
 
 ## Đã kiểm chứng
 
 | Việc | Cách thử | Kết quả |
 |---|---|---|
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
+| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS: ZIP 189 MB, 10 file, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
+| Bản 0.0.1 tự cập nhật lên đúng ZIP và `SHA256SUMS` của `package.sh` | `scripts/test-package.sh`, Wine headless, máy chủ giả | PASS: mở lại đúng bản mới, mọi file trong gói đúng chỗ |
+| Gói hỏng hoặc thiếu model bị chặn | `test-package.sh` (checksum sai, thiếu `data/`); đổi tên `game/models/` hoặc một model rồi chạy `package.sh` | FAIL đúng, câu báo nói chạy `tools/build_models.sh` |
 | Xuất `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll` | `scripts/build-windows.sh` | Đạt; DLL chỉ cần thư viện có sẵn của Windows |
 | Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
@@ -139,7 +142,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
-- `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
+- `CREDITS.md` ghi phông Be Vietnam Pro (OFL 1.1) nhưng chưa ghi đường dẫn nguồn; dòng bản quyền lấy từ file phông đã có trong `LICENSES-THIRD-PARTY.txt`.
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.

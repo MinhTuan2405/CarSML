@@ -244,3 +244,13 @@ rồi dựng lại:
 - Mép mới giáp nắp ca-pô lấy đúng tọa độ mép cản gốc. Góc trên cản sau gốc có một bậc từng nằm khuất dưới đèn cũ, nên được vuốt xuống tối đa 1 cm.
 - Giữ nguyên tên node, gốc tọa độ và chiều dài 4,96 m. Script dừng nếu thiếu node, sai chiều dài hoặc còn tên hãng trong tên node, vật liệu.
 - Tên file model là `player_sedan`, vì `sedan.glb` đã là xe giao thông. File nguồn tải về vẫn mang tên gốc `volvo.glb` để tra được với `CREDITS.md`.
+
+## 2026-12-24: Đóng gói (V01-12)
+
+- `scripts/package.sh` chỉ chép những file kể tên vào ZIP, nên file thừa trong `build/windows/` không lọt ra bản công khai.
+- `build/windows.stamp` giữ dấu vân tay mã nguồn, dữ liệu và model của bản đã xuất; lệch thì đóng gói sẽ build lại. Bản xuất thiếu model không có dấu.
+- Danh sách model bắt buộc lấy từ đường dẫn `res://models/` trong script và tên xe giao thông trong `data/roads/`, không liệt kê tay.
+- Xe giao thông thiếu model thì game vẽ hộp mà không cảnh báo, nên `test-package.sh` tìm tên từng model trong `CarSML.pck`.
+- Giấy phép: `scripts/package/licenses.py` sinh `LICENSES-THIRD-PARTY.txt`. Crate lấy từ `cargo tree` cho Windows (bỏ dev, build, proc-macro), văn bản lấy
+  từ mã nguồn trong `CARGO_HOME`, thiếu là dừng. Riêng gdext không kèm file giấy phép nên dùng bản MPL-2.0 lưu trong `scripts/package/licenses/`. Ở đó còn
+  `LICENSE.txt`, `COPYRIGHT.txt` của Godot 4.8-stable và giấy phép MinGW-w64 runtime của image build. Đổi bản Godot hay image thì chép lại các file này.

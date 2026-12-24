@@ -5,3 +5,4 @@ game/models/
 /target/
 /game/bin/
 /build/
+/dist/

@@ -8,17 +8,12 @@ cd "$ROOT"
 
 NEW_VERSION=99.0.0
 work=$ROOT/.scratch/update-test
-rm -rf "$work"
-mkdir -p "$work/src" "$work/releases/ok/CarSML" "$work/logs"
+rm -rf "${work:?}"
+mkdir -p "$work/releases/ok/CarSML" "$work/logs"
 
 step "Dựng bản $NEW_VERSION từ bản sao mã nguồn"
-git ls-files -z --cached --others --exclude-standard -- . ':!tickets' | xargs -0 cp --parents -t "$work/src"
-old=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-sed -i "s/^version = \"$old\"/version = \"$NEW_VERSION\"/" "$work/src/Cargo.toml"
-sed -i "s|^config/version=.*|config/version=\"$NEW_VERSION\"|" "$work/src/game/project.godot"
-sed -i "/^name = \"carsml-/{n;s/\"$old\"/\"$NEW_VERSION\"/}" "$work/src/Cargo.lock"
-CARGO_TARGET_DIR=$ROOT/target WINDOWS_TARGET_DIR=$ROOT/target/windows "$work/src/scripts/build-windows.sh" \
-  >"$LOG_DIR/update-build.log" 2>&1 || { tail -40 "$LOG_DIR/update-build.log"; die "Không dựng được bản $NEW_VERSION"; }
+old=$(app_version)
+build_other_version "$NEW_VERSION" "$work/src" "$LOG_DIR/update-build.log"
 
 step "Đóng gói theo quy ước phát hành"
 name=CarSML-v$NEW_VERSION-win64.zip
@@ -26,11 +21,7 @@ releases=$work/releases
 cp -r "$work/src/build/windows/." "$releases/ok/CarSML/"
 publish() { # <thư mục>: ghi SHA256SUMS và release.json cho file ZIP trong đó
   (cd "$1" && sha256sum "$name" >SHA256SUMS)
-  cat >"$1/release.json" <<JSON
-{"tag_name": "v$NEW_VERSION", "draft": false, "prerelease": false, "body": "## Bản thử\n- Kiểm tra tự cập nhật", "assets": [
-  {"name": "$name", "size": $(stat -c %s "$1/$name"), "browser_download_url": "BASE/dl/$name"},
-  {"name": "SHA256SUMS", "size": $(stat -c %s "$1/SHA256SUMS"), "browser_download_url": "BASE/dl/SHA256SUMS"}]}
-JSON
+  write_release "$1" "$NEW_VERSION"
 }
 (cd "$releases/ok" && zip -q -1 -r "$name" CarSML)
 publish "$releases/ok"
@@ -61,4 +52,4 @@ docker run --rm --network none --tmpfs "/small:size=${small}m" \
   "$TOOLCHAIN_IMAGE" bash /cases.sh "$old" "$NEW_VERSION" >"$LOG_DIR/update-windows.log" 2>&1 || rc=$?
 cat "$LOG_DIR/update-windows.log"
 [[ $rc -eq 0 ]] && grep -qx '\[UPDATE\] RESULT PASS' "$LOG_DIR/update-windows.log" || die "Test cập nhật FAIL, xem $work/logs"
-rm -rf "$work/src" "$work/releases"
+rm -rf "${work:?}/src" "${work:?}/releases"
