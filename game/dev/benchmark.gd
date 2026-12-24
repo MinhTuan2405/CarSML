@@ -3,7 +3,8 @@ extends Node
 ##   godot --path game --resolution 1920x1080 --disable-vsync --fixed-fps 60 -- --benchmark [ket_qua.json]
 ## Thêm `--low-beam` ở cuối để bật đèn cốt, `--high-beam` để bật pha.
 ## `--small-window`: vẫn vẽ đủ 1080p nhưng thu vào cửa sổ 320x180, để gần như bỏ khoản chép hình của Xvfb mà máy có màn hình thật không có.
-## Đây là số phụ để xem sức của game; mốc của V01-04 vẫn tính bằng số thường.
+## Mốc 60 FPS của V01-04 tính bằng cách này (quyết định của điều phối viên, 2026-12-24, xem DECISIONS.md). Báo số FPS nào cũng phải nói rõ đo
+## bằng cách nào: `--small-window` hay cửa sổ Xvfb 1080p.
 ## `--town`: đo ở góc phố mẫu (dev/town_sample.gd), xe đứng tại vạch dừng; `--town-drive`: xe chạy dọc phố.
 ## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
 ## thời gian thì đo bằng đồng hồ thật.

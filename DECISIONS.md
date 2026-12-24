@@ -273,7 +273,7 @@ tốn nhất là vẽ lại bảng đồng hồ (1.6 ms CPU, 2.4 ms thời gian 
   qua Xvfb, nên không phải thời gian CPU thuần của game.
 - Các việc trên giảm CPU (quạt, máy có CPU yếu) nhưng không làm `benchmark.sh` nhanh lên: trên server mỗi khung bị chặn bởi GPU cộng khâu chép hình qua Xvfb.
   Muốn FPS ở đó tăng thì phải giảm việc của GPU; đắt nhất là nội thất xe (gần 2 triệu tam giác), SSAO với SSIL, và cảnh ven đường, mỗi thứ 1-1.5 ms.
-- `benchmark.sh --small-window` vẽ cảnh ở 1080p rồi thu vào cửa sổ 320x180, gần như bỏ khâu chép hình. Đây là số phụ. Không dùng `force_draw(false)` để bỏ khâu
+- `benchmark.sh --small-window` vẽ cảnh ở 1080p rồi thu vào cửa sổ 320x180, gần như bỏ khâu chép hình. (Từ V02-09 mốc của V01-04 tính bằng số này.) Không dùng `force_draw(false)` để bỏ khâu
   đó: đã thử, có khung hình gương không được vẽ mà số vẫn đẹp. Benchmark giờ báo lỗi nếu có gương không được vẽ.
 
 ## 2026-12-24: Thân xe 6 bậc tự do tựa trên bốn hệ treo (V02-01)
@@ -443,6 +443,38 @@ Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" tr
   0,6 giây tới, chỉ với lớp 2. Không dò trước hộ lan kiểu này, vì lao chéo về phía hộ lan thì camera sẽ co sát vào xe quá sớm.
 - Trên tuyến mẫu, hộ lan và dải phân cách luôn chặn camera trước khi nó tới cột. Test `chase_blocks` vì vậy bỏ hộ lan đi. Phần này có ích khi có đường không hộ lan.
 - **Tốc độ và số lấy từ `dashboard.reading()`**, không tính lại từ `state`, nên góc màn hình và bảng đồng hồ không bao giờ hiện khác nhau.
+
+## 2026-12-24: Mốc 60 FPS của V01-04 đo bằng `--small-window` (V02-09)
+
+Điều phối viên quyết định: mốc tính bằng `scripts/benchmark.sh 3 --small-window`. Cảnh vẫn vẽ đủ 1920x1080 rồi thu vào cửa sổ nhỏ, bỏ khâu chép hình của Xvfb, thứ chỉ
+có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f, RTX 3060, tải server lên tới 55:
+
+| Cách đo | Trung bình ba lần | 1 % thấp |
+|---|---|---|
+| `--small-window` (tính mốc) | 83,6 / 78,7 / 88,5 | 35,5 / 44,3 / 70,7 |
+| Cửa sổ Xvfb 1080p, cùng lúc | 53,5 / 32,8 / 31,9 | không ghi lại |
+
+Đây là số trên server; laptop RTX 3050 chưa đo. Báo số FPS ở đâu cũng phải kèm cách đo, và `scripts/package.sh` từ chối phần FPS không có dòng "Cách đo:".
+
+## 2026-12-24: Dọn cảnh báo và test chập chờn (V02-09)
+
+- **Sập signal 11 là lỗi tranh chấp trong bộ trộn âm thanh của Godot 4.8.** Luồng trộn chép bảng âm lượng theo bus của từng tiếng mà không giữ chỗ; luồng chính thay bảng
+  rồi xóa bảng cũ sau hai khung hình. Dưới `--fixed-fps` headless hai khung hình chưa tới 1 ms, nên luồng trộn bị ngắt đúng lúc là đọc vùng nhớ đã xóa. Dòng
+  `propagate_notification` lên `/root` chỉ là hệ quả: trình bắt sập của Godot tự gửi thông báo "đang sập" từ luồng bị sập. Dựng lại được mọi lần bằng cách giữ riêng
+  luồng trộn 25 ms ở chỗ đó. Autoload `system/mixer_guard.gd` lấy rồi trả khóa bộ trộn mỗi khung hình, nên không bảng nào bị xóa khi lượt trộn còn dở. Game thật
+  cũng dính về lý thuyết (FPS cao, máy nghẽn), nên bộ gác chạy cả ngoài test.
+- **Rò tài nguyên lúc thoát là các tiếng đang phát**: Godot dừng tiếng khi node bị xóa, nhưng luồng trộn cần thêm vài lượt mới trả. Cùng autoload đó chờ ở
+  `NOTIFICATION_PREDELETE`; nó đứng đầu danh sách autoload nên bị xóa sau cùng. Một chỗ này dùng cho mọi đường thoát, thay cho việc chờ ở từng bài test. Camera rò ở chế độ
+  chụp là `Camera3D` tạo sẵn mà không gắn vào cây.
+- **Jolt "maximum number of jobs"**: xe giao thông là `AnimatableBody3D`, tức thân kinematic luôn thức, nên mỗi nhịp Jolt chia việc cho mọi luồng dù không có gì để giải. Máy
+  bận thì việc cũ chưa kịp thu hồi đã tới nhịp sau và đầy 2048 chỗ. Đổi sang `StaticBody3D`: lõi chỉ dò hình dạng, không đọc vận tốc của vật. Số lần đánh thức luồng phụ trong
+  bài `route` từ 1.736.074 còn 192. Sau này có `RigidBody3D` cần bị xe giao thông đẩy thì phải xem lại.
+- **Thu âm khóa theo số mẫu** (`audio/mix_recorder.gd`): cảnh thu giữ khóa bộ trộn, chỉ thả cho trộn từng khối khi mô phỏng đã đi tới đó. Trước đây hai bên cùng chạy theo
+  đồng hồ thật nên máy bận là lệch. Movie Maker của Godot (`--write-movie`) không chạy được headless. Hai lần thu giờ giống nhau từng byte. Bản thu lưu 32 bit, nhưng đo ở
+  16 bit như trước, vì 32 bit còn giữ cả vòng lặp đang phát ở mức câm -80 dB.
+- **Danh sách ảnh nằm trong script chụp**, không lấy từ game: game hỏng từ đầu thì không tự khai được là thiếu gì. Ảnh lạ cũng là lỗi, để danh sách không cũ đi.
+- **Log của `build-all.sh` không được có ERROR, WARNING ngoài danh sách `expected_warnings`** trong `scripts/lib.sh`. Dòng do ca âm gây ra vẫn in, có `[MONG ĐỢI]` ở đầu.
+- Lớp F3 dời sang phải cột nút khi menu chính đang mở; lúc lái giữ chỗ cũ.
 
 ## 2026-12-24: Bộ dựng phố Việt Nam (V03-01)
 

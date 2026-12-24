@@ -1,13 +1,13 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08, V02-10 và V03-01.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01.
 
 ## Đã kiểm chứng
 
 | Việc | Cách thử | Kết quả |
 |---|---|---|
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
-| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS: ZIP 189 MB, 10 file, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
+| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS ở v0.2.0: ZIP 189 MB, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
 | Bản 0.0.1 tự cập nhật lên đúng ZIP và `SHA256SUMS` của `package.sh` | `scripts/test-package.sh`, Wine headless, máy chủ giả | PASS: mở lại đúng bản mới, mọi file trong gói đúng chỗ |
 | Cập nhật thật qua HTTPS: bản 0.0.1 lên v0.1.0 trên GitHub | `scripts/test-update-live.sh`, 2026-12-24, Wine có mạng, chứng chỉ gốc của server | PASS: mở lại đúng 0.1.0, mọi file giống ZIP tải bằng curl, cài đặt còn nguyên, smoke test đạt. Không có file chứng chỉ thì Wine báo `TLS handshake error: -9984` |
 | Gói hỏng hoặc thiếu model bị chặn | `test-package.sh` (checksum sai, thiếu `data/`); đổi tên `game/models/` hoặc một model rồi chạy `package.sh` | FAIL đúng, câu báo nói chạy `tools/build_models.sh` |
@@ -89,6 +89,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
+| Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
+| Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | PASS lúc tải máy trên 80: dòng rò 34 -> 0, Jolt 0. 34 cảnh báo còn lại đều do ca âm, có `[MONG ĐỢI]` |
+| Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
+| `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | PASS; `body` 5/5 lần đủ ảnh ở tải 40-93, lần lâu nhất 162 giây kể cả chờ khóa GPU; cả 11 chế độ đủ ảnh |
+| Lớp F3 và câu báo không che logo, nút của menu chính | `--menu-test layout` ở sáu cỡ cửa sổ; ảnh `menu_chinh_f3` ở ba cỡ, đã mở xem | PASS |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
@@ -140,6 +145,16 @@ Tiếng hộp số, mức trong dải tần của từng tiếng ở bản trộ
 | Đề máy | 250-2000 Hz | -97,4 -> -30,8 dBFS |
 
 ### FPS trong cabin (V01-04)
+
+**Mốc 60 FPS: đạt**, tính bằng `scripts/benchmark.sh 3 --small-window` (vẽ đủ 1920x1080, thu vào cửa sổ nhỏ để bỏ khâu chép hình của Xvfb; quyết định và lý do ở
+DECISIONS.md). Đo ngày 2026-12-24 trên main 5e32f2f, RTX 3060, tải server lên 55:
+
+| Cách đo | Trung bình ba lần | 1 % thấp |
+|---|---|---|
+| `--small-window` (tính mốc) | 83,6 / 78,7 / 88,5 | 35,5 / 44,3 / 70,7 |
+| Cửa sổ Xvfb 1080p, cùng lúc | 53,5 / 32,8 / 31,9 | không ghi lại |
+
+Các bảng dưới đây là số cũ, đo qua cửa sổ Xvfb 1080p trừ khi ghi khác.
 
 `scripts/benchmark.sh`, 1920x1080, tắt vsync, ba gương bật, xe chạy 750 m trong giao thông. Máy: server huyqdinh, RTX 3060, Ryzen 9 5950X.
 Server dùng chung: GPU rảnh trước mọi lần đo (0-1 %), nhưng CPU thì người khác dùng nhiều. Dưới đây là đủ 12 lần đo, không bỏ lần nào.
@@ -230,7 +245,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
-- 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
+- 1% thấp dưới 60 FPS ở hầu hết lần đo, và FPS tụt mạnh khi CPU bị chiếm.
+- Đóng game trong khoảng một giây đầu, lúc model đang nạp ở luồng nền, thì log còn báo rò vài `RefCounted`. Không ảnh hưởng người chơi.
 - Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
   từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ.
 - Ở ghế lái mà thiếu `game/models/` thì không thấy tốc độ, vì bảng đồng hồ nằm trong model. Camera sau xe có tốc độ và số ở góc màn hình.
@@ -238,9 +254,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
-- Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
-- Godot headless sập một lần (signal 11) trong bài `manual_keys` khi chạy `build-all.sh` lúc tải máy 94: một luồng phụ của engine gọi `propagate_notification` lên `/root`.
-  Chạy lại 32 lần (nửa trên V02-08, nửa trên main) không gặp nữa; chưa rõ nguyên nhân.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet. Xe vẫn chưa va vào cột, biển, cây. Trên tuyến hiện tại các vật này đều nằm sau hộ lan
   nên hộ lan đã chặn camera trước.
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng

@@ -38,8 +38,9 @@ func _init(road_path: RoadPath) -> void:
 
 func _ready() -> void:
 	for t: Dictionary in _path.data.traffic:
-		var body := AnimatableBody3D.new()
-		body.sync_to_physics = false
+		# Không dùng AnimatableBody3D: nó làm Jolt thức ở mọi nhịp và chia việc cho mọi luồng dù không có gì để giải (V02-09). Xe
+		# người chơi chỉ dò hình dạng, không cần vận tốc của vật; không có vật rắn nào trong cảnh bị xe này đẩy.
+		var body := StaticBody3D.new()
 		body.collision_layer = Layers.SOLID
 		body.collision_mask = 0
 		var size: Vector3 = SIZES[t.model]

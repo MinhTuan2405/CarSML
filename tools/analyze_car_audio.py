@@ -25,13 +25,13 @@ S = {k: np.array([float(r[k]) for r in rows]) for k in rows[0] if k not in ("t",
 wav = {}
 for bus in ("master", "engine", "tires", "wind"):
     rate, x = wavfile.read(folder / f"{bus}.wav")
-    x = x.astype(float) / 32768
+    # Bản thu 32 bit còn giữ cả các vòng lặp đang phát ở mức câm (-80 dB). Đo ở 16 bit, tức phần thật sự ra tới loa.
+    x = np.trunc(np.clip(x, -1, 1) * 32767) / 32768
     wav[bus] = x
 mono = {k: v.mean(axis=1) if v.ndim == 2 else v for k, v in wav.items()}
-# Driver Dummy trộn chậm hơn đồng hồ thật một chút (dưới 3%), nên co trục thời gian của state.csv theo bản thu.
-clock = len(mono["master"]) / rate / T[-1]
-assert 0.95 < clock < 1.02, f"bản thu dài {clock:.3f} lần kịch bản"
-T *= clock
+# mix_recorder.gd khóa bản thu với kịch bản theo số mẫu, nên hai bên chỉ được lệch phần lẻ của khối trộn cuối.
+extra = len(mono["master"]) / rate - T[-1]
+assert 0 <= extra < 0.2, f"bản thu dài hơn kịch bản {extra:.3f} s"
 failures = 0
 
 
@@ -157,7 +157,7 @@ for bus in ("engine", "tires", "wind"):
 
 a, b = span("accel")
 reach = T[(S["speed_kmh"] >= 100)]
-print(f"[AUDIO] kịch bản: 100 km/h sau {(reach[0] - a) / clock:.2f} s, trượt mạnh nhất {S['slip'].max():.1f} m/s, FPS thấp nhất {clock / np.diff(T).max():.0f}, đồng hồ thu/thật {clock:.3f}")
+print(f"[AUDIO] kịch bản: 100 km/h sau {reach[0] - a:.2f} s, trượt mạnh nhất {S['slip'].max():.1f} m/s, nhịp kịch bản {1 / np.diff(T).max():.0f} Hz")
 
 fig, ax = plt.subplots(4, 1, figsize=(15, 13), sharex=True, constrained_layout=True)
 for axis, bus, top in ((ax[0], "master", 4000), (ax[1], "engine", 800), (ax[2], "tires", 4000)):
