@@ -1,0 +1,103 @@
+extends Node
+## Đo FPS trong cabin, ba gương đều bật, xe đang chạy. Dùng scripts/benchmark.sh, hoặc:
+##   godot --path game --resolution 1920x1080 --disable-vsync --fixed-fps 60 -- --benchmark [ket_qua.json]
+## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
+## thời gian thì đo bằng đồng hồ thật.
+
+const Main := preload("res://main.tscn")
+const Autopilot := preload("res://dev/autopilot.gd")
+
+const WARMUP_FRAMES := 600
+const FRAMES := 1800
+const MIRROR_FRAMES := 80
+
+var _main: Node3D
+var _frame := 0
+var _last := 0
+var _times := PackedFloat64Array()
+var _triangles := 0.0
+var _draws := 0.0
+var _cabin_ms := 0.0
+var _mirror_ms := {}
+var _mirror_renders := 0
+var _mirror_period := 0
+var _start_s := 0.0
+
+
+func _ready() -> void:
+	_main = Main.instantiate()
+	add_child(_main)
+	if _main.error != "" or _main.car.model == null or _main.mirrors.viewports.size() != 3:
+		printerr("[BENCH] cần đủ model xe và ba gương, chạy tools/build_models.sh trước")
+		get_tree().quit(1)
+		return
+	_main.car.driver = Autopilot.new(_main.path, _main.traffic)
+	_mirror_period = _main.mirrors.period
+	for v: Viewport in [get_viewport()] + _main.mirrors.viewports:
+		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	_frame += 1
+	if _frame == WARMUP_FRAMES:
+		_start_s = _main.place.x
+		_mirror_renders = _main.mirrors.renders
+		_main.mirrors.period = _mirror_period
+	elif _frame > WARMUP_FRAMES - MIRROR_FRAMES and _frame < WARMUP_FRAMES:
+		# Godot chỉ trả thời gian GPU của khung nhìn được vẽ liên tục, nên lúc khởi động cho cả ba gương vẽ mọi khung hình
+		# một lúc để biết giá của từng gương.
+		_main.mirrors.period = 1
+		if _frame > WARMUP_FRAMES - MIRROR_FRAMES + 10:
+			for v: Viewport in _main.mirrors.viewports:
+				_mirror_ms[v.name] = _mirror_ms.get(v.name, 0.0) + RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid()) / (MIRROR_FRAMES - 11)
+	elif _frame > WARMUP_FRAMES:
+		_times.append((now - _last) / 1000.0)
+		_triangles += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		_draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		_cabin_ms += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	_last = now
+	if _times.size() == FRAMES:
+		_report()
+
+
+func _report() -> void:
+	var sorted := _times.duplicate()
+	sorted.sort()
+	var total := 0.0
+	for t in _times:
+		total += t
+	var slow := 0.0
+	var count := FRAMES / 100
+	for i in count:
+		slow += sorted[FRAMES - 1 - i]
+	for k: String in _mirror_ms:
+		_mirror_ms[k] = snappedf(_mirror_ms[k], 0.01)
+	var size := get_viewport().get_visible_rect().size
+	var result := {
+		"gpu": RenderingServer.get_video_adapter_name(),
+		"cpu": OS.get_processor_name(),
+		"godot": Engine.get_version_info().string,
+		"resolution": "%dx%d" % [size.x, size.y],
+		"vsync": DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED,
+		"frames": FRAMES,
+		"fps_average": snappedf(FRAMES * 1000.0 / total, 0.1),
+		"fps_min": snappedf(1000.0 / sorted[-1], 0.1),
+		"fps_1_percent_low": snappedf(count * 1000.0 / slow, 0.1),
+		"triangles_per_frame": int(_triangles / FRAMES),
+		"draw_calls_per_frame": int(_draws / FRAMES),
+		"gpu_ms_cabin": snappedf(_cabin_ms / FRAMES, 0.01),
+		"gpu_ms_per_mirror_render": _mirror_ms,
+		"mirrors": _main.mirrors.viewports.size(),
+		"mirror_updates_per_frame": snappedf(float(_main.mirrors.renders - _mirror_renders) / FRAMES, 0.01),
+		"video_memory_mb": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0),
+		"road_from_to": [int(_start_s), int(_main.place.x)],
+	}
+	print("[BENCH] ", JSON.stringify(result))
+	var args := OS.get_cmdline_user_args()
+	var file := args.find("--benchmark") + 1
+	if file < args.size():
+		var out := FileAccess.open(args[file], FileAccess.WRITE)
+		out.store_string(JSON.stringify(result, "  ") + "\n")
+	set_process(false)
+	get_tree().quit()
