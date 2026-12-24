@@ -10,7 +10,6 @@ const RoadPath := preload("res://world/road_path.gd")
 const Road := preload("res://world/road.gd")
 const NetPilot := preload("res://dev/net_pilot.gd")
 
-const FILE := "thu_nut_giao"
 const ROUTES := {"net_merge": "qua_cao_toc", "net_straight": "di_thang", "net_left": "re_trai"}
 const HALF := Vector2(1.879 / 2, 4.963 / 2)
 ## Đánh lái và phanh êm thì chậm lại không quá mức này, m/s². Hơn là đã vấp vật gì đó.
@@ -19,6 +18,8 @@ const MAX_JOLT := 6.0
 const MAX_BUMP := 6.0
 const RAY_STEP := 0.15
 const MAX_LIP := 0.004
+
+var file := "thu_nut_giao"
 
 
 func _ready() -> void:
@@ -34,7 +35,7 @@ func _ready() -> void:
 
 func _drive(route: String) -> void:
 	var main: Node3D = Main.instantiate()
-	main.road = FILE
+	main.road = file
 	main.route = route
 	add_child(main)
 	check("scene_opens", main.error, "")
@@ -118,7 +119,7 @@ func _inside(path: RoadPath, car: Node3D, hint: float) -> bool:
 ## Bắn tia xuống dọc tim từng làn và từng đường rẽ, cùng hai vệt bánh.
 func _seams() -> void:
 	var path := RoadPath.new()
-	check("loads", path.load_file(FILE), "")
+	check("loads", path.load_file(file), "")
 	add_child(Road.new(path))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -171,14 +172,14 @@ func _seams() -> void:
 
 func _view() -> void:
 	var view: Node = load("res://dev/road_view.gd").new()
-	view.file = FILE
+	view.file = file
 	add_child(view)
 	await frames(3)
 	var shown: Dictionary = view.shown()
 	check("shows_every_node", shown.nodes, ["ct_dong", "ct_tay", "cuoi_loi_ra", "dau_nam", "dau_tay", "het_lan_nhap", "mo_lan_ra", "nga_ba", "nga_tu", "nhap", "tach"])
 	check("shows_lanes_links_speeds", [shown.lanes > 30, shown.links > 20, shown.speeds > 10], [true, true, true])
 	check("no_errors_at_first", shown.problems.size(), 0)
-	var good := FileAccess.get_file_as_string(RoadPath.data_dir().path_join("roads/%s.json" % FILE))
+	var good := FileAccess.get_file_as_string(RoadPath.data_dir().path_join("roads/%s.json" % file))
 	view.show_text(good.replace('{"at": [300, -200], "radius": 40}', '{"at": [300, -200], "radius": 6}'))
 	await frames(2)
 	var problems: Array = view.shown().problems

@@ -25,7 +25,7 @@ trap 'rm -rf "$users"' EXIT
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
-for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter trip town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic; do
+for mode in route manual crash keys controls camera brake manual_keys lights gamepad gamepad_parts chase chase_blocks hill shifter trip town town_drive net_merge net_straight net_left net_seams net_view net_trip net_traffic hnhp_drive hnhp_scene hnhp_seams hnhp_trip; do
   timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done
@@ -38,7 +38,7 @@ done
 XDG_DATA_HOME=$users/plain timeout 170 "$GODOT" --headless --audio-driver Dummy --path game --print-fps --quit-after 500 >"$LOG_DIR/plain-game.log" 2>&1 &
 pids[plain-game]=$!
 bad=0
-for name in smoke-linux drive-route drive-manual drive-crash drive-keys drive-controls drive-camera drive-brake drive-manual_keys drive-lights drive-gamepad drive-gamepad_parts drive-chase drive-chase_blocks drive-hill drive-shifter drive-trip drive-town drive-town_drive drive-net_merge drive-net_straight drive-net_left drive-net_seams drive-net_view drive-net_trip drive-net_traffic gauges gpu-logic gpu-relaunch gpu-cap; do
+for name in smoke-linux drive-route drive-manual drive-crash drive-keys drive-controls drive-camera drive-brake drive-manual_keys drive-lights drive-gamepad drive-gamepad_parts drive-chase drive-chase_blocks drive-hill drive-shifter drive-trip drive-town drive-town_drive drive-net_merge drive-net_straight drive-net_left drive-net_seams drive-net_view drive-net_trip drive-net_traffic drive-hnhp_drive drive-hnhp_scene drive-hnhp_seams drive-hnhp_trip gauges gpu-logic gpu-relaunch gpu-cap; do
   rc=0
   wait "${pids[$name]}" || rc=$?
   (check_result "$rc" "$LOG_DIR/$name.log") || bad=1
@@ -61,8 +61,9 @@ menu_test() { # <bài> <thư mục user> [tham số Godot...]
 for mode in broken safe fps quit layout offer update; do menu_test "$mode" "$mode" & done
 menu_test buttons buttons --fixed-fps 60 &
 menu_test controls controls --fixed-fps 60 &
+menu_test trip_roads trip_roads --fixed-fps 60 &
 wait
-for mode in write read broken safe fps quit layout offer update buttons controls trip trip_back; do
+for mode in write read broken safe fps quit layout offer update buttons controls trip trip_back trip_roads; do
   (check_result "$(cat "$users/$mode.rc")" "$LOG_DIR/menu-$mode.log" | grep -v 'MENU. PASS') || bad=1
 done
 [[ $bad -eq 0 ]] || die "Có bài test menu không đạt"

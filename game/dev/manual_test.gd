@@ -22,6 +22,7 @@ func _ready() -> void:
 	Settings.set_value("gearbox", "manual")
 	_set_aids(false)
 	_main = Main.instantiate()
+	_main.road = "cao_toc_mau"
 	add_child(_main)
 	check("scene_opens", _main.error, "")
 	if failures:

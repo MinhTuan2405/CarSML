@@ -612,6 +612,13 @@ func _test_trip_back() -> void:
 	await TripMenuTest.new(self, _shell).back()
 
 
+func _test_trip_roads() -> void:
+	Settings.start(PackedStringArray(["--reset-settings"]))
+	var then: Dictionary = await TripMenuTest.save_on_old_road(self)
+	await _open_shell()
+	await TripMenuTest.new(self, _shell).roads(then)
+
+
 func _test_quit() -> void:
 	Settings.start(PackedStringArray(["--reset-settings"]))
 	await _open_shell()

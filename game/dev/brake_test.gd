@@ -19,6 +19,7 @@ func drive(car: Node3D, _delta: float) -> Dictionary:
 
 func _ready() -> void:
 	var main: Node3D = Main.instantiate()
+	main.road = "cao_toc_mau"
 	add_child(main)
 	check("scene_opens", main.error, "")
 	if failures:

@@ -39,6 +39,7 @@ var _effects := {
 
 func _ready() -> void:
 	_main = Main.instantiate()
+	_main.road = "cao_toc_mau"
 	add_child(_main)
 	check("scene_opens", _main.error, "")
 	if failures:

@@ -28,6 +28,7 @@ func _ready() -> void:
 	for id: String in ["aid_clutch", "aid_start", "aid_stall", "aid_hill", "aid_shift"]:
 		Settings.set_value(id, false)
 	_main = Main.instantiate()
+	_main.road = "cao_toc_mau"
 	add_child(_main)
 	check("scene_opens", _main.error, "")
 	if failures:

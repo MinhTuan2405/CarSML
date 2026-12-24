@@ -12,6 +12,7 @@ extends Node
 ## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
 ## net_merge, net_straight, net_left, net_seams, net_view  Mạng đường có nút giao: net_test.gd.
 ## net_trip, net_traffic  Lưu giữa tuyến trên mạng rồi đi tiếp; xếp xe giao thông quanh chỗ mở lại: net_trip_test.gd.
+## hnhp_drive, hnhp_scene, hnhp_seams, hnhp_trip  Tuyến đang chơi Hà Nội - Hải Phòng: route_test.gd, route_trip_test.gd.
 ## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
 ## trip  Lưu giữa tuyến, dựng lại cảnh từ file, chạy tiếp tới đích; số sàn; file hỏng: trip_test.gd.
 
@@ -32,6 +33,7 @@ const OTHER_TESTS := {
 	"net_trip": "res://dev/net_trip_test.gd", "net_traffic": "res://dev/net_trip_test.gd",
 	"trip": "res://dev/trip_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
+	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2
@@ -92,9 +94,15 @@ func _ready() -> void:
 	print("[DRIVE] godot=%s physics=%s" % [Engine.get_version_info().string, ProjectSettings.get_setting("physics/3d/physics_engine")])
 	if OTHER_TESTS.has(_mode):
 		set_process(false)
-		add_child(load(OTHER_TESTS[_mode]).new())
+		var script: GDScript = load(OTHER_TESTS[_mode])
+		# Bài hỏng cú pháp thì thoát ngay, đừng chờ tới hết giờ.
+		if script == null or not script.can_instantiate():
+			get_tree().quit(1)
+			return
+		add_child(script.new())
 		return
 	_main = Main.instantiate()
+	_main.road = "cao_toc_mau"
 	add_child(_main)
 	_check("scene_opens", _main.error, "")
 	if _failures:
