@@ -8,7 +8,7 @@ Thư mục này nói mỗi việc là gì và thế nào là xong. Board nói vi
 | Bản | Nội dung | Số ticket |
 |---|---|---|
 | [v0.0](v0.0.md) | Chuẩn bị | 3 |
-| [v0.1](v0.1.md) | Lái được | 13 |
+| [v0.1](v0.1.md) | Lái được | 14 |
 | [v0.2](v0.2.md) | Xe thật | 5 |
 | [v0.3](v0.3.md) | Tuyến đầu | 7 |
 | [v0.4](v0.4.md) | Giao thông | 5 |
