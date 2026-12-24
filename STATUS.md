@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07, V01-08, V01-09 và khi gắn V01-10 vào cảnh.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-16 (chọn card, giới hạn FPS, lớp F3, chế độ an toàn).
 
 ## Đã kiểm chứng
 
@@ -24,6 +24,14 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Hình ở góc ngoài, lúc đổi góc, nhìn trái, phải, sau, bảng phím | `--shot <thư mục> camera`, đã mở ảnh xem | Đúng; ba gương vẫn chạy khi nhìn từ ngoài |
 | Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
 | `CarSim` với hộ lan mỏng 2 cm và 30 cm, vào ở 132 km/h | Script tạm, Godot headless, cả Jolt và GodotPhysics | Không xuyên, lấn sâu nhất 1.5 mm |
+| Luật chọn card: tích hợp + rời, chỉ tích hợp, hai card rời, danh sách rỗng, chỉ có bộ vẽ phần mềm | `cargo test -p carsml-core gpu`; `--gpu-test logic` trên Linux và Wine | PASS |
+| Mở lại game bằng tiến trình mới: con chạy tốt, từ chối, chết, treo | `--gpu-test relaunch`, Linux và Wine | PASS: chỉ khi con chạy tốt thì tiến trình cũ mới thoát |
+| Chuyển card trọn vẹn trên RTX 3060, giả vờ đang ở card tích hợp; rồi với driver không tồn tại | `--gpu-test switch`, Linux và bản Windows trong Wine có GPU | PASS: lên RTX 3060; driver hỏng thì chơi tiếp, có câu báo, lần sau không thử lại |
+| Game thường không vượt giới hạn FPS | `scripts/test.sh`, `scripts/test-windows.sh` với `--print-fps`; bản Windows trong Wine có GPU, 1080p | PASS: cao nhất 60, giới hạn 60 |
+| Lớp F3, bảng F1 có dòng F3 | `--gpu-test shot <thư mục>` trên RTX 3060, đã mở ảnh xem | Đúng: `NVIDIA GeForce RTX 3060 (card rời)`, `Vulkan 1.4.357` |
+| `--safe-mode` tự mở lại bằng OpenGL 1280x720 và vào được cảnh lái | Linux (Xvfb) và bản Windows trong Wine | PASS; trên server OpenGL chạy bằng CPU nên chưa biết tốc độ thật |
+| Bản Windows ghi log của người chơi, có tên card | `scripts/test-windows.sh` | PASS |
+| `CarSmlGpu` hỏi được Windows danh sách card, trùng card số 0 của driver D3D12 trong Godot | Smoke test của bản Windows trong Wine có GPU | PASS; mới thử với danh sách một card |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
@@ -87,14 +95,33 @@ Mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gư�
 một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
 DECISIONS.md).
 
+## Xem game đang chạy trên card nào (chủ dự án làm trên laptop)
+
+Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách xác nhận:
+
+1. Mở `CarSML.exe`, vào cảnh lái, nhấn **F3**. Dòng đầu phải là `Card: NVIDIA GeForce RTX 3050 Laptop GPU (card rời)`; dòng `Vsync` ghi giới hạn bằng tần số
+   màn hình, và số ở dòng `FPS` không vượt mức đó.
+2. Để game chạy, mở Task Manager, thẻ Hiệu suất, chọn RTX 3050: phải có tải. Nếu F3 ghi RTX mà biểu đồ vẫn 0 %, bấm vào tên biểu đồ (3D, Copy...) để
+   chọn loại tải khác. Bấm ra cửa sổ khác thì game tự giảm còn 20 FPS nên tải cũng tụt.
+3. Màn hình có thể hiện "Đang chuyển sang card rời" rồi cửa sổ game mở lại một lần. Đó là cách sửa đang hoạt động.
+4. Vẫn ghi card tích hợp thì đọc câu báo ở góc trái trên, và gửi các file `.log` trong thư mục log. Dòng `[GPU] Card trong máy` cho biết Windows
+   thấy những card nào.
+
+Thư mục log: gõ `%APPDATA%\Godot\app_userdata\CarSML\logs` vào thanh địa chỉ của File Explorer. Bản xem trước cũ cũng ghi ở đó: dòng
+`Using Device #` trong `godot.log` cho biết lần chơi báo 0 % thật ra dùng card nào.
+
+Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn tự chuyển card: `CarSML.exe --keep-gpu`.
+
 ## Chưa kiểm chứng
+
+- Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật.
-- Mở cửa sổ và vẽ hình ở bản Windows (Vulkan, Direct3D), âm thanh, tay cầm. Wine mới chạy headless.
+- Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh, tay cầm. Vulkan đã vẽ được trong Wine có GPU.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
@@ -113,6 +140,8 @@ DECISIONS.md).
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
 - `volvo.glb` dựng trước V01-06 thiếu mặt kính gương tách riêng: checkout khác phải chạy lại `tools/build_models.sh volvo`.
 - Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
+- Laptop phải chuyển card thì mỗi lần vào game là mở hai lần, thêm khoảng một lần khởi động.
+- Hộp báo lỗi khi mọi driver đều hỏng là tiếng Anh, vì nó nằm trong Godot.
 - Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
 - Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
   xe tham chiếu.

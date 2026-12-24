@@ -126,3 +126,53 @@ Hệ quả: code, ticket và mọi bản ZIP đều công khai. Vì vậy xe ng�
 - Camera ngoài lùi ra từ điểm trên nóc xe, dò bằng một cây cột cao từ mặt đường tới camera. Hộ lan thấp hơn camera, nên chỉ dò quanh camera thì nó
   sẽ đứng bên kia hộ lan.
 - `cast_motion` của Jolt trả 1.0 (đường trống) khi hình đã chạm vật ngay từ đầu. Phải hỏi thêm `intersect_shape`.
+
+## 2026-12-24: Card rời trên laptop hai card (V01-16)
+
+Laptop của chủ dự án (card tích hợp + RTX 3050 Laptop) báo RTX 0 % khi chơi. Đọc mã nguồn Godot tag `4.8-stable`, commit `6b1d9928d` (đúng bản đang
+dùng), các file dưới đây tính từ gốc repo Godot:
+
+- Không ghi driver trong `project.godot` thì Windows dùng **Vulkan** (`main/main.cpp:2390`). Chỉ project tạo mới từ 4.6 mới được ghi sẵn `d3d12`
+  (`editor/editor_node.cpp:8559`); project này viết tay nên không có.
+- Cả hai driver dùng chung một luật chọn card: chấm điểm theo loại, **card rời hơn card tích hợp** (`servers/rendering/rendering_device.cpp:103-119`,
+  `8614-8627`). Luật đảo ngược khi người dùng đặt riêng game ở mức "Tiết kiệm điện" trong Windows (`platform/windows/os_windows.cpp:843`).
+- Luật đó chỉ xét card có trong danh sách của driver và cho hiện hình lên cửa sổ. Danh sách của Vulkan do driver của từng hãng khai báo và có thể bị
+  lớp phần mềm của hãng lọc bớt: Godot đã phải tắt lớp AMD Switchable Graphics vì lý do này (`platform/windows/rendering_context_driver_vulkan_windows.cpp:43-47`,
+  GH-57708). Danh sách của Direct3D 12 lấy thẳng từ Windows, xếp từ mạnh tới yếu (`drivers/d3d12/rendering_context_driver_d3d12.cpp:358-374`), và mọi card
+  đều hiện hình được (`:241-244`).
+- `NvOptimusEnablement` (`os_windows.cpp:101-104`) là gợi ý cho driver NVIDIA, không phải lệnh chọn card cho Vulkan hay Direct3D 12.
+
+**Kết luận.** Quạt và CPU chạy hết cỡ có nguyên nhân chắc chắn: `vsync_mode=0` và không giới hạn FPS. Còn việc RTX ở 0 % thì **mã nguồn không đủ để
+khẳng định**, vì theo luật trên Godot phải tự chọn RTX nếu Vulkan thấy nó. Còn ba khả năng, theo thứ tự cần loại trừ:
+
+1. Vulkan trên laptop không liệt kê RTX hoặc không cho nó hiện hình (driver NVIDIA thiếu, cũ, hay bị lớp phần mềm lọc).
+2. Windows đang đặt `CarSML.exe` ở mức "Tiết kiệm điện".
+3. Game vẫn chạy trên RTX mà Task Manager hiện sai chỗ: mặc định nó chỉ vẽ vài loại tải của mỗi card.
+
+Dòng `Using Device #` trong log của bản xem trước, hoặc lớp F3 của bản mới, phân biệt được ngay. Cách xem ở STATUS.md.
+
+**Cách sửa.** Giữ Vulkan làm mặc định vì hình ở đó đang đúng và Direct3D 12 chưa được thử lần nào với game này. Lúc mở game
+(`game/system/gpu_switch.gd`):
+
+- Đang ở card tích hợp mà Windows báo có card rời thì mở lại một lần bằng `--rendering-driver d3d12 --gpu-index <n>`. Số `n` lấy từ `CarSmlGpu` (Rust), hỏi
+  Windows bằng đúng lời gọi và thứ tự mà driver D3D12 của Godot dùng. Luật chọn nằm ở `crates/core/src/gpu.rs`.
+- Tiến trình cũ chỉ thoát khi tiến trình mới báo đã vẽ được trên card rời. Nó chết, treo quá 45 giây hay lên nhầm card thì tiến trình cũ chơi tiếp trên card
+  tích hợp, báo bằng tiếng Việt, và không thử lại cho tới bản game sau. Lên được rồi mà chết trong 20 giây đầu, hai lần liền, thì cũng thôi.
+- Tiến trình mới mang cờ `--relaunched=`, có cờ này là không mở lại nữa. Tắt hẳn bằng `--keep-gpu`, hoặc `GpuSwitch.set_enabled(false)` cho menu cài đặt.
+- Người dùng đã tự đặt "Tiết kiệm điện" trong Windows thì không cãi, chỉ báo cách đổi. Đã tự ghi `--gpu-index` hay `--rendering-driver` cũng vậy.
+- Không dựa vào "có bộ nhớ riêng" như Godot để nhận card rời: card tích hợp nào cũng có một ít. Lấy mốc 1 GB và loại tên dạng "AMD Radeon ... Graphics".
+
+Đánh đổi: máy rơi vào trường hợp 1 phải mở game hai lần mỗi khi vào, thêm khoảng một lần khởi động. Nếu log của laptop xác nhận trường hợp 1 và Direct3D 12 vẽ
+đúng, thì đổi hẳn `driver.windows` sang `d3d12` là gọn hơn.
+
+## 2026-12-24: Vsync và giới hạn FPS mặc định
+
+Vsync bật, và `game/system/frame_limit.gd` giới hạn theo tần số màn hình để vẫn không vẽ thừa khi driver ép tắt vsync. Mất focus còn 20 FPS, thu nhỏ
+còn 10 (thấp hơn 8 thì vật lý bị chậm vì mỗi khung chỉ được 8 nhịp). Nơi khác cứ gán `Engine.max_fps`, giá trị đó thành mức mới. Các chế độ thử trong
+`boot.gd` tự tắt vsync và không giới hạn, nên benchmark vẫn đo hết sức card.
+
+## 2026-12-24: `--safe-mode`
+
+Driver phải chọn trước khi Godot khởi động nên cờ này tự mở lại game bằng OpenGL, cửa sổ 1280x720, mức thấp nhất. Máy hỏng tới mức chưa đọc được cờ
+đã chết thì chạy `CarSML-an-toan.bat` cạnh exe, nó truyền sẵn các tham số đó. Vulkan và Direct3D 12 cùng hỏng thì Godot tự lùi về OpenGL; nếu OpenGL cũng
+hỏng, hộp báo lỗi của Godot là tiếng Anh và chỉ đổi được khi tự build engine.

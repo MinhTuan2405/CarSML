@@ -31,7 +31,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 
 - `crates/core`: lõi mô phỏng, Rust thuần. Không thêm phụ thuộc Godot. Logic và test nằm ở đây.
 - `crates/core/src/vehicle`: vật lý xe, chạy nhịp cố định 60 Hz. Hỏi mặt đường và vật cản qua trait `World`.
-- `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, và `CarSim` (xe; cách dùng ở `car_sim.rs`).
+- `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`), `CarSmlGpu` (danh sách card của Windows).
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`. `data/roads/*.json`: tuyến đường (tim đường, mặt cắt, biển, xe
   giao thông). Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở `main.tscn`.
@@ -56,6 +56,12 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
 | `ui/hud.gd` | Chữ trên màn hình |
+| `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
+| `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi: ghi log card, rồi các file dưới |
+| `system/gpu_info.gd` | `read()` trả tên, loại card, driver, vsync cho lớp F3 và menu cài đặt |
+| `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
+| `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus; nơi khác cứ gán `Engine.max_fps` |
+| `system/safe_mode.gd` | `--safe-mode` |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), chụp ảnh, đo FPS |
 
@@ -67,6 +73,7 @@ Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.
 - Thêm hàm vào cầu nối thì thêm một dòng kiểm tra trong `game/smoke_test.gd`.
 - Thêm phím: khai báo trong `[input]` của `project.godot`, xử lý ở `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
   `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
+- Chế độ thử trong `MODES` của `boot.gd` chạy không vsync, không giới hạn FPS; chỉ game mở bình thường mới qua `system/startup.gd`.
 - Smoke test và test lái không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Sửa `tools/prep_volvo.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `volvo_lod.glb` thì game cảnh báo trong log.
