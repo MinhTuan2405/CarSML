@@ -91,6 +91,8 @@ pub struct Engine {
     pub torque_curve: Vec<[f64; 2]>,
     pub idle_rpm: f64,
     pub max_rpm: f64,
+    /// Máy đang nổ mà quay chậm hơn mức này thì chết máy.
+    pub stall_rpm: f64,
     pub inertia: f64,
     pub friction_torque: f64,
     pub friction_torque_per_krpm: f64,
@@ -112,10 +114,38 @@ pub struct Transmission {
     pub reverse_ratio: f64,
     pub final_drive: f64,
     pub efficiency: f64,
+    pub gearbox: Gearbox,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gearbox {
+    Automatic(Automatic),
+    Manual(Clutch),
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Automatic {
     pub stall_rpm: f64,
     pub stall_torque_ratio: f64,
     pub shift_time: f64,
     /// Ngưỡng khi nhả ga và khi đạp hết ga.
+    pub upshift_rpm: [f64; 2],
+    pub downshift_rpm: [f64; 2],
+}
+
+/// Hộp số sàn với côn một đĩa.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Clutch {
+    /// Mô-men lớn nhất côn giữ được khi nhả hẳn, N·m.
+    pub max_torque: f64,
+    /// Vị trí bàn đạp (1 là đạp hết) lúc đĩa bắt đầu bám và lúc bám hết.
+    pub bite: [f64; 2],
+    /// Thời gian cắt côn khi máy sang số hộ, s.
+    pub assisted_shift_time: f64,
+    /// Ngưỡng đổi số của chế độ hộp số đơn giản, khi nhả ga và khi đạp hết ga.
     pub upshift_rpm: [f64; 2],
     pub downshift_rpm: [f64; 2],
 }
@@ -204,6 +234,7 @@ impl VehicleSpec {
             ("tire.cornering_stiffness_rear", t.cornering_stiffness_rear),
             ("tire.rolling_resistance", t.rolling_resistance),
             ("engine.idle_rpm", e.idle_rpm),
+            ("engine.stall_rpm", e.stall_rpm),
             ("engine.inertia", e.inertia),
             ("engine.friction_torque", e.friction_torque),
             (
@@ -214,8 +245,6 @@ impl VehicleSpec {
             ("transmission.reverse_ratio", g.reverse_ratio),
             ("transmission.final_drive", g.final_drive),
             ("transmission.efficiency", g.efficiency),
-            ("transmission.shift_time", g.shift_time),
-            ("transmission.stall_rpm", g.stall_rpm),
             ("brakes.max_torque_front", self.brakes.max_torque_front),
             ("brakes.max_torque_rear", self.brakes.max_torque_rear),
             ("brakes.handbrake_torque", self.brakes.handbrake_torque),
@@ -226,6 +255,7 @@ impl VehicleSpec {
         ];
         let bad = |msg: String| Err(SpecError(msg));
         self.suspension.validate(&self.body)?;
+        g.gearbox.validate(e)?;
         for (name, value) in positive {
             if !(value.is_finite() && value > 0.0) {
                 return bad(format!("{name} phải lớn hơn 0 (đang là {value})"));
@@ -255,8 +285,8 @@ impl VehicleSpec {
                 "engine.torque_curve cần ít nhất hai điểm, rpm tăng dần, mô-men không âm",
             ),
             (
-                e.max_rpm > e.idle_rpm,
-                "engine.max_rpm phải lớn hơn idle_rpm",
+                e.max_rpm > e.idle_rpm && e.stall_rpm < 0.8 * e.idle_rpm,
+                "engine: max_rpm phải lớn hơn idle_rpm, stall_rpm phải dưới 80% idle_rpm",
             ),
             (
                 !g.ratios.is_empty() && g.ratios.iter().all(|r| *r > 0.0),
@@ -275,21 +305,6 @@ impl VehicleSpec {
                 "hiệu suất không được quá 1",
             ),
             (
-                g.stall_torque_ratio >= 1.0,
-                "transmission.stall_torque_ratio phải từ 1",
-            ),
-            (
-                g.upshift_rpm[0] > g.downshift_rpm[0] && g.upshift_rpm[1] > g.downshift_rpm[1],
-                "ngưỡng lên số phải cao hơn ngưỡng xuống số",
-            ),
-            (
-                rising(&g.upshift_rpm)
-                    && rising(&g.downshift_rpm)
-                    && g.downshift_rpm[0] > 0.0
-                    && g.upshift_rpm[1] < e.max_rpm,
-                "ngưỡng sang số phải dương, tăng theo ga và thấp hơn engine.max_rpm",
-            ),
-            (
                 self.steering.max_angle_deg < 60.0,
                 "steering.max_angle_deg phải dưới 60",
             ),
@@ -302,6 +317,50 @@ impl VehicleSpec {
         for (ok, msg) in checks {
             if !ok {
                 return bad(msg.into());
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Gearbox {
+    fn validate(&self, e: &Engine) -> Result<(), SpecError> {
+        let (times, up, down) = match self {
+            Self::Automatic(a) => (a.shift_time, a.upshift_rpm, a.downshift_rpm),
+            Self::Manual(c) => (c.assisted_shift_time, c.upshift_rpm, c.downshift_rpm),
+        };
+        let own = match self {
+            Self::Automatic(a) => a.stall_rpm > 0.0 && a.stall_torque_ratio >= 1.0,
+            Self::Manual(c) => {
+                let [free, full] = c.bite;
+                c.max_torque > 0.0
+                    && c.max_torque < 5000.0
+                    && 0.0 < full
+                    && full + 0.05 < free
+                    && free < 0.95
+            }
+        };
+        let checks = [
+            (
+                times > 0.01 && times < 5.0,
+                "thời gian sang số phải trong 0.01-5 s",
+            ),
+            (
+                up[0] > down[0] && up[1] > down[1],
+                "ngưỡng lên số phải cao hơn ngưỡng xuống số",
+            ),
+            (
+                up[0] < up[1] && down[0] < down[1] && down[0] > 0.0 && up[1] < e.max_rpm,
+                "ngưỡng sang số phải dương, tăng theo ga và thấp hơn engine.max_rpm",
+            ),
+            (
+                own,
+                "biến mô: stall_rpm dương, stall_torque_ratio từ 1; côn: max_torque trong 0-5000, bite giảm dần trong 0-0.95",
+            ),
+        ];
+        for (ok, msg) in checks {
+            if !ok {
+                return Err(SpecError(format!("transmission.gearbox: {msg}")));
             }
         }
         Ok(())
@@ -361,12 +420,28 @@ mod tests {
     use super::*;
 
     const SEDAN: &str = include_str!("../../../../data/vehicles/sedan_d.toml");
+    const SEDAN_MT: &str = include_str!("../../../../data/vehicles/sedan_d_mt.toml");
 
     #[test]
     fn loads_shipped_vehicle() {
         let spec = VehicleSpec::from_toml(SEDAN).unwrap();
         assert!((spec.body.length - 4.96).abs() < 0.01);
         assert_eq!(spec.transmission.ratios.len(), 8);
+    }
+
+    /// Hai file chỉ khác hộp số: sửa thân xe ở một file mà quên file kia thì báo ở đây.
+    #[test]
+    fn manual_version_is_the_same_car() {
+        let spec = VehicleSpec::from_toml(SEDAN_MT).unwrap();
+        assert!(matches!(spec.transmission.gearbox, Gearbox::Manual(_)));
+        assert_eq!(spec.transmission.ratios.len(), 6);
+        let parse = |text: &str| {
+            let mut t: toml::Table = text.parse().unwrap();
+            t.remove("name");
+            t.remove("transmission");
+            t
+        };
+        assert_eq!(parse(SEDAN), parse(SEDAN_MT));
     }
 
     #[test]
@@ -385,6 +460,17 @@ mod tests {
             assert!(SEDAN.contains(from), "{from}");
             let error = VehicleSpec::from_toml(&SEDAN.replacen(from, to, 1)).unwrap_err();
             assert!(!error.to_string().is_empty());
+        }
+        for (from, to) in [
+            ("bite = [0.70, 0.30]", "bite = [0.30, 0.70]"),
+            ("max_torque = 520.0", "max_torque = nan"),
+            (
+                "[transmission.gearbox.manual]",
+                "[transmission.gearbox.cvt]",
+            ),
+        ] {
+            assert!(SEDAN_MT.contains(from), "{from}");
+            assert!(VehicleSpec::from_toml(&SEDAN_MT.replacen(from, to, 1)).is_err());
         }
     }
 }

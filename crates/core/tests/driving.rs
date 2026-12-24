@@ -370,6 +370,7 @@ fn survives_random_and_invalid_input() {
         brake: -5.0,
         steer: 9.0,
         handbrake: f64::INFINITY,
+        clutch: f64::NAN,
     });
     car.advance(f64::NAN, &flat());
     car.advance(-1.0, &flat());
@@ -384,6 +385,7 @@ fn survives_random_and_invalid_input() {
             brake: (random() - 0.7).max(0.0),
             steer: random() * 2.0 - 1.0,
             handbrake: (random() - 0.8).max(0.0) * 5.0,
+            clutch: 0.0,
         });
         car.select([Selector::P, Selector::R, Selector::N, Selector::D][(random() * 4.0) as usize]);
         run(&mut car, &flat(), 0.1);

@@ -66,7 +66,8 @@ roll_center = 0.10         # [ước]
 torque_curve = [[600, 130], [1000, 220], [1500, 350], [4800, 350], [5500, 325], [6000, 265], [6500, 200]]
 idle_rpm = 850.0           # [hãng] 850 ± 100
 max_rpm = 6500.0           # [ước] cắt nhiên liệu từ đây
-inertia = 0.20             # [ước] kg·m², cả bánh đà và biến mô
+stall_rpm = 450.0          # [ước] máy đang nổ mà quay chậm hơn mức này thì chết
+inertia = 0.20             # [ước] kg·m², cả bánh đà và biến mô (bản số sàn: cả côn)
 friction_torque = 22.0     # [ước] ma sát và bơm khí khi nhả ga, ở 0 rpm
 friction_torque_per_krpm = 6.5     # [ước] tăng thêm mỗi 1000 rpm
 indicated_efficiency = 0.38        # [ước] hiệu suất chỉ thị, dùng tính nhiên liệu
@@ -77,6 +78,8 @@ ratios = [5.250, 3.029, 1.950, 1.457, 1.221, 1.000, 0.809, 0.673]  # [hãng]
 reverse_ratio = 4.015      # [hãng]
 final_drive = 3.075        # [hãng]
 efficiency = 0.90          # [ước] từ trục khuỷu tới bánh, gồm bơm dầu hộp số
+
+[transmission.gearbox.automatic]
 stall_rpm = 2500.0         # [ước] vòng tua dừng của biến mô khi toàn tải
 stall_torque_ratio = 1.8   # [ước]
 shift_time = 0.25          # [ước]

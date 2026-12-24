@@ -407,8 +407,8 @@ fn rolls_over_a_curb_and_a_dip_smoothly() {
 
 #[test]
 fn tumbles_off_a_ledge_without_blowing_up() {
-    // Hai bánh phải rơi khỏi mép vực 3 m: xe lật, nằm yên, không chìm và không nổ số.
-    let world = hill(|x, _| Some(if x < 0.0 { 0.0 } else { -3.0 }));
+    // Hai bánh phải lọt xuống taluy cao 3 m, dốc 42 độ: xe lăn xuống, nằm yên, không chìm và không nổ số.
+    let world = hill(|x, _| Some((-0.9 * x).clamp(-3.0, 0.0)));
     let mut car = ready(Selector::D);
     car.set_controls(pedals(0.3, 0.0));
     for i in 0..(25.0 / TICK) as usize {
@@ -422,13 +422,18 @@ fn tumbles_off_a_ledge_without_blowing_up() {
     }
     let s = car.state();
     println!(
-        "Rơi mép vực: dừng ở {:?}, nghiêng {:.0} độ",
+        "Lăn xuống taluy: dừng ở {:?}, trục đứng của xe lệch phương thẳng đứng {:.0} độ",
         s.pose.position,
-        s.roll.to_degrees()
+        s.pose.axes()[1].y.acos().to_degrees()
     );
     assert!(s.velocity.length() < 0.3);
-    let lowest = car.body_box();
-    assert!(lowest.center.y > -3.0);
+    let middle = car.body_box().center;
+    let ground = (world.ground)(middle.x, middle.z).unwrap();
+    // Tâm hộp thân xe cách mặt đất ít nhất nửa bề dày, nhiều nhất hơn nửa bề ngang (taluy còn nghiêng).
+    assert!(
+        (0.5..1.3).contains(&(middle.y - ground)),
+        "{middle:?} {ground}"
+    );
 }
 
 #[test]

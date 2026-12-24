@@ -5,6 +5,8 @@
 
 mod body;
 mod driveline;
+mod engine;
+mod manual;
 mod sim;
 mod spec;
 mod suspension;
@@ -12,7 +14,8 @@ mod tire;
 mod world;
 
 pub use body::Rotation;
-pub use driveline::Selector;
+pub use driveline::{DriverAids, Refusal, Selector};
+pub use engine::EngineState;
 pub use sim::{Controls, MAX_TICKS_PER_CALL, Pose, TICK, VehicleSim, VehicleState};
-pub use spec::{SpecError, VehicleSpec};
+pub use spec::{Gearbox, SpecError, VehicleSpec};
 pub use world::{BodyBox, Contact, Ground, Vec3, World};

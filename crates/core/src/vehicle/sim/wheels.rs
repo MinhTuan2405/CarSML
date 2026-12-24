@@ -1,6 +1,7 @@
 //! Tốc độ quay của bánh: phanh, ABS, kiểm soát lực kéo, vi sai và truyền động.
 
-use super::super::driveline::Selector;
+use super::super::driveline::{RPM, Selector};
+use super::super::engine::EngineState;
 use super::super::tire::SlipStiffness;
 use super::{DT, VehicleSim};
 
@@ -42,7 +43,12 @@ impl VehicleSim {
             let rolling = t.rolling_resistance + t.rolling_resistance_speed * speed * speed;
             out[i] = self.brake * max * w.abs + rolling * loads[i] * t.radius;
             if !w.front {
-                out[i] += self.controls.handbrake * b.handbrake_torque;
+                let pulled = if self.parked {
+                    1.0
+                } else {
+                    self.controls.handbrake
+                };
+                out[i] += pulled * b.handbrake_torque;
             }
             if w.driven && self.driveline.selector == Selector::P {
                 out[i] = f64::INFINITY;
@@ -101,6 +107,9 @@ impl VehicleSim {
         let g = &self.spec.transmission;
         let ratio = self.driveline.ratio(g);
         let turbine = 0.5 * ratio * (old[driven[0]] + old[driven[1]]);
+        let has_fuel = self.state.fuel_l > 0.0;
+        self.driveline
+            .update_clutch(&self.spec, self.controls.clutch, turbine, has_fuel, DT);
         let c = self.driveline.coupling(&self.spec, turbine);
         // Tổn hao luôn làm giảm công suất: chia khi bánh kéo ngược động cơ.
         let efficiency = if c.turbine * turbine >= 0.0 {
@@ -108,11 +117,11 @@ impl VehicleSim {
         } else {
             1.0 / g.efficiency
         };
-        let has_fuel = self.state.fuel_l > 0.0;
-        let engine_torque = self
-            .driveline
-            .engine_torque(&self.spec.engine, throttle, has_fuel, DT);
-        let engine = self.driveline.engine_speed;
+        self.wheel_torque = ratio * efficiency * c.turbine;
+        let throttle = self.driveline.throttle(&self.spec, throttle);
+        let motor = &mut self.driveline.motor;
+        let engine_torque = motor.drive(&self.spec.engine, throttle, c.pump, DT);
+        let engine = motor.speed;
         let engine_inertia = self.spec.engine.inertia;
         let to_wheel = 0.5 * ratio * efficiency;
 
@@ -139,7 +148,15 @@ impl VehicleSim {
             }
         }
         let turbine = 0.5 * ratio * (spins[a].speed + spins[b].speed);
-        self.driveline.engine_speed = ((e0 + e1 * turbine) / ed).max(0.0);
+        self.state.input_rpm = turbine * RPM;
+        let speed = (e0 + e1 * turbine) / ed;
+        // Máy đang nổ hay đang đề không quay ngược; máy tắt thì xe trôi ngược kéo nó quay theo được.
+        let motor = &mut self.driveline.motor;
+        motor.speed = if matches!(motor.state, EngineState::Running | EngineState::Cranking) {
+            speed.max(0.0)
+        } else {
+            speed
+        };
         spins
     }
 }

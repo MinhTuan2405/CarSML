@@ -4,8 +4,9 @@ mod collide;
 mod wheels;
 
 use super::body::{Inertia, RigidBody, Rotation};
-use super::driveline::{Driveline, RPM, Selector};
-use super::spec::{Axle, VehicleSpec};
+use super::driveline::{Driveline, DriverAids, Refusal, Selector, Situation};
+use super::engine::EngineState;
+use super::spec::{Axle, Gearbox, VehicleSpec};
 use super::suspension::{damper_force, spring_force};
 use super::tire::{SlipStiffness, grip, slip_stiffness};
 use super::world::{BodyBox, Contact, Vec3, World};
@@ -36,6 +37,12 @@ const STEP: f64 = 0.0005;
 const MAX_SQUASH: f64 = 0.10;
 /// Mặt dốc hơn mức này (pháp tuyến so với hướng lên của xe) thì bánh không tựa vào được.
 const STEEPEST: f64 = 0.3;
+/// Đề-pa ngang dốc: dốc từ mức này mới giữ phanh hộ, giữ tối đa chừng này giây với chừng này phần lực phanh; chân phanh đạp từ
+/// mức `HILL_BRAKE` là đang tự giữ.
+const HILL_SLOPE: f64 = 0.02;
+const HILL_TIME: f64 = 3.0;
+const HILL_HOLD: f64 = 0.6;
+const HILL_BRAKE: f64 = 0.1;
 /// Xe coi như đứng yên khi chậm hơn mức này, m/s và rad/s.
 const STANDSTILL: f64 = 0.05;
 /// Thân xe hết nhún: vận tốc (m/s, rad/s) và gia tốc còn lại dưới mức này thì dừng hẳn.
@@ -52,6 +59,8 @@ pub struct Controls {
     pub steer: f64,
     /// 0..1
     pub handbrake: f64,
+    /// 0..1, 1 là đạp hết côn. Hộp số tự động bỏ qua.
+    pub clutch: f64,
 }
 
 /// Vị trí thân xe. Gốc là điểm nằm trên mặt đường, dưới giữa chiều dài xe, khi xe đứng yên; nó gắn với thân xe nên nhún
@@ -92,6 +101,7 @@ pub struct VehicleState {
     /// Góc thân xe so với mặt đường, rad: `pitch` dương là ngóc mũi, `roll` dương là nghiêng sang phải.
     pub pitch: f64,
     pub roll: f64,
+    pub engine: EngineState,
     pub engine_rpm: f64,
     /// Tải máy: phần khí hút vào so với mở hết ga ở cùng vòng tua, 0..1.
     pub engine_load: f64,
@@ -100,6 +110,16 @@ pub struct VehicleState {
     pub selector: Selector,
     /// -1 lùi, 0 không gài, 1.. số tiến.
     pub gear: i32,
+    /// Côn đang bám bao nhiêu, 0 là cắt hẳn, 1 là dính hẳn; luôn 1 ở hộp số tự động.
+    pub clutch_grip: f64,
+    /// Vòng tua của trục vào hộp số, tính từ bánh; bằng vòng tua máy khi côn dính hẳn.
+    pub input_rpm: f64,
+    /// Vì sao lần gạt số hay bấm nút khởi động gần nhất bị từ chối.
+    pub refusal: Option<Refusal>,
+    /// Phanh đỗ tự kéo sẵn lúc đặt xe số sàn xuống, nhả khi đạp phanh hoặc vào số.
+    pub parking_brake: bool,
+    /// Đang giữ phanh hộ khi đề-pa ngang dốc.
+    pub hill_hold: bool,
     /// Góc bánh quanh trục Y của xe, rad, dương là trái. Bánh sau luôn 0.
     pub wheel_steer: [f64; 4],
     /// Góc vô lăng, rad, dương là trái.
@@ -181,11 +201,22 @@ pub struct VehicleSim {
     road_up: Vec3,
     /// Vừa đặt xe xuống, chưa áp thân xe theo mặt đường.
     just_placed: bool,
+    /// Mô-men truyền động đang đưa ra hai bánh chủ động, N·m.
+    wheel_torque: f64,
+    parked: bool,
+    /// Số giây còn giữ phanh hộ trên dốc.
+    hill_hold: f64,
     contacts: Vec<Contact>,
 }
 
 impl VehicleSim {
     pub fn new(spec: VehicleSpec) -> Self {
+        Self::with_aids(spec, DriverAids::default())
+    }
+
+    /// Không có `auto_start` thì xe đặt xuống với máy tắt.
+    pub fn with_aids(spec: VehicleSpec, aids: DriverAids) -> Self {
+        let manual = matches!(spec.transmission.gearbox, Gearbox::Manual(_));
         let b = &spec.body;
         let t = &spec.tire;
         let to_front = b.wheelbase * (1.0 - b.front_weight_share);
@@ -225,7 +256,7 @@ impl VehicleSim {
             wheel(false, 1.0),
             wheel(false, -1.0),
         ];
-        let driveline = Driveline::new(&spec);
+        let driveline = Driveline::new(&spec, aids);
         let mut sim = Self {
             inertia: Inertia {
                 mass: b.mass,
@@ -239,11 +270,17 @@ impl VehicleSim {
                 yaw_rate: 0.0,
                 pitch: 0.0,
                 roll: 0.0,
-                engine_rpm: spec.engine.idle_rpm,
+                engine: driveline.motor.state,
+                engine_rpm: driveline.motor.rpm(),
                 engine_load: 0.0,
                 engine_torque: 0.0,
-                selector: Selector::P,
+                selector: driveline.selector,
                 gear: 0,
+                clutch_grip: 1.0,
+                input_rpm: 0.0,
+                refusal: None,
+                parking_brake: manual,
+                hill_hold: false,
                 wheel_steer: [0.0; 4],
                 steering_wheel: 0.0,
                 wheel_speed: [0.0; 4],
@@ -276,6 +313,9 @@ impl VehicleSim {
             drive_force: 0.0,
             road_up: Vec3::UP,
             just_placed: true,
+            wheel_torque: 0.0,
+            parked: manual,
+            hill_hold: 0.0,
             contacts: Vec::new(),
             spec,
         };
@@ -283,9 +323,9 @@ impl VehicleSim {
         sim
     }
 
-    /// Đặt xe đứng yên ở điểm xuất phát, số P, đầy bình. Chỉ dùng khi bắt đầu hoặc chơi lại.
+    /// Đặt xe đứng yên ở điểm xuất phát, số P (số sàn: số mo, kéo phanh đỗ), đầy bình. Chỉ dùng khi bắt đầu hoặc chơi lại.
     pub fn reset(&mut self, position: Vec3, yaw: f64) {
-        *self = Self::new(self.spec.clone());
+        *self = Self::with_aids(self.spec.clone(), self.driveline.aids);
         self.place(position, Rotation::from_yaw(yaw), yaw);
     }
 
@@ -316,17 +356,62 @@ impl VehicleSim {
             brake: fix(c.brake, 0.0),
             steer: fix(c.steer, -1.0),
             handbrake: fix(c.handbrake, 0.0),
+            clutch: fix(c.clutch, 0.0),
         };
     }
 
-    /// Gạt cần số. Trả `false` khi bị khóa: chưa đạp phanh, hoặc xe đang chạy quá nhanh.
+    /// Bật tắt hỗ trợ, áp ngay. `auto_start` chỉ có tác dụng với lần đặt xe và lần chết máy sau đó.
+    pub fn set_aids(&mut self, aids: DriverAids) {
+        self.driveline.aids = aids;
+    }
+
+    pub fn aids(&self) -> DriverAids {
+        self.driveline.aids
+    }
+
+    /// Gạt cần số. Trả `false` khi bị khóa, lý do nằm ở `state().refusal`: chưa đạp phanh hay côn, hoặc xe đang chạy quá nhanh.
     pub fn select(&mut self, to: Selector) -> bool {
-        let ok = self
-            .driveline
-            .select(to, self.state.speed, self.controls.brake);
+        let now = self.situation();
+        let result = self.driveline.select(&self.spec, to, now);
+        self.answer(result)
+    }
+
+    /// Lên (1) hoặc xuống (-1) một số. Ở hộp số tự động thì chuyển sang tự chọn số (M).
+    pub fn shift(&mut self, by: i32) -> bool {
+        let now = self.situation();
+        let result = self.driveline.shift(&self.spec, by.signum(), now);
+        self.answer(result)
+    }
+
+    /// Vào thẳng một số: -1 lùi, 0 mo, 1.. số tiến.
+    pub fn shift_to(&mut self, gear: i32) -> bool {
+        let now = self.situation();
+        let result = self.driveline.shift_to(&self.spec, gear, now);
+        self.answer(result)
+    }
+
+    /// Nhấn nút khởi động: xem `Driveline::press_start`.
+    pub fn press_start(&mut self) -> bool {
+        let now = self.situation();
+        let result = self.driveline.press_start(&self.spec, now);
+        self.answer(result)
+    }
+
+    fn situation(&self) -> Situation {
+        Situation {
+            speed: self.state.speed,
+            brake: self.controls.brake,
+            clutch: self.controls.clutch,
+            wheel_radius: self.spec.tire.radius,
+        }
+    }
+
+    fn answer(&mut self, result: Result<(), Refusal>) -> bool {
+        self.state.refusal = result.err();
         self.state.selector = self.driveline.selector;
         self.state.gear = self.driveline.gear;
-        ok
+        self.state.engine = self.driveline.motor.state;
+        result.is_ok()
     }
 
     pub fn set_fuel(&mut self, liters: f64) {
@@ -399,23 +484,28 @@ impl VehicleSim {
 
         let speed = self.forward_speed();
         self.throttle += (self.controls.throttle - self.throttle) * lag(TICK, THROTTLE_LAG);
-        self.brake += (self.controls.brake - self.brake) * lag(TICK, BRAKE_LAG);
+        let brake = self.controls.brake.max(self.hold_on_hill(speed));
+        self.brake += (brake - self.brake) * lag(TICK, BRAKE_LAG);
+        self.parked &= self.controls.brake < 0.1 && self.driveline.gear == 0;
         self.update_steering(speed);
         self.driveline.update_gear(
-            &self.spec.transmission,
-            self.spec.tire.radius,
-            speed,
+            &self.spec,
+            Situation {
+                speed,
+                ..self.situation()
+            },
             self.throttle,
+            self.state.fuel_l > 0.0,
             TICK,
         );
-        self.driveline.fuel_burned_l = 0.0;
+        self.driveline.motor.fuel_burned_l = 0.0;
         self.state.abs_active = false;
         self.state.traction_control_active = false;
         let start = self.body.center;
         for _ in 0..SUBSTEPS {
             self.substep();
         }
-        let burned = self.driveline.fuel_burned_l.min(self.state.fuel_l);
+        let burned = self.driveline.motor.fuel_burned_l.min(self.state.fuel_l);
         self.state.fuel_l -= burned;
         self.state.fuel_used_l += burned;
 
@@ -436,16 +526,47 @@ impl VehicleSim {
         s.yaw_rate = self.body.spin.y;
         s.pitch = (-back.dot(self.road_up)).clamp(-1.0, 1.0).asin();
         s.roll = (-right.dot(self.road_up)).clamp(-1.0, 1.0).asin();
-        s.engine_rpm = self.driveline.engine_speed * RPM;
-        s.engine_load = self.driveline.load;
-        s.engine_torque = self.driveline.torque;
+        let motor = &self.driveline.motor;
+        s.engine = motor.state;
+        s.engine_rpm = motor.rpm();
+        s.engine_load = motor.load;
+        s.engine_torque = motor.torque;
         s.gear = self.driveline.gear;
+        s.selector = self.driveline.selector;
+        s.clutch_grip = match self.spec.transmission.gearbox {
+            Gearbox::Manual(_) => self.driveline.manual.grip,
+            Gearbox::Automatic(_) => 1.0,
+        };
+        s.parking_brake = self.parked;
+        s.hill_hold = self.hill_hold > 0.0 && self.controls.brake < HILL_BRAKE;
         s.steering_wheel = self.steer * self.spec.steering.ratio;
         s.wheel_travel = [0, 1, 2, 3].map(|i| self.wheels[i].travel);
         s.wheels_on_ground = self.wheels.iter().filter(|w| w.touching).count();
         for (angle, speed) in s.wheel_angle.iter_mut().zip(s.wheel_speed) {
             *angle = (*angle + speed * TICK).rem_euclid(2.0 * PI);
         }
+    }
+
+    /// Hỗ trợ đề-pa ngang dốc: xe đứng trên dốc với số ngược chiều trôi thì giữ phanh thêm một lúc sau khi nhả chân, thôi giữ
+    /// khi máy đã kéo đủ hoặc hết giờ. Trả mức phanh giữ hộ.
+    fn hold_on_hill(&mut self, speed: f64) -> f64 {
+        let direction = f64::from(self.driveline.gear.signum());
+        let [_, _, back] = self.body.rotation.axes();
+        // Lực cần để không tụt, theo chiều số đang gài.
+        let ahead = along_plane(back * -1.0, self.road_up);
+        let weight = self.spec.body.mass * GRAVITY * ahead.dot(Vec3::UP) * direction;
+        let pull = self.wheel_torque * direction / self.spec.tire.radius;
+        let steep = weight > HILL_SLOPE * self.spec.body.mass * GRAVITY;
+        if !self.driveline.aids.hill_start || !steep || speed.abs() > 0.3 {
+            self.hill_hold = 0.0;
+        } else if self.controls.brake >= HILL_BRAKE {
+            self.hill_hold = HILL_TIME;
+        } else if pull > weight {
+            self.hill_hold = 0.0;
+        } else {
+            self.hill_hold = (self.hill_hold - TICK).max(0.0);
+        }
+        if self.hill_hold > 0.0 { HILL_HOLD } else { 0.0 }
     }
 
     /// Từ trọng tâm tới gốc tọa độ xe.

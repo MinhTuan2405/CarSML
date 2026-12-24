@@ -3,7 +3,8 @@
 
 use carsml_core::units::ms_to_kmh;
 use carsml_core::vehicle::{
-    BodyBox, Contact, Controls, Ground, Pose, Selector, Vec3, VehicleSim, VehicleSpec, World,
+    BodyBox, Contact, Controls, DriverAids, EngineState, Gearbox, Ground, Pose, Refusal, Selector,
+    Vec3, VehicleSim, VehicleSpec, World,
 };
 use godot::classes::{
     BoxShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -23,6 +24,8 @@ const MAX_CONTACTS: i32 = 16;
 #[class(init, base = RefCounted)]
 struct CarSim {
     sim: Option<VehicleSim>,
+    aids: DriverAids,
+    clutch: f64,
     world: Option<GodotWorld>,
 }
 
@@ -33,7 +36,7 @@ impl CarSim {
     fn load_vehicle(&mut self, id: GString) -> GString {
         match read_vehicle(&id.to_string()) {
             Ok(spec) => {
-                self.sim = Some(VehicleSim::new(spec));
+                self.sim = Some(VehicleSim::with_aids(spec, self.aids));
                 GString::new()
             }
             Err(error) => GString::from(&error),
@@ -83,25 +86,70 @@ impl CarSim {
                 brake,
                 steer,
                 handbrake,
+                clutch: self.clutch,
             });
         }
     }
 
-    /// Gạt cần số: "P", "R", "N" hoặc "D". Trả `false` khi bị khóa: phải đạp phanh để rời P và để vào R, D
-    /// lúc đứng yên; không vào P hay đảo chiều khi xe còn chạy. Gọi sau `set_input` của khung hình đó.
+    /// Bàn đạp côn của xe số sàn: 0 là nhả, 1 là đạp hết. Gọi trước `set_input` của khung hình đó; xe tự động bỏ qua.
     #[func]
-    fn request_gear(&mut self, selector: GString) -> bool {
-        let to = match selector.to_string().as_str() {
-            "P" => Selector::P,
-            "R" => Selector::R,
-            "N" => Selector::N,
-            "D" => Selector::D,
-            other => {
-                godot_error!("CarSim.request_gear: không có số '{other}'");
-                return false;
-            }
+    fn set_clutch(&mut self, clutch: f64) {
+        self.clutch = clutch;
+    }
+
+    /// Hỗ trợ người lái, khóa nào thiếu là tắt: `auto_clutch`, `auto_start`, `anti_stall`, `hill_start`, `simple_gearbox`.
+    /// Áp ngay và giữ qua `reset`, `load_vehicle`. Không có `auto_start` thì `reset` đặt xe xuống với máy tắt.
+    #[func]
+    fn set_aids(&mut self, aids: VarDictionary) {
+        let on = |key: &str| {
+            aids.get(key)
+                .and_then(|v| v.try_to::<bool>().ok())
+                .unwrap_or(false)
         };
-        self.sim.as_mut().is_some_and(|sim| sim.select(to))
+        self.aids = DriverAids {
+            auto_clutch: on("auto_clutch"),
+            auto_start: on("auto_start"),
+            anti_stall: on("anti_stall"),
+            hill_start: on("hill_start"),
+            simple_gearbox: on("simple_gearbox"),
+        };
+        if let Some(sim) = &mut self.sim {
+            sim.set_aids(self.aids);
+        }
+    }
+
+    /// Nhấn nút khởi động. Đang nổ thì tắt máy; chưa nổ mà đạp côn (xe tự động: đạp phanh ở P, N) thì đề; không đạp thì chỉ
+    /// bật, tắt điện. Trả `false` khi bị từ chối, lý do ở `refusal`.
+    #[func]
+    fn press_start(&mut self) -> bool {
+        self.sim.as_mut().is_some_and(VehicleSim::press_start)
+    }
+
+    /// Gạt cần số. Trả `false` khi bị khóa, lý do ở `refusal`. Gọi sau `set_input` của khung hình đó.
+    /// Tự động: "P", "R", "N", "D", "S"; "+" và "-" lên xuống số bằng tay (M). Phải đạp phanh để rời P và để vào R, D lúc đứng
+    /// yên; không vào P hay đảo chiều khi xe còn chạy.
+    /// Số sàn: "R", "N", "1".."6", "+", "-"; "D" là vào số 1 khi đang ở mo. Phải đạp côn, trừ khi có hỗ trợ côn.
+    #[func]
+    fn request_gear(&mut self, gear: GString) -> bool {
+        let Some(sim) = &mut self.sim else {
+            return false;
+        };
+        match gear.to_string().as_str() {
+            "P" => sim.select(Selector::P),
+            "R" => sim.select(Selector::R),
+            "N" => sim.select(Selector::N),
+            "D" => sim.select(Selector::D),
+            "S" => sim.select(Selector::S),
+            "+" => sim.shift(1),
+            "-" => sim.shift(-1),
+            other => match other.parse::<i32>() {
+                Ok(number) if (1..=9).contains(&number) => sim.shift_to(number),
+                _ => {
+                    godot_error!("CarSim.request_gear: không có số '{other}'");
+                    false
+                }
+            },
+        }
     }
 
     /// Chạy mô phỏng thêm `delta` giây ở nhịp cố định bên trong. Gọi từ `_process` hay `_physics_process`
@@ -149,7 +197,27 @@ impl CarSim {
             Selector::R => "R",
             Selector::N => "N",
             Selector::D => "D",
+            Selector::S => "S",
+            Selector::M => "M",
         };
+        let engine = match s.engine {
+            EngineState::Off => "off",
+            EngineState::On => "on",
+            EngineState::Cranking => "cranking",
+            EngineState::Running => "running",
+            EngineState::Stalled => "stalled",
+        };
+        let refusal = match s.refusal {
+            None => "",
+            Some(Refusal::Brake) => "brake",
+            Some(Refusal::Clutch) => "clutch",
+            Some(Refusal::Moving) => "moving",
+            Some(Refusal::OverRev) => "over_rev",
+            Some(Refusal::Neutral) => "neutral",
+            Some(Refusal::NoGear) => "no_gear",
+        };
+        let manual = matches!(sim.spec().transmission.gearbox, Gearbox::Manual(_));
+        let aids = sim.aids();
         vdict! {
             // Tốc độ theo hướng đầu xe, âm khi lùi.
             "speed_kmh" => ms_to_kmh(s.speed),
@@ -165,9 +233,26 @@ impl CarSim {
             "engine_load" => s.engine_load,
             // N·m trên trục khuỷu, âm khi máy hãm xe.
             "engine_torque" => s.engine_torque,
+            // "off", "on" (bật điện, chưa nổ), "cranking" (đang đề), "running", "stalled" (chết máy).
+            "engine" => engine,
+            "max_rpm" => sim.spec().engine.max_rpm,
+            // Tự động: P, R, N, D, S, M. Số sàn: R, N, và D khi đang ở một số tiến.
             "selector" => selector,
             // -1 lùi, 0 không gài, 1.. số tiến.
             "gear" => s.gear,
+            "gears" => sim.spec().transmission.ratios.len() as i64,
+            "manual" => manual,
+            // Người lái phải tự đạp côn; phải tự chọn số.
+            "needs_clutch" => manual && !aids.clutch_is_automatic(),
+            "needs_shifting" => manual && !aids.simple_gearbox,
+            "auto_start" => aids.auto_start,
+            // 0 côn cắt hẳn, 1 dính hẳn; vòng tua trục vào hộp số, bằng vòng tua máy khi côn dính.
+            "clutch_grip" => s.clutch_grip,
+            "input_rpm" => s.input_rpm,
+            // Vì sao lần gạt số hay nhấn nút khởi động gần nhất bị từ chối; rỗng là được.
+            "refusal" => refusal,
+            "parking_brake" => s.parking_brake,
+            "hill_hold" => s.hill_hold,
             // Góc quanh trục Y, rad, dương là trái: gán thẳng cho rotation.y của bánh.
             "wheel_steer" => &four(s.wheel_steer),
             // rad, dương là trái.
