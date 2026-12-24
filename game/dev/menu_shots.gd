@@ -1,0 +1,125 @@
+extends Node
+## Chụp từng màn hình menu và góc cabin ở ba mức đồ họa; cần GPU và màn hình (Xvfb được). Dùng scripts/shoot-menus.sh, hoặc:
+##   godot --path game -- --menu-shot <thư mục>
+## Đồng thời kiểm phần mà headless không đọc lại được: chế độ màn hình, cỡ cửa sổ, vsync.
+
+const Shell := preload("res://ui/shell.gd")
+const Updater := preload("res://update/updater.gd")
+const MB := 1048576
+
+var _shell: Node
+var _dir := ""
+var _failures := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := OS.get_cmdline_user_args()
+	_dir = args[args.find("--menu-shot") + 1]
+	Settings.start(PackedStringArray(["--reset-settings"]))
+	_shell = Shell.new()
+	add_child(_shell)
+	await _wait(0.3)
+	await _save("menu_dang_tai")
+	while _shell.world == null or not get_tree().paused:
+		await get_tree().process_frame
+	await _check_window()
+	await _screens()
+	await _levels()
+	print("[SHOT] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
+	get_tree().quit(1 if _failures else 0)
+
+
+func _check_window() -> void:
+	var screen := DisplayServer.screen_get_size()
+	Settings.set_value("fullscreen", true)
+	await _wait(0.8)
+	if OS.get_environment("HAS_WM") == "":
+		print("[SHOT] BỎ QUA toàn màn hình: màn hình ảo không có trình quản lý cửa sổ, đặt WM=<đường dẫn openbox>")
+	else:
+		_check("fullscreen_mode", DisplayServer.window_get_mode(), DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_check("fullscreen_covers_screen", DisplayServer.window_get_size(), screen)
+		await _save("toan_man_hinh")
+	for on: bool in [true, false]:
+		Settings.set_value("vsync", on)
+		_check("vsync_%s" % on, DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_ENABLED, on)
+	Settings.set_value("fullscreen", false)
+	await _wait(0.8)
+	_check("windowed_mode", DisplayServer.window_get_mode(), DisplayServer.WINDOW_MODE_WINDOWED)
+	_check("windowed_fits", DisplayServer.screen_get_usable_rect().encloses(Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())), true)
+
+
+func _screens() -> void:
+	var u: Updater = _shell.updater
+	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(2560, 1440)]:
+		get_window().size = size
+		var tag := "" if size.x == 1920 else "_%d" % size.x
+		await _wait(0.6)
+		await _save("menu_chinh" + tag)
+		_shell.act("settings")
+		await _save("cai_dat" + tag)
+		_shell.act("back")
+		_shell.act("start")
+		await _wait(0.5)
+		await _save("dang_lai" + tag)
+		_shell.pause()
+		await _save("tam_dung" + tag)
+		_shell.act("main_menu")
+		if tag != "":
+			continue
+		_shell.act("keys")
+		await _save("huong_dan_phim")
+		_shell.act("back")
+		# Thẻ cập nhật ở các trạng thái, với số liệu ví dụ.
+		u.version = "0.2.0"
+		u.bytes = 250 * MB
+		u.notes = "• Thêm số sàn và côn\n• Gương chỉnh được\n• Sửa lỗi bóng đổ trên dải phân cách"
+		_shell.main_menu.update_card._go.disabled = false
+		u._core = _PackagedCore.new()
+		for step: Array in [["co_ban_moi", Updater.State.AVAILABLE, 0.0, ""], ["dang_tai_ban_moi", Updater.State.DOWNLOADING, 0.42, ""], ["cap_nhat_loi", Updater.State.FAILED, 0.0, "network"]]:
+			u.progress = step[2]
+			u.error = step[3]
+			u._go(step[1])
+			await _save(step[0])
+		u._core = null
+		u.version = ""
+		u._go(Updater.State.IDLE)
+	get_window().size = Vector2i(1920, 1080)
+
+
+## Đứng thay lớp Rust để thẻ cập nhật hiện như ở bản đã đóng gói.
+class _PackagedCore:
+	func can_install() -> bool:
+		return true
+
+	func discard() -> void:
+		pass
+
+
+func _levels() -> void:
+	_shell.act("start")
+	_shell.world.traffic.running = false
+	for level: String in ["low", "medium", "high"]:
+		Settings.set_value("graphics", level)
+		await _wait(1.0)
+		await _save("cabin_" + level)
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _save(file: String) -> void:
+	await _wait(0.35)
+	await RenderingServer.frame_post_draw
+	var error := get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, file])
+	if error != OK:
+		_failures += 1
+	print("[SHOT] %s%s" % [file, "" if error == OK else " FAIL không lưu được ảnh"])
+
+
+func _check(check: String, actual: Variant, expected: Variant) -> void:
+	var ok: bool = typeof(actual) == typeof(expected) and actual == expected
+	if not ok:
+		_failures += 1
+	print("[SHOT] %s %s actual=%s expected=%s" % ["PASS" if ok else "FAIL", check, actual, expected])

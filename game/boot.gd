@@ -1,12 +1,21 @@
 extends Node
-## Cảnh khởi động. Không có tham số thì mở cảnh chơi. Tham số để thử:
-##   --smoke-test   kiểm tra lõi Rust rồi thoát        --drive-test  tài xế máy lái hết tuyến (chạy headless được)
-##   --shot <thư mục> [close|drive]  chụp ảnh           --benchmark [file.json]  đo FPS trong cabin
+## Cảnh khởi động. Không có tham số thử thì mở menu (ui/shell.gd). Tham số cho người chơi:
+##   --windowed         chạy cửa sổ lần này     --reset-settings  đưa cài đặt về mặc định
+## Tham số để thử, ghi sau dấu `--`:
+##   --smoke-test       kiểm tra lõi Rust rồi thoát
+##   --drive-test       tài xế máy lái hết tuyến (chạy headless được)
+##   --menu-test        cài đặt, menu và cập nhật (headless)
+##   --update-test <http://127.0.0.1:cổng>    mở game bình thường rồi tự bấm Cập nhật, xem dev/update_driver.gd
+##   --shot <thư mục> [close|drive]  chụp ảnh   --menu-shot <thư mục>  chụp các menu
+##   --benchmark [file.json]  đo FPS trong cabin
 
-const MAIN_SCENE := "res://main.tscn"
 const SmokeTest := preload("res://smoke_test.gd")
+const Shell := preload("res://ui/shell.gd")
 const MODES := {
 	"--drive-test": "res://dev/drive_test.gd",
+	"--menu-test": "res://dev/menu_test.gd",
+	"--menu-shot": "res://dev/menu_shots.gd",
+	"--fake-releases": "res://dev/fake_releases.gd",
 	"--shot": "res://dev/shots.gd",
 	"--benchmark": "res://dev/benchmark.gd",
 }
@@ -26,4 +35,8 @@ func _ready() -> void:
 				return
 			add_child(script.new())
 			return
-	get_tree().change_scene_to_file.call_deferred(MAIN_SCENE)
+	Settings.start(Shell.launch_args())
+	var shell := Shell.new()
+	add_child(shell)
+	if args.has("--update-test"):
+		add_child(load("res://dev/update_driver.gd").new(shell))

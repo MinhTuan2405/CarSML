@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07, V01-08, V01-09 và khi gắn V01-10 vào cảnh.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07, V01-08, V01-09, V01-10, V01-11 và V01-14.
 
 ## Đã kiểm chứng
 
@@ -24,6 +24,15 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Hình ở góc ngoài, lúc đổi góc, nhìn trái, phải, sau, bảng phím | `--shot <thư mục> camera`, đã mở ảnh xem | Đúng; ba gương vẫn chạy khi nhìn từ ngoài |
 | Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
 | `CarSim` với hộ lan mỏng 2 cm và 30 cm, vào ở 132 km/h | Script tạm, Godot headless, cả Jolt và GodotPhysics | Không xuyên, lấn sâu nhất 1.5 mm |
+| Menu chính, tạm dừng, cài đặt: bấm từng nút và thanh trượt, Esc, dừng thật | `scripts/test.sh` (`--menu-test buttons`), chuột giả trong Godot headless; lặp lại dưới Wine | PASS |
+| Cài đặt giữ qua lần mở sau, tác động thật lên RenderingServer, AudioServer, Viewport | `--menu-test write` rồi `read` ở tiến trình khác, Linux và Wine (thư mục có dấu và khoảng trắng) | PASS |
+| File cài đặt hỏng hoặc sai kiểu thì về mặc định | `--menu-test broken`, Linux và Wine | PASS |
+| Chữ và nút nằm trọn trong cửa sổ | `--menu-test layout`: sáu cỡ, có 1280x720, 1920x1080, 2560x1440 | PASS |
+| Hình của mọi menu ở ba cỡ cửa sổ, cabin ở ba mức đồ họa, toàn màn hình | `scripts/shoot-menus.sh` trên Xvfb có openbox, đã mở ảnh xem | Đạt |
+| Tự cập nhật trọn vòng: 0.1.0 thấy 99.0.0, tải, kiểm checksum, thay file, mở lại đúng bản mới | `scripts/test-update.sh`, bản Windows bằng Wine headless, máy chủ giả, thư mục có dấu, ngoặc và `&` | PASS; cài đặt và file người chơi còn nguyên |
+| Cập nhật lỗi: checksum sai, ZIP có `../`, hết đĩa (tmpfs nhỏ), JSON hỏng, không có mạng | `scripts/test-update.sh`, Wine | PASS: báo lỗi hoặc im lặng, bản cũ còn nguyên |
+| Đang thay file mà lỗi thì trả lại bản cũ | `scripts/test-update.sh`: chạy `apply.cmd` với gói thiếu một file | PASS |
+| Đứt mạng giữa chừng, hủy, máy chủ đứng, bản mới thấp hơn, địa chỉ ngoài danh sách | `--menu-test update`, Godot headless trên Linux | PASS |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
@@ -93,12 +102,16 @@ DECISIONS.md).
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS trên máy có màn hình thật.
-- Chạy trên Windows thật.
+- Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
+- Tự cập nhật từ một bản phát hành thật trên GitHub (chưa có bản nào).
+- FPS ở mức đồ họa Thấp và Vừa. Mức Cao, đang là mặc định, chưa đo trên RTX 3050 Laptop.
+- Thanh âm lượng nghe có vừa tai không: mới kiểm giá trị trên AudioServer.
 - Mở cửa sổ và vẽ hình ở bản Windows (Vulkan, Direct3D), âm thanh, tay cầm. Wine mới chạy headless.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
 
+- `ui/key_table.gd` là bảng phím tạm, xóa được khi `ui/key_guide.gd` (V01-08) có mặt; menu tự dùng `key_guide.gd` nếu thấy file.
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.

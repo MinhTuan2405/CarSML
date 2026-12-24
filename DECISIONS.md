@@ -126,3 +126,54 @@ Hệ quả: code, ticket và mọi bản ZIP đều công khai. Vì vậy xe ng�
 - Camera ngoài lùi ra từ điểm trên nóc xe, dò bằng một cây cột cao từ mặt đường tới camera. Hộ lan thấp hơn camera, nên chỉ dò quanh camera thì nó
   sẽ đứng bên kia hộ lan.
 - `cast_motion` của Jolt trả 1.0 (đường trống) khi hình đã chạm vật ngay từ đầu. Phải hỏi thêm `intersect_shape`.
+
+## 2026-12-24: Menu nằm trên cảnh chơi, cảnh chỉ tải một lần
+
+`boot.gd` mở `ui/shell.gd`; vỏ này tải `main.tscn` và giữ suốt. Ở menu chính, cảnh bị dừng bằng `SceneTree.paused` và một máy ảnh riêng nhìn xe từ
+ngoài, nên nền menu là cảnh 3D thật mà gần như không tốn CPU, bấm lái là vào ngay, và phím bấm trong menu không tới được xe. `main.gd` không phải
+biết gì về menu. Test lái, chụp ảnh, đo FPS mở thẳng `main.tscn`, không qua menu và không đọc cài đặt của người chơi.
+
+Giao diện thiết kế ở 1920x1080 rồi co theo cửa sổ (`canvas_items`, `expand`), cảnh 3D vẫn vẽ ở độ phân giải thật. Đặt bằng code trong `Settings`,
+không đặt trong `project.godot`.
+
+## 2026-12-24: Cài đặt lưu bằng JSON, mặc định toàn màn hình
+
+- `user://settings.json` (Windows: `%APPDATA%/CarSML/`), có số phiên bản, ghi file tạm rồi đổi tên. Khóa nào sai thì riêng khóa đó về mặc định. Dùng JSON
+  thay `ConfigFile` vì `ConfigFile` đọc được cả đối tượng Godot, tức là file cài đặt có thể chạy code.
+- Mặc định toàn màn hình không viền: chủ dự án thử trên màn hình 1920x1080 và thanh taskbar che mất dòng dưới cùng của cửa sổ. Cửa sổ thì luôn nằm gọn
+  trong vùng làm việc. F11, Alt+Enter để đổi.
+- Mức Cao đúng bằng cấu hình trước khi có menu, nên số đo của `benchmark.sh` là của mức Cao. Các mức chỉ khác nhau ở bóng, MSAA, SSAO, SSIL, glow, tỉ lệ
+  vẽ và tầm nhìn; tầm nhìn ngắn thì sương dày lên cho núi khỏi bị cắt ngang. FPS của mức Thấp và Vừa chưa đo.
+- Giới hạn FPS mặc định theo tần số quét màn hình, để card không vẽ thừa cả khi vsync không có tác dụng.
+
+## 2026-12-24: Tự cập nhật
+
+**Quy ước bản phát hành (V01-12 làm theo):**
+
+- Tag `vX.Y.Z`, trùng `version` trong `Cargo.toml` và `config/version`. Không đánh dấu draft hay prerelease thì người chơi mới thấy.
+- File `CarSML-vX.Y.Z-win64.zip`, bên trong đúng một thư mục `CarSML/` có `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll`, `data/`. Tên ở tầng ngoài cùng
+  chỉ dùng chữ không dấu, số, dấu cách và `. _ -`. Chỉ nén kiểu deflate hoặc không nén. Không có liên kết (symlink).
+- File `SHA256SUMS` theo định dạng của lệnh `sha256sum`, có dòng cho file ZIP.
+- `scripts/test-update.sh` đóng gói đúng như vậy, có thể dùng làm mẫu.
+
+**Cách làm:** hỏi `releases/latest` mà không chặn giao diện (hết giờ sau 6 giây, lỗi thì im lặng). Bấm Cập nhật thì tải ZIP vào `update-tmp/` cạnh exe, kiểm
+SHA-256, kiểm mọi đường dẫn trong ZIP rồi mới giải nén. Game thoát, `apply.cmd` chờ game thoát hẳn, dời file cũ sang `update-tmp/old`, dời file mới vào,
+mở lại game; bước nào lỗi thì trả lại bản cũ. Vì chỉ đổi tên trong cùng ổ đĩa nên bước thay rất nhanh và không thể hết chỗ giữa chừng.
+
+- `apply.cmd` là một file cố định, không ghép chuỗi: chỉ dùng đường dẫn tương đối, tên file đọc từ `files.txt` đã lọc ký tự. Nhờ vậy chạy đúng trong
+  thư mục có dấu, `&`, `%` hay ngoặc, và tên file lạ không thành lệnh được.
+- Chờ game thoát bằng file `running.lock` mở độc quyền, không dò theo mã tiến trình: hệ điều hành tự nhả khi game tắt, kể cả tắt ngang.
+- Mọi thứ ở tầng ngoài cùng của ZIP được thay nguyên cả mục, nên file người chơi tự sửa trong `data/` sẽ mất. File khác trong thư mục game và `user://`
+  không bị đụng.
+- Danh sách máy chủ được phép nằm trong code Rust, không nằm trong `data/update.json`. `http://127.0.0.1` chỉ mở bằng tham số `--update-test`.
+- Không bật `use_threads` của `HTTPRequest`: 1 trong 8 lần thử, bấm Hủy lúc đang tải làm game treo; bỏ luồng thì 20 lần không treo. Chưa tìm ra chỗ kẹt
+  trong Godot.
+
+**Giới hạn thật:**
+
+- Bản phát hành chưa ký số. `SHA256SUMS` nằm cùng chỗ với file ZIP nên chỉ chứng minh file tải về không hỏng, **không** chứng minh ai làm ra nó. Ai chiếm được
+  tài khoản GitHub thì đưa được bản độc cho mọi người chơi. An toàn dựa vào HTTPS và vào tài khoản GitHub, nên tài khoản đó cần bật xác thực hai bước. Muốn
+  chặt hơn thì ký file bằng khóa riêng và để khóa công khai trong game.
+- Windows có thể hiện cảnh báo SmartScreen vì exe chưa ký.
+- Game đặt trong thư mục không có quyền ghi (như `Program Files`) thì không tự cập nhật được, game báo và vẫn chạy.
+- Mất điện đúng lúc đang đổi file thì có thể phải tải lại cả gói; bản cũ còn trong `update-tmp/old`.

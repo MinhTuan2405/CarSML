@@ -15,4 +15,5 @@ trap - EXIT
 
 "$S/build-windows.sh"
 "$S/test-windows.sh"
+"$S/test-update.sh"
 step "XONG: build và test toàn bộ đều đạt"

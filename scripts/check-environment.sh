@@ -10,6 +10,7 @@ have() { if command -v "$1" >/dev/null; then ok "$1"; else bad "$1: $2"; fi; }
 step "Kiểm tra môi trường"
 have cc "cần gcc để link bản Linux"
 have unzip "cần để giải nén export template"
+have zip "cần để đóng gói bản thử cập nhật"
 if command -v rustup >/dev/null; then
   # Chạy trong repo để rustup tự cài đúng bản ghim ở rust-toolchain.toml.
   if v=$(cd "$ROOT" && rustc --version); then ok "$v"; else bad "toolchain Rust ghim trong rust-toolchain.toml"; fi

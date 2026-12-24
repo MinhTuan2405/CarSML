@@ -3,14 +3,16 @@
 # --dll-only: chỉ build DLL.
 source "$(dirname "$0")/lib.sh"
 cd "$ROOT"
+target=${WINDOWS_TARGET_DIR:-$ROOT/target/windows}
+mkdir -p "$target"
 "$ROOT/scripts/setup-windows-target.sh"
 
 step "Build DLL ($WINDOWS_TARGET)"
 cargo fetch --locked
 # Mount đúng đường dẫn như ngoài máy để dùng lại toolchain và cache. Target riêng vì glibc trong container khác máy.
 docker run --rm --network none -w "$ROOT" \
-  -v "$ROOT:$ROOT" -v "$CARGO_HOME:$CARGO_HOME" -v "$RUSTUP_HOME:$RUSTUP_HOME:ro" \
-  -e CARGO_HOME -e RUSTUP_HOME -e CARGO_TARGET_DIR="$ROOT/target/windows" \
+  -v "$ROOT:$ROOT" -v "$target:$target" -v "$CARGO_HOME:$CARGO_HOME" -v "$RUSTUP_HOME:$RUSTUP_HOME:ro" \
+  -e CARGO_HOME -e RUSTUP_HOME -e CARGO_TARGET_DIR="$target" \
   "$TOOLCHAIN_IMAGE" bash -euo pipefail -c '
     "$CARGO_HOME/bin/cargo" build --locked --offline --release --target "$1" -p carsml-godot
     dll=$CARGO_TARGET_DIR/$1/release/carsml_godot.dll
@@ -20,7 +22,7 @@ docker run --rm --network none -w "$ROOT" \
     ! grep -iE "libgcc|libwinpthread|libstdc" <<<"$imports"
   ' _ "$WINDOWS_TARGET" || die "Build DLL hỏng hoặc DLL cần thư viện MinGW"
 mkdir -p game/bin
-cp "target/windows/$WINDOWS_TARGET/release/carsml_godot.dll" game/bin/
+cp "$target/$WINDOWS_TARGET/release/carsml_godot.dll" game/bin/
 if [[ ${1:-} == --dll-only ]]; then exit 0; fi
 
 step "Xuất CarSML.exe"
