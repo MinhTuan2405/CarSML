@@ -20,8 +20,12 @@ var _effects := {
 	"gear_p": _gear_works.bind("P", "N"), "gear_r": _gear_works.bind("R", "N"), "gear_n": _gear_works.bind("N", "D"),
 	"gear_d": _gear_works.bind("D", "N"), "lever_up": _gear_works.bind("R", "N"), "lever_down": _gear_works.bind("D", "N"),
 	"look_left": _look_works.bind(1.0), "look_right": _look_works.bind(-1.0), "look_back": _look_works.bind(0.0),
-	"change_camera": _camera_works, "pause": _pause_works, "restart": _restart_works, "key_guide": _guide_works,
-	"perf_overlay": _perf_overlay_works,
+	"change_camera": _camera_works, "pause": _asks_works.bind("pause_pressed"), "restart": _restart_works, "key_guide": _guide_works,
+	"perf_overlay": _perf_overlay_works, "adjust_seat": _asks_works.bind("seat_pressed"),
+	"headlamps": _switch_works.bind("headlamps", "position"), "high_beam": _switch_works.bind("high", true), "hazard": _switch_works.bind("hazard", true),
+	"turn_left": _switch_works.bind("turn", "left"), "turn_right": _switch_works.bind("turn", "right"),
+	"wiper": _switch_works.bind("wiper_mode", "intermittent"), "wipe_once": _wipe_once_works,
+	"flash": _hold_works.bind("high"), "horn": _hold_works.bind("horn"),
 }
 
 
@@ -144,12 +148,13 @@ func _camera_works(code: Key) -> bool:
 	return changed and far_back and _main.camera.position.z < 1.0
 
 
-func _pause_works(code: Key) -> bool:
+## Phím do ui/shell.gd xử lý, không có trong cảnh lái: bàn phím phải báo đúng một lần. Màn hình mở ra được kiểm ở menu_test.gd.
+func _asks_works(code: Key, asked: String) -> bool:
 	var count := [0]
 	var count_up := func() -> void: count[0] += 1
-	_main.keyboard.pause_pressed.connect(count_up)
+	_main.keyboard.connect(asked, count_up)
 	await tap(code)
-	_main.keyboard.pause_pressed.disconnect(count_up)
+	_main.keyboard.disconnect(asked, count_up)
 	return count[0] == 1
 
 
@@ -173,6 +178,35 @@ func _perf_overlay_works(code: Key) -> bool:
 	var opened: bool = _main.perf_overlay.info.visible
 	await tap(code)
 	return opened and not _main.perf_overlay.info.visible
+
+
+## Bấm một lần: công tắc sang trạng thái mong đợi, bấm tiếp cho tới khi về như cũ.
+func _switch_works(code: Key, name_: String, wanted: Variant) -> bool:
+	var before: Variant = _car.lights.state[name_]
+	await tap(code)
+	var after: Variant = _car.lights.state[name_]
+	for i in 3:
+		if _car.lights.state[name_] != before:
+			await tap(code)
+	return before != wanted and after == wanted and _car.lights.state[name_] == before
+
+
+func _wipe_once_works(code: Key) -> bool:
+	await tap(code)
+	await seconds(0.5)
+	var up: float = _car.lights.state.wiper
+	await seconds(2.0)
+	return up > 0.5 and _car.lights.state.wiper == 0.0 and _car.lights.state.wiper_mode == "off"
+
+
+## Chỉ có tác dụng khi đang giữ.
+func _hold_works(code: Key, name_: String) -> bool:
+	key(code, true)
+	await frames(3)
+	var held: bool = _car.lights.state[name_]
+	key(code, false)
+	await frames(3)
+	return held and not _car.lights.state[name_]
 
 
 func _drive_to(kmh: float) -> void:

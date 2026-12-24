@@ -1,11 +1,12 @@
 extends "res://dev/test_steps.gd"
 ## Test camera: đổi góc khi đang chạy 80 km/h không nhảy hình; camera ngoài không nằm trong hay sau hộ lan, dải phân cách,
-## xe khác, mặt đất.
+## xe khác, mặt đất. Chỉnh ghế, gương: đúng chiều, đúng lượng, đúng giới hạn.
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
 const CrashDriver := preload("res://dev/crash_driver.gd")
 const Traffic := preload("res://traffic/traffic.gd")
+const Seat := preload("res://player/seat.gd")
 
 ## So với xe, mỗi khung hình 1/60 giây camera được dời, quay nhiều nhất chừng này. Đi 7 m trong 0.9 giây thì
 ## nhanh nhất khoảng 0.25 m; quay đầu từ trước ra sau nhanh nhất khoảng 11 độ.
@@ -48,6 +49,8 @@ func _ready() -> void:
 	ball.radius = MARGIN
 	_probe.shape = ball
 	_probe.collision_mask = SOLID
+	await _check_seat()
+	await _check_mirrors()
 	await _check_switch_while_driving()
 	await _check_traffic()
 	for t: Node in _main.traffic.get_children():
@@ -143,6 +146,75 @@ func _press_c() -> void:
 
 func _shell_visible() -> bool:
 	return _car.model == null or _car.model.find_child("Outside", true, false).visible
+
+
+## Mỗi chiều chỉnh ghế phải dời mắt đúng hướng, dừng trước trần, kính, tựa đầu; camera thật phải theo.
+func _check_seat() -> void:
+	var seat: Seat = Seat.new()
+	_camera.use_seat(seat)
+	await seconds(0.5)
+	var rest := _camera.transform
+	# [khóa, số, dấu mong đợi của độ dời mắt (y lên, z ra sau), dấu của góc ngẩng]
+	for c: Array in [["seat_height", 0.05, 1, 0, 0], ["seat_height", -0.05, -1, 0, 0], ["seat_forward", 0.05, 0, -1, 0], ["seat_forward", -0.03, 0, 1, 0],
+			["seat_recline", 4.0, -1, 1, 0], ["seat_recline", -4.0, 1, -1, 0], ["head_tilt", 5.0, 0, 0, 1], ["head_tilt", -5.0, 0, 0, -1]]:
+		seat.reset()
+		seat.set_value(c[0], c[1])
+		await frames(2)
+		var move := _camera.position - rest.origin
+		var up := (-_camera.basis.z).y - (-rest.basis.z).y
+		check("seat_%s_%s" % [c[0], c[1]], [signf(snappedf(move.x, 0.0001)), signf(snappedf(move.y, 0.0001)), signf(snappedf(move.z, 0.0001)), signf(snappedf(up, 0.0001))], [0.0, float(c[2]), float(c[3]), float(c[4])])
+		if c[0] in ["seat_height", "seat_forward"]:
+			check("seat_%s_%s_amount" % [c[0], c[1]], is_equal_approx(move.length(), absf(c[1])), true)
+	# Đẩy mọi thứ tới cùng, theo nhiều thứ tự: mắt không bao giờ ra khỏi khoảng trống đã đo.
+	var outside := 0
+	var keys := ["seat_height", "seat_forward", "seat_recline"]
+	for mask in 8:
+		for first in 3:
+			seat.reset()
+			for i in 6:
+				var key_: String = keys[(first + i) % 3]
+				seat.set_value(key_, 99.0 if mask >> ((first + i) % 3) & 1 else -99.0)
+				await frames(1)
+				var at := Vector2(_camera.position.z, _camera.position.y)
+				outside += int(not Seat.EYE_ROOM.grow(0.001).has_point(at))
+	check("seat_never_leaves_cabin_space", outside, 0)
+	seat.reset()
+	await frames(2)
+	check("seat_reset_restores_view", _camera.transform.is_equal_approx(rest), true)
+
+
+## Kính quay a độ thì hướng nhìn trong gương quay 2a độ, đúng phía; góc mở giữ nguyên nên vẫn còn điểm mù.
+func _check_mirrors() -> void:
+	var mirrors: Node3D = _main.mirrors
+	var seat: Seat = Seat.new()
+	mirrors.seat = seat
+	for part: String in mirrors.SETUP:
+		var rest: Transform3D = mirrors.view(part)
+		for c: Array in [["_x", 3.0], ["_x", -3.0], ["_y", 3.0], ["_y", -3.0]]:
+			seat.reset()
+			seat.set_value(part + c[0], c[1])
+			var now: Transform3D = mirrors.view(part)
+			var side := (-now.basis.z).x - (-rest.basis.z).x
+			var up := (-now.basis.z).y - (-rest.basis.z).y
+			var moved := side if c[0] == "_x" else up
+			check("%s%s_%s" % [part, c[0], c[1]], [signf(moved), absf(rad_to_deg((-now.basis.z).angle_to(-rest.basis.z)) - 6.0) < 0.1, now.origin == rest.origin], [signf(c[1]), true, true])
+		seat.set_value(part + "_x", 99.0)
+		check(part + "_has_a_limit", seat.values[part + "_x"], Seat.RANGES[part + "_x"].max)
+	# Camera thật trong gương phải theo, và mỗi khung hình vẫn chỉ vẽ một gương. Clone chưa có model thì không có mặt gương.
+	if not mirrors.viewports.is_empty():
+		var cameras: Array = mirrors._cameras
+		for part: String in mirrors.SETUP:
+			seat.set_value(part + "_x", 4.0)
+		await frames(6)
+		var before: Array = cameras.map(func(c: Camera3D) -> Basis: return c.global_basis)
+		seat.reset()
+		var drawn: int = mirrors.renders
+		await frames(30)
+		check("one_mirror_per_frame", mirrors.renders - drawn, 30)
+		check("mirror_cameras_follow", range(3).all(func(i: int) -> bool: return not before[i].is_equal_approx(cameras[i].global_basis)), true)
+		var fov: Array = cameras.map(func(c: Camera3D) -> float: return c.fov)
+		check("mirror_keeps_its_field", fov, mirrors.SETUP.values().map(func(s: Dictionary) -> float: return s.fov))
+	seat.reset()
 
 
 func _check_switch_while_driving() -> void:

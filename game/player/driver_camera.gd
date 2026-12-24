@@ -5,7 +5,8 @@ enum Look { AHEAD, LEFT, RIGHT, BACK }
 
 const Glide := preload("res://player/glide.gd")
 
-const EYE := Vector3(-0.383, 1.14, 0.03)
+const Seat := preload("res://player/seat.gd")
+
 ## Cúi nhẹ xuống táp-lô khi nhìn thẳng.
 const PITCH := -0.17
 const FOV := 64.0
@@ -16,7 +17,16 @@ const LEAN := Vector3(0.36, 0.07, -0.08)
 const LEAN_FROM := 85.0
 const TURN_SPEED := 9.0
 
+## Tư thế ghế đang dùng; ui/shell.gd gán bản có lưu file.
+var seat := Seat.new()
+
 var _yaw := Glide.new(YAW[Look.AHEAD], TURN_SPEED)
+
+
+## Khi đang chỉnh ghế, gương: nhìn thẳng theo `aim` (độ: x sang trái, y lên trên), không nghiêng người.
+func view_fitting(aim: Vector2, delta: float) -> Transform3D:
+	var turn := Basis(Vector3.UP, deg_to_rad(_yaw.follow(aim.x, delta))) * Basis(Vector3.RIGHT, deg_to_rad(aim.y) + seat.tilt())
+	return Transform3D(turn, seat.eye())
 
 
 ## Vị trí mắt so với xe.
@@ -24,5 +34,5 @@ func view(look: Look, delta: float) -> Transform3D:
 	var yaw := _yaw.follow(YAW[look], delta)
 	var turned := smoothstep(0.0, 60.0, absf(yaw - YAW[Look.AHEAD]))
 	var lean := smoothstep(LEAN_FROM, absf(YAW[Look.BACK]), -yaw)
-	var turn := Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, PITCH * (1.0 - 0.45 * turned))
-	return Transform3D(turn, EYE + LEAN * lean)
+	var turn := Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, PITCH * (1.0 - 0.45 * turned) + seat.tilt())
+	return Transform3D(turn, seat.eye() + LEAN * lean)

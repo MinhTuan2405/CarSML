@@ -22,6 +22,7 @@ func run() -> int:
 		_check_gpu()
 		_check("launch_args", "--smoke-test" in core.call("launch_args"), true)
 		_check_updater()
+		_check_lights()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -42,6 +43,15 @@ func _check_updater() -> void:
 	_check("update_config_opens", updater.call("open", "", ""), "")
 	_check("update_only_from_github", [updater.call("url_allowed", updater.call("release_url")), updater.call("url_allowed", "http://127.0.0.1:80/x")], [true, false])
 	_check("update_bad_json_reported", updater.call("read_release", "{", "0.1.0").error, "bad_release")
+
+
+func _check_lights() -> void:
+	var lights: Object = ClassDB.instantiate("CarLights")
+	_check("lights_unknown_switch", lights.call("press", "khong_co"), false)
+	_check("lights_press", lights.call("press", "high") and lights.call("press", "turn_left"), true)
+	lights.call("advance", 0.1, 0.0, 1.0, 0.0, true, false, true)
+	var s: Dictionary = lights.call("get_state")
+	_check("lights_state", [s.low, s.high, s.turn, s.turn_left, s.turn_right, s.brake, s.reverse, s.horn, s.daylight], [true, true, "left", true, false, true, true, true, false])
 
 
 ## Lái CarSim trong một không gian vật lý riêng: mặt đường phẳng và một bức tường dày 20 cm.

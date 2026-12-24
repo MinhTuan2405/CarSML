@@ -143,6 +143,40 @@ def wind():
     return level(x * (1 + 0.14 * wobble(n, 1.5, 72)), -17)
 
 
+def relay(freq, seed):
+    """Rơ-le xi nhan: một cú gõ ngắn, vang nhẹ trong hộp nhựa của táp-lô."""
+    n = int(0.09 * SR)
+    t = np.arange(n) / SR
+    snap = noise(n, lambda f: bump(f, freq * 2.2, 0.6), seed) * np.exp(-t / 0.0022)
+    body = sum(a * np.sin(2 * np.pi * freq * h * t + h) * np.exp(-t / d) for h, a, d in [(1, 0.8, 0.012), (1.63, 0.5, 0.007), (2.71, 0.3, 0.004)])
+    return level((snap + body) * np.minimum(1, t / 0.0004) * np.minimum(1, (n - 1 - np.arange(n)) / 200), -24)
+
+
+def horn():
+    """Còi điện hai giọng 420 và 500 Hz: màng rung giàu hài, tắt dần từ khoảng 3 kHz. Mọi tần số tròn chu kỳ trong 1 giây."""
+    n = SR
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for voice, f0 in enumerate([420, 500]):
+        for h in range(1, 24):
+            f = f0 * h
+            amp = h**-0.45 * lowpass(np.array([f]), 3200, 1.6)[0] * (1 + 0.9 * bump(f, 2100, 0.45))
+            x += amp * np.cos(2 * np.pi * f * t + 1.7 * h + voice)
+    return level(x, -14)
+
+
+def wiper():
+    """Một lượt gạt: cao su miết trên kính, mô tơ rì nhẹ, và tiếng lật lưỡi ở cuối."""
+    n = int(0.66 * SR)
+    t = np.arange(n) / SR
+    speed = np.sin(np.pi * np.minimum(t / 0.64, 1.0))
+    rub = noise(n, lambda f: 0.9 * bump(f, 620, 0.7) + 0.35 * bump(f, 1900, 0.5), 81) * speed
+    motor = sum(a * np.sin(2 * np.pi * f * t + f) for f, a in [(118, 0.5), (236, 0.3), (354, 0.12)]) * np.minimum(1, speed * 3) * 0.45
+    flip = noise(n, lambda f: bump(f, 300, 0.7), 82) * np.exp(-((t - 0.6) / 0.018) ** 2) * 1.1
+    x = (rub + motor + flip) * np.minimum(1, t / 0.02) * np.clip((0.66 - t) / 0.03, 0, 1)
+    return level(x, -20)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for r in ENGINE_RPM:
@@ -152,3 +186,7 @@ if __name__ == "__main__":
     write("tire_roll.wav", tire_roll(), True)
     write("tire_squeal.wav", tire_squeal(), True)
     write("wind.wav", wind(), True)
+    write("signal_tick.wav", relay(1250, 91), False)
+    write("signal_tock.wav", relay(930, 92), False)
+    write("horn.wav", horn(), True)
+    write("wiper.wav", wiper(), False)

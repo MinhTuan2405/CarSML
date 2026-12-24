@@ -6,9 +6,10 @@ extends Node3D
 ## thấy bản xe rút gọn, bỏ chi tiết nhỏ và hiệu ứng màn hình.
 
 const Layers := preload("res://world/layers.gd")
+const Seat := preload("res://player/seat.gd")
 
 ## Hướng chỉnh gương, cho xe sedan_d. eye: vị trí camera so với gốc xe; yaw dương quay sang trái xe, pitch dương ngửa lên,
-## tính từ hướng nhìn thẳng ra sau. fov: góc mở dọc, độ. Gương ngoài là gương cầu lồi nên mở rộng hơn gương phẳng.
+## tính từ hướng nhìn thẳng ra sau; người chơi chỉnh thêm quanh hướng này, xem player/seat.gd. fov: góc mở dọc, độ. Gương ngoài là gương cầu lồi nên mở rộng hơn gương phẳng.
 const SETUP := {
 	"GlassL": {"eye": Vector3(-1.0, 1.05, -0.5), "yaw": 7.0, "pitch": -3.0, "fov": 21.0, "width": 416},
 	"GlassR": {"eye": Vector3(1.0, 1.05, -0.5), "yaw": -7.0, "pitch": -3.0, "fov": 21.0, "width": 416},
@@ -30,9 +31,11 @@ var viewports: Array[SubViewport] = []
 ## Số lần đã vẽ gương, cho phần đo FPS.
 var renders := 0
 
+## Hướng gương người chơi đã chỉnh; ui/shell.gd gán bản có lưu file.
+var seat := Seat.new()
+
 var _car: Node3D
 var _cameras: Array[Camera3D] = []
-var _eyes: Array[Transform3D] = []
 var _turn := 0
 
 
@@ -63,14 +66,20 @@ func setup(car: Node3D, environment: Environment) -> void:
 		c.environment = environment
 		v.add_child(c)
 		c.current = true
-		var turn := Basis(Vector3.UP, PI - deg_to_rad(s.yaw)) * Basis(Vector3.RIGHT, deg_to_rad(s.pitch))
 		viewports.append(v)
 		_cameras.append(c)
-		_eyes.append(Transform3D(turn, s.eye))
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		m.set_shader_parameter("view", v.get_texture())
 		glass.set_surface_override_material(0, m)
+
+
+## Vị trí và hướng của camera trong gương, so với xe.
+func view(part: String) -> Transform3D:
+	var s: Dictionary = SETUP[part]
+	var turned := seat.mirror_turn(part)
+	var turn := Basis(Vector3.UP, PI - deg_to_rad(s.yaw - turned.x)) * Basis(Vector3.RIGHT, deg_to_rad(s.pitch + turned.y))
+	return Transform3D(turn, s.eye)
 
 
 ## Node này phải nằm sau xe trong cây cảnh để dùng vị trí xe của chính khung hình này.
@@ -79,7 +88,7 @@ func _process(_delta: float) -> void:
 		return
 	for i in viewports.size():
 		if i % period == _turn:
-			_cameras[i].global_transform = _car.global_transform * _eyes[i]
+			_cameras[i].global_transform = _car.global_transform * view(viewports[i].name)
 			viewports[i].render_target_update_mode = SubViewport.UPDATE_ONCE
 			renders += 1
 	_turn = (_turn + 1) % period

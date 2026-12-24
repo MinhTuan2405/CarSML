@@ -18,6 +18,9 @@ const ROOF := 1.36
 var outside := false
 ## Camera đang ở trong khoang xe hay không; lúc chuyển góc thì đổi khi đi qua trần.
 var in_cabin := true
+## Đang mở màn hình chỉnh ghế và gương: camera luôn ở ghế lái và nhìn theo `fit_aim`, xem ui/seat_menu.gd. Tắt thì về góc cũ.
+var fitting := false
+var fit_aim := Vector2.ZERO
 
 var _car: Node3D
 ## Đối tượng có hàm `look()`, là bàn phím.
@@ -46,6 +49,11 @@ func setup(car: Node3D, looker: Object, traffic: Node) -> void:
 	current = true
 
 
+## Dùng tư thế ghế này (player/seat.gd).
+func use_seat(seat: DriverCamera.Seat) -> void:
+	_seat.seat = seat
+
+
 func switch() -> void:
 	outside = not outside
 
@@ -60,6 +68,11 @@ func _process(delta: float) -> void:
 
 
 func _place(delta: float) -> void:
+	if fitting:
+		transform = _seat.view_fitting(fit_aim, delta)
+		fov = DriverCamera.FOV
+		_show_shell()
+		return
 	var look: DriverCamera.Look = _looker.look()
 	var seat := _seat.view(look, delta)
 	if _way.value == 0.0:
@@ -77,6 +90,10 @@ func _place(delta: float) -> void:
 		var eye := seat.origin.lerp(OVER_ROOF, t).lerp(OVER_ROOF.lerp(chase.origin, t), t)
 		transform = Transform3D(seat.basis.slerp(chase.basis.orthonormalized(), t), eye)
 		fov = lerpf(DriverCamera.FOV, ChaseCamera.FOV, t)
+	_show_shell()
+
+
+func _show_shell() -> void:
 	if (position.y < ROOF) != in_cabin:
 		in_cabin = not in_cabin
 		_car.set_seen_from_inside(in_cabin)

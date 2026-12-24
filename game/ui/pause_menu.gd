@@ -26,7 +26,7 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 16)
 	panel.add_child(column)
 	column.add_child(Look.label(Texts.t("paused"), 44))
-	for item: String in ["resume", "restart", "settings", "keys", "main_menu", "quit"]:
+	for item: String in ["resume", "restart", "seat", "settings", "keys", "main_menu", "quit"]:
 		var button := MenuButton_.new(item, Texts.t(item), item == "resume")
 		button.pressed.connect(chosen.emit.bind(item))
 		column.add_child(button)
