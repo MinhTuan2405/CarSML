@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/godot"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+carsml-core = { path = "crates/core" }
+# Bản mới nhất trên crates.io có API tới 4.7; Godot 4.8 nạp được extension build theo API cũ hơn (DECISIONS.md).
+godot = { version = "=0.5.6", default-features = false, features = ["api-4-7"] }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Bản .so để thử vẫn giữ kiểm tra của debug nhưng không chậm tới mức làm lệch mô phỏng.
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"
