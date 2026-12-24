@@ -16,7 +16,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
 | `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. Không đưa lên mạng |
-| `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine; kèm ca âm |
+| `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, rồi cho bản 0.0.1 tự cập nhật lên đúng ZIP đó; kèm ca âm |
 | `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container, chạy smoke test và lái hết tuyến |
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU) |

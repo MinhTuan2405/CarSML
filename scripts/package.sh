@@ -49,6 +49,8 @@ odd=$(find "$WINDOWS_OUT/data" ! -type d ! \( -type f \( -name '*.json' -o -name
 [[ -z $odd ]] || die "data/ có file lạ, sửa data/ hoặc thêm loại file vào package.sh: $odd"
 cp -r "$WINDOWS_OUT/data" "$stage/CarSML/data"
 
+python3 -I scripts/package/licenses.py "$ROOT" "$stage/CarSML/LICENSES-THIRD-PARTY.txt" || die "Không ghi được file giấy phép"
+
 # Bảng phím lấy từ Input Map và tên phím của màn hình F1.
 log=$LOG_DIR/package-keys.log
 timeout 300 "$GODOT" --headless --path game --script "$ROOT/scripts/package/keys.gd" >"$log" 2>&1 \

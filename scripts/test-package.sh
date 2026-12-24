@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Thử gói phát hành: cấu trúc ZIP, SHA256SUMS, version, rồi mở CarSML.exe từ thư mục vừa giải nén bằng Wine headless
-# (smoke test và lái hết tuyến). Kèm ca âm: gói thiếu data/ và checksum sai phải bị báo FAIL.
+# (smoke test và lái hết tuyến); rồi cho một bản version thấp hơn tự cập nhật lên đúng ZIP đó. Kèm ca âm: gói thiếu data/ và checksum sai phải bị báo FAIL.
 # Dùng: scripts/test-package.sh [thư mục chứa ZIP và SHA256SUMS]   (mặc định dist/)
 source "$(dirname "$0")/lib.sh"
 dist=$(cd "${1:-$ROOT/dist}" 2>/dev/null && pwd) || die "Không có thư mục ${1:-dist/}, chạy scripts/package.sh trước"
@@ -38,13 +38,25 @@ PY
   unzip -q "$from/$name" -d "$to" || die "Không giải nén được"
 
   # Đúng danh sách file, không thiếu không thừa.
-  expected=$( { printf '%s\n' CarSML.exe CarSML.pck carsml_godot.dll CarSML-an-toan.bat CREDITS.md README-VI.txt
+  expected=$( { printf '%s\n' CarSML.exe CarSML.pck carsml_godot.dll CarSML-an-toan.bat CREDITS.md README-VI.txt \
+                  LICENSES-THIRD-PARTY.txt
                 find data -type f; } | LC_ALL=C sort)
   actual=$(cd "$to/CarSML" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort)
   diff <(echo "$expected") <(echo "$actual") || die "Danh sách file trong ZIP sai (< cần có, > thừa)"
   for f in $expected; do [[ -s $to/CarSML/$f ]] || die "File rỗng: $f"; done
   diff -r data "$to/CarSML/data" || die "data/ trong gói khác data/ của mã nguồn"
   [[ $(head -c3 "$to/CarSML/README-VI.txt" | od -An -tx1 | tr -d ' ') == efbbbf ]] || die "README-VI.txt thiếu BOM UTF-8"
+  local licenses=$to/CarSML/LICENSES-THIRD-PARTY.txt direct
+  # Tên các crate mà hai crate của game khai báo trực tiếp và có nằm trong DLL.
+  direct=$(cargo tree --locked --offline -p carsml-godot -p carsml-core --target "$WINDOWS_TARGET" -e normal,no-proc-macro \
+    --depth 1 --prefix none --format '{p}' | awk '!/^carsml-/ && NF {print $1}' | sort -u) || die "Không đọc được danh sách crate"
+  [[ -n $direct ]] || die "Danh sách crate trực tiếp rỗng"
+  grep -q 'Godot Engine contributors' "$licenses" || die "File giấy phép thiếu Godot"
+  grep -q 'gdext' "$licenses" || die "File giấy phép thiếu gdext"
+  for m in $direct; do
+    grep -qE "^$m [0-9]" "$licenses" || die "File giấy phép thiếu crate $m"
+  done
+  grep -q 'LICENSES-THIRD-PARTY.txt' "$to/CarSML/README-VI.txt" || die "README-VI.txt không nhắc file giấy phép"
   # Xe giao thông thiếu model thì game vẽ hộp mà không báo, nên tìm tên từng model trong PCK.
   for m in $(required_models); do
     grep -qaF "models/$m.import" "$to/CarSML/CarSML.pck" || die "CarSML.pck không có model $m"
@@ -91,6 +103,32 @@ for n in smoke-package drive-package; do
   [[ -f $LOG_DIR/$n.rc ]] || die "Wine không chạy được $n"
   check_result "$(<"$LOG_DIR/$n.rc")" "$LOG_DIR/$n.log"
   ! grep -E 'Chưa có model xe|Thiếu player_sedan_lod|res://models/' "$LOG_DIR/$n.log" || die "Log $n báo lỗi model"
+done
+
+# Gói thật làm bản mới cho trình tự cập nhật. Bản cũ dựng như test-update.sh, với version thấp hơn.
+OLD_VERSION=0.0.1
+[[ $version != "$OLD_VERSION" ]] || die "Cần version cũ thấp hơn $version"
+step "Bản $OLD_VERSION tự cập nhật lên $name"
+build_other_version "$OLD_VERSION" "$work/old-src" "$LOG_DIR/package-old-build.log"
+old=$work/old-src/build/windows
+# Bỏ file .bat ở bản cũ để thấy bản cập nhật thêm nó vào; LICENSES-THIRD-PARTY.txt thì bản cũ vốn không có.
+rm -f "${old:?}/CarSML-an-toan.bat"
+[[ ! -e $old/LICENSES-THIRD-PARTY.txt ]] || die "Bản cũ đã có file giấy phép"
+releases=$work/releases
+mkdir -p "$releases/ok" "$work/update-logs"
+cp "$dist/$name" "$dist/SHA256SUMS" "$releases/ok/"
+unzip -q "$dist/$name" -d "$releases/ok"
+write_release "$releases/ok" "$version"
+rc=0
+docker run --rm --network none -e PLAY_LIMIT=900 \
+  -v "$old:/old:ro" -v "$releases:/releases:ro" -v "$work/update-logs:/logs" \
+  -v "$ROOT/scripts/update-cases.sh:/cases.sh:ro" -v "$ROOT/crates/core/src/update/apply.cmd:/apply.cmd:ro" \
+  "$TOOLCHAIN_IMAGE" bash /cases.sh "$OLD_VERSION" "$version" update_ok >"$LOG_DIR/update-package.log" 2>&1 || rc=$?
+cat "$LOG_DIR/update-package.log"
+# Chạy một ca thì cases.sh không in dòng RESULT tổng.
+if [[ $rc -ne 0 ]] || grep -q '^\[UPDATE\] FAIL' "$LOG_DIR/update-package.log"; then die "Cập nhật lên gói thật FAIL"; fi
+for f in new_version_reopened replaced_CarSML-an-toan.bat replaced_LICENSES-THIRD-PARTY.txt new_version_smoke_test; do
+  grep -qxF "[UPDATE] PASS $f" "$LOG_DIR/update-package.log" || die "Cập nhật lên gói thật thiếu bước $f"
 done
 rm -rf "${work:?}"
 step "Gói $name: PASS"

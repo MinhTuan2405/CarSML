@@ -45,6 +45,29 @@ source_fingerprint() {
     \( -path game/bin -o -path game/.godot \) -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
 }
 
+# Dựng bản Windows mang version khác từ bản sao mã nguồn, để thử tự cập nhật. Không chép game/models/.
+build_other_version() { # <version> <thư mục chứa bản sao> <log>; bản dựng ra ở <thư mục>/build/windows
+  local version=$1 src=$2 old
+  mkdir -p "$src"
+  (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard -- . ':!tickets' | xargs -0 cp --parents -t "$src")
+  old=$(app_version)
+  sed -i "s/^version = \"$old\"/version = \"$version\"/" "$src/Cargo.toml"
+  sed -i "s|^config/version=.*|config/version=\"$version\"|" "$src/game/project.godot"
+  sed -i "/^name = \"carsml-/{n;s/\"$old\"/\"$version\"/}" "$src/Cargo.lock"
+  CARGO_TARGET_DIR=$ROOT/target WINDOWS_TARGET_DIR=$ROOT/target/windows "$src/scripts/build-windows.sh" --allow-missing-models \
+    >"$3" 2>&1 || { tail -40 "$3"; die "Không dựng được bản $version"; }
+}
+
+# release.json của máy chủ giả cho ZIP và SHA256SUMS đã có trong <thư mục>.
+write_release() { # <thư mục> <version>
+  local name=CarSML-v$2-win64.zip
+  cat >"$1/release.json" <<JSON
+{"tag_name": "v$2", "draft": false, "prerelease": false, "body": "## Bản thử\n- Kiểm tra tự cập nhật", "assets": [
+  {"name": "$name", "size": $(stat -c %s "$1/$name"), "browser_download_url": "BASE/dl/$name"},
+  {"name": "SHA256SUMS", "size": $(stat -c %s "$1/SHA256SUMS"), "browser_download_url": "BASE/dl/SHA256SUMS"}]}
+JSON
+}
+
 # Editor Godot trên Linux nạp .so này khi import, nên bản Windows cũng cần nó.
 build_linux_lib() {
   (cd "$ROOT" && cargo build --locked -p carsml-godot)

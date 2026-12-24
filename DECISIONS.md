@@ -250,3 +250,6 @@ rồi dựng lại:
 - `build/windows.stamp` giữ dấu vân tay mã nguồn, dữ liệu và model của bản đã xuất; lệch thì đóng gói sẽ build lại. Bản xuất thiếu model không có dấu.
 - Danh sách model bắt buộc lấy từ đường dẫn `res://models/` trong script và tên xe giao thông trong `data/roads/`, không liệt kê tay.
 - Xe giao thông thiếu model thì game vẽ hộp mà không cảnh báo, nên `test-package.sh` tìm tên từng model trong `CarSML.pck`.
+- Giấy phép: `scripts/package/licenses.py` sinh `LICENSES-THIRD-PARTY.txt`. Crate lấy từ `cargo tree` cho Windows (bỏ dev, build, proc-macro), văn bản lấy
+  từ mã nguồn trong `CARGO_HOME`, thiếu là dừng. Riêng gdext không kèm file giấy phép nên dùng bản MPL-2.0 lưu trong `scripts/package/licenses/`. Ở đó còn
+  `LICENSE.txt`, `COPYRIGHT.txt` của Godot 4.8-stable và giấy phép MinGW-w64 runtime của image build. Đổi bản Godot hay image thì chép lại các file này.

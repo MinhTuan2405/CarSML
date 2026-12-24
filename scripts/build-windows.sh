@@ -49,7 +49,7 @@ for f in CarSML.exe CarSML.pck carsml_godot.dll; do
   [[ -s $WINDOWS_OUT/$f ]] || { tail -40 "$log"; die "Thiếu $f sau khi xuất"; }
 done
 # CarSim đọc thông số xe từ thư mục data cạnh exe.
-rm -rf "$WINDOWS_OUT/data"
+rm -rf "${WINDOWS_OUT:?}/data"
 cp -r data "$WINDOWS_OUT/data"
 # Đường vào chế độ an toàn khi driver làm game chết trước cả lúc đọc được --safe-mode; tham số như game/system/safe_mode.gd.
 printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' \

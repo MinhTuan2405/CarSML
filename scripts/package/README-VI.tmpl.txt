@@ -26,3 +26,4 @@ Cài đặt được giữ. File bạn tự sửa trong thư mục data sẽ b�
 
 GIẤY PHÉP
 Nguồn model, ảnh, phông và âm thanh: xem CREDITS.md.
+Giấy phép của Godot Engine, gdext và các thư viện: xem LICENSES-THIRD-PARTY.txt.
