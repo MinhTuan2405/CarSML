@@ -12,6 +12,7 @@ use crate::road::curve::{right_of, wrap};
 use crate::road::data::Class;
 use crate::road::{Network, Turn};
 use crate::signals::Light;
+use crate::vehicle::Vec3;
 use std::sync::Arc;
 
 /// Độ dài một nhịp, giây mô phỏng.
@@ -123,6 +124,8 @@ pub struct Traffic {
     pub(super) time: f64,
     pub(super) tick: u64,
     pub(super) player: Option<Player>,
+    /// Vận tốc người chơi ở nhịp trước: tới lúc thấy chạm thì cú va đã hãm xe họ lại rồi.
+    player_was: Option<Vec3>,
     pub(super) random: Random,
     pub(super) next_id: u32,
     pub(super) target: usize,
@@ -167,6 +170,7 @@ impl Traffic {
             time: 0.0,
             tick: 0,
             player: None,
+            player_was: None,
             random: Random::new(seed),
             next_id: 1,
             target: 0,
@@ -193,6 +197,7 @@ impl Traffic {
         self.events.clear();
         self.crossed.fill(0);
         self.player = None;
+        self.player_was = None;
         (self.entered, self.left) = (0, 0);
     }
 
@@ -269,6 +274,7 @@ impl Traffic {
             self.set_clock(time);
         }
         self.time = time;
+        self.player_was = self.player.map(|p| p.velocity);
         self.player = player;
         self.fill_slots();
         self.update_lights();
@@ -720,7 +726,8 @@ impl Traffic {
             let touching = self.body(car).grown(TOUCH).overlaps(&player.body);
             if touching && !car.touching {
                 let own = crate::road::curve::direction(car.trail.heading) * car.v;
-                let speed = (player.velocity - own).length();
+                let was = self.player_was.unwrap_or(player.velocity);
+                let speed = (player.velocity - own).length().max((was - own).length());
                 self.events.push(Event::Hit { id: car.id, speed });
                 self.cars[i].hit_until = self.time + AFTER_HIT;
             }

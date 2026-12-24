@@ -2,6 +2,7 @@ extends "res://dev/net_test.gd"
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
 ## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều.
 ## hnhp_queue    Đứng nhìn từng ngã tư qua hai chu kỳ đèn: xe dừng trước vạch khi đỏ, đi khi xanh; hình trong cảnh nằm đúng chỗ lõi nói.
+## hnhp_hit      Người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
 
 const RoutePilot := preload("res://dev/route_pilot.gd")
 
@@ -39,6 +40,8 @@ func _ready() -> void:
 		_main.traffic.hit.connect(func(id: int, speed: float) -> void: _hits.append([_main.place.x, speed, _main.traffic.core.call("car", id)]))
 		if (OS.get_cmdline_args() + OS.get_cmdline_user_args())[-1] == "hnhp_queue":
 			await _queues()
+		elif (OS.get_cmdline_args() + OS.get_cmdline_user_args())[-1] == "hnhp_hit":
+			await _hit()
 		else:
 			await _among_traffic()
 	finish()
@@ -146,6 +149,39 @@ func _queues() -> void:
 	check("nobody_touches_the_parked_player", _hits, [])
 
 
+func _hit() -> void:
+	var path: RoadPath = _main.path
+	var traffic: Node3D = _main.traffic
+	var s: float = path.starts[path.segments.find("dai_lo_1")] + 60.0
+	_main.car.driver = Still.new()
+	_main.car.reset(path.upright(s, path.lane_x(s, 1)))
+	_main.place.x = s
+	_main._track()
+	_main.stream.settle(_main.car.position)
+	var ids := []
+	traffic.amount = 1
+	traffic.staged = func() -> void:
+		var ahead := s + 35.0
+		var on: Dictionary = path.net.call("locate", path.at(ahead, path.lane_x(ahead, 1)), path.heading(ahead))
+		ids.append(traffic.core.call("place", "suv", on.segment, on.lane, on.s, 0.0))
+		traffic.core.call("direct", ids[0], 0.01, "")
+	traffic.restart()
+	traffic.staged = Callable()
+	var id: int = ids[0]
+	var body: Node3D = traffic.cars()[id]
+	_main.car.driver = Rammer.new()
+	check("feels_the_hit", await wait_for(func() -> bool: return not _hits.is_empty(), 15.0), true)
+	check("knows_which_car", [_hits[0][2].model, _hits[0][1] > 3.0], ["suv", true])
+	await seconds(1.0)
+	var to: Vector3 = body.transform.affine_inverse() * _main.car.position
+	print("[DRIVE] húc ở %.1f m/s, tâm hai xe cách nhau %.2f m" % [_hits[0][1], to.length()])
+	check("does_not_go_through", to.z > traffic.size_of(id).z / 2 + 2.0, true)
+	check("the_car_stands_after_the_hit", traffic.core.call("car", id).speed < 0.1, true)
+	_main.car.driver = Still.new()
+	traffic.core.call("direct", id, 12.0, "")
+	check("then_drives_on", await wait_for(func() -> bool: return traffic.core.call("car", id).get("speed", 9.0) > 3.0, 40.0), true)
+
+
 ## Chỉ ghi khi sai, để điều kiện xét ở mọi khung hình không làm đầy log.
 func check_quiet(what: String, actual: Variant, expected: Variant) -> void:
 	if actual != expected:
@@ -182,3 +218,10 @@ func _faces(l: Dictionary, body: Node3D) -> bool:
 class Still:
 	func drive(_car: Node3D, _delta: float) -> Dictionary:
 		return {"throttle": 0.0, "brake": 1.0, "steer": 0.0, "handbrake": 1.0, "gear": ""}
+
+
+## Vào số D rồi đạp hết ga, không nhìn ai.
+class Rammer:
+	func drive(car: Node3D, _delta: float) -> Dictionary:
+		var ready: bool = car.state.selector == "D"
+		return {"throttle": 1.0 if ready else 0.0, "brake": 0.0 if ready else 1.0, "steer": 0.0, "handbrake": 0.0, "gear": "" if ready else "D"}

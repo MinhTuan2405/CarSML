@@ -22,6 +22,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Như trên với 25 seed khác, 150 lượt | `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | PASS ở năm khoảng seed đã thử; đứng lâu nhất 99 giây, là hàng chờ đèn đỏ |
 | Tài xế máy đi hết tuyến đang chơi giữa 90 xe; gặp xe trên phố, đại lộ, ngoại thành, đường dẫn, cao tốc, cả hai chiều | `--drive-test hnhp_traffic` | PASS: không chạm xe nào, không vượt đèn đỏ, 459 giây |
 | Xe dừng ở vạch khi đèn đỏ tại ba ngã tư của tuyến, hình trong cảnh nằm đúng chỗ lõi nói | `--drive-test hnhp_queue`, nhìn 170 giây | PASS: không xe nào qua vạch lúc đỏ |
+| Người chơi đạp hết ga húc vào đuôi xe đang đứng | `--drive-test hnhp_hit` | PASS: không xuyên qua, xe kia đứng lại một lúc rồi đi tiếp |
 | Hình xe do máy lái: chờ đèn đỏ, ngược chiều, đổi làn, nhập làn, ngã tư từ trên cao, cận cảnh bánh | `tools/shoot.sh traffic`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
 | Xếp lại xe (`Traffic.restart`) ở mọi 25 m trên ba tuyến của mạng thử, rồi chạy tiếp 60 giây | `--drive-test net_traffic`, xe do bài thử thêm vào | PASS: xe nào cũng ở trên làn đúng chiều hoặc trong nút, không đè nhau hay đè người chơi |
 | Tiếp tục và Chuyến mới trong menu bằng chuột, phím, tay cầm giả; về menu, Thoát, đóng cửa sổ; file hỏng | `--menu-test trip`, rồi `trip_back` ở tiến trình khác | PASS |
@@ -235,6 +236,16 @@ như bỏ khâu chép hình) ba cặp cho 74.5 / 75.2 / 87.1 trước và 53.2 /
 Số của vòng 1: mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gương được vẽ lại, giống nhau ở mọi lần. GPU mất 7.0-8.2 ms cho camera chính, 0.5-0.7 ms cho
 một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
 DECISIONS.md).
+
+Có xe do máy lái (V04-01), 2026-12-25, `scripts/benchmark.sh 3 --small-window --whole-route --quality high`, RTX 3060:
+
+| Bản | FPS trung bình ba lần | 1% thấp | Khung dài nhất (ms) |
+|---|---|---|---|
+| Trước (vài xe chỉ trên cao tốc) | 90,1 / 93,2 / 89,6 | 50,2 / 70,9 / 48,5 | 37,7 / 20,5 / 31,3 |
+| Sau (90 xe khắp mạng) | 83,7 / 87,7 / 88,2 | 30,4 / 65,5 / 67,2 | 116,8 / 22,6 / 20,9 |
+
+Lần đầu của loạt sau bắt đầu lúc tải CPU 31 trên 32 luồng, nên có 29 khung dài hơn 50 ms trong 300 m đầu; hai lần sau tải dưới 3 thì không khung nào quá 33 ms. Hai loạt không cùng
+chuyến lái: tài xế máy giờ dừng đèn đỏ và bám xe trước nên ở trong phố lâu hơn. Phần giao thông tốn 0,2 ms mỗi khung hình ở luồng chính.
 
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
