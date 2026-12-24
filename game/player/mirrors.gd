@@ -45,7 +45,7 @@ func setup(car: Node3D, environment: Environment) -> void:
 	for part: String in SETUP:
 		var glass: MeshInstance3D = car.model.find_child(part, true, false)
 		if glass == null:
-			push_warning("Model xe thiếu mặt gương %s, chạy lại tools/build_models.sh volvo" % part)
+			push_warning("Model xe thiếu mặt gương %s, chạy lại tools/build_models.sh player" % part)
 			continue
 		var s: Dictionary = SETUP[part]
 		var size := glass.mesh.get_aabb().size

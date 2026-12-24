@@ -1,5 +1,5 @@
 # Dựng xe người chơi từ model gốc (Volvo S90 của lazercar, CC BY 4.0).
-#   blender -b --python tools/prep_volvo.py -- <volvo.glb gốc> <game/models/volvo.glb> <game/models/volvo_lod.glb>
+#   blender -b --python tools/prep_player_sedan.py -- <volvo.glb gốc> <game/models/player_sedan.glb> <game/models/player_sedan_lod.glb>
 # - Phần nhìn gần giữ nguyên lưới gốc. Phần khuất hoặc nhìn từ xa mới cắt, mỗi phần có mức lệch cho phép (mm).
 # - Gỡ logo và chữ hiệu ở cả lưới lẫn texture, rồi vá kín chỗ gỡ.
 # - Gộp thành các node mà game dùng: Body, Outside, WheelFL/FR/RL/RR, Steering, Screen, RearMirror, Speedo, GlassL/GlassR/GlassC.

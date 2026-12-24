@@ -8,8 +8,8 @@ extends Node3D
 const Layers := preload("res://world/layers.gd")
 
 const VEHICLE := "sedan_d"
-const MODEL := "res://models/volvo.glb"
-const MODEL_LOD := "res://models/volvo_lod.glb"
+const MODEL := "res://models/player_sedan.glb"
+const MODEL_LOD := "res://models/player_sedan_lod.glb"
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 
 var driver: Object
@@ -87,7 +87,7 @@ func _load_models() -> void:
 	model = _add_model(MODEL, Layers.PLAYER_FULL, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_paint()
 	if not ResourceLoader.exists(MODEL_LOD):
-		push_warning("Thiếu volvo_lod.glb, chạy lại tools/build_models.sh volvo; tạm dùng bản đầy đủ cho gương và bóng")
+		push_warning("Thiếu player_sedan_lod.glb, chạy lại tools/build_models.sh player; tạm dùng bản đầy đủ cho gương và bóng")
 	var light := MODEL_LOD if ResourceLoader.exists(MODEL_LOD) else MODEL
 	# Bản rút gọn chỉ để đổ bóng cho camera chính: xe đầy đủ gần hai triệu tam giác, vẽ lại cho từng tầng bóng là quá đắt.
 	shadow_model = _add_model(light, Layers.PLAYER_FULL, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
