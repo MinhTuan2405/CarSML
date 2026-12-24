@@ -12,7 +12,7 @@ cargo test --locked --workspace
 step "Build .so"
 build_linux_lib
 
-step "Smoke test và tài xế máy, Godot headless (Linux)"
+step "Smoke test, tài xế máy, đồng hồ và tiếng xe trong cảnh, Godot headless (Linux)"
 godot_import
 # Các bài không đụng nhau và không cần GPU nên chạy cùng lúc.
 declare -A pids
@@ -22,8 +22,10 @@ for mode in route crash keys; do
   timeout 170 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done
+timeout 170 "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game res://dev/gauge_test.tscn >"$LOG_DIR/gauges.log" 2>&1 &
+pids[gauges]=$!
 bad=0
-for name in smoke-linux drive-route drive-crash drive-keys; do
+for name in smoke-linux drive-route drive-crash drive-keys gauges; do
   rc=0
   wait "${pids[$name]}" || rc=$?
   (check_result "$rc" "$LOG_DIR/$name.log") || bad=1
