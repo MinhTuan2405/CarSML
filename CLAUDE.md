@@ -21,7 +21,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU) |
-| `scripts/benchmark.sh [số lần]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU) |
+| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). `--small-window` gần như bỏ khoản chép hình của Xvfb, là số phụ |
 | `tools/shoot.sh [close\|drive\|gauges\|lights\|seat]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, hoặc ghế và gương (cần GPU) |
 | `tools/record_car_audio.sh` | Thu tiếng xe theo kịch bản 37 giây rồi đo bản thu |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |

@@ -271,6 +271,10 @@ tốn nhất là vẽ lại bảng đồng hồ (1.6 ms CPU, 2.4 ms thời gian 
 - GPS vẽ đường một lần cho cả tuyến rồi xoay và dời, không vẽ lại từng điểm năm lần mỗi giây.
 - `benchmark.gd` in thêm thời gian từng phần (`cpu_parts_ms_average_median`, xem `dev/frame_parts.gd`). "cpu luồng chính" gồm cả lúc driver chờ GPU và chép hình
   qua Xvfb, nên không phải thời gian CPU thuần của game.
+- Các việc trên giảm CPU (quạt, máy có CPU yếu) nhưng không làm `benchmark.sh` nhanh lên: trên server mỗi khung bị chặn bởi GPU cộng khâu chép hình qua Xvfb.
+  Muốn FPS ở đó tăng thì phải giảm việc của GPU; đắt nhất là nội thất xe (gần 2 triệu tam giác), SSAO với SSIL, và cảnh ven đường, mỗi thứ 1-1.5 ms.
+- `benchmark.sh --small-window` vẽ cảnh ở 1080p rồi thu vào cửa sổ 320x180, gần như bỏ khâu chép hình. Đây là số phụ. Không dùng `force_draw(false)` để bỏ khâu
+  đó: đã thử, có khung hình gương không được vẽ mà số vẫn đẹp. Benchmark giờ báo lỗi nếu có gương không được vẽ.
 
 ## 2026-12-24: Đèn, xi nhan, gạt mưa (V02-03)
 

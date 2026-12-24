@@ -115,7 +115,20 @@ Server dùng chung: GPU rảnh trước mọi lần đo (0-1 %), nhưng CPU thì
 Khi tải CPU dưới 10 suốt lúc đo thì trung bình 65-70 FPS, đạt mốc 60. Khi máy bị chiếm gần hết CPU thì còn 38-44 FPS. Chưa có loạt nào đo lúc máy rảnh hẳn;
 nên chạy lại `scripts/benchmark.sh` khi server vắng.
 
-Mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gương được vẽ lại, giống nhau ở mọi lần. GPU mất 7.0-8.2 ms cho camera chính, 0.5-0.7 ms cho
+Vòng 2 (giảm CPU, đã gộp đèn và ghế của v0.2), cùng cách đo, đèn tắt trừ khi ghi khác. **Chưa đạt** mục tiêu ba lần liền từ 70 FPS và 1% thấp từ 45:
+
+| Loạt | Trung bình | 1% thấp | Tải CPU lúc đo |
+|---|---|---|---|
+| 17:43 | 48.4 / 39.6 / 47.3 | 23.2 / 21.5 / 20.4 | 19-47 |
+| 17:46, đèn cốt | 36.8 / 31.4 / 50.4 | 21.4 / 17.0 / 26.3 | 34-53 |
+| 18:07 | 49.1 / 48.9 / 52.7 | 25.3 / 24.2 / 33.3 | 17-30 |
+| 18:17 | 57.2 / 64.0 / 47.2 | 21.0 / 32.7 / 18.6 | 14-31 |
+
+Đo xen kẽ trước/sau, `benchmark.sh` không cho thấy FPS tăng: mỗi khung bị chặn bởi GPU (7.1 ms và một gương) cộng khâu chép hình qua Xvfb, phần CPU tiết kiệm nằm
+khuất trong lúc chờ. CPU thuần thì giảm rõ: 5.4 xuống 3.4 ms mỗi khung ở tải 26-34; lệnh vẽ 877 xuống khoảng 610. Với `--small-window` (vẫn vẽ 1080p, gần
+như bỏ khâu chép hình) ba cặp cho 74.5 / 75.2 / 87.1 trước và 53.2 / 87.0 / 92.0 sau, dao động theo tải nên chưa kết luận được mức tăng; đèn cốt 68.5 và 75.0.
+
+Số của vòng 1: mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gương được vẽ lại, giống nhau ở mọi lần. GPU mất 7.0-8.2 ms cho camera chính, 0.5-0.7 ms cho
 một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
 DECISIONS.md).
 
@@ -142,7 +155,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
-- FPS sau khi thêm đèn: V02-03 không chạy `scripts/benchmark.sh`. Bật cốt hoặc pha là thêm hai nguồn sáng có đổ bóng.
+- FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
@@ -158,7 +171,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
 - Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
-  từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ. FPS sau khi thêm bảng chưa đo.
+  từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ.
 - Nhìn từ camera ngoài hoặc khi thiếu `game/models/` thì không thấy tốc độ, vì dòng tốc độ ở góc màn hình đã bỏ.
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
