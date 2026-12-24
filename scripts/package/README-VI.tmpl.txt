@@ -16,6 +16,12 @@ Trong game nhấn F1 để xem lại bảng phím. Đổi phím: Cài đặt, n�
 Tay cầm kiểu Xbox: chưa thử với thiết bị thật. Cần trái lái, RT ga, LT phanh, cần phải nhìn quanh, Start tạm dừng;
 trong menu dùng D-pad, A để chọn, B để quay lại.
 
+CHƠI
+Bấm "Bắt đầu lái" ở menu, xem tuyến trên bản đồ rồi bấm "Bắt đầu hành trình". Đi theo vạch xanh trên màn hình GPS giữa táp-lô;
+đi sai thì đợi vài giây, GPS tìm đường khác. Các phím GPS nằm ở cuối bảng phím bên trên.
+Chuyến đi tự lưu, kể cả khi thoát giữa đường: lần sau bấm "Tiếp tục chuyến đi".
+Máy chạy chậm: Cài đặt, "Chất lượng hình ảnh", chọn Vừa hoặc Thấp. Đổi được ngay khi đang lái.
+
 KHI CÓ TRỤC TRẶC
 - Không vẽ được hình hoặc game tắt ngay: chạy CarSML-an-toan.bat.
 - Xem game đang chạy trên card nào và bao nhiêu FPS: nhấn F3.

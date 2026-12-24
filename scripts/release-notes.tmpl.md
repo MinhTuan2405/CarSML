@@ -1,27 +1,28 @@
-## CarSML v@VERSION@: hộp số, đèn, tay cầm
+## CarSML v@VERSION@: từ bãi đỗ trong phố lên cao tốc
 
 **Chơi được**
-- Lái sedan trên một đoạn cao tốc mẫu khoảng 2,6 km, có xe giao thông.
-- Thân xe nhún, chúi khi phanh, nghiêng khi cua theo hệ thống treo và lốp mô phỏng.
-- Số tự động P R N D, có S và chọn số tay. Số sàn sáu cấp có côn, chết máy, đề-pa; các hỗ trợ (tự côn, chống chết máy, tự nổ máy, giữ xe ngang dốc,
-  tự sang số) bật tắt riêng trong Cài đặt.
-- Đèn cốt, pha, xi nhan tự trả, đèn khẩn cấp, còi, gạt mưa, đèn báo trên bảng đồng hồ.
-- Chỉnh ghế và ba gương, nhớ riêng cho từng xe.
-- Camera ghế lái và camera sau xe có tốc độ và số; camera sau xe tránh hộ lan, cột và biển.
-- Tiếng máy, lốp, gió, vào số, rít số, chết máy; cần số trong cabin đi đúng ô.
-- Đổi phím và nút trong màn hình Điều khiển (F1 xem phím).
-- Tay cầm kiểu Xbox: **chưa thử với thiết bị thật**, mới thử bằng tín hiệu giả. Báo lại nếu nút hay cần sai.
-- Menu, cài đặt có lưu, tự cập nhật khi có bản mới.
+- Tuyến mới "Hà Nội - Hải Phòng, chặng 1", khoảng 6,8 km lái liền: rời bãi đỗ, qua phố và đại lộ có ngã tư, ngã ba, ra ngoại thành, lên đường dẫn,
+  nhập vào cao tốc rồi theo lối ra tới bãi đỗ cuối.
+- Biển báo và đèn tín hiệu có số đếm. Trong phố có nhà, cửa hàng, cây, dây điện, xe máy đỗ.
+- Màn hình GPS giữa táp-lô: bản đồ, chỗ rẽ kế tiếp, đường còn lại. Đi sai đường thì GPS tính lại; không còn đường hợp lệ thì báo thẳng.
+- Màn hình chọn tuyến có thông tin tuyến và bản đồ kéo, phóng được.
+- Lưu chuyến: tự lưu khi đang lái và khi thoát, mở lại game thì bấm "Tiếp tục chuyến đi" để chạy tiếp đúng chỗ.
+- Ba mức đồ họa Thấp, Vừa, Cao, đổi được ngay khi đang lái. Mức nào cũng có đủ gương, biển, đèn tín hiệu, vạch đường và đồng hồ.
+- Như bản trước: số tự động và số sàn có hỗ trợ, đèn, xi nhan, còi, gạt mưa, chỉnh ghế và gương, camera ghế lái và sau xe, đổi phím, tự cập nhật.
 
 **Đã sửa từ bản trước**
-- Lỗi hiếm trong phần trộn âm thanh có thể làm game tắt đột ngột.
-- Lớp F3 không còn che logo ở menu chính.
+- Cảnh được tải theo từng đoạn quanh xe, nên vào cảnh lái nhanh hơn và tốn ít bộ nhớ hơn so với dựng cả tuyến một lượt.
+- Xe bị đẩy qua dải phân cách trong một số cú đâm chéo hiếm gặp.
 
 **Chưa có**
-- Vô lăng chơi game.
-- Ban đêm, mưa và mặt đường ướt: đèn và gạt mưa chạy được nhưng đường mẫu luôn là ban ngày, khô ráo.
-- Xe giao thông chưa chuyển làn, chưa có đèn phanh, xi nhan. Xe chưa va vào cột, biển, cây.
-- Chưa thử trên máy Windows thật: bản này mới được thử bằng Wine. Tiếng xe và cảm giác lái chưa có người đánh giá.
+- Người đi bộ và xe chạy trong phố; xe giao thông chỉ có trên cao tốc, chưa biết dừng đèn đỏ, chưa chuyển làn.
+- Giọng đọc của GPS.
+- Xe chưa va vào cột đèn tín hiệu, cột biển báo và cây ven cao tốc.
+- Vô lăng chơi game. Tay cầm kiểu Xbox **chưa thử với thiết bị thật**, mới thử bằng tín hiệu giả.
+- Ban đêm, mưa và mặt đường ướt: đèn và gạt mưa chạy được nhưng tuyến luôn là ban ngày, khô ráo.
+- Đường tự dựng theo đặc trưng của hành lang Hà Nội - Hải Phòng, **không theo bản đồ thật**: đừng dùng để tìm đường.
+- 19 trong 43 loại biển báo chưa đối chiếu đủ với quy chuẩn; giới hạn tốc độ là số ước.
+- Chưa thử trên máy Windows thật: bản này mới được thử bằng Wine. Mức Thấp nhắm tới card tích hợp ở 720p nhưng chưa đo trên máy như vậy.
 
 **Cách chạy**
 1. Tải file ZIP, giải nén ra thư mục ghi được, mở `CarSML/CarSML.exe`. Không cần cài đặt.
