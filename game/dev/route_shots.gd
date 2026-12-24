@@ -1,7 +1,7 @@
 extends "res://dev/test_steps.gd"
 ## Chụp tuyến đang chơi (cần GPU): sơ đồ cả tuyến, rồi ở mỗi chỗ một ảnh từ ghế lái và một ảnh từ trên cao. Chạy: tools/shoot.sh route
-## Biến môi trường ROUTE_VIEWS=ten1,ten2 chỉ chụp vài ảnh; ROUTE_CAMERA="x,y,z>x,y,z" chụp thêm ảnh `tu_do` từ điểm thứ nhất nhìn tới điểm
-## thứ hai, để soi một chỗ.
+## Biến môi trường ROUTE_VIEWS=ten1,ten2 chỉ chụp vài ảnh; ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm ảnh `tu_do_0`... từ điểm thứ nhất
+## nhìn tới điểm thứ hai (lý trình, lệch ngang, cao so với mặt đường), để soi một chỗ.
 
 const Main := preload("res://main.tscn")
 const RoadView := preload("res://dev/road_view.gd")
@@ -101,9 +101,11 @@ func _ready() -> void:
 		var a := ends[0].split_floats(",")
 		var b := ends[1].split_floats(",")
 		main.car.set_seen_from_inside(false)
-		above.look_at_from_position(Vector3(a[0], a[1], a[2]), Vector3(b[0], b[1], b[2]))
+		# Ánh sáng theo chỗ đứng của máy ảnh.
+		main.scenery.follow(a[0], main.surroundings, main._mirror_sky)
+		main.set_process(false)
+		above.look_at_from_position(path.at(a[0], a[1], a[2]), path.at(b[0], b[1], b[2]))
 		above.make_current()
-		main.surroundings.sun.visible = true
 		await seconds(0.2)
 		await _save("tu_do_%d" % i)
 	get_tree().quit()
