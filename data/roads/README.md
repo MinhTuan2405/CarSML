@@ -110,7 +110,7 @@ Một tuyến là dãy đoạn, nhìn như một con đường duy nhất có l�
 | `limits` | Ra khỏi khoảng này thì trò chơi đưa xe về điểm đầu; mặc định cả tuyến |
 | `first_km`, `gantries`, `boards`, `traffic` | Số cột kilomet đầu, giá long môn, biển, xe giao thông |
 
-Mọi tuyến không có `internal` của mọi file ở đây tự hiện trong màn hình chọn tuyến. Chiều dài, thời gian (chạy đúng giới hạn tốc độ), loại đường và các đường khác
+Mọi tuyến không có `internal` của mọi file ở đây tự hiện trong màn hình chọn tuyến, trừ các mạng thử kể ở `TEST_ROADS` trong `game/ui/route_menu.gd` (xem chúng: thêm tham số `--test-roads`). Chiều dài, thời gian (chạy đúng giới hạn tốc độ), loại đường và các đường khác
 tới cùng đích do lõi tính, không ghi trong file. GPS lấy tên đường từ `name` của đoạn, và chỉ dẫn đường theo liên kết làn có thật.
 
 Chỗ trên tuyến ghi bằng một số (lý trình dọc tuyến) hoặc `["đoạn", s]`.

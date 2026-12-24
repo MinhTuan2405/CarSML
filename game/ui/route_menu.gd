@@ -1,5 +1,5 @@
 extends Control
-## Màn hình "Chọn tuyến": bên trái là mọi tuyến khai trong data/roads/*.json và thông tin của tuyến đang chọn, bên phải là bản đồ.
+## Màn hình "Chọn tuyến": bên trái là mọi tuyến khai trong data/roads/*.json (trừ mạng thử) và thông tin của tuyến đang chọn, bên phải là bản đồ.
 ## Chỉ hiện điều có trong dữ liệu hoặc tính được từ nó. Shell đọc `picked()` khi người chơi bấm "Bắt đầu hành trình" (việc `begin`).
 
 signal chosen(action: String)
@@ -14,6 +14,9 @@ const RouteMap := preload("res://ui/route_map.gd")
 
 const WIDTH := 700
 const LABEL_WIDTH := 210
+## Mạng để thử và để đo, không bày cho người chơi. Chuyến đã lưu ở đó vẫn tiếp tục được; `--road`, `--test-roads` và bài thử menu thì vẫn hiện.
+const TEST_ROADS := ["cao_toc_mau", "thu_chi_duong", "thu_nut_giao"]
+const DEV_ARGS := ["--road", "--test-roads", "--menu-test", "--menu-shot"]
 
 ## Mỗi tuyến là một mục của `CarSmlRoads.route_cards` kèm `road` (tên file) và `net`; file có lỗi thì chỉ có `road` và `error`.
 var cards: Array[Dictionary] = []
@@ -32,7 +35,8 @@ var _maps := {}
 func _init(road: String, route: String, segments := PackedStringArray()) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = Look.theme()
-	for file in roads():
+	var args := OS.get_cmdline_user_args()
+	for file in roads(DEV_ARGS.any(func(a: String) -> bool: return args.has(a))):
 		cards.append_array(cards_of(file))
 	for i in cards.size():
 		if cards[i].road == road and cards[i].get("id") == route:
@@ -44,11 +48,11 @@ func _init(road: String, route: String, segments := PackedStringArray()) -> void
 	_show_selected()
 
 
-## Tên mọi file mạng đường, không có đuôi.
-static func roads() -> Array[String]:
+## Tên các file mạng đường, không có đuôi; `with_tests` là kể cả mạng thử.
+static func roads(with_tests: bool) -> Array[String]:
 	var out: Array[String] = []
 	for file in DirAccess.get_files_at(RoadPath.data_dir().path_join("roads")):
-		if file.get_extension() == "json":
+		if file.get_extension() == "json" and (with_tests or not file.get_basename() in TEST_ROADS):
 			out.append(file.get_basename())
 	out.sort()
 	return out

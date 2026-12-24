@@ -31,13 +31,14 @@ func _lists_every_route() -> void:
 	await _click("start")
 	var menu: RouteMenu = _menu()
 	var expected := []
-	for road in RouteMenu.roads():
+	for road in RouteMenu.roads(true):
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RouteMenu.RoadPath.data_dir().path_join("roads/%s.json" % road)))
 		for route: Dictionary in data.routes:
 			if route.get("internal", false):
 				continue
 			expected.append([road, route.id, route.name])
 	_check("every_route_is_listed", menu.cards.map(func(c: Dictionary) -> Array: return [c.road, c.id, c.name]), expected)
+	_check("players_do_not_see_test_roads", RouteMenu.roads(false), ["ha_noi_hai_phong_01"] as Array[String])
 	_check("current_route_is_selected", menu.picked(), {"road": default_road, "route": _shell.world.path.data.id, "segments": PackedStringArray()})
 	_check("begin_has_focus", _button("begin").has_focus(), true)
 	_check("bad_file_is_told", RouteMenu.cards_of("khong_co_file_nay"), [{"road": "khong_co_file_nay", "error": true}] as Array[Dictionary])
