@@ -24,6 +24,9 @@ khác. Không có giấy phép của bên thứ ba phải tuân theo.
 | `tire_roll.wav` | Lốp lăn trên nhựa | generated locally |
 | `tire_squeal.wav` | Lốp rít khi trượt | generated locally |
 | `wind.wav` | Gió | generated locally |
+| `signal_tick.wav`, `signal_tock.wav` | Rơ-le xi nhan lúc đèn sáng, lúc đèn tắt | generated locally |
+| `horn.wav` | Còi hai giọng | generated locally |
+| `wiper.wav` | Một lượt gạt mưa | generated locally |
 
 ## Phần đã chỉnh sửa
 

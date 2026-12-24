@@ -1,6 +1,7 @@
 //! Lõi mô phỏng CarSML. Không phụ thuộc Godot, test chạy được không cần GPU.
 
 pub mod gpu;
+pub mod lights;
 pub mod units;
 pub mod update;
 pub mod vehicle;

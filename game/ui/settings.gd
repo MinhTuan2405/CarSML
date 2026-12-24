@@ -179,19 +179,24 @@ func _notification(what: int) -> void:
 func save() -> void:
 	if not _unsaved or not _started:
 		return
-	var text := JSON.stringify({"version": VERSION, "values": _values}, "  ")
-	var temp := FILE + ".tmp"
+	if write_values(FILE, _values):
+		_unsaved = false
+
+
+## Ghi `values` vào file cùng khuôn mà `_read` đọc; player/seat.gd cũng dùng. Trả false nếu không ghi được.
+static func write_values(path: String, values: Dictionary) -> bool:
+	var text := JSON.stringify({"version": VERSION, "values": values}, "  ")
+	var temp := path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null or not file.store_string(text + "\n"):
 		push_warning("Không lưu được cài đặt: %s" % error_string(FileAccess.get_open_error()))
-		return
+		return false
 	file.flush()
 	file.close()
-	var error := DirAccess.rename_absolute(temp, FILE)
+	var error := DirAccess.rename_absolute(temp, path)
 	if error != OK:
 		push_warning("Không lưu được cài đặt: %s" % error_string(error))
-		return
-	_unsaved = false
+	return error == OK
 
 
 ## Khóa nào thiếu hoặc sai kiểu thì lấy mặc định, các khóa khác vẫn giữ. Khóa lạ (của bản mới hơn) bỏ qua.

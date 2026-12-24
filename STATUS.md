@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14 và V01-16.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-03 và V02-04.
 
 ## Đã kiểm chứng
 
@@ -54,6 +54,15 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Tiếng xe trong cảnh chơi | `gauge_test`, driver Dummy | PASS: máy nổ khi vào cảnh, không khung nào câm |
 | Mô-đun tiếng xe `game/audio/car_audio.gd` | `scripts/test.sh`, driver âm thanh Dummy | PASS |
 | Tiếng máy, lốp, gió khi nổ máy, tăng tốc, phanh gấp, trượt | `tools/record_car_audio.sh`: `CarSim` thật chạy 37 giây, thu ra WAV rồi đo bằng script | PASS, xem dưới |
+| Luật đèn, xi nhan, còi, gạt mưa trong lõi | `cargo test -p carsml-core lights` | 10 test đạt |
+| Bật từng đèn: đúng nguồn sáng, đúng vật liệu trên xe, đúng đèn báo trên bảng đồng hồ, và chỉ những thứ đó | `--drive-test lights`: 12 trường hợp, đọc `dashboard.reading()` và lưới của xe | PASS |
+| Xi nhan 1,5 Hz, đèn báo cùng nhịp đèn ngoài, mỗi lần đổi một tiếng; tự trả sau khi cua hai bên, chuyển làn nhẹ thì không trả | `--drive-test lights` | PASS |
+| Hai cần gạt quét hết tầm rồi về chỗ | `--drive-test lights`: quét 79 và 76 độ | PASS |
+| Đèn chiếu lên mặt đường và hộ lan khi trời tối, pha xa hơn cốt; ban ngày đèn vẫn trông sáng; đèn phanh, lùi, xi nhan | `tools/shoot.sh lights`, đã mở ảnh xem | Đạt. Trời tối chỉ có trong dev |
+| Chỉnh ghế, gương: đúng chiều, đúng lượng, mắt không ra khỏi khoảng trống của cabin; mỗi khung vẫn vẽ một gương | `--drive-test camera` | PASS |
+| Màn hình chỉnh ghế và gương: từng nút, phím mũi tên, F4, về mặc định, đóng thì lái tiếp ở góc cũ | `--menu-test buttons` | PASS |
+| Ghế và gương giữ qua lần mở sau, riêng từng xe; file hỏng thì về mặc định | `--menu-test write` rồi `read`; `--menu-test broken` | PASS |
+| Hình ở ba tư thế ghế, ba gương trước và sau khi chỉnh | `tools/shoot.sh seat`, đã mở ảnh xem | Đạt |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
@@ -133,6 +142,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
+- FPS sau khi thêm đèn: V02-03 không chạy `scripts/benchmark.sh`. Bật cốt hoặc pha là thêm hai nguồn sáng có đổ bóng.
+- Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
 - Tự cập nhật từ GitHub trên Windows thật (kho chứng chỉ của Windows, SmartScreen). Trong Wine đã thử được, xem bảng trên.
@@ -146,12 +157,12 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
-- Bảng đồng hồ: vành vô lăng che mép trên của bảng, nên mặt số phải thu nhỏ; muốn to hơn thì nâng mắt trong `driver_camera.gd` (V01-09). Quãng đường tính
-  từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có đèn báo, nhiệt độ máy, đồng hồ giờ. FPS sau khi thêm bảng chưa đo.
+- Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
+  từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ. FPS sau khi thêm bảng chưa đo.
 - Nhìn từ camera ngoài hoặc khi thiếu `game/models/` thì không thấy tốc độ, vì dòng tốc độ ở góc màn hình đã bỏ.
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
-- Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hướng nhìn gương cố định, chưa chỉnh được.
+- Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
 - Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
@@ -160,6 +171,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
 - Model xe người chơi đổi dáng và đổi tên ở V01-15 (`player_sedan.glb`, `player_sedan_lod.glb`): checkout nào còn file tên cũ phải chạy lại
   `tools/build_models.sh player`, lệnh này xóa file cũ.
-- Thân xe, cửa, kính, gương và nội thất vẫn là lưới gốc. Đèn xe mới là hình tĩnh, chưa bật tắt được; hốc biển số sau để trống.
+- Thân xe, cửa, kính, gương và nội thất vẫn là lưới gốc. Hốc biển số sau để trống.
+- Xe giao thông chưa có đèn phanh, xi nhan (để v0.4). Game chưa có ban đêm, nên đèn pha chỉ thấy rõ trong ảnh thử của dev.
+- Ghế trong model không tách riêng nên chỉnh ghế chỉ dời mắt; lùi được 5 cm là tới tựa đầu.
+- Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
   xe tham chiếu.

@@ -1,19 +1,19 @@
 extends Node
-## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|crash|keys|controls|camera
+## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|crash|keys|controls|camera|lights
 ## route  Tài xế máy lái từ điểm đầu tới điểm cuối bằng `CarSim.set_input`, có giao thông: phải tới đích, không rời mặt
 ##        đường, không khựng vì vật vô hình, không đụng xe khác.
 ## crash  Nhiều xe lao chéo vào hộ lan ngoài và dải phân cách ở cả hai chiều đường: phải chạm, bị chặn, không xuyên, không
 ##        rơi. Chạy cùng lúc trên đường không có giao thông; chúng không đụng nhau vì CarSim chỉ va với vật trong thế giới
 ##        vật lý.
 ## keys   Giả lập nhấn phím qua hệ thống input của Godot: vào D, chạy, lái hai bên, phanh dừng, vào R, lùi.
-## controls, camera  Nằm ở controls_test.gd và camera_test.gd.
+## controls, camera, lights  Nằm ở controls_test.gd, camera_test.gd và lights_test.gd.
 
 const Main := preload("res://main.tscn")
 const PlayerCar := preload("res://player/player_car.gd")
 const Autopilot := preload("res://dev/autopilot.gd")
 const CrashDriver := preload("res://dev/crash_driver.gd")
 
-const OTHER_TESTS := {"controls": "res://dev/controls_test.gd", "camera": "res://dev/camera_test.gd"}
+const OTHER_TESTS := {"controls": "res://dev/controls_test.gd", "camera": "res://dev/camera_test.gd", "lights": "res://dev/lights_test.gd"}
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2
 const HALF_LENGTH := 4.963 / 2
