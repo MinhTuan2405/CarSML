@@ -52,6 +52,16 @@ func _check_roads() -> void:
 	_check("roads_parts", parts.all(func(p: Dictionary) -> bool: return p.vertices.size() == p.normals.size() and p.vertices.size() % 3 == 0 and p.has("uvs") == (p.material == "asphalt")), true)
 	var solid: Dictionary = roads.call("collision")
 	_check("roads_solid", [solid.ground.size() > 1000, solid.walls.size() > 1000, roads.call("posts").size() > 1], [true, true, true])
+	var list: Array = roads.call("part_list")
+	_check("roads_part_list", [list.size(), list.all(func(p: Dictionary) -> bool: return p.area.size.length() > 0.0)], [parts.size(), true])
+	var near: Array = roads.call("parts_of", list[0].chunk)
+	_check("roads_parts_of", [near[0].material, near[0].vertices == parts[0].vertices, roads.call("parts_of", -1)], [parts[0].material, true, []])
+	var cells: Array = roads.call("solid_cells")
+	var faces := 0
+	for c: Dictionary in cells:
+		faces += roads.call("ground_of", c.cell).size()
+	_check("roads_ground_of_all_cells", [faces, roads.call("ground_of", Vector2i(999, 999)).size()], [solid.ground.size(), 0])
+	_check("roads_walls_near", [roads.call("walls_near", 0.0, 0.0, INF).size(), roads.call("walls_near", 90000.0, 0.0, 10.0).size()], [solid.walls.size(), 0])
 	_check("roads_routes", roads.call("route_ids"), PackedStringArray(["qua_cao_toc", "di_thang", "re_trai"]))
 	var route: Dictionary = roads.call("route", "re_trai")
 	_check("roads_route_arrays", [route.points.size(), route.sides.size(), route.lanes[1].size()].map(func(n: int) -> int: return n / route.points.size()), [1, 10, 1])

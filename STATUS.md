@@ -1,13 +1,13 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07.
 
 ## Đã kiểm chứng
 
 | Việc | Cách thử | Kết quả |
 |---|---|---|
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
-| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS ở v0.2.0: ZIP 189 MB, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
+| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS ở bản thử 0.3.0 (2026-12-25, chưa phát hành): ZIP 224 MB, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
 | Gói không mang đường dẫn máy dựng (V02-09b) | `scripts/test-package.sh`, 2026-12-24; ca âm: DLL có chèn đường dẫn home | PASS: `carsml_godot.dll` không còn tên tài khoản ở dạng nào (trước: 136 chuỗi đường dẫn và 20 tên ký hiệu thư viện import); hai ca âm FAIL đúng |
 | Bản 0.0.1 tự cập nhật lên đúng ZIP và `SHA256SUMS` của `package.sh` | `scripts/test-package.sh`, Wine headless, máy chủ giả | PASS: mở lại đúng bản mới, mọi file trong gói đúng chỗ |
 | Cập nhật thật qua HTTPS: bản 0.0.1 lên v0.1.0 trên GitHub | `scripts/test-update-live.sh`, 2026-12-24, Wine có mạng, chứng chỉ gốc của server | PASS: mở lại đúng 0.1.0, mọi file giống ZIP tải bằng curl, cài đặt còn nguyên, smoke test đạt. Không có file chứng chỉ thì Wine báo `TLS handshake error: -9984` |
@@ -23,6 +23,10 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Bấm nút X của cửa sổ thật khi xe đang chạy | Game mở bình thường trên Xvfb có GPU, gửi `WM_DELETE_WINDOW` | Thoát mã 0 sau 0,9 giây, mở lại đúng quãng đường |
 | Cập nhật game không đụng chuyến đang lưu | `scripts/test-update.sh`, Wine headless | PASS: file giống từng byte, cả bản cũ và bản mới đều đọc được |
 | Một lần tự lưu | `--drive-test trip`, bản dev, Linux | Luồng chính bận khoảng 0,3 ms, file 7 KB |
+| Tải cảnh theo đoạn (V03-06): vật dò chạy 230 km/h theo tuyến và theo mọi làn của mạng, dưới bánh luôn có va chạm; biển và đèn kịp hiện; dựng lại một đoạn giống hệt; mở chuyến lưu giữa tuyến chỉ dựng quanh xe; thoát giữa lúc đang dựng | `--drive-test stream_fast`, `stream_lanes`, `stream_rebuild`, `stream_trip`, `stream_quit` | PASS: 25.428 và 133.504 lần dò, không hụt lần nào; không lần nào phải dựng vội mặt đường |
+| Đổi mức đồ họa 20 lần khi đang chạy | `--drive-test stream_levels` | PASS: số node, object, bộ nhớ không tăng; biển, đèn, vạch, gương, đồng hồ có ở mọi mức |
+| Hình ba mức đồ họa ở ngã tư phố và cao tốc | `tools/shoot.sh quality`, đã mở ảnh xem | Đạt. Mức Thấp: chữ nhỏ trên GPS hơi nhòe, không thấy núi ở xa |
+| Mạng thử không hiện ở màn hình chọn tuyến khi mở game bình thường | `--menu-test routes` | PASS |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -250,6 +254,19 @@ Tuyến Hà Nội - Hải Phòng (V03-03, đã gộp biển và đèn của V03-
 Số này đo lúc máy chủ rảnh. Trước khi giảm bóng cây, lúc tải CPU 22-49 thì phố chỉ còn 44-51 FPS; bản hiện tại chưa đo lại lúc máy bận. Dựng cả cảnh tuyến: 3,8 giây
 (headless, chạy một mình, tải 9).
 
+Tải theo đoạn và ba mức đồ họa (V03-06), RTX 3060, `scripts/benchmark.sh 3 --small-window --whole-route --quality <mức>`: tài xế máy lái **hết tuyến** Hà Nội - Hải Phòng,
+1080p, ba gương bật, tải CPU 1,7-3,7 trên 32 luồng. Mức Vừa và Thấp vẽ cảnh 3D ở 85 % và 67 % độ phân giải. Không khung nào trên 33 ms ở cả chín lượt:
+
+| Mức | Trung bình ba lượt | 1% thấp | Khung dài nhất | Lệnh vẽ lớn nhất | RAM đầu tuyến | Bộ nhớ hình đầu tuyến |
+|---|---|---|---|---|---|---|
+| Cao, trước V03-06 | 90.7, 91.5, 91.3 | 66.0-70.8 | 31.7 ms | 2200 | 2601-2604 MB | 1794 MB |
+| Cao | 93.8, 93.8, 93.8 | 71.3-72.3 | 20.5 ms | 1875 | 1564-1578 MB | 1457 MB |
+| Vừa | 130.2, 129.8, 129.6 | 94.4-95.8 | 17.2 ms | 1613 | 1587-1661 MB | 1272 MB |
+| Thấp | 224.9, 222.0, 223.9 | 145.4-149.3 | 16.6 ms | 1337 | 1532-1562 MB | 1081 MB |
+
+Ba chỗ cũ, mức Cao: `pho` 82.8, 82.8, 82.4; `duong_dan` 100.3, 100.1, 100.0; `cao_toc` 100.1, 99.9, 100.3. Mở cảnh lái khi menu đã đọc xong model: 1,42-1,49 giây
+(trước: 3,30-3,46). Lúc 12 tiến trình test khác cùng chạy thì vẫn có khung tới 67 ms, vì luồng chính bị chiếm CPU.
+
 ## Xem game đang chạy trên card nào (chủ dự án làm trên laptop)
 
 Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách xác nhận:
@@ -283,7 +300,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
 - Tự cập nhật từ GitHub trên Windows thật (kho chứng chỉ của Windows, SmartScreen). Trong Wine đã thử được, xem bảng trên.
-- FPS ở mức đồ họa Thấp và Vừa. Mức Cao, đang là mặc định, chưa đo trên RTX 3050 Laptop.
+- FPS trên card tích hợp và RTX 3050 Laptop. Mức Thấp nhắm 720p 30 FPS trên card tích hợp: đó là mục tiêu thiết kế, chưa đo. Mức này vẫn còn 2,4 tới 3,5 triệu tam giác một khung.
 - Thanh âm lượng nghe có vừa tai không: mới kiểm giá trị trên AudioServer.
 - Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh. Vulkan đã vẽ được trong Wine có GPU.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
@@ -295,6 +312,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở hầu hết lần đo, và FPS tụt mạnh khi CPU bị chiếm.
 - Đóng game trong khoảng một giây đầu, lúc model đang nạp ở luồng nền, thì log còn báo rò vài `RefCounted`. Không ảnh hưởng người chơi.
+- Xe giao thông ngược chiều biến mất ở chỗ hết làn rồi hiện ở chỗ có làn kế tiếp. Chỉ gặp ở mạng thử, tuyến đang chơi thì không.
 - Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
   từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ.
 - Ở ghế lái mà thiếu `game/models/` thì không thấy tốc độ, vì bảng đồng hồ nằm trong model. Camera sau xe có tốc độ và số ở góc màn hình.
@@ -325,7 +343,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
 - Tuyến Hà Nội - Hải Phòng (V03-03): **chưa có xe trong phố** (v0.4), xe giao thông chỉ chạy trên cao tốc. Ba chỗ biển còn
   để trống vì thư viện chưa có mã hợp: nhập làn, bãi đỗ xe, khoảng cách tới lối ra dưới 1 km. Số hiệu cao tốc trên biển là số giả `CT.00`. Giới hạn tốc độ là số ước, chưa đối chiếu với luật. Hình học tự dựng, không phải bản sao đường có thật.
-- Cảnh của tuyến mới còn yếu: nền đất sau dãy nhà nhìn từ trên cao giống ván gỗ; tường hông nhà ngoại thành trơn; bụi chuối thô khi đứng sát; núi đá vôi ở xa không
+- Cảnh của tuyến mới còn yếu: tường hông nhà ngoại thành trơn; bụi chuối thô khi đứng sát; núi đá vôi ở xa không
   đúng với đồng bằng dọc hành lang này; chữ của `--road-view` chồng nhau khi xem cả tuyến.
 - GPS (V03-05): chưa có giọng nói vì chưa có file tiếng. Đi khỏi tuyến trong file thì hai bên đường trống và không có xe giao thông, vì cảnh và giao thông dựng theo tuyến đó. Tay cầm
   không còn nút trống cho bốn trong năm phím GPS, phải gán tay. Hai mạng thử cũng hiện trong màn hình chọn tuyến, ghi rõ là mạng thử.

@@ -17,7 +17,7 @@ const LENSES := {"red": Color(1.0, 0.1, 0.05), "yellow": Color(1.0, 0.62, 0.05),
 
 ## Góc vỉa hè giữa hai phố vuông góc. `at`: gốc ở giao điểm của hai đường bó vỉa kéo dài, x dọc phố này, -z dọc phố kia,
 ## vỉa hè nằm ở phần tư x > 0, z < 0. `walk_x`, `walk_z`: bề rộng vỉa hè của phố chạy dọc x và phố chạy dọc z.
-## Trả các hình va chạm [hình, vị trí].
+## Trả các hình va chạm theo khuôn của world/solids.gd.
 static func add_corner(k: Kit, at: Transform3D, radius: float, walk_x: float, walk_z: float) -> Array[Array]:
 	const STEPS := 10
 	var frames: Array[Transform3D] = []
@@ -49,9 +49,7 @@ static func add_corner(k: Kit, at: Transform3D, radius: float, walk_x: float, wa
 				hull.append(f * p)
 		hull.append(at * (corner + Vector3.UP * Strip.CURB))
 		hull.append(at * (corner + Vector3.DOWN * 0.4))
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = hull
-		solids.append([shape, Transform3D.IDENTITY])
+		solids.append([hull, Transform3D.IDENTITY])
 	return solids
 
 

@@ -409,3 +409,43 @@ fn bridges_leave_room_for_the_road_below() {
     }
     assert_eq!(piers, 72, "chỉ có {piers} đỉnh ở chân trụ");
 }
+
+/// Chia va chạm theo ô không được làm mất, trùng hay đổi tam giác nào, và dựng hai lần thì từng ô giống hệt nhau.
+#[test]
+fn solid_cells_hold_every_triangle_once() {
+    for id in ["cao_toc_mau", "thu_nut_giao", "ha_noi_hai_phong_01"] {
+        let net = load(id);
+        let model = mesh::build(&net);
+        let cells = model.solid_cells();
+        let key = |t: &[Vec3]| {
+            t.iter()
+                .map(|p| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()])
+                .collect::<Vec<_>>()
+        };
+        let sorted = |all: Vec<&[Vec3]>| {
+            let mut out: Vec<_> = all.into_iter().map(key).collect();
+            out.sort();
+            out
+        };
+        for (whole, parts) in [
+            (
+                &model.ground,
+                cells.values().map(|c| &c.ground).collect::<Vec<_>>(),
+            ),
+            (&model.walls, cells.values().map(|c| &c.walls).collect()),
+        ] {
+            let split = parts.iter().flat_map(|p| p.chunks(3)).collect();
+            assert_eq!(sorted(whole.chunks(3).collect()), sorted(split), "{id}");
+        }
+        let most = cells.values().map(|c| c.ground.len() / 3).max().unwrap();
+        println!(
+            "{id}: {} ô, nhiều nhất {most} tam giác mặt đường",
+            cells.len()
+        );
+        assert!(cells.len() > 10 && most < 3000);
+        let again = mesh::build(&net).solid_cells();
+        assert!(cells.iter().zip(&again).all(|((k, a), (l, b))| k == l
+            && key(&a.ground) == key(&b.ground)
+            && key(&a.walls) == key(&b.walls)));
+    }
+}

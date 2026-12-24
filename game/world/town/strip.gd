@@ -18,11 +18,12 @@ extends Node3D
 ##   keep_clear     [[điểm, bán kính]...]: chỗ dành cho cột đèn, biển báo; cây lùi ra ngoài bán kính, cột điện và đồ vỉa hè tránh gốc;
 ##                  thêm `true` ở cuối là cột đèn nhắc lại bên kia nút: cột điện đứng xa nút hơn nó
 ##   view_end       quá tầm này (m) thì nhà thôi vẽ, dây và biển tắt sớm hơn; 0 là luôn vẽ
-## Dựng xong thì đọc: `poles` (điểm mắc dây của từng cột, theo chiều từ `from` tới `to`; nối tiếp sang đoạn khác bằng
-## poles.gd `link`), `houses` (kế hoạch từng nhà), `solids` (các hình va chạm).
+## Lập kế hoạch xong (`plan()`) thì đọc: `poles` (điểm mắc dây của từng cột, theo chiều từ `from` tới `to`; nối tiếp sang đoạn khác bằng
+## poles.gd `link`), `houses` (kế hoạch từng nhà).
 ##
-## Muốn không khựng khi vừa chạy vừa dựng: gọi `prepare()` trong WorkerThreadPool (gọi `TownStrip.warm_up()` ở luồng chính trước đó),
-## xong mới `add_child`. Không gọi thì `_ready` tự làm.
+## Kế hoạch (nhà nào, cột, cây đứng đâu) nhẹ và giữ suốt; lưới, node, va chạm thì theo khúc 27 m. Vào cảnh bình thường thì `_ready` dựng mọi khúc.
+## Nạp dần quanh xe thì gọi `pieces()` và đưa cho bộ tải (world/stream.gd): khúc nào cũng dựng lại được y hệt, vì chỉ phụ thuộc kế hoạch và
+## seed riêng của từng nhà, từng cột. Gọi `TownStrip.warm_up()` ở luồng chính trước khi có luồng phụ nào dựng khúc.
 
 const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
@@ -33,6 +34,9 @@ const Trees := preload("res://world/town/trees.gd")
 const Motorbike := preload("res://world/town/motorbike.gd")
 const Materials := preload("res://world/town/materials.gd")
 const Layers := preload("res://world/layers.gd")
+const Lod := preload("res://world/lod.gd")
+const Solids := preload("res://world/solids.gd")
+const Stream := preload("res://world/stream.gd")
 const S := Kit.Surface
 const F := Kit.Finish
 
@@ -69,8 +73,8 @@ const SIGN_END := 260.0
 
 var houses: Array[Dictionary] = []
 var poles: Array[Dictionary] = []
-## [hình, vị trí] của mọi vật chắn xe.
-var solids: Array[Array] = []
+## Có bộ tải lo việc dựng từng khúc, `_ready` không dựng gì.
+var streamed := false
 
 var _points := PackedVector3Array()
 var _marks := PackedFloat32Array()
@@ -80,9 +84,13 @@ var _seed := 0
 var _zone := "trung_tam"
 var _o := {}
 var _rng := RandomNumberGenerator.new()
+## Khúc: {from, to, houses: [số thứ tự], poles: [số thứ tự], trees: {dáng: [Transform3D]}, pits: [Transform3D], drains: [[vị trí, có nắp cống]]}.
 var _chunks: Array[Dictionary] = []
-var _wires := Kit.new()
-var _ready_made := false
+## Cột điện: {s, at, seed}, theo chiều của dãy.
+var _pole_plan: Array[Dictionary] = []
+## Điểm mắc dây theo thứ tự của `_pole_plan`.
+var _sockets: Array[Dictionary] = []
+var _planned := false
 ## Chỗ đã có cây, cột dọc theo vỉa hè: xe máy tránh ra.
 var _taken: Array[float] = []
 ## `keep_clear` quy ra [vị trí dọc dãy, bán kính].
@@ -149,44 +157,50 @@ func frame(s: float) -> Transform3D:
 	return Transform3D(Basis(ahead, out.cross(ahead), out), _points[i] + ahead * (s - _marks[i]))
 
 
-## Tính toàn bộ lưới và vị trí. Không đụng cây cảnh nên chạy được ở luồng phụ.
-func prepare() -> void:
-	if _ready_made:
+## Chọn chỗ cho cột, cây, nắp cống; chia khúc. Không đụng cây cảnh nên chạy được ở luồng phụ.
+func plan() -> void:
+	if _planned:
 		return
-	_ready_made = true
+	_planned = true
 	_split()
 	_reserve()
-	_sidewalk()
+	_plan_drains()
 	if _o.poles:
-		_poles()
+		_plan_poles()
 	if _o.trees:
-		_trees()
-	for h in houses:
-		_build_house(h)
-	# Chuyển thành lưới của Godot cũng nặng nên làm luôn ở luồng này.
-	for c in _chunks:
-		c.meshes = {"base": c.base.commit(Materials.surface()), "pictures": c.pictures.commit(Materials.sign_board()),
-			"detail": c.detail.commit(Materials.surface()), "leaves": c.leaves.commit(Materials.foliage())}
+		_plan_trees()
 
 
 func _ready() -> void:
-	prepare()
-	for c in _chunks:
-		_show(c)
-	if not _wires.is_empty():
-		var wires := _mesh(_wires.commit(Materials.wire()), "Wires")
-		wires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if _o.view_end > 0.0:
-			wires.visibility_range_end = _length / 2 + WIRE_END
-	var body := StaticBody3D.new()
-	body.name = "Solid"
-	body.collision_layer = Layers.SOLID
-	body.collision_mask = 0
-	for s in solids:
-		var id := body.create_shape_owner(body)
-		body.shape_owner_set_transform(id, s[1])
-		body.shape_owner_add_shape(id, s[0])
-	add_child(body)
+	plan()
+	if not streamed:
+		Stream.build_all(pieces())
+
+
+## Mỗi khúc một phần cho bộ tải.
+func pieces() -> Array:
+	var out := []
+	for i in _chunks.size():
+		var p := Stream.Piece.new()
+		p.label = "%s_%d" % [name, i]
+		p.parent = self
+		p.area = _area(_chunks[i])
+		p.end = _o.view_end
+		p.make = func(_none: Variant) -> Array: return make_chunk(i).steps
+		out.append(p)
+	return out
+
+
+func _area(c: Dictionary) -> Rect2:
+	var out := Rect2(_flat(frame(c.from).origin), Vector2.ZERO)
+	for at: Transform3D in [frame(c.from), frame((c.from + c.to) / 2), frame(c.to)]:
+		for z: float in [0.0, -_o.sidewalk - CORNER_DEPTH]:
+			out = out.expand(_flat(transform * at * Vector3(0, 0, z)))
+	return out
+
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 func _plan_houses() -> void:
@@ -218,8 +232,9 @@ func _plan_houses() -> void:
 func _split() -> void:
 	var count := maxi(1, roundi(_length / CHUNK))
 	for i in count:
-		_chunks.append({"from": _length * i / count, "to": _length * (i + 1) / count,
-			"base": Kit.new(), "detail": Kit.new(), "pictures": Kit.new(), "leaves": Kit.new(), "bikes": [[], []], "paints": [[], []], "trees": {}})
+		_chunks.append({"from": _length * i / count, "to": _length * (i + 1) / count, "houses": [], "poles": [], "trees": {}, "pits": [], "drains": []})
+	for i in houses.size():
+		_chunk_at(houses[i].at + houses[i].width / 2).houses.append(i)
 
 
 ## Tìm chỗ trên dãy ứng với các điểm phải chừa; điểm ở phố khác thì bỏ.
@@ -240,39 +255,53 @@ func _reserve() -> void:
 
 
 func _chunk_at(s: float) -> Dictionary:
-	return _chunks[clampi(int(s / _length * _chunks.size()), 0, _chunks.size() - 1)]
+	return _chunks[_index_at(s)]
 
 
-func _build_house(h: Dictionary) -> void:
+func _index_at(s: float) -> int:
+	return clampi(int(s / _length * _chunks.size()), 0, _chunks.size() - 1)
+
+
+## Tính lưới của một khúc: {steps: các bước gắn vào cảnh, prints: các mảng để so hai lần dựng}. Chạy được ở luồng phụ; chỉ đọc kế hoạch.
+func make_chunk(i: int) -> Dictionary:
+	var c := _chunks[i]
+	var m := {"base": Kit.new(), "detail": Kit.new(), "pictures": Kit.new(), "leaves": Kit.new(), "wires": Kit.new(), "bikes": [[], []], "paints": [[], []], "solids": []}
+	_sidewalk(c, m)
+	for n: int in c.poles:
+		_build_pole(n, m)
+	for kind: int in c.trees:
+		for at: Transform3D in c.trees[kind]:
+			var size: Vector3 = at.basis.get_scale()
+			m.solids.append(Solids.pole(Trees.TRUNK_RADIUS * size.x, 3.0, at))
+	for at: Transform3D in c.pits:
+		_tree_pit(m.base, at)
+	for n: int in c.houses:
+		_build_house(houses[n], m)
+	var prints := [m.bikes, m.paints, m.solids, c.trees]
+	for k: String in ["base", "detail", "pictures", "leaves", "wires"]:
+		prints.append([m[k].points, m[k].colors])
+	return {"steps": _steps(c, m), "prints": prints}
+
+
+func _build_house(h: Dictionary, m: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_seed, "nha", h.at])
 	var middle: float = h.at + h.width / 2
-	var c := _chunk_at(middle)
 	var at := frame(middle).translated_local(Vector3(-h.width / 2, CURB, -_o.sidewalk - h.setback))
 	var numbers := Materials.signs("number")
 	var made := House.new(h, h.corner, numbers[(int(h.number) - 1) % numbers.size()])
-	c.base.stamp(made.base, at)
-	c.detail.stamp(made.detail, at)
-	c.pictures.stamp(made.pictures, at)
-	c.leaves.stamp(made.leaves, at)
+	m.base.stamp(made.base, at)
+	m.detail.stamp(made.detail, at)
+	m.pictures.stamp(made.pictures, at)
+	m.leaves.stamp(made.leaves, at)
 	var tall: float = h.ground_height + (h.floors - 1) * h.floor_height
-	_solid_box(at, Vector3(h.width / 2, tall / 2, -h.depth / 2), Vector3(h.width, tall, h.depth))
-	_furnish(h, c)
-
-
-func _solid_box(at: Transform3D, center: Vector3, size: Vector3) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	solids.append([shape, at.translated_local(center)])
-
-
-func _solid_pole(at: Transform3D, radius: float, height: float) -> void:
-	var shape := CylinderShape3D.new()
-	shape.radius = radius
-	shape.height = height
-	solids.append([shape, at.translated_local(Vector3.UP * height / 2)])
+	m.solids.append(Solids.box(at, Vector3(h.width / 2, tall / 2, -h.depth / 2), Vector3(h.width, tall, h.depth)))
+	_house_wires(h, m.wires, rng)
+	_furnish(h, m, rng)
 
 
 ## Đồ trên vỉa hè trước một nhà: bàn ghế của quán, xe máy, thùng rác, chậu cây.
-func _furnish(h: Dictionary, c: Dictionary) -> void:
+func _furnish(h: Dictionary, c: Dictionary, rng: RandomNumberGenerator) -> void:
 	var from := maxf(h.at, 1.5)
 	var to := minf(h.at + h.width, _length - 1.5)
 	if to - from < 2.0:
@@ -281,7 +310,7 @@ func _furnish(h: Dictionary, c: Dictionary) -> void:
 	var ground := func(s: float, z: float, turn := 0.0) -> Transform3D: return frame(s) * Transform3D(Basis(Vector3.UP, turn), Vector3(0, CURB, z))
 	var outdoor: Dictionary = h.get("outdoor", {})
 	var bikes_from := from + 0.4
-	if outdoor.has("color") and _rng.randf() < 0.85:
+	if outdoor.has("color") and rng.randf() < 0.85:
 		# Bàn ghế thấp chiếm một nửa mặt tiền.
 		var half := from + (to - from) * 0.55
 		var s := from + 0.75
@@ -289,81 +318,80 @@ func _furnish(h: Dictionary, c: Dictionary) -> void:
 			var at: Transform3D = ground.call(s, -walk + 1.35)
 			c.detail.stamp(Props.get_kit("table"), at)
 			for i in 4:
-				var a := TAU * i / 4 + _rng.randf_range(-0.35, 0.35)
+				var a := TAU * i / 4 + rng.randf_range(-0.35, 0.35)
 				c.detail.stamp(Props.get_kit(outdoor.kind, outdoor.color), at * Transform3D(Basis(Vector3.UP, -a - PI / 2), Vector3(cos(a) * 0.62, 0, sin(a) * 0.52)))
 			s += 1.7
 		bikes_from = half + 0.4
 	if _o.bikes:
 		var rule: float = HousePlan.ZONES[_zone].bikes
 		var chance := rule * (2.6 if h.shop != "" and h.ground != "cuon" else 1.0)
-		if _rng.randf() < chance:
-			_park(bikes_from, to - 0.3, c)
-	if _rng.randf() < 0.16:
-		var s := _free_spot(from, to)
+		if rng.randf() < chance:
+			_park(bikes_from, to - 0.3, c, rng)
+	if rng.randf() < 0.16:
+		var s := _free_spot(from, to, rng)
 		if s >= 0.0:
-			c.detail.stamp(Props.get_kit("bin"), ground.call(s, -0.6, _rng.randf_range(-0.2, 0.2)))
+			c.detail.stamp(Props.get_kit("bin"), ground.call(s, -0.6, rng.randf_range(-0.2, 0.2)))
 	if h.shop == "" or h.shop == "ca_phe":
-		for i in _rng.randi_range(0, 3):
-			var at: Transform3D = ground.call(from + 0.3 + (0.45 * i if _rng.randf() < 0.7 else (to - from - 0.6)), -walk + 0.35)
-			var size := _rng.randf_range(0.7, 1.2)
-			c.detail.stamp(Props.get_kit("pot", _rng.randi() % 5), at.scaled_local(Vector3.ONE * 1.5))
-			Props.plant(c.leaves, at.origin + Vector3.UP * 0.35, size, _rng.randi() % 2, _rng.randf() * TAU, Color.WHITE.darkened(_rng.randf() * 0.3))
+		for i in rng.randi_range(0, 3):
+			var at: Transform3D = ground.call(from + 0.3 + (0.45 * i if rng.randf() < 0.7 else (to - from - 0.6)), -walk + 0.35)
+			var size := rng.randf_range(0.7, 1.2)
+			c.detail.stamp(Props.get_kit("pot", rng.randi() % 5), at.scaled_local(Vector3.ONE * 1.5))
+			Props.plant(c.leaves, at.origin + Vector3.UP * 0.35, size, rng.randi() % 2, rng.randf() * TAU, Color.WHITE.darkened(rng.randf() * 0.3))
 
 
-func _free_spot(from: float, to: float) -> float:
+func _free_spot(from: float, to: float, rng: RandomNumberGenerator) -> float:
 	for attempt in 6:
-		var s := _rng.randf_range(from, to)
+		var s := rng.randf_range(from, to)
 		if _taken.all(func(t: float) -> bool: return absf(t - s) > 0.9):
 			return s
 	return -1.0
 
 
 ## Một hàng xe máy đỗ chéo, đuôi quay ra đường.
-func _park(from: float, to: float, c: Dictionary) -> void:
-	var slant := _rng.randf_range(-0.35, 0.35)
+func _park(from: float, to: float, c: Dictionary, rng: RandomNumberGenerator) -> void:
+	var slant := rng.randf_range(-0.35, 0.35)
 	var z: float = -_o.sidewalk + 1.75
 	var s := from + 0.2
 	var first := s
 	var last := -1.0
 	while s < to:
 		# Đuôi xe gần hàng cây; chỗ nào có gốc cây, cột thì bỏ.
-		if _taken.all(func(t: float) -> bool: return absf(t - s) > 0.62) and _rng.randf() < 0.88:
-			var kind := 1 if _rng.randf() < 0.55 else 0
-			var tilt := Basis(Vector3.UP, slant + _rng.randf_range(-0.12, 0.12)) * Basis(Vector3.BACK, 0.13)
-			c.bikes[kind].append(frame(s) * Transform3D(tilt, Vector3(0, CURB, z + _rng.randf_range(-0.12, 0.12))))
-			c.paints[kind].append(Motorbike.PAINTS[_rng.randi() % Motorbike.PAINTS.size()])
+		if _taken.all(func(t: float) -> bool: return absf(t - s) > 0.62) and rng.randf() < 0.88:
+			var kind := 1 if rng.randf() < 0.55 else 0
+			var tilt := Basis(Vector3.UP, slant + rng.randf_range(-0.12, 0.12)) * Basis(Vector3.BACK, 0.13)
+			c.bikes[kind].append(frame(s) * Transform3D(tilt, Vector3(0, CURB, z + rng.randf_range(-0.12, 0.12))))
+			c.paints[kind].append(Motorbike.PAINTS[rng.randi() % Motorbike.PAINTS.size()])
 			last = s
-		s += _rng.randf_range(0.62, 0.8)
+		s += rng.randf_range(0.62, 0.8)
 	if last > 0.0:
-		_solid_box(frame((first + last) / 2), Vector3(0, CURB + 0.5, z), Vector3(last - first + 0.5, 1.0, Motorbike.LENGTH - 0.2))
+		c.solids.append(Solids.box(frame((first + last) / 2), Vector3(0, CURB + 0.5, z), Vector3(last - first + 0.5, 1.0, Motorbike.LENGTH - 0.2)))
 
 
-func _sidewalk() -> void:
-	for c in _chunks:
-		var from: float = c.from
-		var to: float = c.to
-		add_curb(c.base, _slice(from, to), _o.sidewalk + 0.3)
-		var s := from
-		while s < to - 0.1:
-			var stop := minf(to, _next_mark(s))
-			var a := frame(s + 0.001)
-			var long := stop - s
-			var shape := ConvexPolygonShape3D.new()
-			# Mặt bó vỉa vát nghiêng: bánh trèo lên được khi chạy chậm, không vấp như gặp tường.
-			var profile := [Vector2(0.0, 0.0), Vector2(-0.1, CURB), Vector2(-_o.sidewalk - 0.3, CURB), Vector2(-_o.sidewalk - 0.3, -0.4), Vector2(0.0, -0.4)]
-			var corners := PackedVector3Array()
-			for p: Vector2 in profile:
-				corners.append(Vector3(0, p.y, p.x))
-				corners.append(Vector3(long, p.y, p.x))
-			shape.points = corners
-			solids.append([shape, a])
-			s = stop
+func _sidewalk(c: Dictionary, m: Dictionary) -> void:
+	var to: float = c.to
+	add_curb(m.base, _slice(c.from, to), _o.sidewalk + 0.3)
+	var s: float = c.from
+	while s < to - 0.1:
+		var stop := minf(to, _next_mark(s))
+		var long := stop - s
+		# Mặt bó vỉa vát nghiêng: bánh trèo lên được khi chạy chậm, không vấp như gặp tường.
+		var profile := [Vector2(0.0, 0.0), Vector2(-0.1, CURB), Vector2(-_o.sidewalk - 0.3, CURB), Vector2(-_o.sidewalk - 0.3, -0.4), Vector2(0.0, -0.4)]
+		var corners := PackedVector3Array()
+		for p: Vector2 in profile:
+			corners.append(Vector3(0, p.y, p.x))
+			corners.append(Vector3(long, p.y, p.x))
+		m.solids.append([corners, frame(s + 0.001)])
+		s = stop
+	for d: Array in c.drains:
+		m.detail.stamp(Props.get_kit("drain"), frame(d[0]).translated_local(Vector3(0, 0.004, 0.2)))
+		if d[1]:
+			m.detail.stamp(Props.get_kit("manhole"), frame(d[0] + 2.0).translated_local(Vector3(0, CURB, -_o.sidewalk + 0.75)))
+
+
+func _plan_drains() -> void:
 	var s := _rng.randf_range(4.0, 9.0)
 	while s < _length - 2.0:
-		var c := _chunk_at(s)
-		c.detail.stamp(Props.get_kit("drain"), frame(s).translated_local(Vector3(0, 0.004, 0.2)))
-		if _rng.randf() < 0.5:
-			c.detail.stamp(Props.get_kit("manhole"), frame(s + 2.0).translated_local(Vector3(0, CURB, -_o.sidewalk + 0.75)))
+		_chunk_at(s).drains.append([s, _rng.randf() < 0.5])
 		s += _rng.randf_range(16.0, 22.0)
 
 
@@ -419,7 +447,7 @@ static func add_curb(k: Kit, frames: Array[Transform3D], depth: float) -> void:
 	k.ao = 1.0
 
 
-func _poles() -> void:
+func _plan_poles() -> void:
 	var first := 3.2
 	var last := _length - 3.8
 	for s in _lights:
@@ -428,7 +456,6 @@ func _poles() -> void:
 		else:
 			last = minf(last, s - 1.3)
 	var count := maxi(1, roundi((last - first + 1.0) / POLE_SPACING))
-	var kits: Array[Kit] = []
 	for i in count + 1:
 		var s := clampf(first + (last - first) * i / count, 2.0, _length - 2.0)
 		# Chỗ đã chừa cho biển báo thì cột lùi sang chỗ trống kế tiếp.
@@ -436,31 +463,48 @@ func _poles() -> void:
 		while s > 3.0 and s < _length - 3.0 and (_taken.any(func(t: float) -> bool: return absf(t - s) < 0.8) or _reserved.any(func(r: Vector2) -> bool: return absf(r.x - s) < 1.3)):
 			s += step
 		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
-		var c := _chunk_at(s)
-		poles.append(Poles.add_pole(c.base, c.detail, c.pictures, _wires, at, _rng, _o.lamps))
-		kits.append(c.detail)
+		var pole := {"s": s, "at": at, "seed": hash([_seed, "cột", i])}
+		_chunk_at(s).poles.append(_pole_plan.size())
+		_pole_plan.append(pole)
+		_sockets.append(Poles.sockets(at, _seeded(pole.seed)))
 		_taken.append(s)
-		_solid_pole(at, Poles.FOOT, Poles.HEIGHT)
-	for i in poles.size() - 1:
-		Poles.link(_wires, poles[i], poles[i + 1], _rng, kits[i])
-	# Dây vào nhà: mỗi nhà hai sợi từ cột gần nhất.
-	for h in houses:
-		var s := clampf(h.at + h.width / 2, 0.0, _length)
-		var nearest := 0
-		var place := frame(s).origin
-		for i in poles.size():
-			if poles[i].telecom[0].distance_to(place) < poles[nearest].telecom[0].distance_to(place):
-				nearest = i
-		var wall := frame(h.at + h.width / 2).translated_local(Vector3(0, CURB, -_o.sidewalk - h.setback + 0.03))
-		for n in 2:
-			var end := wall * Vector3(_rng.randf_range(-0.4, 0.4) * h.width, minf(h.ground_height + _rng.randf_range(0.2, 1.6), 5.6), 0.0)
-			var from: Vector3 = poles[nearest].telecom[_rng.randi() % Poles.TELECOM]
-			Poles.add_span(_wires, from, end, _rng.randf_range(0.2, 0.7), 0.007, 0.05, n)
+	poles.assign(_sockets)
 	if _side == RIGHT:
 		poles.reverse()
 
 
-func _trees() -> void:
+static func _seeded(value: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = value
+	return rng
+
+
+## Cột thứ `n` và dây từ nó tới cột kế tiếp.
+func _build_pole(n: int, m: Dictionary) -> void:
+	var pole := _pole_plan[n]
+	Poles.add_pole(m.base, m.detail, m.pictures, m.wires, pole.at, _seeded(pole.seed), _o.lamps)
+	m.solids.append(Solids.pole(Poles.FOOT, Poles.HEIGHT, pole.at))
+	if n + 1 < _sockets.size():
+		Poles.link(m.wires, _sockets[n], _sockets[n + 1], _seeded(pole.seed + 1), m.detail)
+
+
+## Dây vào nhà: mỗi nhà hai sợi từ cột gần nhất.
+func _house_wires(h: Dictionary, wires: Kit, rng: RandomNumberGenerator) -> void:
+	if _sockets.is_empty():
+		return
+	var nearest := 0
+	var place := frame(clampf(h.at + h.width / 2, 0.0, _length)).origin
+	for i in _sockets.size():
+		if _sockets[i].telecom[0].distance_to(place) < _sockets[nearest].telecom[0].distance_to(place):
+			nearest = i
+	var wall := frame(h.at + h.width / 2).translated_local(Vector3(0, CURB, -_o.sidewalk - h.setback + 0.03))
+	for n in 2:
+		var end := wall * Vector3(rng.randf_range(-0.4, 0.4) * h.width, minf(h.ground_height + rng.randf_range(0.2, 1.6), 5.6), 0.0)
+		var from: Vector3 = _sockets[nearest].telecom[rng.randi() % Poles.TELECOM]
+		Poles.add_span(wires, from, end, rng.randf_range(0.2, 0.7), 0.007, 0.05, n)
+
+
+func _plan_trees() -> void:
 	var s := _rng.randf_range(5.0, 7.5)
 	while s < _length - 4.0:
 		var blocked := _taken.any(func(t: float) -> bool: return absf(t - s) < 2.0)
@@ -470,13 +514,13 @@ func _trees() -> void:
 			continue
 		var c := _chunk_at(s)
 		var at := frame(s).translated_local(Vector3(0, CURB, -TREE_LINE))
-		_tree_pit(c.base, at)
+		c.pits.append(at)
 		var scale := _rng.randf_range(1.12, 1.4)
 		# Tán ngả ra đường, không đâm vào nhà.
 		var turn := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6))
-		var kind: int = (int(s / CHUNK) + _seed + (_rng.randi() % 2)) % Trees.KINDS
+		# Mỗi khúc một dáng cây: thêm dáng thứ hai là thêm cả loạt lệnh vẽ, mà ba cây liền nhau khác cỡ và xoay khác nhau rồi.
+		var kind: int = (_index_at(s) + _seed) % Trees.KINDS
 		c.trees.get_or_add(kind, []).append(at * Transform3D(turn.scaled(Vector3(scale, scale * _rng.randf_range(0.95, 1.1), scale)), Vector3.ZERO))
-		_solid_pole(at, Trees.TRUNK_RADIUS * scale, 3.0)
 		_taken.append(s)
 		s += TREE_SPACING + _rng.randf_range(-1.2, 1.6)
 
@@ -493,67 +537,83 @@ func _tree_pit(k: Kit, at: Transform3D) -> void:
 	k.stamp(pit, at)
 
 
-func _mesh(mesh: Mesh, node_name: String) -> MeshInstance3D:
+static func _mesh(root: Node3D, mesh: Mesh, node_name: String) -> MeshInstance3D:
 	var i := MeshInstance3D.new()
 	i.name = node_name
 	i.mesh = mesh
-	add_child(i)
+	root.add_child(i)
 	return i
 
 
-func _show(c: Dictionary) -> void:
-	_mesh(c.meshes.base, "Base").visibility_range_end = _o.view_end
-	if not c.pictures.is_empty():
-		var signs := _mesh(c.meshes.pictures, "Signs")
-		signs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		signs.visibility_range_end = SIGN_END if _o.view_end > 0.0 else 0.0
+## Các bước gắn một khúc vào cảnh, mỗi bước nhẹ. Lưới đã chuyển sang dạng của Godot ngay ở luồng đang chạy.
+func _steps(c: Dictionary, m: Dictionary) -> Array:
+	const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var far_end: float = _o.view_end
+	var base: ArrayMesh = m.base.commit(Materials.surface())
+	var solids: Array = m.solids
+	var out := [
+		func(root: Node3D) -> void: Lod.give(_mesh(root, base, "Base"), far_end),
+		func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID),
+	]
+	if not m.pictures.is_empty():
+		var signs: ArrayMesh = m.pictures.commit(Materials.sign_board())
+		out.append(func(root: Node3D) -> void: Lod.give(_mesh(root, signs, "Signs"), SIGN_END if far_end > 0.0 else 0.0).cast_shadow = OFF)
+	if not m.wires.is_empty():
+		var wires: ArrayMesh = m.wires.commit(Materials.wire())
+		out.append(func(root: Node3D) -> void: Lod.give(_mesh(root, wires, "Wires"), WIRE_END).cast_shadow = OFF)
 	for part: String in ["detail", "leaves"]:
-		if not c[part].is_empty():
-			var node := _mesh(c.meshes[part], part.capitalize())
-			node.layers = Layers.DETAIL
-			node.visibility_range_end = DETAIL_END
+		if not m[part].is_empty():
+			var mesh: ArrayMesh = m[part].commit(Materials.surface() if part == "detail" else Materials.foliage())
+			out.append(func(root: Node3D) -> void: Lod.give(_mesh(root, mesh, part.capitalize()), DETAIL_END, Lod.NEAR).layers = Layers.DETAIL)
 	for kind in 2:
-		if c.bikes[kind].is_empty():
-			continue
-		for fine: bool in [true, false]:
-			var node := scatter(self, Motorbike.get_mesh(kind, fine), c.bikes[kind], c.paints[kind])
-			node.name = "Bikes"
-			if fine:
-				node.visibility_range_end = BIKE_NEAR
-				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.layers = Layers.DETAIL
-			else:
-				node.visibility_range_begin = BIKE_NEAR
-				node.visibility_range_end = BIKE_END
-		var shade := scatter(self, Motorbike.get_mesh(kind, false), c.bikes[kind], c.paints[kind])
-		shade.visibility_range_end = BIKE_NEAR
-		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if not m.bikes[kind].is_empty():
+			out.append(_show_bikes.bind(kind, m.bikes[kind], m.paints[kind]))
 	for kind: int in c.trees:
-		var meshes := Trees.get_meshes(kind)
-		var near := scatter(self, meshes[0], c.trees[kind])
-		near.name = "Trees"
-		near.visibility_range_end = TREE_NEAR
-		near.layers = Layers.DETAIL
-		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var shade := scatter(self, meshes[1], c.trees[kind])
-		shade.visibility_range_end = TREE_NEAR
-		shade.layers = Layers.DETAIL
-		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		var mirror := scatter(self, meshes[1], c.trees[kind])
-		mirror.visibility_range_end = TREE_NEAR
-		mirror.layers = Layers.MIRROR_ONLY
-		mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var far := scatter(self, meshes[1], c.trees[kind])
-		far.visibility_range_begin = TREE_NEAR
-		far.visibility_range_end = minf(TREE_END, _o.view_end) if _o.view_end > 0.0 else TREE_END
-		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Bóng của cây xa, và của mọi cây trong gương.
-		for layer: int in [Layers.DETAIL, Layers.MIRROR_ONLY]:
-			var solid := scatter(self, meshes[2], c.trees[kind])
-			solid.visibility_range_begin = TREE_NEAR if layer == Layers.DETAIL else 0.0
-			solid.visibility_range_end = TREE_SHADOW_END
-			solid.layers = layer
-			solid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		out.append(_show_trees.bind(kind, c.trees[kind]))
+	return out
+
+
+func _show_bikes(root: Node3D, kind: int, places: Array, paints: Array) -> void:
+	for fine: bool in [true, false]:
+		var node := scatter(root, Motorbike.get_mesh(kind, fine), places, paints)
+		node.name = "Bikes"
+		if fine:
+			Lod.give(node, BIKE_NEAR, Lod.NEAR)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.layers = Layers.DETAIL
+		else:
+			Lod.give(node, BIKE_END, Lod.NEAR, BIKE_NEAR)
+	var shade := scatter(root, Motorbike.get_mesh(kind, false), places, paints)
+	Lod.give(shade, BIKE_NEAR, Lod.NEAR)
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+func _show_trees(root: Node3D, kind: int, places: Array) -> void:
+	const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	const ONLY := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var meshes := Trees.get_meshes(kind)
+	var near := scatter(root, meshes[0], places)
+	near.name = "Trees"
+	near.layers = Layers.DETAIL
+	near.cast_shadow = OFF
+	Lod.give(near, TREE_NEAR, Lod.NEAR)
+	var shade := scatter(root, meshes[1], places)
+	shade.layers = Layers.DETAIL
+	shade.cast_shadow = ONLY
+	Lod.give(shade, TREE_NEAR, Lod.NEAR)
+	var mirror := scatter(root, meshes[1], places)
+	mirror.layers = Layers.MIRROR_ONLY
+	mirror.cast_shadow = OFF
+	Lod.give(mirror, TREE_NEAR, Lod.NEAR)
+	var far := scatter(root, meshes[1], places)
+	far.cast_shadow = OFF
+	Lod.give(far, minf(TREE_END, _o.view_end) if _o.view_end > 0.0 else TREE_END, Lod.FAR, TREE_NEAR)
+	# Bóng của cây xa, và của mọi cây trong gương.
+	for layer: int in [Layers.DETAIL, Layers.MIRROR_ONLY]:
+		var solid := scatter(root, meshes[2], places)
+		solid.layers = layer
+		solid.cast_shadow = ONLY
+		Lod.give(solid, TREE_SHADOW_END, Lod.FIXED, TREE_NEAR if layer == Layers.DETAIL else 0.0)
 
 
 ## Nhiều bản của một lưới; `colors` là màu riêng từng bản, vào `INSTANCE_CUSTOM`.

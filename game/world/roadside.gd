@@ -1,10 +1,15 @@
 extends Node3D
 ## Cảnh hai bên: biển, giá long môn, cột đèn, cọc tiêu, cột km, cây, nhà, đồng ruộng, núi. Xe không va vào
-## chúng vì tất cả nằm ngoài hộ lan; cột, biển và thân cây gần đường chỉ chắn camera sau xe (`_block`). Vị trí sinh từ RoadPath và một hạt giống cố định, nên lần nào cũng giống nhau.
+## chúng vì tất cả nằm ngoài hộ lan; cột, biển và thân cây gần đường chỉ chắn camera sau xe. Vị trí sinh từ RoadPath và một hạt giống
+## cố định lúc vào cảnh, nên lần nào cũng giống nhau. Node và hình va chạm thì do bộ tải (`stream`) dựng quanh xe theo từng cụm, không có
+## bộ tải thì dựng hết ngay.
 
 const RoadPath := preload("res://world/road_path.gd")
 const Mat := preload("res://world/materials.gd")
 const Layers := preload("res://world/layers.gd")
+const Lod := preload("res://world/lod.gd")
+const Solids := preload("res://world/solids.gd")
+const Stream := preload("res://world/stream.gd")
 
 const SEED := 11
 const LAMP_SPACING := 40.0
@@ -18,14 +23,21 @@ const TREE_NEAR := 150.0
 const TREE_FAR := 900.0
 ## Cây ở xa đường gộp theo khu dài chừng này cho đỡ lệnh vẽ. Khu dài hơn khúc nên tâm lệch thêm tối đa TREE_AREA / 4.
 const TREE_AREA := 400.0
+const LAMP_FAR := 1200.0
+const LAMP_HEAD_FAR := 600.0
+const SMALL_POST_FAR := 500.0
+const HOUSE_FAR := 1200.0
+const WINDOW_FAR := 500.0
+const SIGN_FAR := 1000.0
+const KM_FAR := 250.0
 const BARK := Color(0.25, 0.19, 0.14)
 ## Nửa trái của ảnh lá là cụm lá, giữa nửa phải là ô trắng đục cho thân cây.
 const LEAF_SHARE := 0.5
 const BARK_UV := Vector2(0.75, 0.5)
 
 var path: RoadPath
-## Hình va chạm chỉ dành cho camera, sinh cùng chỗ với phần vẽ. Một thân tĩnh cho cả tuyến, không thêm node cho từng vật.
-var _blocks := StaticBody3D.new()
+var stream: Stream
+var _pieces := []
 var _rng := RandomNumberGenerator.new()
 var _font: Font = load("res://tex/font.ttf")
 var _steel := Mat.flat(Color(0.5, 0.52, 0.54), 0.45, 0.6)
@@ -33,20 +45,18 @@ var _green := Mat.flat(Color(0.01, 0.23, 0.12), 0.45)
 var _white := Mat.flat(Color(0.86, 0.86, 0.83))
 
 
-func _init(road_path: RoadPath) -> void:
+func _init(road_path: RoadPath, loader: Stream = null) -> void:
 	path = road_path
+	stream = loader
 
 
 func _ready() -> void:
 	_rng.seed = SEED
-	_blocks.name = "CameraBlocks"
-	_blocks.collision_layer = Layers.CAMERA_ONLY
-	_blocks.collision_mask = 0
 	_lamps()
 	for g: Dictionary in path.data.gantries:
-		_gantry(g.at, g.text, g.get("arrow", false))
+		_piece("Gantry", [path.upright(g.at, 0)], SIGN_FAR, _gantry.bind(g.at, g.text, g.get("arrow", false)), Lod.FIXED)
 	for b: Dictionary in path.data.boards:
-		_board(b.at, b.text)
+		_piece("Board", [path.upright(b.at, 0)], SIGN_FAR, _board.bind(b.at, b.text), Lod.FIXED)
 	if path.data.start_pose == null:
 		_ground_line(path.start)
 		_ground_line(path.finish)
@@ -55,30 +65,33 @@ func _ready() -> void:
 	_trees()
 	_houses()
 	_mountains()
-	# Thêm vào cảnh sau khi đã đủ hình, để thế giới vật lý chỉ dựng thân này một lần.
-	add_child(_blocks)
+	if stream:
+		stream.add(_pieces)
+	else:
+		Stream.build_all(_pieces)
+	_pieces = []
 
 
-func _block(shape: Shape3D, at: Transform3D) -> void:
-	var id := _blocks.create_shape_owner(_blocks)
-	_blocks.shape_owner_set_transform(id, at)
-	_blocks.shape_owner_add_shape(id, shape)
-
-
-## Cột tròn cao `height`, chân ở gốc của `foot`.
-func _block_pole(radius: float, height: float, foot: Transform3D) -> void:
-	var shape := CylinderShape3D.new()
-	shape.radius = radius
-	shape.height = height
-	_block(shape, Transform3D(foot.basis.orthonormalized(), foot * Vector3.ZERO + Vector3.UP * height / 2))
+## Một cụm cho bộ tải: `build` chạy ở luồng chính, nhận node chứa và danh sách hình chắn camera để thêm vào.
+func _piece(label: String, places: Array, end: float, build: Callable, kind := Lod.FAR) -> void:
+	var p := Stream.Piece.new()
+	p.label = "%s_%d" % [label, _pieces.size()]
+	p.parent = self
+	p.area = Mat.area_of(places)
+	p.end = end
+	p.kind = kind
+	p.make = func(_none: Variant) -> Array:
+		return [func(root: Node3D) -> void:
+			var solids := []
+			build.call(root, solids)
+			Solids.body(root, solids, Layers.CAMERA_ONLY, "CameraBlocks")]
+	_pieces.append(p)
 
 
 ## Như `_part`, thêm hình chắn camera.
-func _solid_part(root: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
+func _solid_part(root: Node3D, solids: Array, size: Vector3, at: Vector3, material: Material) -> void:
 	_part(root, size, at, material)
-	var shape := BoxShape3D.new()
-	shape.size = size
-	_block(shape, root.transform.translated_local(at))
+	solids.append([size, root.transform.translated_local(at)])
 
 
 func _lamps() -> void:
@@ -101,26 +114,28 @@ func _lamps() -> void:
 				s += LAMP_SPACING
 				continue
 			poles.append(at)
-			_block_pole(LAMP_RADIUS, 10.0, at)
 			for d: float in [-1.0, 1.0]:
 				heads.append(at.translated_local(Vector3(d * 2.5, 10.6, 0)))
 			s += LAMP_SPACING
 		if poles.is_empty():
 			continue
-		Mat.many(self, pole, poles)
-		Mat.many(self, head, heads).visibility_range_end = 600.0
+		_piece("Lamps", poles, LAMP_FAR, func(root: Node3D, solids: Array) -> void:
+			Lod.give(Mat.many(root, pole, poles), LAMP_FAR)
+			Lod.give(Mat.many(root, head, heads), LAMP_HEAD_FAR)
+			for at: Transform3D in poles:
+				solids.append(Solids.pole(LAMP_RADIUS, 10.0, at)))
 
 
 ## Giá long môn vắt qua chiều đi của người chơi, biển xanh ở giữa.
-func _gantry(s: float, text: String, arrow: bool) -> void:
+func _gantry(parent: Node3D, solids: Array, s: float, text: String, arrow: bool) -> void:
 	var root := Node3D.new()
 	root.transform = path.upright(s, 0)
-	add_child(root)
+	parent.add_child(root)
 	var right := path.edge_at(s, 1.0) + 1.0
 	for x: float in [0.0, right]:
-		_solid_part(root, Vector3(0.3, 7.6, 0.3), Vector3(x, 3.8, 0), _steel)
+		_solid_part(root, solids, Vector3(0.3, 7.6, 0.3), Vector3(x, 3.8, 0), _steel)
 	for y: float in [6.3, 7.4]:
-		_solid_part(root, Vector3(right, 0.16, 0.16), Vector3(right / 2, y, 0), _steel)
+		_solid_part(root, solids, Vector3(right, 0.16, 0.16), Vector3(right / 2, y, 0), _steel)
 	var braces := []
 	for i in int(right):
 		braces.append(Transform3D(Basis(Vector3.BACK, 0.75 * (1 if i % 2 else -1)), Vector3(0.6 + i, 6.85, 0)))
@@ -128,7 +143,7 @@ func _gantry(s: float, text: String, arrow: bool) -> void:
 	var arrow_room := 1.2 if arrow else 0.0
 	var width := maxf(5.0, 1.6 + _text_width(text, 0.99) + arrow_room)
 	var at := Vector3(path.lane_x(s, 1) + path.lane_width / 2, 6.9, 0.25)
-	_sign(root, at, Vector2(width, 2.3), text, 0.99, -arrow_room / 2)
+	_sign(root, solids, at, Vector2(width, 2.3), text, 0.99, -arrow_room / 2)
 	if arrow:
 		# Mũi tên đi thẳng là lưới, vì phông chữ của game không có ký tự mũi tên.
 		var tip := at + Vector3(width / 2 - 1.1, 0, 0.045)
@@ -140,18 +155,18 @@ func _gantry(s: float, text: String, arrow: bool) -> void:
 
 
 ## Biển đứng cạnh hộ lan bên phải.
-func _board(s: float, text: String) -> void:
+func _board(parent: Node3D, solids: Array, s: float, text: String) -> void:
 	var root := Node3D.new()
 	root.transform = path.upright(s, path.walk_at(s, 1.0) + 1.8)
-	add_child(root)
+	parent.add_child(root)
 	var size := Vector2(0.8 + _text_width(text, 0.6), 1.3)
 	for x: float in [-size.x * 0.32, size.x * 0.32]:
-		_solid_part(root, Vector3(0.12, 3.9, 0.12), Vector3(x, 1.45, 0), _steel)
-	_sign(root, Vector3(0, 2.9, 0.1), size, text, 0.6)
+		_solid_part(root, solids, Vector3(0.12, 3.9, 0.12), Vector3(x, 1.45, 0), _steel)
+	_sign(root, solids, Vector3(0, 2.9, 0.1), size, text, 0.6)
 
 
-func _sign(root: Node3D, at: Vector3, size: Vector2, text: String, letter: float, text_x := 0.0) -> void:
-	_solid_part(root, Vector3(size.x, size.y, 0.06), at, _green)
+func _sign(root: Node3D, solids: Array, at: Vector3, size: Vector2, text: String, letter: float, text_x := 0.0) -> void:
+	_solid_part(root, solids, Vector3(size.x, size.y, 0.06), at, _green)
 	var w := size - Vector2.ONE * 0.16
 	for d: float in [-1.0, 1.0]:
 		_part(root, Vector3(w.x, 0.05, 0.02), at + Vector3(0, d * w.y / 2, 0.035), _white)
@@ -201,8 +216,9 @@ func _small_posts() -> void:
 			s += 50.0
 		if posts.is_empty():
 			continue
-		for n in [Mat.many(self, post, posts), Mat.many(self, band, bands)]:
-			n.visibility_range_end = 500.0
+		_piece("SmallPosts", posts, SMALL_POST_FAR, func(root: Node3D, _solids: Array) -> void:
+			Lod.give(Mat.many(root, post, posts), SMALL_POST_FAR)
+			Lod.give(Mat.many(root, band, bands), SMALL_POST_FAR))
 	var km := int(path.data.first_km)
 	s = path.start
 	while s < path.length:
@@ -211,23 +227,28 @@ func _small_posts() -> void:
 			km += 1
 			s += 1000.0
 			continue
-		var root := Node3D.new()
-		root.transform = path.upright(s, path.walk_at(s, 1.0) + 0.9)
-		add_child(root)
-		_part(root, Vector3(0.55, 0.75, 0.2), Vector3(0, 0.3, 0), _white)
-		_part(root, Vector3(0.55, 0.28, 0.2), Vector3(0, 0.81, 0), Mat.flat(Color(0.75, 0.06, 0.05), 0.5))
-		var l := Label3D.new()
-		l.text = "KM\n%d" % km
-		l.font = _font
-		l.font_size = 60
-		l.pixel_size = 0.0038
-		l.outline_size = 0
-		l.shaded = true
-		l.modulate = Color(0.08, 0.08, 0.08)
-		l.position = Vector3(0, 0.3, 0.105)
-		root.add_child(l)
+		var place := path.upright(s, path.walk_at(s, 1.0) + 0.9)
+		_piece("Km", [place], KM_FAR, _km_stone.bind(place, km))
 		km += 1
 		s += 1000.0
+
+
+func _km_stone(parent: Node3D, _solids: Array, place: Transform3D, km: int) -> void:
+	var root := Node3D.new()
+	root.transform = place
+	parent.add_child(root)
+	_part(root, Vector3(0.55, 0.75, 0.2), Vector3(0, 0.3, 0), _white)
+	_part(root, Vector3(0.55, 0.28, 0.2), Vector3(0, 0.81, 0), Mat.flat(Color(0.75, 0.06, 0.05), 0.5))
+	var l := Label3D.new()
+	l.text = "KM\n%d" % km
+	l.font = _font
+	l.font_size = 60
+	l.pixel_size = 0.0038
+	l.outline_size = 0
+	l.shaded = true
+	l.modulate = Color(0.08, 0.08, 0.08)
+	l.position = Vector3(0, 0.3, 0.105)
+	root.add_child(l)
 
 
 func _fields() -> void:
@@ -260,9 +281,6 @@ func _trees() -> void:
 			for i in 16:
 				var d := 1.0 if _rng.randf() < 0.5 else -1.0
 				_add_tree(close, _tree_at(s, d * (path.edge_at(s, d) + path.toe(s) + _rng.randf_range(1.5, 11.0))))
-			for at: Transform3D in close:
-				var scale := at.basis.get_scale().y
-				_block_pole(TRUNK_RADIUS * scale, TRUNK_HEIGHT * scale, at)
 			for i in 28:
 				var d := 1.0 if _rng.randf() < 0.5 else -1.0
 				_add_tree(distant, _tree_at(s, d * _rng.randf_range(90, 330)))
@@ -270,26 +288,48 @@ func _trees() -> void:
 			areas.get_or_add(area, []).append_array(distant)
 			if close.is_empty():
 				continue
-			var high := Mat.many(self, near[kind], close)
-			high.visibility_range_end = TREE_NEAR
-			high.layers = Layers.DETAIL
-			high.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# Bóng của cây gần, và cây gần trong gương, dùng lưới thưa.
-			var shade := Mat.many(self, far[kind], close)
-			shade.visibility_range_end = TREE_NEAR
-			shade.layers = Layers.DETAIL
-			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			var in_mirror := Mat.many(self, far[kind], close)
-			in_mirror.visibility_range_end = TREE_NEAR
-			in_mirror.layers = Layers.MIRROR_ONLY
-			var low := Mat.many(self, far[kind], close)
-			low.visibility_range_begin = TREE_NEAR
-			low.visibility_range_end = TREE_FAR
+			_piece("Trees", close, TREE_FAR, _show_trees.bind(near[kind], far[kind], close))
 		s += TREE_CHUNK
 	for area: Vector2i in areas:
 		if areas[area].is_empty():
 			continue
-		Mat.many(self, far[area.y], areas[area]).visibility_range_end = TREE_FAR + TREE_AREA / 4
+		var places: Array = areas[area]
+		_shuffle(places)
+		_piece("FarTrees", places, TREE_FAR + TREE_AREA / 4, func(root: Node3D, _solids: Array) -> void:
+			var node := Mat.many(root, far[area.y], places)
+			Lod.give(node, TREE_FAR + TREE_AREA / 4)
+			Lod.thin(node))
+
+
+## Cây gần đường: có thân chắn camera nên mức đồ họa nào cũng vẽ đủ cây, chỉ đổi sang bản nhẹ sớm hơn.
+func _show_trees(root: Node3D, solids: Array, near: Mesh, far: Mesh, places: Array) -> void:
+	var high := Mat.many(root, near, places)
+	high.layers = Layers.DETAIL
+	high.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Lod.give(high, TREE_NEAR, Lod.NEAR)
+	# Bóng của cây gần, và cây gần trong gương, dùng lưới thưa.
+	var shade := Mat.many(root, far, places)
+	shade.layers = Layers.DETAIL
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	Lod.give(shade, TREE_NEAR, Lod.NEAR)
+	var in_mirror := Mat.many(root, far, places)
+	in_mirror.layers = Layers.MIRROR_ONLY
+	Lod.give(in_mirror, TREE_NEAR, Lod.NEAR)
+	Lod.give(Mat.many(root, far, places), TREE_FAR, Lod.FAR, TREE_NEAR)
+	for at: Transform3D in places:
+		var scale := at.basis.get_scale().y
+		solids.append(Solids.pole(TRUNK_RADIUS * scale, TRUNK_HEIGHT * scale, at))
+
+
+## Xếp lẫn, để mức thấp bỏ bớt phần cuối (Lod.thin) thì cả khu thưa đều. Số ngẫu nhiên riêng, không làm các vật sau đổi chỗ.
+static func _shuffle(places: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED + places.size()
+	for i in range(places.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var was: Transform3D = places[i]
+		places[i] = places[j]
+		places[j] = was
 
 
 ## Cây rơi vào đường khác của mạng thì bỏ. Số ngẫu nhiên đã lấy rồi nên các cây sau không đổi chỗ.
@@ -445,22 +485,18 @@ func _houses() -> void:
 		s += _rng.randf_range(90, 170)
 		if walls.is_empty():
 			continue
-		Mat.many(self, unit, walls, wall_colors).visibility_range_end = 1200.0
-		if not roofs.is_empty():
-			Mat.many(self, prism, roofs, roof_colors).visibility_range_end = 1200.0
-		var n := Mat.many(self, dark, windows)
-		n.visibility_range_end = 500.0
-		n.layers = Layers.DETAIL
+		_piece("Houses", walls, HOUSE_FAR, func(root: Node3D, _solids: Array) -> void:
+			Lod.give(Mat.many(root, unit, walls, wall_colors), HOUSE_FAR)
+			if not roofs.is_empty():
+				Lod.give(Mat.many(root, prism, roofs, roof_colors), HOUSE_FAR)
+			var n := Mat.many(root, dark, windows)
+			n.layers = Layers.DETAIL
+			Lod.give(n, WINDOW_FAR))
 
 
 ## Núi đá vôi ở chân trời, hai bên và cuối tuyến.
 func _mountains() -> void:
-	var noise := FastNoiseLite.new()
-	noise.seed = SEED
-	noise.frequency = 0.011
-	noise.fractal_octaves = 4
 	var rock := Mat.pbr("aerial_grass_rock", Vector3.ONE * 0.012, Color(0.3, 0.45, 0.28))
-	const GRID := 20
 	# Gộp núi theo khu để đỡ lượt vẽ; mỗi khu vẫn đủ nhỏ để bỏ qua khi khuất sau lưng.
 	const AREA := 900.0
 	var areas := {}
@@ -473,32 +509,54 @@ func _mountains() -> void:
 		var h := _rng.randf_range(50, 130)
 		var w := h * _rng.randf_range(0.8, 1.5)
 		var offset := Vector3(i * 91, 0, i * 37)
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for z in GRID + 1:
-			for c in GRID + 1:
-				var u := Vector2(c, z) / GRID * 2.0 - Vector2.ONE
-				var p := Vector3(u.x * w, 0, u.y * w)
-				var dome := clampf(1.0 - pow(u.length(), 3.0), 0, 1)
-				p.y = h * dome * (0.78 + 0.45 * noise.get_noise_3dv(p * 1.6 + offset)) - 3.0
-				st.add_vertex(p)
-		for z in GRID:
-			for c in GRID:
-				var o := z * (GRID + 1) + c
-				for k: int in [o, o + 1, o + GRID + 1, o + 1, o + GRID + 2, o + GRID + 1]:
-					st.add_index(k)
-		st.generate_normals()
 		var end := path.frame(clampf(s, 0, path.length))
 		var at := end * Vector3(x, 0, clampf(s, 0, path.length) - s)
 		at.y = path.field_level
 		if not path.is_clear(at, w + 150.0):
 			continue
 		var area := Vector2i(floori(at.x / AREA), floori(at.z / AREA))
-		if not areas.has(area):
-			areas[area] = SurfaceTool.new()
-			areas[area].begin(Mesh.PRIMITIVE_TRIANGLES)
-		areas[area].append_from(st.commit(), 0, Transform3D(Basis(), at))
-	for st: SurfaceTool in areas.values():
-		var m := Mat.mesh_node(self, st.commit(), Transform3D())
-		m.material_override = rock
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		areas.get_or_add(area, []).append([at, h, w, offset])
+	for area: Vector2i in areas:
+		var hills: Array = areas[area]
+		var p := Stream.Piece.new()
+		p.label = "Mountains_%d_%d" % [area.x, area.y]
+		p.parent = self
+		p.area = Mat.area_of(hills.map(func(m: Array) -> Transform3D: return Transform3D(Basis(), m[0]))).grow(150.0)
+		p.early = true
+		p.make = func(_none: Variant) -> Array:
+			var mesh := _hills(hills)
+			return [func(root: Node3D) -> void:
+				var m := Mat.mesh_node(root, mesh)
+				m.material_override = rock
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF]
+		_pieces.append(p)
+
+
+## Lưới của các quả núi [chỗ đặt, cao, nửa rộng, chỗ lấy nhiễu]; chạy ở luồng phụ.
+static func _hills(list: Array) -> ArrayMesh:
+	const GRID := 20
+	var noise := FastNoiseLite.new()
+	noise.seed = SEED
+	noise.frequency = 0.011
+	noise.fractal_octaves = 4
+	# Một SurfaceTool cho mọi quả: `append_from` đọc lại lưới từ máy chủ hình ảnh, ở luồng phụ là đợi luồng chính, và có thể đợi mãi.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in list.size():
+		var m: Array = list[n]
+		var h: float = m[1]
+		var w: float = m[2]
+		for z in GRID + 1:
+			for c in GRID + 1:
+				var u := Vector2(c, z) / GRID * 2.0 - Vector2.ONE
+				var p := Vector3(u.x * w, 0, u.y * w)
+				var dome := clampf(1.0 - pow(u.length(), 3.0), 0, 1)
+				p.y = h * dome * (0.78 + 0.45 * noise.get_noise_3dv(p * 1.6 + m[3])) - 3.0
+				st.add_vertex(p + m[0])
+		for z in GRID:
+			for c in GRID:
+				var o := n * (GRID + 1) * (GRID + 1) + z * (GRID + 1) + c
+				for k: int in [o, o + 1, o + GRID + 1, o + 1, o + GRID + 2, o + GRID + 1]:
+					st.add_index(k)
+	st.generate_normals()
+	return st.commit()

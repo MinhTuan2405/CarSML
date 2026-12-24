@@ -594,3 +594,19 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   đường, đi hết phố thì xe được đưa về điểm đầu.
 - **Cảnh và xe giao thông theo vị trí trên tuyến trong file** (`_scene_place` ở `main.gd`), không theo đường GPS tính lại, vì chúng chỉ dựng một lần theo tuyến đó.
 - **`internal`** đánh dấu tuyến chỉ dành cho xe giao thông, để màn hình chọn tuyến không hiện nó.
+
+## 2026-12-24: Tải cảnh theo đoạn và mức đồ họa (V03-06)
+
+- **Kế hoạch giữ suốt, còn lưới thì dựng khi cần.** Mỗi phần cảnh lập kế hoạch tất định một lần (nhà nào, cột nào, biển nào, mỗi thứ một seed riêng) rồi khai từng `Piece` với
+  `world/stream.gd`. Gỡ rồi dựng lại một đoạn vì thế ra đúng như cũ, và đèn tín hiệu đúng pha vì pha là hàm của thời gian.
+- **Lưới tính ở luồng phụ, luồng chính chỉ gắn node**, mỗi khung hình dừng khi hết 1,2 ms; một bước lỡ dài hơn thì vượt, nên bước nặng được chia nhỏ. Luồng phụ không được đọc
+  lại dữ liệu từ card (`surface_get_arrays`, `append_from`) hay gọi `load`: luồng chính đang đợi nó thì hai bên khóa nhau.
+- **Mặt đường có va chạm tách khỏi lưới vẽ**, chia theo ô 120 m, được ưu tiên tuyệt đối và nhìn trước theo tốc độ, theo tuyến GPS và mọi hướng ở nút giao. Vẫn không kịp thì
+  dựng ngay tại chỗ, chấp nhận khựng còn hơn rơi; `stream.late` đếm số lần đó và test đòi bằng 0.
+- **Hộ lan va chạm là một lưới liền trượt theo xe**, không chia ô: chia ô thì xe cà qua mép ô bị vấp.
+- **Biển, đèn, vạch không nằm trong mức đồ họa** (`Lod.FIXED`): mức nào cũng thấy từ xa như nhau. `detail`, `far`, `plants` chỉ đổi chi tiết nhỏ, tầm vẽ và mật độ cây.
+- **Đổi mức LOD bằng ngưỡng có trễ, không mờ dần**: mờ dần phải vẽ cả hai bản và đưa vật vào luồng trong suốt, tốn đúng chỗ phố đang đắt nhất.
+- **Không đọc sẵn model bằng nhiều luồng lúc dựng cảnh.** Đã thử: nhanh hơn 0,6 tới 1,1 giây nhưng Godot giữ thêm 500 tới 700 MB RAM tới lúc thoát. Trong game thì menu đã đọc
+  model từ trước rồi, nên người chơi không gặp phần chờ đó.
+- **Điểm chạm lật chiều của Jolt bị bỏ** ở `car_sim.rs`: khi thân xe lún vào tường mỏng, Jolt có lúc trả hướng thoát ngược về phía tâm xe và đẩy xe xuyên qua. Lỗi có từ trước.
+- **Mạng thử ẩn bằng danh sách tên trong `route_menu.gd`**, không thêm khóa vào định dạng file đường. Chuyến đã lưu ở mạng đó vẫn tiếp tục được.

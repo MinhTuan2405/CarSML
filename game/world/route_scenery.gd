@@ -5,10 +5,11 @@ extends Node3D
 ##
 ## Thêm vào cảnh TRƯỚC roadside.gd: chỗ đã có nhà ghi vào `path.occupied` để cây và nhà rải của roadside tránh ra.
 ##
-## Chia cảnh (cho V03-06): mỗi dãy là một node con tên `Strip_<đoạn đầu>_<bên>`, trong đó lưới gom theo khúc 27 m, khúc nào quá tầm nhìn
-## thì tự tắt (`visibility_range`); ngoại thành gom theo khúc 80 m. `strips`, `suburb` giữ đủ danh sách để tắt mở cả dãy.
+## Lúc mở cảnh chỉ lập kế hoạch: nhà nào ở đâu, cột, cây, góc phố. Lưới và va chạm do bộ tải (`stream`) dựng quanh xe theo khúc: phố 27 m, ngoại
+## thành 80 m, mỗi nút một phần. Mỗi dãy là một node con tên `Strip_<đoạn đầu>_<bên>`. Không có `stream` thì dựng hết ngay.
 
 const RoadPath := preload("res://world/road_path.gd")
+const Mat := preload("res://world/materials.gd")
 const Layers := preload("res://world/layers.gd")
 const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
@@ -18,6 +19,9 @@ const Poles := preload("res://world/town/poles.gd")
 const Materials := preload("res://world/town/materials.gd")
 const Atmosphere := preload("res://world/town/atmosphere.gd")
 const Suburb := preload("res://world/suburb.gd")
+const Lod := preload("res://world/lod.gd")
+const Solids := preload("res://world/solids.gd")
+const Stream := preload("res://world/stream.gd")
 
 const SEED := 3003
 const TOWN := ["trung_tam", "dan_cu", "ven_do"]
@@ -33,20 +37,23 @@ const SIDE_STREET_END := 300.0
 const CLOSING_LEAD := 15.0
 ## Sâu của một dãy nhà kể từ mép trong vỉa hè, để cây và nhà khác tránh ra.
 const ROW_DEPTH := 14.5
-const YARD_DEPTH := 45.0
+## Nền đất sau vỉa hè: nông hơn nhà nông nhất, để mép của nó khuất dưới nhà.
+const YARD_DEPTH := 10.4
 ## Sân giữa đuôi ô đỗ và dãy nhà sau bãi: đủ chỗ cho camera sau xe.
 const PARKING_YARD := 4.4
 ## Cây cách chỗ đặt đèn tín hiệu, biển báo ít nhất chừng này để tán không che.
 const SIGNAL_ROOM := 5.0
 const SIGN_ROOM := 2.6
 const YARD_LEVEL := -0.12
+const CROSS_WIRE_END := 220.0
 ## Ánh sáng đổi dần giữa phố và đồng trên quãng này, m.
 const BLEND := 420.0
 
 var path: RoadPath
 var strips: Array[Node3D] = []
 var suburb: Suburb
-## Giây dựng xong phần này.
+var stream: Stream
+## Giây dựng xong phần này; có `stream` thì là thời gian lập kế hoạch.
 var build_seconds := 0.0
 
 var _segments := {}
@@ -56,7 +63,7 @@ var _corners := {}
 var _corner_list: Array = []
 var _on_route := {}
 var _seen := {}
-var _solids: Array[Array] = []
+var _pieces := []
 var _chains: Array[Dictionary] = []
 var _amount := -1.0
 var _keep_clear: Array = []
@@ -64,8 +71,9 @@ var _signs: Node3D
 
 
 ## `signs` phải nằm trong cây cảnh trước cảnh này: dãy phố chừa tầm nhìn tới các biển đã dựng.
-func _init(road_path: RoadPath, signs: Node3D) -> void:
+func _init(road_path: RoadPath, signs: Node3D, loader: Stream = null) -> void:
 	path = road_path
+	stream = loader
 	_signs = signs
 
 
@@ -82,18 +90,26 @@ func _ready() -> void:
 	_plan_endings()
 	_plan_parkings()
 	suburb = Suburb.new(path, _segments.values(), SEED + 77)
-	# Mỗi dãy tính lưới ở một luồng, xong hết mới đưa vào cảnh.
-	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: strips[i].prepare(), strips.size())
+	# Mỗi dãy lập kế hoạch ở một luồng.
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: strips[i].plan(), strips.size(), -1, true)
 	# Phần này hỏi lõi Rust nên phải ở luồng chính; làm trong lúc các luồng kia tính.
-	suburb.prepare()
+	suburb.plan()
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for s in strips:
+		s.streamed = true
 		add_child(s)
+		_pieces.append_array(s.pieces())
+		_yard(s)
 	add_child(suburb)
-	_build_corners()
+	_pieces.append_array(suburb.pieces())
+	_plan_corners()
 	_link_poles()
-	_yards()
-	_collision()
+	_ground()
+	if stream:
+		stream.add(_pieces)
+	else:
+		Stream.build_all(_pieces)
+	_pieces = []
 	build_seconds = (Time.get_ticks_usec() - from) / 1e6
 
 
@@ -342,27 +358,37 @@ func _occupy(line: PackedVector3Array, side: int, depth: float, before: float, a
 			s = minf(s + 8.0, to)
 
 
-func _build_corners() -> void:
+func _plan_corners() -> void:
 	for node_id: String in _nodes:
 		var here := _corner_list.filter(func(c: Dictionary) -> bool: return c.node == node_id and c.walk_along > 0.0 and c.walk_across > 0.0)
 		if here.is_empty():
 			continue
-		var k := Kit.new()
-		var pictures := Kit.new()
-		var named := 0
+		var at := []
 		for c: Dictionary in here:
-			_solids.append_array(Junction.add_corner(k, c.transform, c.radius, c.walk_across, c.walk_along))
-			var names: Array = [_segments[c.along].name, _segments[c.across].name].map(func(n: String) -> String: return n.to_upper())
-			if named < 2 and names[0] != names[1]:
-				# Hai góc đối nhau có biển tên phố.
-				if named == 0 or here.size() < 4 or here.find(c) == 2:
-					var inset: float = c.radius * 0.36 + 0.9
-					var at: Transform3D = c.transform.translated_local(Vector3(inset, Strip.CURB, -inset))
-					Junction.add_street_names(k, pictures, at, names[1], names[0])
-					named += 1
-		_mesh(k, Materials.surface(), "Corner_" + node_id, HOUSE_END)
-		if not pictures.is_empty():
-			_mesh(pictures, Materials.sign_board(), "Names_" + node_id, 120.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			at.append(c.transform)
+		_piece("Corner_" + node_id, Mat.area_of(at).grow(12.0), HOUSE_END, _make_corners.bind(here))
+
+
+## Các góc phố của một nút; chạy ở luồng phụ.
+func _make_corners(_none: Variant, here: Array) -> Array:
+	var k := Kit.new()
+	var pictures := Kit.new()
+	var solids := []
+	var named := 0
+	for c: Dictionary in here:
+		solids.append_array(Junction.add_corner(k, c.transform, c.radius, c.walk_across, c.walk_along))
+		var names: Array = [_segments[c.along].name, _segments[c.across].name].map(func(n: String) -> String: return n.to_upper())
+		if named < 2 and names[0] != names[1]:
+			# Hai góc đối nhau có biển tên phố.
+			if named == 0 or here.size() < 4 or here.find(c) == 2:
+				var inset: float = c.radius * 0.36 + 0.9
+				var at: Transform3D = c.transform.translated_local(Vector3(inset, Strip.CURB, -inset))
+				Junction.add_street_names(k, pictures, at, names[1], names[0])
+				named += 1
+	var steps := [_show.bind("Corner", k.commit(Materials.surface()), HOUSE_END, true), func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID)]
+	if not pictures.is_empty():
+		steps.append(_show.bind("Names", pictures.commit(Materials.sign_board()), 120.0, false))
+	return steps
 
 
 ## Dây vắt qua nút giao: nối cột cuối dãy này với cột đầu dãy thẳng hàng bên kia.
@@ -388,57 +414,64 @@ func _link_poles() -> void:
 				continue
 			a.used = true
 			b.used = true
-			var wires := Kit.new()
-			Poles.link(wires, a.pole, b.pole, rng)
-			_mesh(wires, Materials.wire(), "Wires", 220.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var from: Dictionary = a.pole
+			var to: Dictionary = b.pole
+			var seed_value := rng.randi()
+			var area := Rect2(from.power[0].x, from.power[0].z, 0, 0).expand(Vector2(to.power[0].x, to.power[0].z))
+			_piece("Wires_%d" % _pieces.size(), area, CROSS_WIRE_END, func(_none: Variant) -> Array:
+				var wires := Kit.new()
+				Poles.link(wires, from, to, Strip._seeded(seed_value))
+				return [_show.bind("Wires", wires.commit(Materials.wire()), CROSS_WIRE_END, false)])
 
 
 ## Nền đất sau nhà, để qua khe giữa hai nhà không thấy ruộng.
-func _yards() -> void:
+func _yard(strip: Node3D) -> void:
 	const EARTH := Color(0.55, 0.5, 0.42)
-	for strip in strips:
+	var marks: PackedFloat32Array = strip._marks
+	var walk_depth: float = strip._o.sidewalk
+	# Ở mỗi khúc gãy hai mảnh dùng chung cạnh chia đôi góc, nên phía ngoài đường cong không hở.
+	var edges := []
+	var area := Rect2(strip._points[0].x, strip._points[0].z, 0, 0)
+	for i in marks.size():
+		var before: Transform3D = strip.frame(maxf(marks[i] - 0.01, 0.0))
+		var after: Transform3D = strip.frame(marks[i] + 0.01)
+		var out := -(before.basis.z + after.basis.z).normalized()
+		var at: Vector3 = strip._points[i] + Vector3.UP * YARD_LEVEL
+		if i == 0:
+			at -= after.basis.x * maxf(strip._o.lead_from, 0.0)
+		elif i == marks.size() - 1:
+			at += before.basis.x * maxf(strip._o.lead_to, 0.0)
+		edges.append([at + out * walk_depth, at + out * (walk_depth + YARD_DEPTH)])
+		for p: Vector3 in edges[-1]:
+			area = area.expand(Vector2(p.x, p.z))
+	_piece("Yard_" + String(strip.name), area, HOUSE_END + 150.0, func(_none: Variant) -> Array:
 		var k := Kit.new()
-		var marks: PackedFloat32Array = strip._marks
-		var walk_depth: float = strip._o.sidewalk
-		# Ở mỗi khúc gãy hai mảnh dùng chung cạnh chia đôi góc, nên phía ngoài đường cong không hở.
-		var edges := []
-		for i in marks.size():
-			var before: Transform3D = strip.frame(maxf(marks[i] - 0.01, 0.0))
-			var after: Transform3D = strip.frame(marks[i] + 0.01)
-			var out := -(before.basis.z + after.basis.z).normalized()
-			var at: Vector3 = strip._points[i] + Vector3.UP * YARD_LEVEL
-			if i == 0:
-				at -= after.basis.x * maxf(strip._o.lead_from, 0.0)
-			elif i == marks.size() - 1:
-				at += before.basis.x * maxf(strip._o.lead_to, 0.0)
-			edges.append([at + out * walk_depth, at + out * (walk_depth + YARD_DEPTH)])
 		for i in edges.size() - 1:
 			k.quad(edges[i][0], edges[i + 1][0], edges[i + 1][1], edges[i][1], Kit.Surface.CONCRETE, EARTH)
-		var node := _mesh(k, Materials.surface(), "Yard", HOUSE_END + 150.0)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return [_show.bind("Yard", k.commit(Materials.surface()), HOUSE_END + 150.0, false)])
 
 
-func _mesh(k: Kit, material: Material, label: String, view_end: float) -> MeshInstance3D:
+func _piece(label: String, area: Rect2, end: float, make: Callable) -> void:
+	var p := Stream.Piece.new()
+	p.label = label
+	p.parent = self
+	p.area = area
+	p.end = end
+	p.make = make
+	_pieces.append(p)
+
+
+func _show(root: Node3D, label: String, mesh: ArrayMesh, view_end: float, shadow: bool) -> void:
 	var node := MeshInstance3D.new()
 	node.name = label
-	node.mesh = k.commit(material)
-	node.visibility_range_end = view_end
-	add_child(node)
-	return node
+	node.mesh = mesh
+	if not shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Lod.give(node, view_end)
+	root.add_child(node)
 
 
-## Góc phố, và mặt đất quanh đường: xe lạc ra ruộng thì chạy trên ruộng chứ không rơi.
-func _collision() -> void:
+## Mặt đất quanh đường: xe lạc ra ruộng thì chạy trên ruộng chứ không rơi.
+func _ground() -> void:
 	var middle := path.at(path.length / 2, 0)
-	var slab := BoxShape3D.new()
-	slab.size = Vector3(9000, 4, 9000)
-	_solids.append([slab, Transform3D(Basis(), Vector3(middle.x, path.field_level - 2.0, middle.z))])
-	var body := StaticBody3D.new()
-	body.name = "Ground"
-	body.collision_layer = Layers.SOLID
-	body.collision_mask = 0
-	for s in _solids:
-		var id := body.create_shape_owner(body)
-		body.shape_owner_set_transform(id, s[1])
-		body.shape_owner_add_shape(id, s[0])
-	add_child(body)
+	Solids.body(self, [[Vector3(9000, 4, 9000), Transform3D(Basis(), Vector3(middle.x, path.field_level - 2.0, middle.z))]], Layers.SOLID, "Ground")

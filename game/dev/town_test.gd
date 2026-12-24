@@ -27,18 +27,15 @@ func _ready() -> void:
 
 func _strip(seed_value: int) -> Node3D:
 	var s := Strip.create(Vector3.ZERO, Vector3(0, 0, -LENGTH), Strip.RIGHT, seed_value, "trung_tam")
-	s.prepare()
+	s.plan()
 	return s
 
 
 ## Tóm tắt toàn bộ lưới của một dãy thành một số.
 func _print_of(s: Node3D) -> int:
 	var parts := []
-	for c: Dictionary in s._chunks:
-		for k: String in ["base", "detail", "pictures", "leaves"]:
-			parts.append(hash([c[k].points, c[k].colors]))
-		parts.append(hash([c.bikes, c.trees]))
-	parts.append(hash(s._wires.points))
+	for i in s._chunks.size():
+		parts.append(hash(s.make_chunk(i).prints))
 	return hash(parts)
 
 
@@ -52,6 +49,11 @@ func _rows() -> void:
 	var b := _strip(7)
 	var c := _strip(8)
 	check("same_seed_same_mesh", _print_of(a), _print_of(b))
+	# Khúc dựng lại sau khi đã giải phóng, theo thứ tự nào cũng phải y như lần đầu.
+	var last: int = a._chunks.size() - 1
+	var first_time := hash(a.make_chunk(last).prints)
+	a.make_chunk(0)
+	check("rebuilt_chunk_is_the_same", hash(a.make_chunk(last).prints), first_time)
 	check("other_seed_other_mesh", _print_of(a) != _print_of(c), true)
 	check("other_seed_other_houses", _styles(a) != _styles(c), true)
 	for s: Node3D in [a, b, c]:
@@ -105,7 +107,7 @@ func _curve() -> void:
 		for i in 11:
 			points.append(Vector3(RADIUS - cos(i * 0.1) * edge, 0, -sin(i * 0.1) * edge))
 		var s := Strip.along(points, side, 3, "ven_do")
-		s.prepare()
+		s.plan()
 		var center := Vector3(RADIUS, 0, 0)
 		for h: Dictionary in s.houses:
 			var at: Transform3D = s.frame(h.at + h.width / 2)

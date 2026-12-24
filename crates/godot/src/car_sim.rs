@@ -370,6 +370,13 @@ impl World for GodotWorld {
             let (inside, surface) = (from_godot(pairs.at(i)), from_godot(pairs.at(i + 1)));
             let out_of = surface - inside;
             let depth = out_of.length();
+            // Đôi khi Jolt trả hướng thoát ngược lại, xuyên qua tường sang bên kia (khoảng 1 trên 100 cú cà hộ lan). Tâm xe còn ở phía
+            // này của mặt chạm thì hướng thoát phải quay về phía tâm xe; ngược lại là điểm hỏng, nhịp sau hỏi lại sẽ đúng.
+            let level = out_of.y.abs() < 0.7 * depth;
+            let toward = body.center - surface;
+            if level && out_of.x * toward.x + out_of.z * toward.z < 0.0 {
+                continue;
+            }
             if depth > 1e-6 {
                 out.push(Contact {
                     point: surface,

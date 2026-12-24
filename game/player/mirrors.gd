@@ -35,6 +35,7 @@ var renders := 0
 var seat := Seat.new()
 
 var _car: Node3D
+var _quality := {}
 var _cameras: Array[Camera3D] = []
 var _turn := 0
 
@@ -66,12 +67,26 @@ func setup(car: Node3D, environment: Environment) -> void:
 		c.environment = environment
 		v.add_child(c)
 		c.current = true
+		v.set_meta("full_size", v.size)
 		viewports.append(v)
 		_cameras.append(c)
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		m.set_shader_parameter("view", v.get_texture())
 		glass.set_surface_override_material(0, m)
+	apply_quality(_quality)
+
+
+## Cỡ, nhịp vẽ, khử răng cưa theo mức đồ họa (một dòng của Settings.GRAPHICS). Mức nào gương cũng vẽ cảnh thật.
+func apply_quality(g: Dictionary) -> void:
+	_quality = g
+	if g.is_empty():
+		return
+	period = g.mirror_period
+	_turn = 0
+	for v in viewports:
+		v.size = Vector2i(Vector2(v.get_meta("full_size")) * g.mirror_scale)
+		v.msaa_3d = g.mirror_msaa
 
 
 ## Vị trí và hướng của camera trong gương, so với xe.

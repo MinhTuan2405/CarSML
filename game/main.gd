@@ -9,6 +9,8 @@ signal restarted
 const RoadPath := preload("res://world/road_path.gd")
 const Surroundings := preload("res://world/environment.gd")
 const Road := preload("res://world/road.gd")
+const Stream := preload("res://world/stream.gd")
+const Lod := preload("res://world/lod.gd")
 const Roadside := preload("res://world/roadside.gd")
 const RouteScenery := preload("res://world/route_scenery.gd")
 const Signs := preload("res://world/signs/signs.gd")
@@ -43,6 +45,8 @@ var path := RoadPath.new()
 var navigator: Navigator
 var surroundings := Surroundings.new()
 var traffic: Traffic
+## Tải cảnh theo đoạn quanh xe.
+var stream := Stream.new()
 ## Phố và ngoại thành hai bên đường; null khi tuyến không có.
 var scenery: RouteScenery
 var signs: Signs
@@ -88,16 +92,23 @@ func _ready() -> void:
 
 
 func _build() -> String:
+	Lod.level = Settings.graphics()
+	stream.follow(car)
 	traffic = Traffic.new(path)
-	signs = Signs.new(path.net)
+	signs = Signs.new(path.net, stream)
 	signs.lit_by(car, surroundings.sun)
-	signals = Signals.new(path.net)
+	signals = Signals.new(path.net, stream)
 	if RouteScenery.wanted(path):
-		scenery = RouteScenery.new(path, signs)
-	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột.
-	for n: Node in [surroundings, Road.new(path), signs, signals, scenery, Roadside.new(path), traffic, car]:
+		scenery = RouteScenery.new(path, signs, stream)
+	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột. Bộ tải đứng trước xe, để mặt đường có trước khi xe chạy.
+	for n: Node in [surroundings, signs, signals, scenery, Roadside.new(path, stream), Road.new(path, stream), stream]:
 		if n:
 			add_child(n)
+	# Luồng phụ tính cảnh quanh điểm đầu trong lúc luồng chính dựng các xe.
+	stream.start_around(start_transform().origin)
+	add_child(traffic)
+	stream.settle(start_transform().origin)
+	add_child(car)
 	var problem := car.setup(start_transform())
 	if problem != "":
 		return problem
@@ -126,12 +137,27 @@ func _build() -> String:
 	keyboard.overlay_pressed.connect(perf_overlay.toggle)
 	_mirror_sky = surroundings.mirror_environment()
 	mirrors.setup(car, _mirror_sky)
+	apply_quality(Lod.level)
 	gps.setup(car, navigator)
 	hud.nav.gps = gps
 	keyboard.gps_pressed.connect(gps.press)
 	traffic.player = car
 	_track()
 	return ""
+
+
+## Áp một mức đồ họa (một dòng của Settings.GRAPHICS) vào cảnh đang chạy, không dựng lại gì.
+func apply_quality(g: Dictionary) -> void:
+	Lod.level = g
+	surroundings.apply_quality(g)
+	mirrors.apply_quality(g)
+	stream.refresh()
+	Lod.refresh(traffic)
+	for c: Camera3D in find_children("*", "Camera3D", true, false):
+		# Gương đã có tầm nhìn riêng, chỉ rút ngắn chứ không nới ra.
+		var own: float = c.get_meta("own_far", c.far)
+		c.set_meta("own_far", own)
+		c.far = minf(own, g.view_distance)
 
 
 func start_transform() -> Transform3D:
@@ -211,6 +237,8 @@ func _process(delta: float) -> void:
 func _track() -> void:
 	place = path.locate(car.position, place.x if place.x > 0.0 else -1.0)
 	path.follow(place)
+	stream.route = path
+	stream.station = place.x
 
 
 ## Cảnh hai bên và xe giao thông theo tuyến trong file, nên cần biết người chơi ở đâu trên tuyến đó. `delta` là INF: xe vừa được đặt chỗ khác.

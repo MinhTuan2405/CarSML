@@ -64,3 +64,14 @@ static func many(parent: Node, mesh: Mesh, places: Array, colors := []) -> Multi
 	n.multimesh = mm
 	parent.add_child(n)
 	return n
+
+
+## Khung bao trên mặt bằng (x, z) của các vị trí.
+static func area_of(places: Array) -> Rect2:
+	if places.is_empty():
+		return Rect2()
+	var first: Vector3 = places[0].origin
+	var out := Rect2(first.x, first.z, 0, 0)
+	for at: Transform3D in places:
+		out = out.expand(Vector2(at.origin.x, at.origin.z))
+	return out

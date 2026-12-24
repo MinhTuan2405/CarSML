@@ -28,6 +28,7 @@ func _run() -> void:
 		_main.traffic.process_mode = Node.PROCESS_MODE_DISABLED
 		for t: Node in _main.traffic.get_children():
 			t.collision_layer = 0
+		_main.stream.load_everything()
 		await _check_shapes()
 		_main.find_child("Barriers", true, false).collision_layer = 0
 		_walls = false
@@ -166,7 +167,10 @@ func _check_shapes() -> void:
 				point.collision_mask = Layers.CAMERA_ONLY
 				point.position = n.multimesh.get_instance_transform(i) * Vector3(0, 2, 0)
 				missing += int(space.intersect_point(point, 1).is_empty())
-	print("[DRIVE] %d thân cây gần đường, %d hình va chạm cho camera" % [trunks, _main.find_child("CameraBlocks", true, false).get_shape_owners().size()])
+	var shapes := 0
+	for n: Node in _main.find_children("CameraBlocks*", "StaticBody3D", true, false):
+		shapes += n.get_shape_owners().size()
+	print("[DRIVE] %d thân cây gần đường, %d hình va chạm cho camera" % [trunks, shapes])
 	check("tree_trunks_have_shapes", [trunks > 500, missing], [true, 0])
 
 

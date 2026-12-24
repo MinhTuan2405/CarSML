@@ -48,6 +48,7 @@ func _wrong_turn() -> void:
 		return _main.has_arrived
 	check("arrives", await wait_for(step, 800.0), true)
 	print("[DRIVE] tới sau %.0f s, %s" % [_main.seconds, worst])
+	check("road_is_there_before_the_car", _main.stream.late, 0)
 	check("recalculates_once", nav.reroutes, 1)
 	check("wheels_stay_on_the_road", worst.wheels, 4)
 	check("scene_follows_on_the_route_of_the_file", worst.scene < 0.5, true)

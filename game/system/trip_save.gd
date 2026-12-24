@@ -79,6 +79,8 @@ func resume() -> bool:
 	var car: Node3D = _world.car
 	var error := _use_vehicle(saved.vehicle)
 	if error == "":
+		# Lõi chỉ đặt lại xe khi dưới bánh có mặt đường, nên dựng cảnh quanh chỗ lưu trước.
+		_world.stream.settle(saved.position)
 		error = car.restore_trip(_core)
 	if error != "":
 		print("[TRIP] Không tiếp tục được: ", error)

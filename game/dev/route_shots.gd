@@ -96,6 +96,8 @@ func _ready() -> void:
 			await seconds(0.2)
 			await _save("tren_" + p[0])
 	var free := OS.get_environment("ROUTE_CAMERA").split(";", false)
+	if not free.is_empty():
+		main.stream.follow(above)
 	for i in free.size():
 		var ends := free[i].split(">")
 		var a := ends[0].split_floats(",")

@@ -7,6 +7,8 @@ extends Node
 ## bằng cách nào: `--small-window` hay cửa sổ Xvfb 1080p.
 ## `--town`: đo ở góc phố mẫu (dev/town_sample.gd), xe đứng tại vạch dừng; `--town-drive`: xe chạy dọc phố.
 ## `--at pho | duong_dan | cao_toc`: đo trên tuyến đang chơi: chạy qua hai ngã tư ở đại lộ (có dừng ở vạch), lên đường dẫn rồi nhập, giữa cao tốc.
+## `--quality low | medium | high`: mức đồ họa, mặc định high.
+## `--whole-route`: lái hết tuyến đang chơi; `--opening`: chỉ đo lúc mở cảnh. Cả hai ở route_bench.gd.
 ## Không ghi gì thì vẫn là cao tốc mẫu, để so được với các số đo cũ.
 ## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
 ## thời gian thì đo bằng đồng hồ thật.
@@ -17,6 +19,7 @@ const RoutePilot := preload("res://dev/route_pilot.gd")
 const TownSample := preload("res://dev/town_sample.gd")
 const TownDriver := preload("res://dev/town_driver.gd")
 const FrameParts := preload("res://dev/frame_parts.gd")
+const RouteBench := preload("res://dev/route_bench.gd")
 
 const WARMUP_FRAMES := 600
 const FRAMES := 1800
@@ -52,6 +55,17 @@ func _ready() -> void:
 		window.content_scale_size = RENDER_SIZE
 		window.size = SMALL_WINDOW
 	var args := OS.get_cmdline_user_args()
+	var level := args[args.find("--quality") + 1] if args.has("--quality") else "high"
+	if not Settings.GRAPHICS.has(level):
+		printerr("[BENCH] --quality phải là một trong: ", ", ".join(Settings.GRAPHICS.keys()))
+		get_tree().quit(1)
+		return
+	use_level(level)
+	if args.has("--whole-route") or args.has("--opening"):
+		var file := args[args.find("--benchmark") + 1] if args.find("--benchmark") + 1 < args.size() else ""
+		set_process(false)
+		add_child(RouteBench.new(file, args.has("--opening"), level))
+		return
 	var in_town := args.has("--town") or args.has("--town-drive")
 	var place := args[args.find("--at") + 1] if args.has("--at") else ""
 	if place != "" and not PLACES.has(place):
@@ -89,8 +103,16 @@ func _ready() -> void:
 		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	_parts = FrameParts.new(views)
 	var car: Node3D = _main.car
-	_parts.take([["main", _main], ["traffic", _main.traffic], ["car", car], ["audio", car.audio], ["camera", _main.camera],
-		["mirrors", _main.mirrors], ["keyboard", _main.keyboard]].filter(func(n: Array) -> bool: return n[1].has_method("_process") and n[1].is_processing()))
+	_parts.take([["main", _main], ["stream", _main.get("stream")], ["traffic", _main.traffic], ["car", car], ["audio", car.audio], ["camera", _main.camera],
+		["mirrors", _main.mirrors], ["keyboard", _main.keyboard]].filter(func(n: Array) -> bool: return n[1] != null and n[1].has_method("_process") and n[1].is_processing()))
+
+
+## Chạy với mức đồ họa này mà không đọc, không ghi cài đặt của người chơi.
+static func use_level(level: String) -> void:
+	Settings._values.graphics = level
+	Settings._started = true
+	Settings._apply("graphics")
+	Settings._started = false
 
 
 func _start_at(place: Array) -> void:

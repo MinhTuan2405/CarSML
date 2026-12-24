@@ -130,6 +130,7 @@ func _whole_route() -> void:
 	check("reaches_expressway_speed", top > 90.0, true)
 	check("stops_at_every_line", [pilot.gaps.size(), pilot.gaps.all(func(g: float) -> bool: return g > 0.0 and g < 2.5)], [START_NODES.size() - LIT, true])
 	check("no_invisible_obstacle", worst.jolt < MAX_JOLT, true)
+	check("road_is_there_before_the_car", main.stream.late, 0)
 	check("no_bump_on_seams", worst.bump < MAX_BUMP, true)
 	main.queue_free()
 	await frames(3)
@@ -149,6 +150,8 @@ func _scene() -> void:
 	for c in main.traffic._cars:
 		c.body.free()
 	main.traffic._cars.clear()
+	# Dò khắp mạng nên cần mọi đoạn cùng có mặt.
+	main.stream.load_everything()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check_lanes_free(path, space)

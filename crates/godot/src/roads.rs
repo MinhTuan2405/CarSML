@@ -3,7 +3,7 @@
 use crate::car_sim::{data_dir, from_godot, to_godot};
 use carsml_core::road::data::{Border, Class, Difficulty};
 use carsml_core::road::guidance::{self, Choice, Guide, NoRoute, Status};
-use carsml_core::road::mesh::{self, Material, Soup};
+use carsml_core::road::mesh::{self, Bounds, Material, SOLID_CELL, SolidCell, Soup};
 use carsml_core::road::{
     LEFT, LaneId, Network, NodeKind, Place, Problem, RIGHT, Route, RouteTable, SignData,
     SignalHead, Step, Turn,
@@ -11,6 +11,7 @@ use carsml_core::road::{
 use carsml_core::signals::Light;
 use carsml_core::signs::Library;
 use godot::prelude::*;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -25,6 +26,8 @@ struct CarSmlRoads {
     /// Dùng chung với luồng đang tìm đường lại.
     net: Option<Arc<Network>>,
     model: Option<mesh::Model>,
+    /// Va chạm chia theo ô, xem `solid_cells`.
+    cells: Option<BTreeMap<(i64, i64), SolidCell>>,
     heads: Vec<SignalHead>,
     guide: Option<Guide>,
     search: Option<JoinHandle<Found>>,
@@ -101,6 +104,76 @@ impl CarSmlRoads {
             return VarDictionary::new();
         };
         vdict! { "ground" => &points(&model.ground), "walls" => &points(&model.walls) }
+    }
+
+    /// Các mảnh của `parts` mà chưa lấy lưới: `chunk`, `material`, `area` (khung bao trên mặt bằng, x và z).
+    #[func]
+    fn part_list(&mut self) -> Array<VarDictionary> {
+        let Some(model) = self.model() else {
+            return Array::new();
+        };
+        model
+            .parts
+            .iter()
+            .filter_map(|((chunk, material), soup)| {
+                let area = rect(Bounds::of(&soup.vertices)?);
+                Some(
+                    vdict! { "chunk" => *chunk as i64, "material" => material.name(), "area" => area },
+                )
+            })
+            .collect()
+    }
+
+    /// Lưới của mọi vật liệu trong một khúc, cùng khuôn với `parts`.
+    #[func]
+    fn parts_of(&mut self, chunk: i64) -> Array<VarDictionary> {
+        let (Some(model), Ok(chunk)) = (self.model(), usize::try_from(chunk)) else {
+            return Array::new();
+        };
+        model
+            .parts
+            .iter()
+            .filter(|((c, _), _)| *c == chunk)
+            .map(|((c, material), soup)| part(*c, *material, soup))
+            .collect()
+    }
+
+    /// Các ô va chạm có mặt đường: `cell` và `area` (khung bao thật của các tam giác, thò ra ngoài ô được).
+    #[func]
+    fn solid_cells(&mut self) -> Array<VarDictionary> {
+        self.cells()
+            .iter()
+            .filter_map(|((x, z), c)| {
+                let area = rect(Bounds::of(&c.ground)?);
+                Some(vdict! { "cell" => Vector2i::new(*x as i32, *z as i32), "area" => area })
+            })
+            .collect()
+    }
+
+    /// Tam giác mặt đường, vỉa hè, taluy của một ô.
+    #[func]
+    fn ground_of(&mut self, cell: Vector2i) -> PackedVector3Array {
+        let key = (i64::from(cell.x), i64::from(cell.y));
+        self.cells()
+            .get(&key)
+            .map(|c| points(&c.ground))
+            .unwrap_or_default()
+    }
+
+    /// Hộ lan, dải phân cách có hộ lan trong mọi ô chạm vào hình tròn quanh (x, z), thành một lưới liền.
+    #[func]
+    fn walls_near(&mut self, x: f64, z: f64, radius: f64) -> PackedVector3Array {
+        let near = |cell: i64, at: f64| {
+            let low = cell as f64 * SOLID_CELL;
+            at > low - radius && at < low + SOLID_CELL + radius
+        };
+        let mut out = Vec::new();
+        for ((cx, cz), c) in self.cells() {
+            if near(*cx, x) && near(*cz, z) {
+                out.extend_from_slice(&c.walls);
+            }
+        }
+        points(&out)
     }
 
     #[func]
@@ -669,6 +742,7 @@ impl CarSmlRoads {
     fn read(&mut self, text: &str) -> Array<VarDictionary> {
         self.net = None;
         self.model = None;
+        self.cells = None;
         self.heads.clear();
         self.guide = None;
         self.search = None;
@@ -720,6 +794,13 @@ impl CarSmlRoads {
             self.model = Some(mesh::build(self.net.as_ref()?));
         }
         self.model.as_ref()
+    }
+
+    fn cells(&mut self) -> &BTreeMap<(i64, i64), SolidCell> {
+        if self.cells.is_none() {
+            self.cells = Some(self.model().map(|m| m.solid_cells()).unwrap_or_default());
+        }
+        self.cells.get_or_insert_default()
     }
 
     fn lane(&self, segment: &GString, lane: i64) -> Option<(&Network, LaneId)> {
@@ -986,6 +1067,11 @@ fn step_name(net: &Network, step: Step) -> GString {
 
 fn points(list: &[carsml_core::vehicle::Vec3]) -> PackedVector3Array {
     list.iter().map(|p| to_godot(*p)).collect()
+}
+
+fn rect(b: Bounds) -> Rect2 {
+    let low = Vector2::new(b.low[0] as f32, b.low[1] as f32);
+    Rect2::from_position_end(low, Vector2::new(b.high[0] as f32, b.high[1] as f32))
 }
 
 fn upright(at: Vector3, heading: f64) -> Transform3D {
