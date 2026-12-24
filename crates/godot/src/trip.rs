@@ -2,6 +2,7 @@
 
 use crate::car_lights::CarLights;
 use crate::car_sim::{CarSim, data_dir, read_vehicle};
+use carsml_core::road::Network;
 use carsml_core::save::{Loaded, SaveError, Trip, TripStore};
 use carsml_core::vehicle::VehicleSim;
 use godot::prelude::*;
@@ -33,28 +34,35 @@ impl CarSmlTrip {
     /// `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `saved_at` (giây Unix), `moving` (lúc lưu xe đang chạy).
     #[func]
     fn look(&mut self, road: GString, route_id: GString) -> VarDictionary {
-        self.found = None;
-        let Some(store) = &mut self.store else {
-            return VarDictionary::new();
-        };
         let (road, route_id) = (road.to_string(), route_id.to_string());
-        let (trip, problems) = match store.load(|trip| usable(trip, &road, &route_id)) {
-            Loaded::Nothing => (None, vec![]),
-            Loaded::Trip { trip, problems } => (Some(*trip), problems),
-            Loaded::Broken(problems) => (None, problems),
-        };
-        let problems: PackedStringArray = problems.iter().map(GString::from).collect();
-        let mut out = vdict! { "problems" => &problems };
-        if let Some(t) = &trip {
-            out.set("route", t.route.as_str());
-            out.set("station", t.station.unwrap_or(-1.0));
-            out.set("vehicle", t.vehicle.as_str());
-            out.set("distance_m", t.distance_m);
-            out.set("seconds", t.seconds);
-            out.set("saved_at", t.saved_at as i64);
-            out.set("moving", t.car.state().velocity.length() > STANDING);
+        self.find(|trip| usable(trip, &road, &route_id))
+    }
+
+    /// Như `look` khi chưa mở cảnh nào: nhận chuyến ở mọi mạng đường còn đủ file và tuyến. Trả thêm `road`, `route_id` để mở đúng
+    /// cảnh cho nó.
+    #[func]
+    fn look_anywhere(&mut self) -> VarDictionary {
+        let mut out = self.find(|trip| {
+            if !trip
+                .road
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                return Err(format!("mã đường không hợp lệ: '{}'", trip.road));
+            }
+            let path = data_dir().join(format!("roads/{}.json", trip.road));
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{path:?}: {e}"))?;
+            let net = Network::from_json(&text)
+                .map_err(|problems| format!("{path:?} có {} lỗi", problems.len()))?;
+            if !trip.route_id.is_empty() && !net.routes.iter().any(|r| r.id == trip.route_id) {
+                return Err(format!("không còn tuyến '{}'", trip.route_id));
+            }
+            usable(trip, &trip.road, &trip.route_id)
+        });
+        if let Some(trip) = &self.found {
+            out.set("road", trip.road.as_str());
+            out.set("route_id", trip.route_id.as_str());
         }
-        self.found = trip;
         out
     }
 
@@ -147,6 +155,33 @@ impl CarSmlTrip {
     #[func]
     fn flush(&mut self) -> GString {
         answer(self.store.as_mut().map_or(Ok(()), TripStore::wait))
+    }
+}
+
+impl CarSmlTrip {
+    fn find(&mut self, usable: impl Fn(&Trip) -> Result<(), String>) -> VarDictionary {
+        self.found = None;
+        let Some(store) = &mut self.store else {
+            return VarDictionary::new();
+        };
+        let (trip, problems) = match store.load(usable) {
+            Loaded::Nothing => (None, vec![]),
+            Loaded::Trip { trip, problems } => (Some(*trip), problems),
+            Loaded::Broken(problems) => (None, problems),
+        };
+        let problems: PackedStringArray = problems.iter().map(GString::from).collect();
+        let mut out = vdict! { "problems" => &problems };
+        if let Some(t) = &trip {
+            out.set("route", t.route.as_str());
+            out.set("station", t.station.unwrap_or(-1.0));
+            out.set("vehicle", t.vehicle.as_str());
+            out.set("distance_m", t.distance_m);
+            out.set("seconds", t.seconds);
+            out.set("saved_at", t.saved_at as i64);
+            out.set("moving", t.car.state().velocity.length() > STANDING);
+        }
+        self.found = trip;
+        out
     }
 }
 
