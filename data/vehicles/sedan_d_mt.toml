@@ -24,13 +24,14 @@ com_height = 0.54          # [ước]
 yaw_inertia = 3250.0       # [ước] kg·m², quanh trục đứng
 pitch_inertia = 3000.0     # [ước] kg·m², quanh trục ngang (chúi, ngóc)
 roll_inertia = 680.0       # [ước] kg·m², quanh trục dọc (lắc ngang)
-drag_coefficient = 0.29    # [hãng] 0.26-0.29 tùy bản; lấy bản mâm lớn để tốc độ tối đa gần 230 km/h của hãng
+drag_coefficient = 0.29    # [hãng] 0.26-0.29 tùy bản; lấy bản mâm lớn
 frontal_area = 2.30        # [ước] m², khoảng 85% rộng nhân cao
 
 [tire]
 radius = 0.335             # [ước] bán kính lăn khi chịu tải, lốp ngoài khoảng 0.34
 wheel_inertia = 1.3        # [ước] kg·m², mỗi bánh cả mâm và đĩa phanh
-grip = 1.09                # [ước] hệ số bám cực đại trên nhựa khô
+grip = 1.17                # [ước] hệ số bám cực đại khi phanh, kéo trên nhựa khô; lốp 205/60R15 đo được 1.17 dọc, 1.03 ngang (DECISIONS.md)
+lateral_grip = 1.09        # [ước] hệ số bám cực đại khi cua
 load_sensitivity = 0.10    # [ước] bám giảm bao nhiêu khi tải tăng gấp đôi
 longitudinal_stiffness = 22.0      # [ước] lực dọc / tải, trên một đơn vị trượt
 cornering_stiffness_front = 13.0   # [ước] lực ngang / tải, trên một rad góc trượt; đã gồm độ mềm hệ lái
@@ -63,11 +64,12 @@ bump_stop_rate = 300000.0  # [ước]
 roll_center = 0.10         # [ước]
 
 [engine]
-# Mô-men toàn tải [rpm, N·m]. [hãng] 350 N·m từ 1500 đến 4800, 187 kW tại 5500 (= 325 N·m). Các điểm khác [ước].
-torque_curve = [[600, 130], [1000, 220], [1500, 350], [4800, 350], [5500, 325], [6000, 265], [6500, 200]]
+# Mô-men toàn tải [rpm, N·m]. [hãng] 350 N·m từ 1500 đến 4800, 187 kW tại 5500 (= 325 N·m), 294 N·m tại 6000 (đọc trên đồ thị). Các điểm khác [ước].
+torque_curve = [[600, 130], [1000, 220], [1500, 350], [4800, 350], [5500, 325], [6000, 294], [6500, 200]]
 idle_rpm = 850.0           # [hãng] 850 ± 100
 max_rpm = 6500.0           # [ước] cắt nhiên liệu từ đây
 stall_rpm = 450.0          # [ước] máy đang nổ mà quay chậm hơn mức này thì chết
+speed_limit_kmh = 230.0    # [ước] máy tự giảm ga ở đây; 230 là tốc độ tối đa [hãng], còn việc do điện tử giới hạn là suy ra (DECISIONS.md)
 inertia = 0.20             # [ước] kg·m², cả bánh đà và biến mô (bản số sàn: cả côn)
 friction_torque = 22.0     # [ước] ma sát và bơm khí khi nhả ga, ở 0 rpm
 friction_torque_per_krpm = 6.5     # [ước] tăng thêm mỗi 1000 rpm

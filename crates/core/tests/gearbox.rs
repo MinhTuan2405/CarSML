@@ -647,11 +647,16 @@ fn kickdown_drops_several_gears() {
 #[test]
 fn creeps_at_walking_speed() {
     // Số lùi dài hơn số 1 (4.0 so với 5.25) nên bò nhanh hơn một chút.
-    for (selector, most) in [(Selector::D, 8.0), (Selector::R, 9.0)] {
+    for (selector, what) in [
+        (Selector::D, "Tự bò ở D, km/h"),
+        (Selector::R, "Tự bò ở R, km/h"),
+    ] {
         let mut car = ready(selector);
         car.set_controls(Controls::default());
         run(&mut car, &flat(), 15.0);
-        assert_between("Tự bò, km/h", ms_to_kmh(car.state().speed).abs(), 5.0, most);
+        assert_between(what, ms_to_kmh(car.state().speed).abs(), 5.0, 8.0);
+        // Gài số thì máy chạy chậm hơn ở N, và không được ì tới mức chết máy.
+        assert!((700.0..800.0).contains(&car.state().engine_rpm));
     }
 }
 

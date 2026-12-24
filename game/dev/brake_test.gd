@@ -7,7 +7,7 @@ const Main := preload("res://main.tscn")
 const FIELD := Vector3(0, 400, 0)
 ## Số đo của test lõi `brakes_from_100_in_a_realistic_distance` (cargo test -p carsml-core --test driving -- --nocapture), m.
 ## Chỉnh thông số xe làm số đó đổi thì sửa ở đây.
-const CORE_DISTANCE := 38.6
+const CORE_DISTANCE := 36.5
 
 var _throttle := 1.0
 var _brake := 0.0
