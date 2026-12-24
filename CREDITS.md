@@ -26,17 +26,19 @@ khác. Không có giấy phép của bên thứ ba phải tuân theo.
 
 ## Phần đã chỉnh sửa
 
-Xe người chơi, từ "Volvo S90 Recharge (Free)" của lazercar (`tools/prep_volvo.py`):
+Xe người chơi, từ "Volvo S90 Recharge (Free)" của lazercar (`tools/prep_player_sedan.py`):
 
-- Gỡ logo và chữ hiệu ở đầu xe, đuôi xe, mâm, vô lăng, đèn trước, kèm miếng nhựa đỡ logo ở lưới tản nhiệt.
-- Dựng lại ba nan giữa lưới tản nhiệt và mặt da giữa vô lăng ở chỗ gỡ logo.
-- Xóa chữ, logo, cờ trong ảnh bề mặt: đèn trước, đèn sau, ghế trước, loa cửa, táp-lô,
+- Thay dáng đầu xe (`tools/restyle_sedan.py`): cản trước, lưới tản nhiệt, đèn trước, hốc gió, đèn gầm, môi gió là hình tự dựng.
+- Thay dáng đuôi xe: mặt sau nắp cốp, đèn sau, phần hông dưới đèn, cản sau, tấm khuếch tán là hình tự dựng; bỏ ống xả.
+- Thay nan và mặt giữa của mâm; giữ vành ngoài gốc.
+- Gỡ logo và chữ hiệu ở đầu xe, đuôi xe, mâm, vô lăng; dựng lại mặt da giữa vô lăng ở chỗ gỡ logo.
+- Xóa chữ, logo, cờ trong ảnh bề mặt: ghế trước, loa cửa, táp-lô,
   cần số, cùm phanh, hông lốp, đồng hồ, màn hình giữa.
 - Làm phẳng ảnh pháp tuyến bị nhiễu ở trần và trụ A.
-- Giảm lưới ở phần khuất hoặc nhìn từ xa (gầm, phanh, sàn, ghế sau, cửa sau, trong cụm đèn, mâm, lốp). Vỏ xe, cửa trước,
-  táp-lô, vô lăng, ghế trước, trần và trụ, gương, lưới tản nhiệt giữ lưới gốc.
+- Giảm lưới ở phần khuất hoặc nhìn từ xa (gầm, phanh, sàn, ghế sau, cửa sau, mâm, lốp). Phần vỏ xe còn lại, cửa trước,
+  táp-lô, vô lăng, ghế trước, trần và trụ, gương giữ lưới gốc.
 - Đổi kích thước về dài 4,96 m, đặt gốc giữa xe trên mặt đất, gộp thành các node Body, Outside, Wheel*, Steering, Screen,
   RearMirror, Speedo, Glass* (mặt kính ba gương).
-- Làm thêm bản rút gọn (`volvo_lod.glb`) để vẽ trong gương và đổ bóng.
+- Làm thêm bản rút gọn (`player_sedan_lod.glb`) để vẽ trong gương và đổ bóng.
 
 Xe giao thông, từ hai bộ của Comrade1280 (`tools/prep_traffic.py`): tách từng xe thành file riêng, đặt lại gốc và hướng.

@@ -78,5 +78,5 @@ Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.
   `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
-- Sửa `tools/prep_volvo.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `volvo_lod.glb` thì game cảnh báo trong log.
+- Dáng đầu, đuôi, mâm xe người chơi vẽ bằng số trong `tools/restyle_sedan.py`. Sửa file này hay `tools/prep_player_sedan.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `player_sedan_lod.glb` thì game cảnh báo trong log.
 - Tiêu đề commit bắt đầu bằng mã ticket, viết tiếng Anh.

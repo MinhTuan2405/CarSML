@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Dựng mọi model trong game/models/ từ file gốc. Dùng: tools/build_models.sh [volvo|traffic]   (không ghi gì = dựng hết)
+# Dựng mọi model trong game/models/ từ file gốc. Dùng: tools/build_models.sh [player|traffic]   (không ghi gì = dựng hết)
 # Biến môi trường: MODEL_SRC  thư mục chứa volvo.glb, carpack.glb, service.glb (tải bằng tools/fetch_models.py)
 #                  BLENDER    đường dẫn Blender 5.2
 set -euo pipefail; cd "$(dirname "$0")/.."
 SRC=${MODEL_SRC:-$HOME/opt/objaverse/glb}; B=${BLENDER:-$HOME/opt/blender-5.2.6-linux-x64/blender}; OUT=$PWD/game/models; WHAT=${1:-all}
 LOG=$(mktemp -d); trap 'rm -rf "$LOG"' EXIT; mkdir -p "$OUT"
-case $WHAT in all|volvo|traffic) ;; *) echo "Không hiểu '$WHAT': dùng volvo hoặc traffic" >&2; exit 2 ;; esac
+case $WHAT in all|player|traffic) ;; *) echo "Không hiểu '$WHAT': dùng player hoặc traffic" >&2; exit 2 ;; esac
 
 run() { # tên script nguồn tham số...
   local name=$1 script=$2 src=$SRC/$3; shift 3
@@ -16,8 +16,8 @@ run() { # tên script nguồn tham số...
 }
 
 pids=()
-if [ "$WHAT" != traffic ]; then rm -f "$OUT"/volvo*; run volvo tools/prep_volvo.py volvo.glb "$OUT/volvo.glb" "$OUT/volvo_lod.glb" & pids+=($!); fi
-if [ "$WHAT" != volvo ]; then
+if [ "$WHAT" != traffic ]; then rm -f "$OUT"/player_sedan* "$OUT"/volvo*; run player tools/prep_player_sedan.py volvo.glb "$OUT/player_sedan.glb" "$OUT/player_sedan_lod.glb" & pids+=($!); fi
+if [ "$WHAT" != player ]; then
   run carpack tools/prep_traffic.py carpack.glb "$OUT" Sedan,Hatchback,SUV,Pickup,minivan & pids+=($!)
   run service tools/prep_traffic.py service.glb "$OUT" citybus,postvan & pids+=($!)
 fi

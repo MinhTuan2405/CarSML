@@ -95,7 +95,7 @@ nằm trọn trong tầng đầu, cảnh xa vẫn có bóng. Bóng của xe ngư
 Trước đây mỗi khung hình vẽ 31.9 triệu tam giác, vì xe gần hai triệu tam giác bị vẽ lại cho ba gương và cho bốn tầng bóng của từng khung nhìn.
 
 - Mỗi khung hình vẽ lại đúng một gương, luân phiên. Ở 60 FPS mỗi gương được 20 hình một giây.
-- Gương vẽ xe rút gọn (`volvo_lod.glb`), cây lưới thưa, không có SSAO, SSIL, glow. Độ phân giải theo cỡ gương trên màn hình.
+- Gương vẽ xe rút gọn (`player_sedan_lod.glb`), cây lưới thưa, không có SSAO, SSIL, glow. Độ phân giải theo cỡ gương trên màn hình.
 - Ảnh gương hiện trên đúng mặt kính của model, tách ra khi dựng. Hướng nhìn chỉnh riêng trong `mirrors.gd`, không theo vị trí đầu người lái.
 - Ngồi trong xe thì tắt phần vỏ và bánh không thấy được từ ghế lái. Lưới gốc không bị cắt.
 - Bỏ SSR ở mọi góc nhìn (nhựa khô không phản chiếu, còn cạnh nhỏ trong cabin bị rắc chấm sáng) và bỏ kiểu bóng mềm dần theo khoảng cách.
@@ -177,3 +177,14 @@ mở lại game; bước nào lỗi thì trả lại bản cũ. Vì chỉ đổi
 - Windows có thể hiện cảnh báo SmartScreen vì exe chưa ký.
 - Game đặt trong thư mục không có quyền ghi (như `Program Files`) thì không tự cập nhật được, game báo và vẫn chạy.
 - Mất điện đúng lúc đang đổi file thì có thể phải tải lại cả gói; bản cũ còn trong `update-tmp/old`.
+
+## 2026-12-24: Đổi dáng đầu và đuôi xe người chơi bằng cách dựng lại vỏ
+
+Kéo đỉnh của lưới gốc thì sơn gợn, còn đổi sang xe khác thì mất cabin đang dùng. Nên `tools/restyle_sedan.py` bỏ hẳn phần vỏ có nét riêng của hãng
+rồi dựng lại:
+
+- Mỗi đầu xe trải phẳng thành mặt trụ (u, z). Một mặt cong mịn đi qua mép vỏ gốc và các chỗ vỏ gốc còn phẳng, nên chỗ nối liền cả vị trí lẫn pháp tuyến.
+- Hình mới là các đường viền ghi bằng số trong file, muốn đổi dáng thì sửa số. Đầu xe: lưới tổ ong thấp và rộng, đèn mảnh với hai bóng tròn, hốc gió hai bên.
+  Đuôi xe: dải đèn ngang suốt bề rộng, biển số chuyển từ cản lên nắp cốp, cản liền với tấm khuếch tán đen, không lộ ống xả. Mâm chín nan thẳng.
+- Giữ nguyên tên node, gốc tọa độ và chiều dài 4,96 m. Script dừng nếu thiếu node, sai chiều dài hoặc còn tên hãng trong tên node, vật liệu.
+- Tên file model là `player_sedan`, vì `sedan.glb` đã là xe giao thông. File nguồn tải về vẫn mang tên gốc `volvo.glb` để tra được với `CREDITS.md`.

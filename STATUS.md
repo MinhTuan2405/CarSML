@@ -124,8 +124,10 @@ DECISIONS.md).
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hướng nhìn gương cố định, chưa chỉnh được.
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
-- `volvo.glb` dựng trước V01-06 thiếu mặt kính gương tách riêng: checkout khác phải chạy lại `tools/build_models.sh volvo`.
 - Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
 - Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
+- Model xe người chơi đổi dáng và đổi tên ở V01-15 (`player_sedan.glb`, `player_sedan_lod.glb`): checkout nào còn file tên cũ phải chạy lại
+  `tools/build_models.sh player`, lệnh này xóa file cũ.
+- Thân xe, cửa, kính, gương và nội thất vẫn là lưới gốc. Đèn xe mới là hình tĩnh, chưa bật tắt được; hốc biển số sau để trống.
 - Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
   xe tham chiếu.
