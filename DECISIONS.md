@@ -627,3 +627,4 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   model gốc, có sẵn các mức lưới thưa.
 - **Thân va chạm chỉ bật trong 150 m quanh người chơi**, và được tạo sẵn đủ số lúc mở cảnh, vì camera chỉ hỏi danh sách xe một lần.
 - **Bài lái hết tuyến cũ (`hnhp_drive`) chạy trên đường trống** (`traffic.amount = 0`) để số đo mặt đường không lẫn với việc nhường xe; `hnhp_traffic` là bài lái giữa dòng xe.
+- **`scripts/test.sh` chạy nhiều nhất 24 bài Godot cùng lúc** (`TESTS_AT_ONCE`). Hơn 50 bài một lúc lên tới 35 GB, máy dùng chung hết RAM và nhân giết ngẫu nhiên một tiến trình.
