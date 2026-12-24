@@ -344,3 +344,31 @@ Côn (mô-men, điểm bám), vòng tua chết máy, ngưỡng tự sang số l�
 - Giới hạn là khoảng trống đo trên model quanh mắt: cách trần, kính, tựa đầu ít nhất 6 cm. Chỉnh ghế tới đó thì thanh trượt dừng, không cộng dồn ngầm.
 - Gương chỉnh theo góc mặt kính, hướng nhìn quay gấp đôi như phản xạ thật. Góc mở giữ nguyên nên điểm mù vẫn còn.
 - Lưu ở `user://seat.json`, khóa theo tên file xe, tách khỏi `settings.json` để mỗi xe có bộ riêng. Ghi khi đóng màn hình.
+
+## 2026-12-24: Chỉnh số đo xe về gần số hãng (V02-06)
+
+Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" trong mục "Thông số treo và tốc độ tối đa". Từng thay đổi, đo riêng trên xe trước V02-06:
+
+| Thay đổi | 0-100 km/h | Phanh 100-0 | Bò ở R | Tốc độ tối đa |
+|---|---|---|---|---|
+| Trước V02-06 | 7,23 s | 38,58 m | 8,34 km/h | 236,6 km/h |
+| Bám dọc 1,09 lên 1,17 | 7,08 s | 36,49 m | 8,34 | 236,6 |
+| Mô-men ở 6000 vòng/phút 265 lên 294 N·m | 7,17 s | 38,55 m | 8,34 | 241,8 |
+| Không tải khi gài số 850 xuống 780 vòng/phút | 7,23 s | 38,55 m | 7,60 | 236,6 |
+| Cả ba, và giới hạn 230 km/h | 7,02 s | 36,47 m | 7,60 | 228,9 |
+
+- **Bám dọc và bám ngang là hai số** (`tire.grip`, `tire.lateral_grip`), giới hạn lực gộp là elip. Trước đó dùng chung 1,09, vừa cho cua, nên phanh và kéo
+  thiếu bám. ABS đã giữ bánh ở khoảng 98-99 % đỉnh nên không có gì để sửa ở đó. 1,17 là số của một lốp du lịch 205/60R15 trong
+  [file Magic Formula 5.2](https://eng-tips.com/threads/pacejka-coefficents-for-lateral-dynamics.348016) (dọc 1,1703, ngang 1,0283); không phải lốp của xe
+  tham chiếu nên vẫn ghi `[ước]`. Bám ngang giữ 1,09 để cua không đổi.
+- **Mô-men 294 N·m ở 6000 vòng/phút** đọc trên đồ thị trong bảng thông số của hãng. Số cũ 265 là ước lượng, hạ thấp để kéo tốc độ tối đa xuống.
+- **Không tải thấp hơn khi gài R, D** (`idle_rpm_in_gear`): EPA đo hộp UB80E, có tỉ số truyền gần như trùng hộp của xe này, 601 vòng/phút ở D so với 654 ở N
+  ([SAE 2020-01-1286](https://www.epa.gov/sites/default/files/2020-05/documents/sae-2020-01-1286-benchmark-2018-toyota-camry-ub80e-eight-speed-auto-trans.pdf),
+  bảng 5). Lấy cùng tỉ lệ 0,92. Ở P, N vẫn 850.
+- **Giữ hiệu suất truyền lực 0,90.** Hình 9 của tài liệu EPA cho khoảng 0,88-0,91 ở số 1 tới số 3, là các số dùng khi chạy 0-100.
+- **Tốc độ tối đa do điện tử giới hạn** (`engine.speed_limit_kmh`): ga giảm dần trong 1 m/s quanh 230 km/h, không phanh. Bảng của hãng không ghi điều này; đó
+  là suy luận: cùng thân xe, bản D4 140 kW cũng đạt 230 và D5 173 kW đạt 240, nên bản 187 kW dừng ở 230 không phải vì cản gió. Muốn bỏ thì đặt số thật lớn.
+- Phanh vẫn dài hơn số hãng 1,5 m, trong khi riêng lúc phanh chưa ăn hết đã mất khoảng 2 m (`BRAKE_LAG` 0,08 s). Không hạ độ trễ hay nâng độ bám thêm để khớp hẳn.
+- **Côn giải ẩn bằng độ dốc cát tuyến** (mô-men chia độ trượt, như lốp) thay cho tiếp tuyến. Lỗi có từ V02-02: côn trượt hẳn thì tiếp tuyến bằng 0, mô-men đảo
+  chiều mỗi bước con, nên sau khi chết máy bánh trước có thể quay ngược còn xe trôi thêm vài giây (10 trong 236 cách nhả côn). Độ bám dọc mới làm test
+  `manual_keys` rơi đúng vào lỗi này.

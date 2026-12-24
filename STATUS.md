@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16 và V02-01 tới V02-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-04 và V02-06.
 
 ## Đã kiểm chứng
 
@@ -17,9 +17,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
-| Phanh gấp từ 100 km/h trong cảnh chơi: thân xe chúi, quãng phanh khớp lõi | `--drive-test brake`, Godot headless | PASS: 38,58 m, chúi nhất 2,3 độ |
+| Phanh gấp từ 100 km/h trong cảnh chơi: thân xe chúi, quãng phanh khớp lõi | `--drive-test brake`, Godot headless | PASS: 36,47 m, chúi nhất 2,4 độ |
 | Nhìn thấy thân xe chúi khi phanh, nghiêng khi cua | `--shot <thư mục> body`, đã mở ảnh xem | Đạt |
-| Hộp số tự động, số sàn, côn, chết máy, đề-pa ngang dốc, hỗ trợ (mục 19) | `cargo test -p carsml-core --test gearbox`: 27 test | Đạt |
+| Hộp số tự động, số sàn, côn, chết máy, đề-pa ngang dốc, hỗ trợ (mục 19) | `cargo test -p carsml-core --test gearbox`: 28 test | Đạt |
 | Lái hết đoạn cao tốc mẫu bằng số sàn, tắt hết hỗ trợ: tự nổ máy, đạp côn, lên tới số 5 | `--drive-test manual`, Godot headless | PASS: 111 s, đề một lần, không chết máy |
 | Số sàn bằng phím: đề-pa đúng thì đi; nhả côn không ga thì chết máy, có câu nhắc, đồng hồ và tiếng máy theo đúng; đề lại đi tiếp | `--drive-test manual_keys` | PASS |
 | Đổi hộp số và từng hỗ trợ trong Cài đặt tác động ngay lên xe, và giữ qua lần mở sau | `--drive-test manual_keys`; `--menu-test buttons`, `write` rồi `read` | PASS |
@@ -78,26 +78,26 @@ Lần thử clone mới dùng lại cache cargo, toolchain, export template và 
 
 ### Số đo của sedan D (mô phỏng)
 
-| Số đo | v0.1 | Từ V02-01 | Bảng thông số xe tham chiếu |
+| Số đo | v0.1 | Từ V02-06 | Bảng thông số xe tham chiếu |
 |---|---|---|---|
-| 0-50 km/h | 2,95 s | 3,00 s | không có |
-| 0-100 km/h | 7,00 s | 7,23 s | 6,8 s |
-| Tốc độ tối đa | khoảng 267 km/h | 237 km/h | 230 km/h |
-| Phanh 100-0 km/h, gồm độ trễ chân phanh | 38,5 m | 38,6 m | 35 m |
-| Phanh 50-0 km/h | chưa đo | 10,8 m | không có |
-| Phanh 100-0 km/h đường ướt (độ bám 0,7) | chưa có | 53,3 m | không có |
+| 0-50 km/h | 2,95 s | 2,83 s | không có |
+| 0-100 km/h | 7,00 s | 7,02 s | 6,8 s |
+| Tốc độ tối đa | khoảng 267 km/h | 229 km/h, máy tự giảm ga ở 230; không giới hạn thì 242 | 230 km/h |
+| Phanh 100-0 km/h, gồm độ trễ chân phanh | 38,5 m | 36,5 m | 35 m |
+| Phanh 50-0 km/h | chưa đo | 10,3 m | không có |
+| Phanh 100-0 km/h đường ướt (độ bám 0,7) | chưa có | 50,2 m | không có |
 | Đường kính quay đầu giữa hai lề | 11,65 m | 11,65 m | 11,4-11,8 m |
-| Thả trôi 100-50 km/h ở N / ở D | 1575 / 975 m | 1357 / 877 m | không có |
-| Chúi khi phanh gấp / nghiêng khi cua | không có | 1,8 độ / 4,3 độ mỗi g | không có |
+| Thả trôi 100-50 km/h ở N / ở D | 1575 / 975 m | 1355 / 876 m | không có |
+| Chúi khi phanh gấp / nghiêng khi cua | không có | 2,0 độ / 4,3 độ mỗi g | không có |
 | Gia tốc ngang lớn nhất | 7,8 m/s² | 9,1 m/s² | không có |
-| Dốc lớn nhất đề-pa lên được / tốc độ trên dốc 6 % | chưa đo | 40 % / 195 km/h | không có |
+| Dốc lớn nhất đề-pa lên được / tốc độ trên dốc 6 % | chưa đo | 40 % / 200 km/h | không có |
 | Thả lái 10 s ở 100 km/h, đường phẳng | chưa đo | lệch 0 m | không có |
-| Tự bò ở D | 6,4 km/h | 6,4 km/h | không có |
+| Tự bò ở D / R | 6,4 km/h / chưa đo | 5,9 / 7,6 km/h | không có |
 | Tiêu hao ở 90 km/h đều | 5,8 l/100 km | 6,6 l/100 km | không có số cùng điều kiện |
 | Kịch bản 35 s ở 30 so với 60, 120, 144 FPS và FPS thất thường | lệch 0 | lệch 0 (ngưỡng 1e-6 m, rad, m/s) | |
 
-Bản số sàn (cùng xe, hộp số khác): 0-100 km/h 8,7 s với cách sang số của test; nhả ga ở 60 km/h chậm lại 0,31 / 0,50 / 0,76 m/s² ở số 5 / 3 / 2; đề-pa đúng
-giật 2,1 m/s², nhả côn đột ngột giật 4,9 m/s² rồi chết máy; dốc 10 % nhả phanh 2 giây tụt 1,25 m, có hỗ trợ thì không tụt.
+Bản số sàn (cùng xe, hộp số khác): 0-100 km/h 8,6 s với cách sang số của test; nhả ga ở 60 km/h chậm lại 0,31 / 0,50 / 0,76 m/s² ở số 5 / 3 / 2; đề-pa đúng
+giật 2,1 m/s², nhả côn đột ngột giật 4,6 m/s² rồi chết máy; dốc 10 % nhả phanh 2 giây tụt 1,25 m, có hỗ trợ thì không tụt.
 
 ### Số đo tiếng xe (bản thu, chưa ai nghe bằng tai)
 
