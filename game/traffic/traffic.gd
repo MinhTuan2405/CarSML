@@ -1,210 +1,269 @@
 extends Node3D
-## Vài xe chạy đều theo làn để đường không trống. Xe giảm tốc khi phía trước cùng làn có xe chậm hơn, kể cả xe người
-## chơi; không chuyển làn. AI giao thông thật là v0.4.
+## Xe do máy lái trên đường. Lõi Rust (`CarSmlTraffic`) quyết định mọi chuyển động theo nhịp cố định; file này đưa đồng hồ đèn và chỗ của
+## người chơi vào lõi, rồi vẽ các xe ở giữa hai nhịp và đặt thân va chạm.
+##
+## Mạng đường ghi `traffic.cars` thì lõi giữ chừng ấy xe trên cả mạng. Mạng không ghi thì xếp đúng danh sách `traffic` của tuyến.
+## Mỗi con trực tiếp là thân va chạm của một xe, tạo sẵn một lần để camera biết hết các xe.
 
 const RoadPath := preload("res://world/road_path.gd")
-const Mat := preload("res://world/materials.gd")
 const Layers := preload("res://world/layers.gd")
 const Lod := preload("res://world/lod.gd")
+const CarModel := preload("res://traffic/car_model.gd")
 
-## Cỡ thân xe [rộng, cao, dài], m, đo từ model. Dùng cho va chạm nên phải có cả khi chưa dựng model.
-const SIZES := {
-	"citybus": Vector3(2.54, 2.52, 9.96), "hatchback": Vector3(1.74, 1.35, 3.96), "minivan": Vector3(1.86, 1.76, 4.6),
-	"pickup": Vector3(2.06, 1.7, 5.18), "postvan": Vector3(2.18, 1.98, 5.34), "sedan": Vector3(1.94, 1.34, 4.36),
-	"suv": Vector3(2.06, 1.73, 4.62),
-}
+## Gầm xe cách mặt đường chừng này, m: hộp va chạm bắt đầu từ đó.
 const CLEARANCE := 0.2
-const ACCELERATION := 1.2
-const BRAKING := 7.0
-## Khoảng cách giữ với xe trước: mét cố định cộng số giây.
-const GAP := 6.0
-const HEADWAY := 1.5
-const PLAYER_HALF := Vector2(0.95, 2.5)
-## Mỗi xe nhìn đường lại sau chừng này giây, lệch nhau để không dồn vào một khung hình.
-const THINK_PERIOD := 0.1
-const END_MARGIN := 20.0
-## Dò từng bước này (m) để tìm chỗ có làn và còn trống.
-const SEARCH_STEP := 5.0
-## Người chơi cách đường của xe giao thông dưới mức này (m) thì theo dõi từng khung hình.
-const NEAR := 40.0
-const LOOK_FRAMES := 15
-## Xe ở xa hơn mức này chỉ còn vài điểm ảnh.
-const FAR := 900.0
-const AWAY := Vector2(0, 1e6)
+const PLAYER_HALF := Vector2(0.94, 2.48)
+## Xe trong khoảng này mới có hình, và trong khoảng kia mới có thân va chạm, m.
+const SEEN := CarModel.FAR
+const SOLID_RANGE := 150.0
+## Khung hình bị khựng lâu thì mô phỏng bù nhiều nhất chừng này giây.
+const MOST_CATCH_UP := 0.25
+## Mỗi khung hình dựng thêm nhiều nhất chừng này hình xe; xe mới vào tầm nhìn còn ở rất xa.
+const BUILDS_PER_FRAME := 1
+## Tài xế máy của bài thử coi là cùng làn khi hai thân xe cách nhau theo bề ngang dưới mức này, m.
+const SAME_LANE := 0.4
+const LOOK_AHEAD := 200.0
 
 var running := true
-## Xe người chơi, để xe sau biết mà nhường. `player_at` là (lý trình, lệch ngang), main.gd cập nhật mỗi khung hình.
+## Xe người chơi, để các xe khác nhường và tránh. main.gd gán.
 var player: Node3D
-var player_at := Vector2.ZERO
+## Đèn tín hiệu, giữ đồng hồ đèn. Mạng không có đèn thì để trống.
+var signals: Node3D
+## Số xe muốn có, thay cho số trong file đường; -1 là theo file. Đổi rồi gọi `restart`. Mật độ theo giờ là việc của V04-04.
+var amount := -1
+## Gọi trong `restart` trước khi rải xe, để cảnh chụp ảnh đặt vài xe vào chỗ định trước.
+var staged := Callable()
+## Người chơi đã chạm vào xe `id` ở tốc độ tương đối `speed`, m/s.
+signal hit(id: int, speed: float)
 
+var core: RefCounted
 var _path: RoadPath
-## Tuyến của người chơi, nơi ghi danh sách xe. Xe có thể chạy trên tuyến khác (`traffic_route`), xem `path_for`.
-var _trip: RoadPath
-var _look := 0
-var _cars: Array[Dictionary] = []
+var _kinds: Array[Dictionary] = []
+var _tick := 0.05
+var _late := 0.0
+var _clock := 0.0
+var _seed := 0
+## Thân xe đang dùng: id -> StaticBody3D; các thân đang rảnh; hình đang rảnh theo loại.
+var _bodies := {}
+var _idle: Array[StaticBody3D] = []
+var _models := {}
 
 
 func _init(road_path: RoadPath) -> void:
-	_trip = road_path
-	_path = path_for(road_path)
-	if _path != _trip:
-		player_at = AWAY
-
-
-## Đường mà xe giao thông của tuyến này chạy.
-static func path_for(trip: RoadPath) -> RoadPath:
-	var id: Variant = trip.data.get("traffic_route")
-	if id == null:
-		return trip
-	var own := RoadPath.new()
-	own.net = trip.net
-	var error := own.use_route(id)
-	assert(error == "", error)
-	return own
-
-
-## Người chơi đang ở đâu. `on_trip` là vị trí trên tuyến của người chơi.
-func see_player(at: Vector3, on_trip: Vector2) -> void:
-	if _path == _trip:
-		player_at = on_trip
-		return
-	_look -= 1
-	# Còn xa cao tốc thì thỉnh thoảng mới dò cả tuyến; đã ở gần thì dò quanh chỗ cũ.
-	if absf(player_at.y) < NEAR:
-		player_at = _path.locate(at, player_at.x)
-	elif _look <= 0:
-		_look = LOOK_FRAMES
-		player_at = _path.locate(at)
-
-
-## `gap_ahead` cho chỗ đang đứng của người chơi, theo chiều đi của tuyến.
-func gap_for_player(half_length: float) -> Dictionary:
-	return gap_ahead(player_at.x, player_at.y, 1.0, half_length)
+	_path = road_path
+	core = ClassDB.instantiate("CarSmlTraffic")
 
 
 func _ready() -> void:
-	for t: Dictionary in _trip.data.traffic:
-		add_car(t)
-	restart()
+	var error: String = core.call("open", _path.net)
+	if error != "":
+		push_error("Không mở được giao thông: " + error)
+		running = false
+		return
+	_kinds.assign(core.call("kinds"))
+	_tick = core.call("tick")
+	_seed = 1 if _is_test() else randi()
+	for i in maxi(_target(), _path.data.traffic.size()):
+		_add_body()
 
 
-## Thêm một xe theo khuôn `traffic` của file đường; gọi `restart` sau khi thêm xong.
-func add_car(t: Dictionary) -> void:
+## Chạy thử, chụp ảnh, đo FPS thì mỗi lần phải ra cùng một dòng xe.
+static func _is_test() -> bool:
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	return load("res://boot.gd").MODES.keys().any(func(flag: String) -> bool: return args.has(flag))
+
+
+func _target() -> int:
+	return amount if amount >= 0 else int(core.call("wanted_cars"))
+
+
+func _add_body() -> void:
 	# Không dùng AnimatableBody3D: nó làm Jolt thức ở mọi nhịp và chia việc cho mọi luồng dù không có gì để giải (V02-09). Xe
 	# người chơi chỉ dò hình dạng, không cần vận tốc của vật; không có vật rắn nào trong cảnh bị xe này đẩy.
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.SOLID
 	body.collision_mask = 0
-	var size: Vector3 = SIZES[t.model]
-	var box := BoxShape3D.new()
-	box.size = size - Vector3(0, CLEARANCE, 0)
 	var shape := CollisionShape3D.new()
-	shape.shape = box
-	shape.position.y = (size.y + CLEARANCE) / 2
+	shape.shape = BoxShape3D.new()
+	shape.disabled = true
 	body.add_child(shape)
-	var file := "res://models/%s.glb" % t.model
-	if ResourceLoader.exists(file):
-		var model: Node3D = load(file).instantiate()
-		# Model quay mặt về +Z, đường chạy theo -Z.
-		model.rotation.y = PI
-		body.add_child(model)
-		for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-			Lod.give(part, FAR)
-	else:
-		Mat.mesh_node(body, Mat.box(box.size, Mat.flat(Color(0.5, 0.5, 0.55))), Transform3D(Basis(), shape.position))
+	body.visible = false
 	add_child(body)
-	_cars.append({"body": body, "lane": int(t.lane), "length": size.z, "width": size.x, "cruise": t.kmh / 3.6, "ahead": t.ahead})
+	_idle.append(body)
 
 
-## Xếp xe quanh lý trình `from`, mặc định là điểm đầu. Chỗ khác thì xe đi sau vào ở tốc độ đã nhường người chơi, vì có thể người chơi
-## đang đứng ngay trước mũi nó.
-func restart(from := _path.start) -> void:
-	if _path != _trip:
-		# Người chơi ở xa đường này thì xếp xe từ điểm đầu của nó.
-		player_at = _path.locate(player.position) if player else AWAY
-		from = player_at.x if absf(player_at.y) < NEAR else _path.start
-	for c in _cars:
-		c.s = wrapf(from + c.ahead, END_MARGIN, _path.length - END_MARGIN)
-		c.speed = c.cruise
-		if not _path.has_lanes(c.s, signf(c.lane)):
-			_enter(c)
-	for c in _cars:
-		if from != _path.start:
-			c.speed = _wanted_speed(c, signf(c.lane))
-		c.want = c.cruise
-		c.think = THINK_PERIOD * _cars.find(c) / _cars.size()
-		_place(c)
+## Bỏ hết xe rồi xếp lại, chừa chỗ quanh người chơi. Gọi lúc mở cảnh, về điểm đầu, và sau khi đặt xe người chơi sang chỗ khác.
+func restart() -> void:
+	if _kinds.is_empty():
+		return
+	_seed += 1
+	_late = 0.0
+	core.call("start", _seed, _time())
+	_tell_player()
+	if staged.is_valid():
+		staged.call()
+	if _target() >= 0:
+		core.call("set_target", _target())
+	else:
+		_place_list()
+		core.call("set_target", core.call("count"))
+	core.call("populate")
+	for id: int in _bodies.keys():
+		_release(id)
+	_draw(1.0, 0.0, 1000)
+
+
+## Xếp các xe trong danh sách `traffic` của tuyến, quanh người chơi hoặc quanh điểm đầu.
+func _place_list() -> void:
+	var from := _path.start
+	if player:
+		var here := _path.locate(player.position)
+		if absf(here.y) < 40.0:
+			from = here.x
+	for t: Dictionary in _path.data.traffic:
+		var way := signf(t.lane)
+		var s := wrapf(from + t.ahead, 20.0, _path.length - 20.0)
+		if not _path.has_lanes(s, way):
+			continue
+		var at := _path.at(s, _path.lane_x(s, int(t.lane)))
+		var on: Dictionary = _path.net.call("locate", at, _path.heading(s) + (PI if way < 0.0 else 0.0))
+		if on.is_empty() or on.junction != "" or on.lane == 0 or (player and player.position.distance_to(at) < 15.0):
+			continue
+		var id: int = core.call("place", t.model, on.segment, on.lane, on.s, 0.0)
+		core.call("direct", id, t.kmh / 3.6, "")
 
 
 func _process(delta: float) -> void:
-	if not running:
+	if not running or _kinds.is_empty():
 		return
-	for c in _cars:
-		var way := signf(c.lane)
-		c.think -= delta
-		if c.think <= 0.0:
-			c.think += THINK_PERIOD
-			c.want = _wanted_speed(c, way)
-		c.speed = move_toward(c.speed, c.want, (ACCELERATION if c.want > c.speed else BRAKING) * delta)
-		c.s += way * c.speed * delta
-		if c.s > _path.length - END_MARGIN:
-			c.s = END_MARGIN
-		elif c.s < END_MARGIN:
-			c.s = _path.length - END_MARGIN
-		if not _path.has_lanes(c.s, way):
-			_enter(c)
-		_place(c)
+	_clock += delta
+	_late = minf(_late + delta, MOST_CATCH_UP)
+	_tell_player()
+	while _late >= _tick:
+		_late -= _tick
+		core.call("step", _time() - _late)
+	for e: Dictionary in core.call("events"):
+		if e.kind == "hit":
+			hit.emit(e.id, e.speed)
+		else:
+			print("[TRAFFIC] xe %d đứng %.0f giây vì %s: %s" % [e.id, e.seconds, e.why, core.call("car", e.id)])
+	_draw(_late / _tick, delta, BUILDS_PER_FRAME)
 
 
-## Tuyến qua đường một chiều thì xe ngược chiều không có làn ở đó: đưa xe tới chỗ kế tiếp, theo chiều nó chạy, có làn và còn trống.
-func _enter(c: Dictionary) -> void:
-	var way := signf(c.lane)
-	for i in ceili(_path.length / SEARCH_STEP):
-		c.s = wrapf(c.s + way * SEARCH_STEP, END_MARGIN, _path.length - END_MARGIN)
-		if _path.has_lanes(c.s, way) and _is_free(c):
-			return
+func _time() -> float:
+	return signals.time if signals else _clock
 
 
-func _is_free(c: Dictionary) -> bool:
-	var x := _path.lane_x(c.s, c.lane)
-	for other in _cars:
-		if other != c and other.lane * c.lane > 0 and absf(_path.lane_x(c.s, other.lane) - x) < 2.4 and absf(other.s - c.s) < (other.length + c.length) / 2 + GAP:
-			return false
-	return player == null or absf(player_at.y - x) > 2.4 or absf(player_at.x - c.s) > c.length + GAP
+func _tell_player() -> void:
+	if player:
+		core.call("set_player", player.global_transform, player.state.get("velocity", Vector3.ZERO), PLAYER_HALF)
+	else:
+		core.call("no_player")
 
 
-func _wanted_speed(c: Dictionary, way: float) -> float:
-	var ahead := gap_ahead(c.s, _path.lane_x(c.s, c.lane), way, c.length / 2, c)
-	if ahead.gap > GAP + HEADWAY * c.speed + 20.0:
-		return c.cruise
-	return clampf(ahead.speed + (ahead.gap - GAP - HEADWAY * c.speed) * 0.4, 0.0, c.cruise)
+## Đặt mọi xe vào chỗ của nó ở giữa hai nhịp. `builds` là số hình xe được dựng thêm trong lần này.
+func _draw(blend: float, delta: float, builds: int) -> void:
+	var eye := player.global_position if player else _path.at(_path.start, 0.0)
+	var now: Dictionary = core.call("near", eye, INF, blend)
+	var ids: PackedInt32Array = now.ids
+	var gone := _bodies.duplicate()
+	for i in ids.size():
+		var id := ids[i]
+		gone.erase(id)
+		var body: StaticBody3D = _bodies.get(id)
+		if body == null:
+			body = _take(id, now.kinds[i])
+		var at: Transform3D = now.at[i]
+		body.transform = at
+		var distance := eye.distance_to(at.origin)
+		var shape: CollisionShape3D = body.get_child(0)
+		if shape.disabled != (distance > SOLID_RANGE):
+			shape.disabled = distance > SOLID_RANGE
+		if body.get_child_count() == 1:
+			if distance > SEEN or builds <= 0:
+				continue
+			builds -= int(_dress(body))
+		body.get_child(1).show_at(distance, now.speeds[i] * delta)
+	for id: int in gone:
+		_release(id)
 
 
-## Khoảng trống (m) và tốc độ (m/s) của xe gần nhất phía trước, tính từ mũi xe đang hỏi. `way` là 1 hoặc -1 theo chiều chạy.
-func gap_ahead(s: float, x: float, way: float, half_length: float, asking: Variant = null) -> Dictionary:
+func _take(id: int, kind: int) -> StaticBody3D:
+	if _idle.is_empty():
+		_add_body()
+	var body: StaticBody3D = _idle.pop_back()
+	var size: Vector3 = _kinds[kind].size
+	var shape: CollisionShape3D = body.get_child(0)
+	shape.shape.size = size - Vector3(0, CLEARANCE, 0)
+	shape.position.y = (size.y + CLEARANCE) / 2
+	body.set_meta("kind", kind)
+	body.visible = true
+	_bodies[id] = body
+	return body
+
+
+## Gắn hình cho xe; trả true khi phải dựng mới.
+func _dress(body: StaticBody3D) -> bool:
+	var kind: int = body.get_meta("kind")
+	var idle: Array = _models.get(kind, [])
+	var fresh := idle.is_empty()
+	var model: CarModel = CarModel.new(_kinds[kind]) if fresh else idle.pop_back()
+	body.add_child(model)
+	# Mức đồ họa có thể đã đổi trong lúc hình này nằm chờ.
+	Lod.refresh(model)
+	return fresh
+
+
+func _release(id: int) -> void:
+	var body: StaticBody3D = _bodies[id]
+	_bodies.erase(id)
+	if body.get_child_count() > 1:
+		var model := body.get_child(1)
+		body.remove_child(model)
+		_models.get_or_add(body.get_meta("kind"), []).append(model)
+	body.get_child(0).disabled = true
+	body.visible = false
+	_idle.append(body)
+
+
+func _exit_tree() -> void:
+	for kind: int in _models:
+		for model: Node in _models[kind]:
+			model.free()
+	_models.clear()
+
+
+## Các xe đang có: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`.
+func cars() -> Dictionary:
+	return _bodies
+
+
+func size_of(id: int) -> Vector3:
+	return _kinds[_bodies[id].get_meta("kind")].size
+
+
+## Khoảng trống (m) và tốc độ (m/s) của xe gần nhất phía trước, tính từ mũi xe đang đứng ở (lý trình `s`, lệch ngang `x`) của `path`.
+## `way` là 1 hoặc -1 theo chiều chạy. Cho tài xế máy của bài thử; xe do máy lái không dùng hàm này.
+func gap_ahead(s: float, x: float, way: float, half_length: float, path := _path) -> Dictionary:
 	var best := {"gap": INF, "speed": INF}
-	for c in _cars:
-		if c != asking and signf(c.lane) == way and absf(_path.lane_x(s, c.lane) - x) < 2.4:
-			_nearer(best, (c.s - s) * way - c.length / 2 - half_length, c.speed)
-	if asking != null and player:
-		# Xe người chơi nằm chéo thì chiếm bề ngang nhiều hơn; nhường theo đúng phần đường nó đang chắn.
-		var way_out := _path.upright(player_at.x, 0).basis.inverse() * -player.basis.z
-		var wide := absf(way_out.z) * PLAYER_HALF.x + absf(way_out.x) * PLAYER_HALF.y
-		var deep := absf(way_out.z) * PLAYER_HALF.y + absf(way_out.x) * PLAYER_HALF.x
-		if absf(player_at.y - x) < wide + asking.width / 2 + 0.3:
-			_nearer(best, (player_at.x - s) * way - deep - half_length, player.state.speed * -way_out.z * way)
+	var here := path.at(s, x)
+	for id: int in _bodies:
+		var body: StaticBody3D = _bodies[id]
+		if absf(body.position.y - here.y) > 4.0 or here.distance_to(body.position) > LOOK_AHEAD:
+			continue
+		var at := path.locate(body.position, s)
+		var along := (at.x - s) * way
+		if along < 0.0:
+			continue
+		# Xe nằm chéo thì chiếm bề ngang nhiều hơn.
+		var size := size_of(id)
+		var forward := path.upright(at.x, 0.0).basis.inverse() * -body.basis.z
+		var wide := (absf(forward.z) * size.x + absf(forward.x) * size.z) / 2
+		var deep := (absf(forward.z) * size.z + absf(forward.x) * size.x) / 2
+		if absf(at.y - x) > wide + PLAYER_HALF.x + SAME_LANE:
+			continue
+		var gap := along - deep - half_length
+		if gap < best.gap:
+			best.gap = gap
+			best.speed = maxf(0.0, core.call("car", id).speed * -forward.z * way)
 	return best
-
-
-func _nearer(best: Dictionary, gap: float, speed: float) -> void:
-	if gap > -2.0 and gap < best.gap:
-		best.gap = gap
-		best.speed = speed
-
-
-func _place(c: Dictionary) -> void:
-	var f := _path.frame(c.s)
-	f.origin = f * Vector3(_path.lane_x(c.s, c.lane), 0, 0)
-	if c.lane < 0:
-		f.basis = f.basis * Basis(Vector3.UP, PI)
-	c.body.transform = f

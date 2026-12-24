@@ -7,6 +7,7 @@ const CAR_CLASS := "CarSim"
 const GPU_CLASS := "CarSmlGpu"
 const ROADS_CLASS := "CarSmlRoads"
 const TRIP_CLASS := "CarSmlTrip"
+const TRAFFIC_CLASS := "CarSmlTraffic"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
 
@@ -15,7 +16,7 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS) and ClassDB.class_exists(TRAFFIC_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
@@ -26,6 +27,7 @@ func run() -> int:
 		_check_updater()
 		_check_lights()
 		_check_roads()
+		_check_traffic()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -119,6 +121,32 @@ func _check_route(roads: Object) -> void:
 	var card: Dictionary = JSON.parse_string(roads.call("route", "ha_noi_hai_phong_01").info)
 	_check("roads_route_card", [card.about.road_types.size(), card.start_pose.at.size(), card.zones.size() > 5, card.traffic_route], [4, 3, true, "doc_cao_toc"])
 	_check("roads_internal_route_is_hidden", roads.call("route_cards").map(func(c: Dictionary) -> String: return c.id), ["ha_noi_hai_phong_01"])
+
+
+## Xe do máy lái: đọc được dữ liệu, xếp đủ xe, xe chạy, báo vị trí.
+func _check_traffic() -> void:
+	var roads: Object = ClassDB.instantiate(ROADS_CLASS)
+	var traffic: Object = ClassDB.instantiate(TRAFFIC_CLASS)
+	_check("traffic_needs_roads", traffic.call("open", roads) != "", true)
+	roads.call("load_file", "ha_noi_hai_phong_01")
+	_check("traffic_opens", traffic.call("open", roads), "")
+	var kinds: Array = traffic.call("kinds")
+	_check("traffic_kinds", [kinds.size() > 5, kinds.all(func(k: Dictionary) -> bool: return k.has_all(["model", "size", "wheel_radius", "wheelbase"]))], [true, true])
+	traffic.call("start", 1, 0.0)
+	traffic.call("set_player", Transform3D(), Vector3.ZERO, Vector2(1, 2.5))
+	traffic.call("set_target", traffic.call("wanted_cars"))
+	traffic.call("populate")
+	_check("traffic_populates", [traffic.call("wanted_cars"), traffic.call("count")], [90, 90])
+	traffic.call("no_player")
+	for i in 40:
+		traffic.call("step", i * float(traffic.call("tick")))
+	var near: Dictionary = traffic.call("near", Vector3.ZERO, INF, 0.5)
+	_check("traffic_moves", [near.ids.size() == traffic.call("count"), near.at.size() == near.ids.size(), Array(near.speeds).max() > 5.0], [true, true, true])
+	traffic.call("start", 1, 0.0)
+	var id: int = traffic.call("place", "sedan", "ct_2", 1, 100.0, 20.0)
+	traffic.call("direct", id, 15.0, "ct_dong")
+	var car: Dictionary = traffic.call("car", id)
+	_check("traffic_places_a_car", [car.segment, car.lane, car.model, traffic.call("place", "sedan", "khong_co", 1, 0.0, 0.0), traffic.call("events")], ["ct_2", 1, "sedan", -1, []])
 
 
 func _check_updater() -> void:

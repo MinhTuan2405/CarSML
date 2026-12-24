@@ -99,7 +99,7 @@ func _measure() -> void:
 	_frame += 1
 	if _frame == WARMUP:
 		_memory.start = memory()
-		_main.car.driver = RoutePilot.new(_main.path)
+		_main.car.driver = RoutePilot.new(_main.path, -1.0, _main.signals, _main.traffic)
 		_parts.recording = true
 		_parts.begin()
 	elif _frame > WARMUP:
