@@ -171,7 +171,8 @@ impl Traffic {
             return false;
         };
         let position = b.position(&self.map, &self.cars[c]);
-        (theirs.0 - 0.6..=theirs.1).contains(&position)
+        // Xe đang nhường thì dừng trước chỗ cắt 0,6 m (`room_before_earlier`): như thế là chưa nằm trên đường của ai.
+        (theirs.0 - 0.3..=theirs.1).contains(&position)
     }
 
     /// Xe trước chưa có quyền, vì vừa mất hoặc vừa chen vào, thì các xe sau nó cùng làn trả quyền lại. Nếu không, xe trước được cấp quyền

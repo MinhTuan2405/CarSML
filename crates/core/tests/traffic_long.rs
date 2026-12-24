@@ -193,6 +193,18 @@ fn many_more_seeds() {
     assert_eq!(failed.into_inner(), 0);
 }
 
+/// Một lượt 30 phút: `ONE="mạng ô_tô xe_máy seed"`, để chạy lại ca mà `many_more_seeds` báo lỗi.
+#[test]
+#[ignore = "chạy tay"]
+fn one_run() {
+    let Ok(what) = std::env::var("ONE") else {
+        return;
+    };
+    let parts: Vec<&str> = what.split(' ').collect();
+    let n = |k: usize| parts[k].parse::<usize>().unwrap();
+    half_an_hour(parts[0], n(3) as u64, n(1), n(2));
+}
+
 /// Diễn biến quanh một xe: `LOOK="thu_nut_giao 30 45 1 200 210 516" cargo test ... look_at_one -- --ignored --nocapture` in các xe trong 25 m quanh
 /// xe 516 từ giây 200 tới 210 của lượt 30 ô tô, 45 xe máy, seed 1.
 #[test]
