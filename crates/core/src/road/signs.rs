@@ -1,9 +1,16 @@
 //! Kiểm biển và đèn của một mạng đường: mã biển có thật, biển tốc độ khớp giới hạn của đoạn, nút có đèn đủ vạch dừng, chỗ cột đèn.
 
 use super::build::{Problem, Problems};
-use super::data::{SignData, SlotSide};
+use super::curve;
+use super::data::{Border, SignData, SlotSide};
+use super::lanes::{LaneId, Turn};
+use super::mesh::KERB_HEIGHT;
 use super::network::{Network, Segment, Slot, StopLine};
+use crate::signals::{Movement, State};
 use crate::signs::{ARROWS, Library, MOUNTS, SIZES};
+use crate::vehicle::Vec3;
+
+use std::f64::consts::PI;
 
 /// Các loại chỗ (`kind`) mà game hiểu.
 const KINDS: [&str; 3] = ["sign", "signal", "camera"];
@@ -19,7 +26,118 @@ pub(super) fn direction_of(seg: &Segment, slot: &Slot) -> i32 {
     }
 }
 
+/// Một cụm đèn ở một vạch dừng: các hướng rẽ luôn cùng màu.
+#[derive(Clone, Debug)]
+pub struct SignalHead {
+    pub line: StopLine,
+    pub turns: Vec<Turn>,
+    /// Cụm chính là đèn tròn; cụm riêng cho một hướng là đèn mũi tên.
+    pub main: bool,
+}
+
+impl SignalHead {
+    pub fn movement(&self) -> Movement {
+        (self.line.segment, self.turns[0])
+    }
+}
+
 impl Network {
+    /// Các cụm đèn của mọi nút có đèn, cụm chính của mỗi vạch dừng đứng trước.
+    pub fn signal_heads(&self) -> Vec<SignalHead> {
+        let mut out = Vec::new();
+        for line in self.stop_lines() {
+            let Some(plan) = &self.nodes[line.node].signals else {
+                continue;
+            };
+            let mut groups: Vec<Vec<Turn>> = Vec::new();
+            for link in &self.links {
+                if link.node != line.node || link.from.segment != line.segment {
+                    continue;
+                }
+                let same = |g: &&mut Vec<Turn>| {
+                    plan.same_light((line.segment, g[0]), (line.segment, link.turn))
+                };
+                match groups.iter_mut().find(same) {
+                    Some(group) if group.contains(&link.turn) => {}
+                    Some(group) => group.push(link.turn),
+                    None => groups.push(vec![link.turn]),
+                }
+            }
+            groups.sort_by_key(|g| (!g.contains(&Turn::Straight), usize::MAX - g.len()));
+            out.extend(groups.into_iter().enumerate().map(|(i, turns)| SignalHead {
+                line,
+                turns,
+                main: i == 0,
+            }));
+        }
+        out
+    }
+
+    /// Chỗ cột đèn nhắc lại bên kia nút, nhìn thẳng từ vạch dừng: (chân cột, hướng xe đang tới).
+    pub fn repeater(&self, line: &StopLine) -> (Vec3, f64) {
+        let seg = &self.segments[line.segment];
+        let turn = if line.direction > 0 { 0.0 } else { PI };
+        let heading = seg.curve.heading(line.s) + turn;
+        let straight = self.links.iter().find(|l| {
+            l.node == line.node && l.from.segment == line.segment && l.turn == Turn::Straight
+        });
+        if let Some(link) = straight {
+            let out = &self.segments[link.to.segment];
+            let direction = link.to.direction();
+            let end = usize::from(direction < 0);
+            let side = usize::from(direction < 0);
+            // Qua hết vạch người đi bộ.
+            let s = out.from_end(end, out.ends[end].mark + 1.0);
+            let shape = out.side_at(s, side);
+            let x = f64::from(direction) * (shape.border + 0.8);
+            let lift = if out.sides[side].own.border == Border::Kerb {
+                KERB_HEIGHT
+            } else {
+                0.0
+            };
+            return (out.curve.at(s, x) + Vec3::UP * lift, heading);
+        }
+        // Ngã ba nhìn từ nhánh cụt: đi thẳng tới hết mặt đường.
+        let mut at = seg.curve.at(line.s, (line.x[0] + line.x[1]) / 2.0);
+        at.y = self.nodes[line.node].at.y;
+        let step = curve::direction(heading) * 0.25;
+        let mut inside = false;
+        for _ in 0..400 {
+            at = at + step;
+            let near = (at - self.nodes[line.node].at).length();
+            let on_road = self.locate(at, None).is_some();
+            inside |= near < 8.0;
+            if inside && !on_road {
+                break;
+            }
+        }
+        at = at + step * 4.0;
+        at.y = self.ground_height(at);
+        (at, heading)
+    }
+
+    /// Làn này ở vạch dừng phía trước đang thấy đèn gì, còn bao lâu. `turn` là hướng định rẽ; không ghi thì lấy hướng chính của làn.
+    /// Không có khi cuối làn không phải nút có đèn, hoặc làn không được rẽ hướng đó.
+    pub fn signal_at(
+        &self,
+        lane: LaneId,
+        turn: Option<Turn>,
+        time: f64,
+    ) -> Option<(StopLine, State)> {
+        let mut turns: Vec<Turn> = self.next_lanes(lane).map(|l| l.turn).collect();
+        turns.sort_by_key(|t| *t != Turn::Straight);
+        let turn = match turn {
+            Some(t) => turns.contains(&t).then_some(t)?,
+            None => *turns.first()?,
+        };
+        let line = self
+            .stop_lines()
+            .into_iter()
+            .find(|l| l.segment == lane.segment && l.direction == lane.direction())?;
+        let plan = self.nodes[line.node].signals.as_ref()?;
+        Some((line, plan.state((lane.segment, turn), time)))
+    }
+
     /// Chỗ cột đèn khai trong file cho vạch dừng này, nếu có.
     pub(super) fn signal_slot(&self, line: &StopLine) -> Option<&Slot> {
         let seg = &self.segments[line.segment];

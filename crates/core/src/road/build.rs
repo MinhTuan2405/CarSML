@@ -1478,7 +1478,7 @@ fn make_plans(
                 }
             }
             for turn in &phase.turns {
-                if !["straight", "left", "right", "u_turn"].contains(&turn.as_str()) {
+                if Turn::from_name(turn).is_none() {
                     bad(&sub, format!("đèn: không có hướng \"{turn}\""));
                 }
             }

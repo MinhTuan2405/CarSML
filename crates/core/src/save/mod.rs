@@ -38,6 +38,9 @@ pub struct Trip {
     /// Thời gian và quãng đường của chuyến. Đồng hồ quãng đường trong `car` về 0 khi đổi hộp số giữa chuyến, số này thì không.
     pub seconds: f64,
     pub distance_m: f64,
+    /// Đồng hồ của đèn tín hiệu, giây, để mở lại thì đèn đúng pha. Không có: file ghi trước khi có đèn.
+    #[serde(default)]
+    pub signal_seconds: Option<f64>,
     pub car: VehicleSnapshot,
     pub lights: CarLights,
 }

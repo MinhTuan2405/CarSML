@@ -86,12 +86,12 @@ fn unknown_codes() {
     let r = broken(r#""code": "P.123a""#, r#""code": "P.999""#);
     expect(&r, &["pho_vong_re_trai", "không có mã biển \"P.999\""]);
     let r = broken(
-        r#""extra": {"code": "S.503a"}"#,
+        r#""extra": {"code": "S.501", "text": "40 m"}"#,
         r#""extra": {"code": "S.599"}"#,
     );
     expect(&r, &["không có mã biển phụ \"S.599\""]);
     let r = broken(
-        r#""extra": {"code": "S.503a"}"#,
+        r#""extra": {"code": "S.501", "text": "40 m"}"#,
         r#""extra": {"code": "P.102"}"#,
     );
     expect(&r, &["không phải biển phụ"]);

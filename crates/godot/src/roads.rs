@@ -2,7 +2,11 @@
 
 use crate::car_sim::{data_dir, from_godot, to_godot};
 use carsml_core::road::mesh::{self, Material, Soup};
-use carsml_core::road::{LEFT, LaneId, Network, NodeKind, Place, Problem, RIGHT, Route, Step};
+use carsml_core::road::{
+    LEFT, LaneId, Network, NodeKind, Place, Problem, RIGHT, Route, SignData, SignalHead, Step, Turn,
+};
+use carsml_core::signals::Light;
+use carsml_core::signs::Library;
 use godot::prelude::*;
 
 /// Gọi `load_file` trước; các hàm khác trả rỗng khi chưa có mạng nào.
@@ -11,6 +15,7 @@ use godot::prelude::*;
 struct CarSmlRoads {
     net: Option<Network>,
     model: Option<mesh::Model>,
+    heads: Vec<SignalHead>,
 }
 
 #[godot_api]
@@ -291,7 +296,9 @@ impl CarSmlRoads {
     }
 
     /// Chỗ đặt đèn, biển: `id`, `kind` (signal, speed, hoặc như trong file), `segment`, `s`, `speed_kmh`, `transform`
-    /// (chân cột; -Z là chiều xe đang tới).
+    /// (chân cột; -Z là chiều xe đang tới), `lane_sign` (chiều đó), `x`; `signs` (xem `sign`), `size`, `mount` (rỗng là theo biển);
+    /// `edge` và `edges`: mép nhựa cùng bên với `x`, và hai bên [trái, phải], đều là số dương; `borders`: lưng hộ lan hay bó vỉa hai bên;
+    /// `lanes`: mép trong và ngoài của các làn chiều đó, lệch ngang có dấu.
     #[func]
     fn spots(&self) -> Array<VarDictionary> {
         let nets = self.net.iter();
@@ -305,10 +312,90 @@ impl CarSmlRoads {
                     "s" => s.s,
                     "speed_kmh" => seg.speed_kmh(s.s),
                     "transform" => upright(to_godot(s.at), s.heading),
+                    "lane_sign" => s.direction,
+                    "x" => s.x,
+                    "signs" => &s.signs.iter().map(sign).collect::<Array<VarDictionary>>(),
+                    "size" => &GString::from(&s.size),
+                    "mount" => &GString::from(s.mount.as_deref().unwrap_or("")),
+                    "edge" => net.paved_edge(s.segment, usize::from(s.x < 0.0), s.s),
+                    "edges" => pair([LEFT, RIGHT].map(|side| net.paved_edge(s.segment, side, s.s))),
+                    "borders" => pair([LEFT, RIGHT].map(|side| seg.side_at(s.s, side).border)),
+                    "lanes" => pair({
+                        let own = seg.side_at(s.s, if s.direction > 0 { RIGHT } else { LEFT });
+                        let sign = f64::from(s.direction);
+                        [sign * own.inner_line(), sign * own.outer_line()]
+                    }),
+                    "min_kmh" => seg.min_kmh.unwrap_or(0.0),
                 }
             })
         })
         .collect()
+    }
+
+    /// Các cụm đèn tín hiệu: `node`, `segment`, `lane_sign`, `s` (vạch dừng), `main` (đèn tròn chính của vạch dừng), `turns` (các hướng
+    /// dùng cụm này), `repeater` (chân cột nhắc lại bên kia nút, -Z là chiều xe tới). Thứ tự này là thứ tự của `signal_states`.
+    #[func]
+    fn signal_heads(&self) -> Array<VarDictionary> {
+        let Some(net) = &self.net else {
+            return Array::new();
+        };
+        self.heads
+            .iter()
+            .map(|h| {
+                let (repeater, heading) = net.repeater(&h.line);
+                let turns: PackedStringArray =
+                    h.turns.iter().map(|t| GString::from(t.name())).collect();
+                vdict! {
+                    "node" => &GString::from(&net.nodes[h.line.node].id),
+                    "segment" => &GString::from(&net.segments[h.line.segment].id),
+                    "lane_sign" => h.line.direction,
+                    "s" => h.line.s,
+                    "main" => h.main,
+                    "turns" => &turns,
+                    "repeater" => upright(to_godot(repeater), heading),
+                }
+            })
+            .collect()
+    }
+
+    /// Hai số cho mỗi cụm đèn ở giây `time` của đồng hồ đèn: màu (0 đỏ, 1 vàng, 2 xanh) và số giây còn lại.
+    #[func]
+    fn signal_states(&self, time: f64) -> PackedFloat64Array {
+        let Some(net) = &self.net else {
+            return PackedFloat64Array::new();
+        };
+        let states = self.heads.iter().filter_map(|h| {
+            let plan = net.nodes[h.line.node].signals.as_ref()?;
+            let state = plan.state(h.movement(), time);
+            let light = match state.light {
+                Light::Red => 0.0,
+                Light::Yellow => 1.0,
+                Light::Green => 2.0,
+            };
+            Some([light, state.left])
+        });
+        states.flatten().collect()
+    }
+
+    /// Làn này ở vạch dừng phía trước đang thấy đèn gì: `light` (red, yellow, green), `left` (giây còn lại), `s` (vạch dừng), `node`.
+    /// `turn` là hướng định rẽ (straight, left, right), rỗng là hướng chính của làn. Rỗng khi làn không dẫn tới nút có đèn.
+    #[func]
+    fn signal_at(&self, segment: GString, lane: i64, turn: GString, time: f64) -> VarDictionary {
+        let turn = turn.to_string();
+        let found = self.lane(&segment, lane).and_then(|(net, id)| {
+            let turn = match turn.as_str() {
+                "" => None,
+                name => Some(Turn::from_name(name)?),
+            };
+            let (line, state) = net.signal_at(id, turn, time)?;
+            Some(vdict! {
+                "light" => state.light.name(),
+                "left" => state.left,
+                "s" => line.s,
+                "node" => &GString::from(&net.nodes[line.node].id),
+            })
+        });
+        found.unwrap_or_default()
     }
 
     /// Ô đỗ xe: `parking`, `transform` (giữa ô, -Z hướng ra lối đi).
@@ -347,8 +434,17 @@ impl CarSmlRoads {
     fn read(&mut self, text: &str) -> Array<VarDictionary> {
         self.net = None;
         self.model = None;
+        self.heads.clear();
         match Network::from_json(text) {
             Ok(net) => {
+                let problems = match read_library() {
+                    Ok(library) => net.check_signs(text, &library),
+                    Err(reason) => return one_problem(reason),
+                };
+                if !problems.is_empty() {
+                    return problems.iter().map(problem).collect();
+                }
+                self.heads = net.signal_heads();
                 self.net = Some(net);
                 Array::new()
             }
@@ -370,6 +466,45 @@ impl CarSmlRoads {
             lane: i32::try_from(lane).ok()?,
         };
         net.has_lane(id).then_some((net, id))
+    }
+}
+
+fn read_library() -> Result<Library, String> {
+    let path = data_dir().join("signs/signs.json");
+    let text =
+        std::fs::read_to_string(&path).map_err(|e| format!("không đọc được {path:?}: {e}"))?;
+    Library::from_json(&text).map_err(|p| format!("signs/signs.json: {}", p.join("; ")))
+}
+
+fn pair(v: [f64; 2]) -> Vector2 {
+    Vector2::new(v[0] as f32, v[1] as f32)
+}
+
+/// Một biển trên cột, các khóa như trong file đường: `code`, `value` và `km` (0 là không có), `text`, `number`, `groups`, `extra`, `extra_text`.
+fn sign(s: &SignData) -> VarDictionary {
+    let words = |list: &[String]| {
+        list.iter()
+            .map(GString::from)
+            .collect::<PackedStringArray>()
+    };
+    let groups: Array<VarDictionary> = s
+        .groups
+        .iter()
+        .map(|g| vdict! { "arrow" => &GString::from(&g.arrow), "lines" => &words(&g.lines) })
+        .collect();
+    let (extra, extra_text) = s
+        .extra
+        .as_ref()
+        .map_or(("", ""), |e| (e.code.as_str(), e.text.as_str()));
+    vdict! {
+        "code" => &GString::from(&s.code),
+        "value" => s.value.unwrap_or(0.0),
+        "km" => s.km.unwrap_or(0.0),
+        "text" => &words(&s.text),
+        "number" => &GString::from(&s.number),
+        "groups" => &groups,
+        "extra" => &GString::from(extra),
+        "extra_text" => &GString::from(extra_text),
     }
 }
 

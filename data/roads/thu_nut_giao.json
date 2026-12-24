@@ -69,8 +69,8 @@
       "slots": [
         {"id": "bien_pho_nam", "kind": "sign", "s": 150, "side": "right", "signs": [{"code": "W.209", "extra": {"code": "S.502", "text": "100 m"}}]},
         {"id": "pho_nam_toc_do", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
-        {"id": "pho_nam_cam_do", "kind": "sign", "s": 100, "side": "right", "signs": [{"code": "P.130", "extra": {"code": "S.503a"}}]},
-        {"id": "pho_nam_chi_huong", "kind": "sign", "s": 205, "side": "right", "signs": [{"code": "I.414d", "groups": [{"arrow": "up", "lines": ["PHỐ VÒNG 400 m"]}, {"arrow": "left", "lines": ["PHỐ TÂY 300 m"]}, {"arrow": "right", "lines": ["PHỐ ĐÔNG 300 m", "CAO TỐC 800 m"]}]}]},
+        {"id": "pho_nam_cam_do", "kind": "sign", "s": 100, "side": "right", "signs": [{"code": "P.130", "extra": {"code": "S.501", "text": "40 m"}}]},
+        {"id": "pho_nam_chi_huong", "kind": "sign", "s": 205, "side": "right", "size": "duong_doi", "signs": [{"code": "I.414d", "groups": [{"arrow": "up", "lines": ["PHỐ VÒNG 400 m"]}, {"arrow": "left", "lines": ["PHỐ TÂY 300 m"]}, {"arrow": "right", "lines": ["PHỐ ĐÔNG 300 m", "CAO TỐC 800 m"]}]}]},
         {"id": "pho_nam_ten", "kind": "sign", "s": 238, "side": "right", "signs": [{"code": "TEN_PHO", "text": ["PHỐ NAM"]}]},
         {"id": "pho_nam_cam_nguoc", "kind": "sign", "s": 40, "side": "left", "signs": [{"code": "P.130"}]}
       ]
@@ -91,7 +91,7 @@
       "slots": [
         {"id": "pho_dong_toc_do", "kind": "sign", "s": 40, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
         {"id": "pho_dong_hep", "kind": "sign", "s": 75, "side": "right", "signs": [{"code": "W.203c"}]},
-        {"id": "pho_dong_nguong", "kind": "sign", "s": 250, "side": "right", "signs": [{"code": "I.414c", "groups": [{"arrow": "up", "lines": ["CAO TỐC 700 m", "LỐI RA 2 km"]}, {"arrow": "left", "lines": ["PHỐ VÒNG 100 m"]}]}]},
+        {"id": "pho_dong_nguong", "kind": "sign", "s": 250, "side": "right", "size": "duong_doi", "signs": [{"code": "I.414c", "groups": [{"arrow": "up", "lines": ["CAO TỐC 700 m", "LỐI RA 2 km"]}, {"arrow": "left", "lines": ["PHỐ VÒNG 100 m"]}]}]},
         {"id": "pho_dong_sang_ngang", "kind": "sign", "s": 285, "side": "right", "signs": [{"code": "I.423b"}]},
         {"id": "pho_dong_nguoc", "kind": "sign", "s": 150, "side": "left", "signs": [{"code": "P.127", "value": 50}, {"code": "W.201b"}]},
         {"id": "pho_dong_re_phai", "kind": "sign", "s": 60, "side": "left", "signs": [{"code": "P.123b", "extra": {"code": "S.509b", "text": "XE TẢI"}}]}
@@ -101,10 +101,10 @@
       "id": "pho_vong", "name": "Phố Vòng", "from": "nga_ba", "to": "nga_tu", "section": "pho",
       "points": [{"at": [300, -200], "radius": 40}, {"at": [0, -200], "radius": 40}],
       "profile": [[300, 1.5]],
-      "speeds": [[120, 40], [420, 50]],
+      "speeds": [[70, 40], [420, 50]],
       "slots": [
         {"id": "pho_vong_ngoat", "kind": "sign", "s": 40, "side": "right", "signs": [{"code": "W.201a", "extra": {"code": "S.502", "text": "60 m"}}]},
-        {"id": "pho_vong_40", "kind": "sign", "s": 112, "side": "right", "signs": [{"code": "P.127", "value": 40, "extra": {"code": "S.502", "text": "10 m"}}]},
+        {"id": "pho_vong_40", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "P.127", "value": 40, "extra": {"code": "S.502", "text": "10 m"}}]},
         {"id": "pho_vong_het_40", "kind": "sign", "s": 420, "side": "right", "signs": [{"code": "DP.134", "value": 40}]},
         {"id": "pho_vong_het_cam", "kind": "sign", "s": 450, "side": "right", "signs": [{"code": "DP.135"}]},
         {"id": "pho_vong_re_trai", "kind": "sign", "s": 555, "side": "right", "signs": [{"code": "P.123a"}]},

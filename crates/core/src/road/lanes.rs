@@ -49,6 +49,12 @@ impl Turn {
         }
     }
 
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Straight, Self::Left, Self::Right, Self::UTurn]
+            .into_iter()
+            .find(|t| t.name() == name)
+    }
+
     pub fn between(incoming: f64, outgoing: f64) -> Self {
         let turn = wrap(outgoing - incoming).to_degrees();
         match turn {

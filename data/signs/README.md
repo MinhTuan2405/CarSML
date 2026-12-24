@@ -95,4 +95,4 @@ Lõi báo lỗi, nêu dòng trong file, khi: mã không có, biển thiếu ch�
 ## Thêm biển
 
 1. Thêm một mục vào `signs.json`. Trường nào không đọc được từ văn bản gốc thì ghi vào `unverified` và để `chua_doi_chieu`; test không cho ghi `da_doi_chieu` khi `unverified` còn chữ.
-2. Biển hình cố định: thêm hàm vẽ vào `FACES` của `tools/signs/draw_atlas.py` rồi chạy lại. Biển có chữ: chọn `layout` có sẵn trong `game/world/signs/panel.gd`.
+2. Biển hình cố định: thêm hàm vẽ vào `FACES` của `tools/signs/draw_atlas.py` rồi chạy lại. Biển có chữ: chọn `layout` có sẵn trong `game/world/signs/face.gd`.

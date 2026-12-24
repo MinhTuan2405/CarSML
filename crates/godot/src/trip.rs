@@ -30,7 +30,7 @@ impl CarSmlTrip {
 
     /// Đọc chuyến đang lưu; bản chính hỏng thì lấy bản dự phòng. `road` là file đường và `route_id` là mã tuyến mà cảnh chơi đang
     /// mở: chuyến ở chỗ khác, hay dùng xe không còn trong `data/`, coi như không dùng được. Trả `problems` (lý do các file bị bỏ), và khi có chuyến thì thêm
-    /// `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `saved_at` (giây Unix), `moving` (lúc lưu xe đang chạy).
+    /// `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `signal_seconds`, `saved_at` (giây Unix), `moving` (lúc lưu xe đang chạy).
     #[func]
     fn look(&mut self, road: GString, route_id: GString) -> VarDictionary {
         self.found = None;
@@ -51,6 +51,7 @@ impl CarSmlTrip {
             out.set("vehicle", t.vehicle.as_str());
             out.set("distance_m", t.distance_m);
             out.set("seconds", t.seconds);
+            out.set("signal_seconds", t.signal_seconds.unwrap_or(0.0));
             out.set("saved_at", t.saved_at as i64);
             out.set("moving", t.car.state().velocity.length() > STANDING);
         }
@@ -58,7 +59,8 @@ impl CarSmlTrip {
         out
     }
 
-    /// Lưu trạng thái của `car` và `lights`. `about` cần `road`, `route`, `route_id`, `station`, `vehicle`, `seconds`, `distance_m`. `wait`: ghi xong mới
+    /// Lưu trạng thái của `car` và `lights`. `about` cần `road`, `route`, `route_id`, `station`, `vehicle`, `seconds`, `distance_m`, `signal_seconds`
+    /// (đồng hồ đèn tín hiệu). `wait`: ghi xong mới
     /// về, dùng khi sắp thoát; không thì ghi ở luồng khác và lỗi của lần ghi đó báo ở lần gọi sau.
     #[func]
     fn save(
@@ -99,6 +101,7 @@ impl CarSmlTrip {
             vehicle: text("vehicle"),
             seconds: number("seconds"),
             distance_m: number("distance_m"),
+            signal_seconds: Some(number("signal_seconds")),
             car,
             lights: lights.bind().lights.clone(),
         };
