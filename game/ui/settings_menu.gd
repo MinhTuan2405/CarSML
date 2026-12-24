@@ -33,7 +33,7 @@ func _init(updater: Updater, driver: Object) -> void:
 	add_child(center)
 	var panel := Look.panel(Color(Look.NAVY, 0.97), 40)
 	center.add_child(panel)
-	_column.add_theme_constant_override("separation", 10)
+	_column.add_theme_constant_override("separation", 8)
 	panel.add_child(_column)
 	_column.add_child(Look.label(Texts.t("settings"), 42))
 
@@ -41,6 +41,13 @@ func _init(updater: Updater, driver: Object) -> void:
 	_choices("graphics", {"low": "low", "medium": "medium", "high": "high"})
 	_choices("fullscreen", {true: "fullscreen_on", false: "fullscreen_off"})
 	_switch("vsync")
+	_choices("fps_limit", {"screen": "fps_screen", "30": "fps_30", "60": "fps_60", "120": "fps_120", "none": "fps_none"})
+	var card := Look.label(gpu_name(), 22, Look.MUTED)
+	card.name = "gpu"
+	card.custom_minimum_size.x = CONTROL_WIDTH
+	card.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_row(Look.label(Texts.t("gpu"), 25), card)
 	_section("section_audio")
 	_slider("volume_master", 0.05)
 	_slider("volume_car", 0.05)
@@ -86,6 +93,11 @@ func _init(updater: Updater, driver: Object) -> void:
 	_show_check()
 
 
+static func gpu_name() -> String:
+	var found := RenderingServer.get_video_adapter_name()
+	return found if found != "" else Texts.t("gpu_unknown")
+
+
 func focus_first() -> void:
 	_first.grab_focus()
 
@@ -113,14 +125,14 @@ func _show_check() -> void:
 
 func _section(key: String) -> void:
 	var l := Look.label(Texts.t(key), 24, Look.AMBER)
-	l.custom_minimum_size.y = 46
+	l.custom_minimum_size.y = 40
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_column.add_child(l)
 
 
 func _row(left: Control, right: Control) -> void:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 52
+	row.custom_minimum_size.y = 46
 	row.add_theme_constant_override("separation", 24)
 	left.custom_minimum_size.x = LABEL_WIDTH
 	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -148,7 +160,7 @@ func _choices(key: String, options: Dictionary) -> void:
 		b.button_group = group
 		b.text = Texts.t(options[option])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 23)
+		b.add_theme_font_size_override("font_size", 22)
 		b.pressed.connect(Settings.set_value.bind(key, option))
 		line.add_child(b)
 		buttons[option] = b

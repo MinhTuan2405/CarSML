@@ -18,6 +18,7 @@ const SCHEMA := {
 	"graphics": {"default": "high", "options": ["low", "medium", "high"]},
 	"fullscreen": {"default": true},
 	"vsync": {"default": true},
+	"fps_limit": {"default": "screen", "options": ["screen", "30", "60", "120", "none"]},
 	"volume_master": {"default": 1.0, "min": 0.0, "max": 1.0},
 	"volume_car": {"default": 1.0, "min": 0.0, "max": 1.0},
 	"steer_sensitivity": {"default": 1.0, "min": 0.5, "max": 2.0},
@@ -127,6 +128,18 @@ func reset() -> void:
 ## Mức đồ họa đang dùng, một dòng trong GRAPHICS.
 func graphics() -> Dictionary:
 	return GRAPHICS[value("graphics")]
+
+
+## Số cho `Engine.max_fps` khi đang lái, 0 là không giới hạn. "Theo màn hình" là tần số quét, để card không vẽ thừa cả khi
+## vsync không có tác dụng.
+func fps_limit() -> int:
+	match value("fps_limit"):
+		"screen":
+			var rate := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+			return roundi(rate) if rate >= 30.0 else 60
+		"none":
+			return 0
+	return int(value("fps_limit"))
 
 
 func _input(event: InputEvent) -> void:

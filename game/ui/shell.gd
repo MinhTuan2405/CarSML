@@ -105,6 +105,10 @@ func _load_world() -> void:
 	world.hud.visible = false
 	get_tree().paused = true
 	main_menu.set_world_ready(world.error)
+	if screens[-1] is SettingsMenu:
+		# Mở cài đặt lúc cảnh đang tải thì chưa biết bộ lái hỗ trợ gì, giờ dựng lại cho đủ hàng.
+		_back()
+		_open_settings()
 
 
 ## Việc của một nút trong menu.
@@ -174,7 +178,7 @@ func _rest(on: bool) -> void:
 
 func _pace() -> void:
 	if state == State.DRIVING:
-		Engine.max_fps = 0
+		Engine.max_fps = Settings.fps_limit()
 	else:
 		Engine.max_fps = DOWNLOAD_FPS if updater.state == Updater.State.DOWNLOADING else MENU_FPS
 
@@ -282,6 +286,8 @@ func _close_all() -> void:
 
 ## Phần cài đặt nằm trong cảnh chơi.
 func _apply_setting(key: String) -> void:
+	if key == "fps_limit":
+		_pace()
 	if world == null or world.error != "":
 		return
 	if key == "graphics":

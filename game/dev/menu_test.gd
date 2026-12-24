@@ -17,7 +17,7 @@ const FakeReleases := preload("res://dev/fake_releases.gd")
 
 ## Khác mặc định ở mọi khóa.
 const OTHER := {
-	"graphics": "low", "fullscreen": false, "vsync": false, "volume_master": 0.5, "volume_car": 0.25,
+	"graphics": "low", "fullscreen": false, "vsync": false, "fps_limit": "30", "volume_master": 0.5, "volume_car": 0.25,
 	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false,
 }
 const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440)]
@@ -183,6 +183,7 @@ func _check_applied() -> void:
 
 
 func _check_world_applied() -> void:
+	_check("fps_limit_%s" % Settings.value("fps_limit"), Settings.fps_limit(), 60 if Settings.value("fps_limit") == "screen" else 30)
 	var g := Settings.graphics()
 	var e: Environment = _shell.world.surroundings.environment
 	var sun: DirectionalLight3D = _shell.world.surroundings.sun
@@ -301,8 +302,12 @@ func _check_pause_is_real() -> void:
 	var start: Vector3 = clock.call()
 	await _frames(20)
 	_check("driving_moves_traffic", clock.call() != start, true)
+	for limit: Array in [["30", 30], ["120", 120], ["none", 0], ["60", 60]]:
+		Settings.set_value("fps_limit", limit[0])
+		_check("fps_limit_while_driving_%s" % limit[0], Engine.max_fps, limit[1])
 	_check("driving_shows_hud", _shell.world.hud.visible, true)
 	await _press_escape()
+	_check("menu_runs_slower", Engine.max_fps, Shell.MENU_FPS)
 	_check("escape_pauses", [_shell.state == Shell.State.PAUSED, get_tree().paused], [true, true])
 	start = clock.call()
 	await _frames(20)

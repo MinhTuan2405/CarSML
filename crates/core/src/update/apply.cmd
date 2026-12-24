@@ -46,11 +46,12 @@ exit /b 0
 :replace
 if exist "%~1" call :mv "%~1" "%OLD%\%~1" || exit /b 1
 call :mv "%NEW%\%~1" "%~1" || exit /b 1
+>"%S%\placed-%~1" echo 1
 exit /b 0
 
-rem File moi da vao cho (khong con trong new) thi dua ra, roi tra file cu ve.
+rem Chi dua ra nhung file moi da vao cho (co dau placed-), roi tra file cu ve. File chua dung toi thi de yen.
 :restore
-if not exist "%NEW%\%~1" if exist "%~1" call :mv "%~1" "%NEW%\%~1" || exit /b 1
+if exist "%S%\placed-%~1" if exist "%~1" call :mv "%~1" "%NEW%\%~1" || exit /b 1
 if exist "%OLD%\%~1" call :mv "%OLD%\%~1" "%~1" || exit /b 1
 exit /b 0
 

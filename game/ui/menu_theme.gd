@@ -49,6 +49,7 @@ static func _build() -> Theme:
 		"normal": _box(AMBER, AMBER, 2), "hover": _box(AMBER_LIGHT, AMBER_LIGHT, 2),
 		"pressed": _box(AMBER_DARK, AMBER_DARK, 2), "disabled": _box(Color("6b5a34"), Color("6b5a34"), 2),
 	}, INK, INK)
+	t.set_color("font_disabled_color", "PrimaryButton", Color("e8dcc0"))
 	t.set_type_variation("ChoiceButton", "Button")
 	_button(t, "ChoiceButton", {
 		"normal": _box(NAVY_LIGHT, LINE, 2, 6, 18, 8), "hover": _box(Color("20375a"), MUTED, 2, 6, 18, 8),
