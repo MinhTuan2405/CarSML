@@ -580,10 +580,14 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Hình học tự dựng theo đặc trưng của hành lang**, không chép đường có thật: `data_source` và `validation_status` trong file ghi rõ. Biển chỉ dùng "Hà Nội", "Hải Phòng";
   tên phố là tên đặt ra.
 - **Cảnh hai bên sinh từ khóa `zone` của từng đoạn**, không đặt tay trong code. Đoạn phố dùng `TownStrip`, ngoại thành do `suburb.gd` rải, còn lại là `roadside.gd` như cũ.
-  Lưới sinh ở nhiều luồng: 1,9 giây cho phố và ngoại thành (tải máy khoảng 30), cả cảnh 2,8 giây ở bản headless; có GPU khoảng 4,7 giây khi tải máy 44.
+  Lưới sinh ở nhiều luồng: 2,0 giây cho phố và ngoại thành, cả cảnh 3,8 giây ở bản headless chạy một mình (tải máy 9); có GPU khoảng 4,7 giây khi tải máy 44.
 - **Bó vỉa trong phố do cảnh dựng** (`border: town`), lõi chỉ chừa chỗ, để góc phố bo tròn liền với vỉa hè. Đoạn có bãi đỗ thì lõi dựng, vì phải hạ bó vỉa ở cổng.
 - **Phố ngang tắt ở 300 m, phố trên tuyến ở 650 m** (`visibility_range`): phố ngang khuất sau dãy nhà nên không mất gì, mà bớt lệnh vẽ. Cây và cột tránh các chỗ dữ liệu đã
-  dành cho đèn, biển (`keep_clear`), để V03-04 đặt vào không bị tán lá che.
+  dành cho đèn, biển (`keep_clear`) và đường nhìn tới biển (`signs.keep_clear`). Cột điện gần nút phải đứng xa nút hơn cột đèn nhắc lại, không thì che đúng đèn đỏ.
+- **Bóng cây trong gương và bóng cây xa hơn 42 m vẽ từ khối đặc**, không từ lá đục lỗ: mỗi gương từ khoảng 2,0 xuống 1,1 ms, phố từ 68,5 lên 78,7 FPS (một lần đo trước, một lần sau).
+  Cây gần của camera chính vẫn đổ bóng từng đốm nắng như cũ.
+- **Biển tốc độ đặt cách đầu đoạn ít nhất 50 m**, biển trên đường dẫn đặt ở đoạn thẳng: gần nút hay trong khúc cong thì người lái không kịp thấy. Biển thiếu mã thì để chỗ trống,
+  không thêm mã chưa đối chiếu. Tuyến dùng `CT.00` để không ai tưởng là số hiệu thật.
 - **Tuyến mặc định là hằng `ROAD` trong `main.gd`**, mở qua `open_route` của V03-05; chuyến cũ ở cao tốc mẫu vẫn tiếp tục được. Các test cũ được ghim vào `cao_toc_mau` để số đo so được với trước.
 - **Xe giao thông chạy trên tuyến riêng** (`traffic_route`), dọc cả cao tốc, nên không lạc vào phố khi phố chưa có giao thông (v0.4).
 - **Phố Bờ Đê nối hai phố ngang phía nam đại lộ**, để rẽ nhầm ở ngã tư thứ hai thì GPS còn đường đưa về tuyến. Các phố ngang khác là phố cụt: rẽ vào thì GPS báo không có
