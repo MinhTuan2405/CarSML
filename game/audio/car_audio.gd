@@ -31,6 +31,12 @@ const SQUEAL_START := 0.08
 const SQUEAL_FULL := 0.30
 ## Dưới tốc độ này (m/s) coi như đang chạy chừng này, để bò chậm không bị rít.
 const SQUEAL_MIN_SPEED := 4.0
+## Đang đạp ga thì bánh trước quay nhanh hơn mặt đường một chút là bình thường: kiểm soát lực kéo của lõi cho trượt tới
+## 0.4 m/s + 9% tốc độ, và lúc vừa lăn bánh còn vọt quá mức đó. Phần trượt được bỏ qua thêm, m/s: mức chung, và mức cộng
+## thêm lúc đứng yên, giảm về 0 ở LAUNCH_SPEED.
+const DRIVE_SLIP := 0.7
+const LAUNCH_SLIP := 2.2
+const LAUNCH_SPEED := 6.0
 const SILENT_DB := -80.0
 
 ## Vòng tua đang nghe, gồm lúc đề và lúc tắt máy. Các mức dưới đây là hệ số biên độ 0..1.
@@ -89,8 +95,8 @@ func set_engine_running(running: bool, with_starter := true) -> void:
 
 
 ## `state` lấy từ `CarSim.get_state()`; thiếu trường nào thì coi như bằng 0. `throttle` 0..1 dùng làm tải máy.
-## `_brake` để dành cho tiếng má phanh; lốp rít khi phanh gấp đã có trong `wheel_slip`.
-func update(state: Dictionary, throttle: float, _brake: float, delta: float) -> void:
+## `brake` 0..1 để phân biệt bánh trượt vì phanh với trượt vì ga; mức trượt lấy từ `wheel_slip`.
+func update(state: Dictionary, throttle: float, brake: float, delta: float) -> void:
 	delta = clampf(_finite(delta), 0.0, 0.25)
 	_since_switch += delta
 	_update_engine(_finite(state.get("rpm", 0.0)), clampf(_finite(throttle), 0.0, 1.0), delta)
@@ -102,7 +108,8 @@ func update(state: Dictionary, throttle: float, _brake: float, delta: float) -> 
 	var slip := 0.0
 	for s: float in state.get("wheel_slip", []):
 		slip = maxf(slip, absf(_finite(s)))
-	_update_tires(speed, grounded, slip, delta)
+	var driving := clampf(_finite(throttle) * 4.0, 0.0, 1.0) * (1.0 - clampf(_finite(brake), 0.0, 1.0))
+	_update_tires(speed, grounded, slip, driving, delta)
 
 	# Áp suất gió tăng theo bình phương tốc độ; 130 km/h là hết cỡ.
 	wind_level = _toward(wind_level, minf(pow(speed / 36.0, 2.0), 1.4) * 0.5, 0.15, delta)
@@ -168,12 +175,14 @@ func _phase_nudge(player: AudioStreamPlayer3D, layer: int, reference: int) -> fl
 	return 1.0 + clampf(wrapf(lead - own, -0.5, 0.5) * 0.1, -0.01, 0.01)
 
 
-func _update_tires(speed: float, grounded: float, slip: float, delta: float) -> void:
+## `driving` 0..1: bánh đang được máy kéo, không bị phanh.
+func _update_tires(speed: float, grounded: float, slip: float, driving: float, delta: float) -> void:
 	roll_level = _toward(roll_level, 0.5 * grounded * pow(minf(speed / 36.0, 1.3), 0.9), 0.08, delta)
 	_roll.volume_db = _db(roll_level)
 	_roll.pitch_scale = clampf(0.7 + speed / 70.0, 0.7, 1.4)
 
-	var ratio := slip / maxf(speed, SQUEAL_MIN_SPEED)
+	var normal := driving * (DRIVE_SLIP + LAUNCH_SLIP * maxf(1.0 - speed / LAUNCH_SPEED, 0.0) + 0.01 * speed)
+	var ratio := (slip - normal) / maxf(speed, SQUEAL_MIN_SPEED)
 	var strength := clampf((ratio - SQUEAL_START) / (SQUEAL_FULL - SQUEAL_START), 0.0, 1.0)
 	# Số mũ nhỏ hơn 1: trượt nhẹ khi ABS làm việc đã nghe rõ. Bánh trượt chậm thì tiếng cũng nhỏ.
 	var target := pow(strength, 0.35) * clampf(slip / 2.5, 0.0, 1.0)

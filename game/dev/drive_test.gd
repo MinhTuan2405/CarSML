@@ -220,9 +220,14 @@ func _report_crashes() -> void:
 
 
 func _finish() -> void:
+	set_process(false)
+	# Trả luồng âm thanh của xe trước khi thoát, không thì Godot báo rò tài nguyên. Chờ bằng đồng hồ thật.
+	_main.queue_free()
+	var until := Time.get_ticks_msec() + 500
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
 	print("[DRIVE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	get_tree().quit(1 if _failures else 0)
-	set_process(false)
 
 
 func _check(check: String, actual: Variant, expected: Variant) -> void:

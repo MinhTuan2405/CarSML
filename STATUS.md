@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-06, V01-04 và V01-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 và khi gắn V01-10 vào cảnh.
 
 ## Đã kiểm chứng
 
@@ -21,6 +21,10 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
+| Bảng đồng hồ khớp lõi: kim, số tốc độ, vòng tua, số đang gài, xăng, quãng đường | `scripts/test.sh` (`gauge_test`): 0, 60, 100 km/h, phanh, lùi, N, P; so mọi khung hình với `CarSim.get_state()` | PASS: kim lệch 0, chữ số tốc độ lệch nhất 0.6 km/h, xăng lệch 0 |
+| Kim và số vẽ ra đúng, đọc được từ ghế lái ở 1080p | `tools/shoot.sh gauges`, mở ảnh so với số in ra | Khớp ở 0, 60, 100 km/h và lúc lùi |
+| Vô lăng quay đúng chiều và tỉ lệ | Ảnh `lai_phai` của `tools/shoot.sh gauges` | Lái phải thì quay theo chiều kim đồng hồ, vô lăng 136° khi bánh 8.4° |
+| Tiếng xe trong cảnh chơi | `gauge_test`, driver Dummy | PASS: máy nổ khi vào cảnh, không khung nào câm |
 | Mô-đun tiếng xe `game/audio/car_audio.gd` | `scripts/test.sh`, driver âm thanh Dummy | PASS |
 | Tiếng máy, lốp, gió khi nổ máy, tăng tốc, phanh gấp, trượt | `tools/record_car_audio.sh`: `CarSim` thật chạy 37 giây, thu ra WAV rồi đo bằng script | PASS, xem dưới |
 
@@ -41,13 +45,14 @@ Lần thử clone mới dùng lại cache cargo, toolchain, export template và 
 
 | Phép đo | Kết quả |
 |---|---|
-| Đỉnh của bản trộn | -6.2 dBFS, không vỡ tiếng |
-| Tần số nổ đo được so với vòng tua / 30 | 250/250 cửa sổ lệch dưới 5%, từ 23 đến 214 Hz |
-| Máy không tải / hết ga | -34.4 / -24.1 dBFS |
-| Giọng rít nhô hơn nền: lăn bình thường / phanh gấp có ABS / bánh khóa | 8.7 / 20.0 / 26.0 dB (trung vị) |
-| Gió ở 10-30 / 50-70 / trên 90 km/h | -49.9 / -39.4 / -30.4 dBFS |
+| Đỉnh của bản trộn | -6.1 dBFS, không vỡ tiếng |
+| Tần số nổ đo được so với vòng tua / 30 | 245/247 cửa sổ lệch dưới 5%, từ 23 đến 214 Hz |
+| Máy không tải / hết ga | -34.4 / -23.9 dBFS |
+| Giọng rít nhô hơn nền: lăn bình thường / phanh gấp có ABS / bánh khóa | 8.7 / 20.8 / 26.0 dB (trung vị) |
+| Gió ở 10-30 / 50-70 / trên 90 km/h | -49.4 / -39.5 / -30.4 dBFS |
 
-Đạp hết ga từ lúc đứng yên cũng có tiếng rít nhỏ tới khoảng 50 km/h, vì bánh trước trong `CarSim` trượt thật (kiểm soát lực kéo giữ quanh 9%).
+Đạp ga từ đứng yên không còn rít: khi đạp ga, `CarAudio` bỏ qua mức trượt mà kiểm soát lực kéo cho phép (0.4 m/s + 9% tốc độ, lúc lăn bánh thì rộng hơn).
+Phanh gấp và trượt ngang giữ ngưỡng cũ.
 
 ### FPS trong cabin (V01-04)
 
@@ -89,10 +94,12 @@ DECISIONS.md).
 ## Lỗi và hạn chế còn lại
 
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
-- `CarAudio` chưa gắn vào cảnh chơi; cách gắn ghi ở đầu `game/audio/car_audio.gd`. Tải máy đang lấy từ bàn đạp ga vì `CarSim` chưa trả
+- Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
-- Bảng đồng hồ vẫn là ảnh tĩnh, luôn hiện số 0 (V01-07); tốc độ đang xem ở góc dưới màn hình.
+- Bảng đồng hồ: vành vô lăng che mép trên của bảng, nên mặt số phải thu nhỏ; muốn to hơn thì nâng mắt trong `driver_camera.gd` (V01-09). Quãng đường tính
+  từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có đèn báo, nhiệt độ máy, đồng hồ giờ. FPS sau khi thêm bảng chưa đo.
+- Nhìn từ camera ngoài hoặc khi thiếu `game/models/` thì không thấy tốc độ, vì dòng tốc độ ở góc màn hình đã bỏ.
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hướng nhìn gương cố định, chưa chỉnh được.

@@ -1,11 +1,13 @@
 extends Node
-## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive]
+## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges]
 ##   (không ghi gì)  4 góc mẫu ở điểm đầu, in FPS từng góc; kèm ảnh cận ba gương
 ##   close           cận cảnh từng phần của xe
 ##   drive           tài xế máy lái hết tuyến, chụp ở vài mốc; chạy cùng --fixed-fps để nhanh và lặp lại được
+##   gauges          góc ghế lái lúc 0, 60, 100 km/h, lúc lùi và lúc đánh lái; in số của lõi và số trên bảng để so với ảnh
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
+const GaugeDriver := preload("res://dev/gauge_driver.gd")
 
 ## [tên, vị trí máy ảnh so với gốc xe, góc quay hoặc điểm nhìn, góc mở]. Mũi xe về -Z, ghế lái ở -X.
 const VIEWS := [
@@ -35,6 +37,9 @@ const CLOSEUPS := [
 ## Lý trình chụp khi lái dọc đường: tên, s.
 const MARKS := [["1_diem_dau", 520.0], ["2_gia_long_mon", 600.0], ["3_cong_phai", 1500.0], ["4_dinh_doc", 1760.0], ["5_cong_trai", 2250.0], ["6_bao_diem_cuoi", 2570.0], ["7_diem_cuoi", 3060.0], ["8_da_den", 3108.0]]
 
+## Các đoạn của GaugeDriver cần chụp: [đoạn, tên ảnh].
+const GAUGE_SHOTS := {"dung": "0_kmh", "60": "60_kmh", "100": "100_kmh", "lui": "lui_r"}
+
 const WARMUP := 100
 const CLOSE_WARMUP := 15
 
@@ -46,12 +51,13 @@ var _views := []
 var _index := 0
 var _frame := 0
 var _time := 0.0
+var _taken := {}
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
-	_mode = args[-1] if args[-1] in ["close", "drive"] else ""
+	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
 	_main = Main.instantiate()
 	add_child(_main)
 	if _main.error != "":
@@ -61,6 +67,11 @@ func _ready() -> void:
 		var pilot := Autopilot.new(_main.path, _main.traffic)
 		pilot.target_kmh = 100.0
 		_main.car.driver = pilot
+		return
+	if _mode == "gauges":
+		_main.traffic.free()
+		_main.set_process(false)
+		_main.car.driver = GaugeDriver.new(_main.path)
 		return
 	# Xe đứng yên ở điểm đầu, các xe khác đứng đúng chỗ ban đầu để ảnh lần nào cũng giống nhau.
 	_main.traffic.running = false
@@ -105,6 +116,9 @@ func _process(delta: float) -> void:
 	if _mode == "drive":
 		_drive()
 		return
+	if _mode == "gauges":
+		_gauges()
+		return
 	_frame += 1
 	if _frame > 30:
 		_time += delta
@@ -136,6 +150,30 @@ func _drive() -> void:
 	_index += 1
 	if _index == MARKS.size():
 		get_tree().quit()
+
+
+## Khung hình đang vẽ dùng đúng trạng thái vừa in, nên chờ vẽ xong mới lưu.
+func _gauges() -> void:
+	var driver: GaugeDriver = _main.car.driver
+	if driver.finished:
+		set_process(false)
+		# Đánh lái hết sang phải lúc đứng yên để xem chiều quay của vô lăng.
+		_main.car.driver = null
+		_main.car.get("_sim").call("set_input", 0.0, 1.0, 0.25, 0.0)
+		await get_tree().create_timer(2.0).timeout
+		await _save_gauges("lai_phai")
+		get_tree().quit()
+	elif driver.settled and GAUGE_SHOTS.has(driver.phase) and not _taken.has(driver.phase):
+		_taken[driver.phase] = true
+		_save_gauges(GAUGE_SHOTS[driver.phase])
+
+
+func _save_gauges(file: String) -> void:
+	await RenderingServer.frame_post_draw
+	var state: Dictionary = _main.car.state
+	print("@@%s lõi: %.1f km/h, %.0f v/ph, %s%d, %.1f l, %.0f m, vô lăng %.0f° (dương là trái), bánh trước %.1f° | bảng: %s" % [file, state.speed_kmh, state.rpm,
+		state.selector, state.gear, state.fuel_l, state.distance_m, rad_to_deg(state.steering_wheel), rad_to_deg(state.wheel_steer[0]), _main.car.dashboard.reading()])
+	_save(get_viewport(), file)
 
 
 func _save_mirrors(prefix: String) -> void:
