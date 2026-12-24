@@ -475,3 +475,12 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Danh sách ảnh nằm trong script chụp**, không lấy từ game: game hỏng từ đầu thì không tự khai được là thiếu gì. Ảnh lạ cũng là lỗi, để danh sách không cũ đi.
 - **Log của `build-all.sh` không được có ERROR, WARNING ngoài danh sách `expected_warnings`** trong `scripts/lib.sh`. Dòng do ca âm gây ra vẫn in, có `[MONG ĐỢI]` ở đầu.
 - Lớp F3 dời sang phải cột nút khi menu chính đang mở; lúc lái giữ chỗ cũ.
+
+## 2026-12-24: Bản phát hành không mang đường dẫn máy dựng (V02-09b)
+
+- `carsml_godot.dll` của gói 0.2.0 đầu tiên chứa 136 chuỗi `/home/<tên tài khoản>`: rustc ghi đường dẫn file nguồn vào thông báo panic. `scripts/lib.sh` đặt
+  `--remap-path-prefix` cho mọi lần dựng (DLL trong container và `.so`): repo thành `/carsml`, `CARGO_HOME` thành `/cargo`, `RUSTUP_HOME` thành `/rustup`, phần còn lại
+  của home thành `/home/build`. Thông báo panic vẫn còn đủ tên file và dòng. Không dùng `.cargo/config.toml` vì nó không nhận biến môi trường. Gõ `cargo` tay thì không
+  có cờ này, nên cargo dựng lại khi đổi qua lại với script.
+- `scripts/test-package.sh` quét mọi file trong gói, chỉ tìm dữ liệu của máy đang dựng (HOME, CARGO_HOME, RUSTUP_HOME, gốc repo, tên tài khoản), lấy lúc chạy.
+  `/home/runner` trong `CarSML.exe` là của máy dựng export template Godot, không tính. Phần nén bên trong PCK không quét được theo cách này.
