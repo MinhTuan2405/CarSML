@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Chụp ảnh trong game ở 1920x1080. Dùng: tools/shoot.sh [close|drive|gauges] [thư mục ảnh]
+# Chụp ảnh trong game ở 1920x1080. Dùng: tools/shoot.sh [close|drive|gauges|lights] [thư mục ảnh]
 #   không ghi gì: các góc mẫu ở điểm đầu và ba gương, in thêm FPS; mặc định lưu .scratch/shots
 #   close       : cận cảnh từng phần của xe; mặc định lưu .scratch/closeups
 #   drive       : tài xế máy lái hết tuyến, chụp ở vài mốc; mặc định lưu .scratch/drive
 #   gauges      : góc ghế lái lúc 0, 60, 100 km/h, lùi, đánh lái, kèm số của lõi; mặc định lưu .scratch/gauges
+#   lights      : từng loại đèn lúc trời tối và ban ngày, đèn báo, gạt mưa; mặc định lưu .scratch/lights
 set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-$HOME/opt/godot/Godot_v4.8-stable_linux.x86_64}
 MODE=; DEF=.scratch/shots; FIXED=()
 case ${1:-} in
   close) MODE=close; DEF=.scratch/closeups; shift ;;
   gauges) MODE=gauges; DEF=.scratch/gauges; FIXED=(--fixed-fps 30); shift ;;
+  lights) MODE=lights; DEF=.scratch/lights; FIXED=(--fixed-fps 60); shift ;;
   drive) MODE=drive; DEF=.scratch/drive; FIXED=(--fixed-fps 15); shift ;;
 esac
 OUT=$(realpath -m "${1:-$DEF}"); mkdir -p "$OUT"

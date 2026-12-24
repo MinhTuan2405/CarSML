@@ -32,6 +32,11 @@ const STANDSTILL := 0.3
 const REVERSE_AFTER := 0.4
 const SHIFT_BRAKE := 0.3
 const LEVER := ["P", "R", "N", "D"]
+## Hành động bấm một lần -> công tắc của lights.gd.
+const SWITCHES := {
+	"headlamps": "headlamps", "high_beam": "high", "turn_left": "turn_left", "turn_right": "turn_right", "hazard": "hazard",
+	"wiper": "wiper", "wipe_once": "wipe_once",
+}
 const GEARS := {"gear_p": "P", "gear_r": "R", "gear_n": "N", "gear_d": "D"}
 
 ## Độ nhạy lái, phần cài đặt gán vào: nhân với tốc độ quay vô lăng. Không đổi góc lái lớn nhất nên mức cao vẫn không trượt.
@@ -48,6 +53,7 @@ var _brake := 0.0
 var _steer := 0.0
 var _gear := ""
 var _gear_wait := 0.0
+var _presses: Array[String] = []
 ## Số nấc cần gạt đã bấm mà chưa xử lý, dương là về phía D.
 var _lever := 0
 ## Đang lùi có hỗ trợ: phím ga và phím phanh đổi việc cho nhau.
@@ -65,6 +71,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	for action: String in GEARS:
 		if event.is_action(action):
 			_ask_gear(GEARS[action])
+	for action: String in SWITCHES:
+		if event.is_action(action):
+			_presses.append(SWITCHES[action])
 	if event.is_action("lever_up"):
 		_lever -= 1
 	elif event.is_action("lever_down"):
@@ -111,7 +120,10 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 	var want := Input.get_axis("steer_left", "steer_right") * most
 	var outward := want * _steer >= 0.0 and absf(want) > absf(_steer)
 	_steer = move_toward(_steer, want, most / (STEER_SECONDS if outward else CENTER_SECONDS) * steer_sensitivity * delta)
-	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": Input.get_action_strength("handbrake"), "gear": shift}
+	var presses := _presses
+	_presses = []
+	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": Input.get_action_strength("handbrake"), "gear": shift,
+		"presses": presses, "flash": Input.is_action_pressed("flash"), "horn": Input.is_action_pressed("horn")}
 
 
 ## Hướng nhìn đang giữ, camera đọc mỗi khung hình.

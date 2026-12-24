@@ -7,10 +7,13 @@ const SHADOW_DISTANCE := 220.0
 const SHADOW_SPLITS := [2.2, 14.0, 60.0]
 const FOG_DENSITY := 0.00055
 const FAR := 2500.0
+const SUN_ENERGY := 2.2
+const SUN_COLOR := Color(1, 0.95, 0.87)
 
 var environment := Environment.new()
 var sun := DirectionalLight3D.new()
 var _mirror: Environment
+var _night := false
 
 
 func _ready() -> void:
@@ -31,8 +34,8 @@ func _ready() -> void:
 	add_child(node)
 
 	sun.rotation_degrees = Vector3(-48, 145, 0)
-	sun.light_energy = 2.2
-	sun.light_color = Color(1, 0.95, 0.87)
+	sun.light_energy = SUN_ENERGY
+	sun.light_color = SUN_COLOR
 	# Để góc nắng bằng 0: bóng mềm theo khoảng cách tốn thêm 0.7 ms mỗi khung mà nhìn gần như không khác.
 	sun.light_angular_distance = 0.0
 	sun.shadow_blur = 1.8
@@ -41,6 +44,23 @@ func _ready() -> void:
 	_reach(SHADOW_DISTANCE)
 	sun.directional_shadow_fade_start = 0.85
 	add_child(sun)
+	if "--night" in OS.get_cmdline_user_args():
+		set_night(true)
+
+
+## Trời tối để thử đèn xe, chỉ dùng cho test và chụp ảnh (tham số `--night`). Ban đêm thật của game là việc của v0.7.
+func set_night(on: bool) -> void:
+	_night = on
+	sun.light_energy = 0.03 if on else SUN_ENERGY
+	sun.light_color = Color(0.6, 0.7, 1.0) if on else SUN_COLOR
+	for e: Environment in [environment, _mirror]:
+		if e:
+			_apply_night(e)
+
+
+func _apply_night(e: Environment) -> void:
+	e.background_energy_multiplier = 0.02 if _night else 1.0
+	e.fog_light_energy = 0.01 if _night else 1.0
 
 
 ## Áp một mức đồ họa, xem GRAPHICS trong ui/settings.gd. Không gọi thì là mức cao nhất.
@@ -68,6 +88,7 @@ func mirror_environment() -> Environment:
 	var e := Environment.new()
 	_common(e, environment.sky)
 	_mirror = e
+	_apply_night(e)
 	return e
 
 

@@ -27,6 +27,11 @@ const GROUPS := [
 		"gear_p": "P: đỗ xe", "gear_r": "R: lùi", "gear_n": "N: số không", "gear_d": "D: chạy tới",
 		"lever_up": "Gạt cần số lên một nấc, về phía P", "lever_down": "Gạt cần số xuống một nấc, về phía D",
 	}],
+	["Đèn, còi, gạt mưa", {
+		"headlamps": "Đèn: tắt, vị trí, cốt", "high_beam": "Bật, tắt pha", "flash": "Nháy pha (giữ)", "turn_left": "Xi nhan trái",
+		"turn_right": "Xi nhan phải", "hazard": "Đèn khẩn cấp", "horn": "Còi (giữ)", "wiper": "Gạt mưa: gián đoạn, chậm, nhanh, tắt",
+		"wipe_once": "Gạt mưa một lần",
+	}],
 	["Góc nhìn", {
 		"look_left": "Nhìn trái (giữ)", "look_right": "Nhìn phải (giữ)", "look_back": "Nhìn sau (giữ)",
 		"change_camera": "Đổi camera trong xe, sau xe",

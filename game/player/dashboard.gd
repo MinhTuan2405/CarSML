@@ -25,14 +25,19 @@ const DIGIT_HYSTERESIS := 0.6
 ## Dưới phần bình này thì vạch xăng đổi màu.
 const LOW_FUEL := 0.12
 const BRIGHTNESS := 1.3
+## Bật đèn ngoài thì bảng dịu lại, để ban đêm không chói mắt.
+const BRIGHTNESS_NIGHT := 0.8
 const GEARS := ["P", "R", "N", "D"]
 
 ## Từ ghế lái, vành vô lăng che phần trên y 125 và hai góc; dưới y 425 bị mép bảng che. Mọi thứ phải nằm trong khoảng còn lại.
-const RPM_DIAL := Vector2(350, 274)
-const SPEED_DIAL := Vector2(674, 274)
+const RPM_DIAL := Vector2(320, 274)
+const SPEED_DIAL := Vector2(704, 274)
 const RADIUS := 142.0
 const FUEL_BAR := Rect2(464, 396, 96, 12)
 const SELECTOR_ROW := Vector2(512, 156)
+const LAMP_ROW := 98.0
+const LAMP_LEFT := Vector2(512, 230)
+const LAMP_RIGHT := Vector2(512, 310)
 
 const BACKGROUND := Color("070b12")
 const FACE := Color("0d1420")
@@ -40,6 +45,11 @@ const WHITE := Color("f4f7fa")
 const DIM := Color("8b98a8")
 const RED := Color("ff4a3a")
 const AMBER := Color("f2a71b")
+const GREEN := Color("35e06a")
+const BLUE := Color("4b8dff")
+
+## Đèn báo trên bảng: tên trong `CarLights.get_state()`.
+const LAMPS := ["turn_left", "turn_right", "hazard", "position", "low", "high", "handbrake"]
 
 const SHADER := "shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
@@ -76,6 +86,10 @@ var _gear_text := "P"
 var _fuel := 0.0
 var _fuel_capacity := 1.0
 var _trip_text := ""
+## Đèn báo nào đang sáng, đúng các khóa trong LAMPS.
+var _lamps := {}
+var _brightness := BRIGHTNESS
+var _panels: Array[ShaderMaterial] = []
 
 
 ## `model` là model xe đầy đủ, null khi clone chưa dựng model.
@@ -100,7 +114,8 @@ func setup(model: Node3D) -> void:
 	dials.draw.connect(_draw_dials.bind(dials))
 	_needles.draw.connect(_draw_values)
 	for i in panel.mesh.get_surface_count():
-		panel.set_surface_override_material(i, _panel_material(panel.mesh, i))
+		_panels.append(_panel_material(panel.mesh, i))
+		panel.set_surface_override_material(i, _panels[-1])
 
 
 func show_state(state: Dictionary) -> void:
@@ -120,6 +135,21 @@ func show_state(state: Dictionary) -> void:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## `lights` là trạng thái của `CarLights`; xi nhan ở đó đã nháy sẵn nên đèn báo nháy cùng nhịp với đèn ngoài xe.
+func show_lights(lights: Dictionary) -> void:
+	var now := {}
+	for lamp: String in LAMPS:
+		now[lamp] = lights[lamp]
+	if now != _lamps:
+		_lamps = now
+		if _viewport:
+			_needles.queue_redraw()
+			_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_brightness = BRIGHTNESS_NIGHT if lights.position else BRIGHTNESS
+	for m in _panels:
+		m.set_shader_parameter("brightness", _brightness)
+
+
 ## Điều người lái đang đọc được trên bảng: kim tính ngược từ góc đang vẽ, chữ là chữ đang vẽ.
 func reading() -> Dictionary:
 	return {
@@ -130,6 +160,8 @@ func reading() -> Dictionary:
 		"gear_text": _gear_text,
 		"fuel_l": _fuel_share() * _fuel_capacity,
 		"trip_text": _trip_text,
+		"lamps": _lamps.duplicate(),
+		"brightness": _brightness,
 	}
 
 
@@ -217,6 +249,45 @@ func _draw_values() -> void:
 	_text(c, FUEL_BAR.position + Vector2(-16, 6), TEXT.empty, 24, AMBER if low else DIM)
 	_text(c, FUEL_BAR.position + Vector2(FUEL_BAR.size.x + 16, 6), TEXT.full, 24, DIM)
 	_text(c, Vector2(512, 374), _trip_text, 26, WHITE)
+	_draw_lamps(c)
+
+
+## Hàng đèn báo ở mép trên; đèn tắt thì không vẽ, như xe thật.
+func _draw_lamps(c: Control) -> void:
+	for side: float in [-1.0, 1.0]:
+		if _lamps.get("turn_left" if side < 0.0 else "turn_right", false):
+			var at := Vector2(512 + side * 150, LAMP_ROW)
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(24 * side, 0), at + Vector2(0, -22), at + Vector2(0, -10), at + Vector2(-22 * side, -10),
+				at + Vector2(-22 * side, 10), at + Vector2(0, 10), at + Vector2(0, 22)]), GREEN)
+	if _lamps.get("hazard", false):
+		var at := Vector2(512, LAMP_ROW)
+		c.draw_polyline(PackedVector2Array([at + Vector2(0, -20), at + Vector2(24, 18), at + Vector2(-24, 18), at + Vector2(0, -20), at + Vector2(24, 18)]), RED, 5, true)
+		c.draw_polyline(PackedVector2Array([at + Vector2(0, -4), at + Vector2(9, 11), at + Vector2(-9, 11), at + Vector2(0, -4), at + Vector2(9, 11)]), RED, 3, true)
+	# Pha: tia ngang màu xanh dương; cốt: tia chúc xuống màu xanh lá; đèn vị trí: hai bóng quay lưng nhau.
+	if _lamps.get("high", false):
+		_draw_beam(c, Vector2(LAMP_LEFT.x, LAMP_LEFT.y), BLUE, 0.0)
+	elif _lamps.get("low", false):
+		_draw_beam(c, Vector2(LAMP_LEFT.x, LAMP_LEFT.y), GREEN, 7.0)
+	elif _lamps.get("position", false):
+		for side: float in [-1.0, 1.0]:
+			var at := LAMP_LEFT + Vector2(side * 7, 0)
+			c.draw_arc(at, 9, -PI / 2 if side > 0 else PI / 2, PI / 2 if side > 0 else PI * 1.5, 12, GREEN, 4, true)
+			for i in 3:
+				var ray := Vector2(side, (i - 1) * 0.6).normalized()
+				c.draw_line(at + ray * 14, at + ray * 23, GREEN, 3, true)
+	if _lamps.get("handbrake", false):
+		c.draw_arc(LAMP_RIGHT, 15, 0, TAU, 32, RED, 4, true)
+		c.draw_arc(LAMP_RIGHT, 23, -0.8, 0.8, 12, RED, 4, true)
+		c.draw_arc(LAMP_RIGHT, 23, PI - 0.8, PI + 0.8, 12, RED, 4, true)
+		_text(c, LAMP_RIGHT, "P", 24, RED)
+
+
+func _draw_beam(c: Control, at: Vector2, color: Color, drop: float) -> void:
+	c.draw_arc(at + Vector2(4, 0), 17, -PI / 2, PI / 2, 16, color, 5, true)
+	c.draw_line(at + Vector2(4, -17), at + Vector2(4, 17), color, 5, true)
+	for i in 4:
+		var y := (i - 1.5) * 10.0
+		c.draw_line(at + Vector2(-5, y), at + Vector2(-26, y + drop), color, 4, true)
 
 
 ## Kim chỉ vẽ ở vành ngoài, giữa mặt số để dành cho chữ số lớn.

@@ -22,6 +22,10 @@ var _effects := {
 	"look_left": _look_works.bind(1.0), "look_right": _look_works.bind(-1.0), "look_back": _look_works.bind(0.0),
 	"change_camera": _camera_works, "pause": _pause_works, "restart": _restart_works, "key_guide": _guide_works,
 	"perf_overlay": _perf_overlay_works,
+	"headlamps": _switch_works.bind("headlamps", "position"), "high_beam": _switch_works.bind("high", true), "hazard": _switch_works.bind("hazard", true),
+	"turn_left": _switch_works.bind("turn", "left"), "turn_right": _switch_works.bind("turn", "right"),
+	"wiper": _switch_works.bind("wiper_mode", "intermittent"), "wipe_once": _wipe_once_works,
+	"flash": _hold_works.bind("high"), "horn": _hold_works.bind("horn"),
 }
 
 
@@ -173,6 +177,35 @@ func _perf_overlay_works(code: Key) -> bool:
 	var opened: bool = _main.perf_overlay.info.visible
 	await tap(code)
 	return opened and not _main.perf_overlay.info.visible
+
+
+## Bấm một lần: công tắc sang trạng thái mong đợi, bấm tiếp cho tới khi về như cũ.
+func _switch_works(code: Key, name_: String, wanted: Variant) -> bool:
+	var before: Variant = _car.lights.state[name_]
+	await tap(code)
+	var after: Variant = _car.lights.state[name_]
+	for i in 3:
+		if _car.lights.state[name_] != before:
+			await tap(code)
+	return before != wanted and after == wanted and _car.lights.state[name_] == before
+
+
+func _wipe_once_works(code: Key) -> bool:
+	await tap(code)
+	await seconds(0.5)
+	var up: float = _car.lights.state.wiper
+	await seconds(2.0)
+	return up > 0.5 and _car.lights.state.wiper == 0.0 and _car.lights.state.wiper_mode == "off"
+
+
+## Chỉ có tác dụng khi đang giữ.
+func _hold_works(code: Key, name_: String) -> bool:
+	key(code, true)
+	await frames(3)
+	var held: bool = _car.lights.state[name_]
+	key(code, false)
+	await frames(3)
+	return held and not _car.lights.state[name_]
 
 
 func _drive_to(kmh: float) -> void:

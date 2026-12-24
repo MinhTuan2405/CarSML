@@ -3,11 +3,15 @@ extends Node3D
 ## đầu xe hướng -Z. Đây là nơi duy nhất gọi `CarSim.advance`.
 ##
 ## `driver` là đối tượng có `drive(car, delta) -> Dictionary` trả {throttle, brake, steer, handbrake, gear}; gear rỗng là
-## không đổi số. Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
+## không đổi số; có thể thêm `presses` (tên công tắc vừa bấm, xem lights.gd), `flash`, `horn`. Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
 
 const Layers := preload("res://world/layers.gd")
 const Dashboard := preload("res://player/dashboard.gd")
 const CarAudioScript := preload("res://audio/car_audio.gd")
+
+const Lights := preload("res://player/lights.gd")
+const Wipers := preload("res://player/wipers.gd")
+const ControlAudio := preload("res://audio/control_audio.gd")
 
 const VEHICLE := "sedan_d"
 const MODEL := "res://models/player_sedan.glb"
@@ -24,6 +28,10 @@ var mirror_model: Node3D
 ## Đồng hồ và tiếng xe: chỉ xe người chơi có, xe tạo với `with_model = false` thì cả hai là null.
 var dashboard: Dashboard
 var audio: CarAudioScript
+## Đèn, xi nhan, còi, gạt mưa; cũng chỉ xe người chơi có. `wipers` là null khi chưa có model.
+var lights: Lights
+var wipers: Wipers
+var control_audio: ControlAudio
 
 var _sim: Object
 var _moving_parts: Array[Dictionary] = []
@@ -46,6 +54,13 @@ func setup(start: Transform3D, with_model := true) -> String:
 		audio = CarAudioScript.new()
 		add_child(audio)
 		audio.set_engine_running(true)
+		lights = Lights.new()
+		add_child(lights)
+		lights.setup(model)
+		if model:
+			wipers = Wipers.new(model)
+		control_audio = ControlAudio.new()
+		add_child(control_audio)
 	reset(start)
 	return ""
 
@@ -69,8 +84,9 @@ func _process(delta: float) -> void:
 		return
 	var throttle := 0.0
 	var brake := 0.0
+	var c := {}
 	if driver:
-		var c: Dictionary = driver.call("drive", self, delta)
+		c = driver.call("drive", self, delta)
 		throttle = c.throttle
 		brake = c.brake
 		_sim.call("set_input", c.throttle, c.brake, c.steer, c.handbrake)
@@ -80,6 +96,12 @@ func _process(delta: float) -> void:
 	_sync()
 	if audio:
 		audio.update(state, throttle, brake, delta)
+	if lights:
+		lights.advance(delta, state, c)
+		dashboard.show_lights(lights.state)
+		control_audio.update(lights.state, delta)
+		if wipers:
+			wipers.show_at(lights.state.wiper)
 
 
 func _sync() -> void:
