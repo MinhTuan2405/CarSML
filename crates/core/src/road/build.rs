@@ -1047,8 +1047,8 @@ fn build_outline(shape: &mut JunctionShape, arms: &[Arm], radius: f64, segments:
         shape.outline.extend(points.iter().map(|p| p.0));
         shape.corners.push(Corner {
             edge: points,
-            sidewalk: (a.border == Border::Kerb && b.border == Border::Kerb)
-                .then_some([a.walk, b.walk]),
+            widths: [a.walk, b.walk],
+            sidewalk: a.border == Border::Kerb && b.border == Border::Kerb,
             verge: a.verge && b.verge,
         });
     }

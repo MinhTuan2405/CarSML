@@ -485,7 +485,7 @@ func _mountains() -> void:
 		var end := path.frame(clampf(s, 0, path.length))
 		var at := end * Vector3(x, 0, clampf(s, 0, path.length) - s)
 		at.y = path.field_level
-		if not path.is_clear(at, w + 20.0):
+		if not path.is_clear(at, w + 150.0):
 			continue
 		var area := Vector2i(floori(at.x / AREA), floori(at.z / AREA))
 		if not areas.has(area):

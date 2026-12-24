@@ -158,6 +158,12 @@ func drive_x(s: float) -> float:
 	return _sample(_drive, s)
 
 
+## Độ cong của đường gốc, 1/m, dương là cong phải.
+func curvature(s: float) -> float:
+	var i := clampi(roundi(s / STEP), 2, _headings.size() - 3)
+	return (_headings[i + 2] - _headings[i - 2]) / (4.0 * STEP)
+
+
 func speed_limit(s: float) -> float:
 	return _speeds[clampi(int(s / STEP), 0, _speeds.size() - 1)]
 

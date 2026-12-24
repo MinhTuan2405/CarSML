@@ -818,17 +818,25 @@ impl Builder<'_> {
                     up: Vec3::UP,
                 })
                 .collect();
-            let mut walks = vec![0.0; n];
-            if let Some([a, b]) = corner.sidewalk {
-                for (j, w) in walks.iter_mut().enumerate() {
-                    *w = b + (a - b) * j as f64 / (n - 1) as f64;
-                }
+            let [a, b] = corner.widths;
+            let walks: Vec<f64> = (0..n)
+                .map(|j| b + (a - b) * j as f64 / (n - 1) as f64)
+                .collect();
+            if corner.sidewalk {
                 let kerbs: Vec<Profile> = walks.iter().map(|_| kerb_profile(0.0)).collect();
                 let tops: Vec<Profile> = walks.iter().map(|w| walk_profile(0.0, *w)).collect();
                 ribbon(self.part(chunk, Material::Concrete), &rows, &kerbs);
                 ribbon(self.part(chunk, Material::Sidewalk), &rows, &tops);
                 faces(&mut self.model.ground, &rows, &kerbs);
                 faces(&mut self.model.ground, &rows, &tops);
+            } else if corner.verge {
+                // Vỉa hè của một nhánh hết ở đây: đất phẳng hẹp dần để mái taluy hai nhánh nối liền.
+                let flat: Vec<Profile> = walks
+                    .iter()
+                    .map(|w| vec![(0.0, -0.01), (*w, -0.01)])
+                    .collect();
+                ribbon(self.part(chunk, Material::Grass), &rows, &flat);
+                faces(&mut self.model.ground, &rows, &flat);
             }
             if corner.verge {
                 let tops: Vec<(Vec3, Vec3)> = rows
@@ -931,7 +939,8 @@ impl Builder<'_> {
             let inner = ramp.side_at(ramp.length() / 2.0, RIGHT).inner_line();
             let far = outer(s, RampLine::Reference) + inner - 0.35;
             let room = far - near;
-            if room > 0.5 {
+            // Đầu chữ V nhô về phía mũi tách; chữ nào chạm hộ lan ở đó thì bỏ.
+            if room > 0.5 && d + room / 2.0 + markings::CHEVRON < g.nose - 1.0 {
                 let lean = toward * room / 2.0;
                 let rows: Vec<Row> = [s, s + toward * markings::CHEVRON]
                     .iter()

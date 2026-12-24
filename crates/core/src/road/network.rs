@@ -83,8 +83,10 @@ pub struct JunctionShape {
 pub struct Corner {
     /// Từ mép nhánh trước tới mép nhánh sau; kèm hướng nằm ngang chỉ ra ngoài đường.
     pub edge: Vec<(Vec3, Vec3)>,
-    /// Vỉa hè nối liền hai nhánh, bề rộng ở hai đầu.
-    pub sidewalk: Option<[f64; 2]>,
+    /// Từ mép nhựa ra mép ngoài vỉa hè ở hai đầu.
+    pub widths: [f64; 2],
+    /// Vỉa hè nối liền hai nhánh; không thì phần đó là đất phẳng.
+    pub sidewalk: bool,
     pub verge: bool,
 }
 
@@ -257,10 +259,12 @@ impl Segment {
             _ => 0.0,
         };
         let (from, to) = (trim(0), self.length() - trim(1));
-        (
-            from.max(self.ends[0].cut),
-            to.min(self.length() - self.ends[1].cut),
-        )
+        // Đường dẫn trong vùng nhập không có mặt đường riêng nhưng làn vẫn chạy tới tận nút.
+        let cut = |end: usize| match self.ends[end].skew {
+            Some(_) => 0.0,
+            None => self.ends[end].cut,
+        };
+        (from.max(cut(0)), to.min(self.length() - cut(1)))
     }
 }
 
