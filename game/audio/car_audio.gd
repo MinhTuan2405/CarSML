@@ -100,6 +100,9 @@ func set_engine_running(running: bool, with_starter := true) -> void:
 func update(state: Dictionary, throttle: float, brake: float, delta: float) -> void:
 	delta = clampf(_finite(delta), 0.0, 0.25)
 	_since_switch += delta
+	# Lõi còn đang đề (hết xăng thì đề mãi không nổ): chưa có tiếng máy nổ.
+	if state.get("engine", "") == "cranking":
+		_since_switch = minf(_since_switch, CRANK_TIME * 0.99)
 	_update_engine(_finite(state.get("rpm", 0.0)), clampf(_finite(state.get("engine_load", throttle)), 0.0, 1.0), delta)
 
 	var forward := absf(_finite(state.get("speed_kmh", 0.0))) / 3.6

@@ -26,6 +26,7 @@ const FrameLimit := preload("res://system/frame_limit.gd")
 const OTHER := {
 	"graphics": "low", "fullscreen": false, "vsync": false, "fps_limit": "30", "volume_master": 0.5, "volume_car": 0.25,
 	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false,
+	"gearbox": "manual", "aid_clutch": false, "aid_start": false, "aid_stall": false, "aid_hill": false, "aid_shift": true,
 }
 const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440)]
 const TIME_LIMIT := 100.0
@@ -397,7 +398,7 @@ func _press_all(screen: String, open: Callable) -> void:
 			# Bài `quit` bấm nút này ở tiến trình riêng.
 			_check("%s_quit_enabled" % screen, c.disabled, false)
 			continue
-		if c is Button and c.toggle_mode and c.button_pressed:
+		if c is Button and c.toggle_mode and c.button_pressed and c.button_group:
 			# Lựa chọn đang bật sẵn: chọn cái khác trước.
 			for other: Button in c.button_group.get_buttons():
 				if other != c:

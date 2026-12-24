@@ -25,7 +25,7 @@ trap 'rm -rf "$users"' EXIT
 declare -A pids
 timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
 pids[smoke-linux]=$!
-for mode in route crash keys controls camera brake; do
+for mode in route manual crash keys controls camera brake manual_keys; do
   timeout 400 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
   pids[drive-$mode]=$!
 done

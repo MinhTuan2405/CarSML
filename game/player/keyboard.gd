@@ -12,6 +12,7 @@ signal hint(text: String)
 
 const DriverCamera := preload("res://player/driver_camera.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
+const ManualFeet := preload("res://player/manual_feet.gd")
 
 ## Mỗi giây chân ga, chân phanh đi được bao nhiêu phần hành trình khi nhấn và khi nhả.
 const PEDAL_PRESS := 2.5
@@ -43,11 +44,16 @@ var steer_sensitivity := 1.0:
 ## thành ga lùi và phím ga thành phanh. Tắt: tự gạt số, phải giữ phanh như xe thật.
 var gear_assist := true
 
+## Chân côn, phím lên xuống số, nút khởi động.
+var feet := ManualFeet.new()
+
 var _throttle := 0.0
 var _brake := 0.0
 var _steer := 0.0
 var _gear := ""
 var _gear_wait := 0.0
+## Vừa nhấn phím D: đang ở D sẵn thì đổi sang S.
+var _pressed_drive := false
 ## Số nấc cần gạt đã bấm mà chưa xử lý, dương là về phía D.
 var _lever := 0
 ## Đang lùi có hỗ trợ: phím ga và phím phanh đổi việc cho nhau.
@@ -59,12 +65,18 @@ var _held_still := 0.0
 var _reminded := false
 
 
+func _init() -> void:
+	feet.hint.connect(hint.emit)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
 		return
 	for action: String in GEARS:
 		if event.is_action(action):
 			_ask_gear(GEARS[action])
+			_pressed_drive = action == "gear_d"
+	feet.press(event)
 	if event.is_action("lever_up"):
 		_lever -= 1
 	elif event.is_action("lever_down"):
@@ -89,13 +101,14 @@ func release() -> void:
 	_swapped = false
 	_by_hand = false
 	_held_still = 0.0
+	feet.release()
 
 
 func drive(car: Node3D, delta: float) -> Dictionary:
 	var gas := Input.get_action_strength("throttle")
 	var stop := Input.get_action_strength("brake")
-	var shift := _assisted_gear(car.state, gas, stop, delta) if gear_assist else ""
-	if not gear_assist or car.state.selector != "R":
+	var shift := _assisted_gear(car.state, gas, stop, delta) if gear_assist and not car.state.needs_shifting else ""
+	if not gear_assist or car.state.needs_shifting or car.state.selector != "R":
 		_swapped = false
 	_throttle = _pedal(_throttle, stop if _swapped else gas, delta)
 	_brake = _pedal(_brake, gas if _swapped else stop, delta)
@@ -106,12 +119,17 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 		_swapped = shift == "R"
 	else:
 		shift = _wanted_gear(car.state, delta)
-		_remind_gear(car.state.selector, gas)
+		if not car.state.needs_shifting:
+			_remind_gear(car.state.selector, gas)
+	var manual := feet.drive(car.state, Input.get_action_strength("throttle"), delta)
+	_throttle = minf(_throttle, manual.gas_limit)
+	if shift == "":
+		shift = manual.gear
 	var most := steer_limit(car.state.speed)
 	var want := Input.get_axis("steer_left", "steer_right") * most
 	var outward := want * _steer >= 0.0 and absf(want) > absf(_steer)
 	_steer = move_toward(_steer, want, most / (STEER_SECONDS if outward else CENTER_SECONDS) * steer_sensitivity * delta)
-	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": Input.get_action_strength("handbrake"), "gear": shift}
+	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": Input.get_action_strength("handbrake"), "gear": shift, "clutch": manual.clutch, "start": manual.start}
 
 
 ## Hướng nhìn đang giữ, camera đọc mỗi khung hình.
@@ -141,9 +159,10 @@ func _assisted_gear(state: Dictionary, gas: float, stop: float, delta: float) ->
 		_swapped = state.selector == "R"
 	var still: bool = absf(state.speed) < STANDSTILL
 	_held_still = _held_still + delta if still and stop > 0.0 and gas == 0.0 else 0.0
-	if _by_hand or _gear != "" or _lever != 0 or not still:
+	# Máy chưa nổ thì ở yên P, N để còn nổ máy được.
+	if _by_hand or _gear != "" or _lever != 0 or not still or state.engine != "running":
 		return ""
-	if gas > 0.0 and stop == 0.0 and state.selector != "D":
+	if gas > 0.0 and stop == 0.0 and state.selector not in ["D", "S", "M"]:
 		return "D"
 	if _held_still > REVERSE_AFTER and state.selector != "R":
 		return "R"
@@ -157,15 +176,23 @@ func _ask_gear(gear: String) -> void:
 
 
 func _wanted_gear(state: Dictionary, delta: float) -> String:
+	if _pressed_drive and state.selector == "D" and not state.manual:
+		_gear = "S"
+	_pressed_drive = false
 	if _lever != 0:
 		# Bấm liên tiếp thì đi tiếp từ số đang chờ.
-		var from := LEVER.find(_gear if _gear != "" else state.selector)
+		var at: String = _gear if _gear != "" else state.selector
+		var from := LEVER.find("D" if at in ["S", "M"] else at)
 		_ask_gear(LEVER[clampi(from + _lever, 0, LEVER.size() - 1)])
 		_lever = 0
 	_gear_wait -= delta
 	if _gear == state.selector:
 		_gear = ""
 	elif _gear != "" and _gear_wait <= 0.0:
+		if state.manual:
+			hint.emit(KeyGuide.TEXT.no_park if _gear == "P" else ManualFeet.refusal_text(state, "1" if _gear == "D" else _gear))
+			_gear = ""
+			return ""
 		var needs_stop: bool = _gear == "P" or absf(state.speed) > STANDSTILL
 		hint.emit(KeyGuide.TEXT.stop_first % _gear if needs_stop else KeyGuide.TEXT.brake_first % [state.selector, KeyGuide.keys_of("brake")[0], _gear])
 		_gear = ""

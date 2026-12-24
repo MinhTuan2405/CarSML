@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14 và V01-16.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 và V02-02.
 
 ## Đã kiểm chứng
 
@@ -15,9 +15,14 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
-| Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lật khỏi mép vực | `cargo test -p carsml-core --test suspension` | Đạt |
+| Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
 | Phanh gấp từ 100 km/h trong cảnh chơi: thân xe chúi, quãng phanh khớp lõi | `--drive-test brake`, Godot headless | PASS: 38,58 m, chúi nhất 2,3 độ |
 | Nhìn thấy thân xe chúi khi phanh, nghiêng khi cua | `--shot <thư mục> body`, đã mở ảnh xem | Đạt |
+| Hộp số tự động, số sàn, côn, chết máy, đề-pa ngang dốc, hỗ trợ (mục 19) | `cargo test -p carsml-core --test gearbox`: 27 test | Đạt |
+| Lái hết đoạn cao tốc mẫu bằng số sàn, tắt hết hỗ trợ: tự nổ máy, đạp côn, lên tới số 5 | `--drive-test manual`, Godot headless | PASS: 111 s, đề một lần, không chết máy |
+| Số sàn bằng phím: đề-pa đúng thì đi; nhả côn không ga thì chết máy, có câu nhắc, đồng hồ và tiếng máy theo đúng; đề lại đi tiếp | `--drive-test manual_keys` | PASS |
+| Đổi hộp số và từng hỗ trợ trong Cài đặt tác động ngay lên xe, và giữ qua lần mở sau | `--drive-test manual_keys`; `--menu-test buttons`, `write` rồi `read` | PASS |
+| Hình đồng hồ số sàn, câu nhắc chết máy, màn hình Cài đặt hai cột, bảng phím | `--shot <thư mục> manual`, `scripts/shoot-menus.sh`, đã mở ảnh xem | Đúng |
 | `CarSim` chạy trong Godot: tăng tốc, đụng tường, lùi | Smoke test, Linux và Wine | PASS |
 | Lái hết đoạn cao tốc mẫu (2.6 km) | `scripts/test.sh`: tài xế máy lái bằng `CarSim.set_input`, có xe giao thông | PASS: 111 s, cao nhất 90 km/h, không nhịp nào ra khỏi mặt đường hay hẫng bánh, không khựng (giảm tốc mạnh nhất 0.4 m/s²) |
 | Đâm chéo vào hộ lan ngoài và dải phân cách | `scripts/test.sh`: 12 lần, 45-125 km/h, nhiều góc | PASS: không xuyên, không rơi, lấn sâu nhất 1.6 cm; cà nhẹ thì xe vẫn trượt đi tiếp |
@@ -78,6 +83,9 @@ Lần thử clone mới dùng lại cache cargo, toolchain, export template và 
 | Tự bò ở D | 6,4 km/h | 6,4 km/h | không có |
 | Tiêu hao ở 90 km/h đều | 5,8 l/100 km | 6,6 l/100 km | không có số cùng điều kiện |
 | Kịch bản 35 s ở 30 so với 60, 120, 144 FPS và FPS thất thường | lệch 0 | lệch 0 (ngưỡng 1e-6 m, rad, m/s) | |
+
+Bản số sàn (cùng xe, hộp số khác): 0-100 km/h 8,7 s với cách sang số của test; nhả ga ở 60 km/h chậm lại 0,31 / 0,50 / 0,76 m/s² ở số 5 / 3 / 2; đề-pa đúng
+giật 2,1 m/s², nhả côn đột ngột giật 4,9 m/s² rồi chết máy; dốc 10 % nhả phanh 2 giây tụt 1,25 m, có hỗ trợ thì không tụt.
 
 ### Số đo tiếng xe (bản thu, chưa ai nghe bằng tai)
 
@@ -141,6 +149,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
+- Côn bằng phím có dễ dùng không: mới thử bằng phím giả. Tốc độ nhả côn nằm ở đầu `game/player/manual_feet.gd`.
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
@@ -152,6 +161,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
+- Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
+- Bảng phím F1 gần kín chiều cao màn hình: cột phải còn chỗ cho khoảng 5 dòng.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
 - Bảng đồng hồ: vành vô lăng che mép trên của bảng, nên mặt số phải thu nhỏ; muốn to hơn thì nâng mắt trong `driver_camera.gd` (V01-09). Quãng đường tính

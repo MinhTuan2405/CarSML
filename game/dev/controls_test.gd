@@ -22,6 +22,7 @@ var _effects := {
 	"look_left": _look_works.bind(1.0), "look_right": _look_works.bind(-1.0), "look_back": _look_works.bind(0.0),
 	"change_camera": _camera_works, "pause": _pause_works, "restart": _restart_works, "key_guide": _guide_works,
 	"perf_overlay": _perf_overlay_works,
+	"clutch": _clutch_works, "shift_up": _shift_works.bind(1), "shift_down": _shift_works.bind(-1), "engine_start": _engine_start_works,
 }
 
 
@@ -173,6 +174,46 @@ func _perf_overlay_works(code: Key) -> bool:
 	var opened: bool = _main.perf_overlay.info.visible
 	await tap(code)
 	return opened and not _main.perf_overlay.info.visible
+
+
+## Số sàn không hỗ trợ côn: giữ phím là cắt côn, nhả là bám lại.
+func _clutch_works(code: Key) -> bool:
+	_car.use_vehicle("sedan_d_mt")
+	_car.set_aids({"auto_start": true})
+	await frames(2)
+	var before: float = _car.state.clutch_grip
+	key(code, true)
+	await seconds(0.4)
+	var held: float = _car.state.clutch_grip
+	key(code, false)
+	await seconds(0.8)
+	var after: float = _car.state.clutch_grip
+	_car.use_vehicle("sedan_d")
+	return before == 1.0 and held == 0.0 and after == 1.0
+
+
+## Từ mo: lên là số 1, xuống là R.
+func _shift_works(code: Key, wanted: int) -> bool:
+	_car.use_vehicle("sedan_d_mt")
+	_car.set_aids({"auto_start": true, "auto_clutch": true})
+	await frames(2)
+	var before: int = _car.state.gear
+	await tap(code)
+	var after: int = _car.state.gear
+	_car.use_vehicle("sedan_d")
+	return before == 0 and after == wanted
+
+
+## Ở P: nhấn thì tắt máy, đạp phanh nhấn lại thì nổ.
+func _engine_start_works(code: Key) -> bool:
+	await tap(code)
+	var off: String = _car.state.engine
+	key(KEY_S, true)
+	await seconds(0.3)
+	await tap(code)
+	await seconds(1.5)
+	key(KEY_S, false)
+	return off == "off" and _car.state.engine == "running"
 
 
 func _drive_to(kmh: float) -> void:

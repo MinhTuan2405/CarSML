@@ -299,3 +299,33 @@ Tốc độ tối đa từ 267 xuống 237 km/h (hãng ghi 230) bằng thông s�
 
 Cả tuyến: khóa `"grip"` trong `data/roads/*.json`, không ghi là 1 (nhựa khô). `player_car.gd` đọc rồi gọi `CarSim.set_road_grip`. Từng chỗ: `set_meta("grip", ...)`
 trên thân va chạm của mặt đường, nhân với độ bám cả tuyến. Chưa tuyến nào dùng.
+
+## 2026-12-24: Bản số sàn lấy tỉ số truyền của xe cùng hãng (V02-02)
+
+Xe tham chiếu máy xăng T5 đời 2018 không bán bản số sàn. `sedan_d_mt.toml` lấy hộp 6 cấp M66H và truyền lực cuối 4,267 của S60 T4 2016 (cùng hãng, máy xăng
+2.0 tăng áp, cầu trước), ghi `[hãng]`:
+[thông số S60 2016](https://www.volvoclub.org.uk/press/volvo2016/168622_Volvo_S60_model_year_2016_Technical_specifications.pdf). Không lấy hộp M66F của
+[S90 máy dầu](https://www.volvoclub.org.uk/pdf/s90/206053_Volvo_S90_Model_Year_2018_Technical_Specifications.pdf) vì tỉ số đó hợp với máy dầu vòng tua thấp.
+Côn (mô-men, điểm bám), vòng tua chết máy, ngưỡng tự sang số là `[ước]`. Hai file xe chỉ được khác nhau ở `[transmission]`; test lõi so từng mục.
+
+## 2026-12-24: Côn, chết máy và an toàn hộp số (V02-02)
+
+- Côn là ma sát khô làm mượt: mô-men tối đa tỉ lệ bình phương độ bám, giải ẩn chung với bánh và máy như biến mô, nên không rung ở 480 Hz.
+- Máy chết khi đang nổ mà quay dưới 450 vòng/phút, hoặc hết xăng. Máy tắt vẫn hãm bằng ma sát khô; xe lăn kéo máy quay trên 700 vòng/phút thì máy nổ lại.
+- Nút khởi động như xe bấm nút: đạp côn (tự động: đạp phanh ở P, N) thì đề, không đạp thì chỉ bật điện. Đang chạy thì không tắt máy được.
+- Về số thấp làm máy quá vòng tua: hộp tự động và côn tự động từ chối; tự đạp côn thì vẫn vào được như xe thật, vòng tua vọt, bánh trước trượt, có câu nhắc.
+  Không mô phỏng hỏng máy.
+- Số sàn không có P. Đặt xe xuống thì phanh đỗ điện tử kéo sẵn, nhả khi đạp phanh hoặc vào số.
+- Trong `get_state`, `selector` của số sàn là R, N hoặc D (số tiến bất kỳ), số cụ thể ở `gear`, để phần cũ chỉ cần biết tiến hay lùi vẫn chạy.
+- Lõi mặc định máy nổ sẵn; game thì theo cài đặt "Tự nổ máy".
+
+## 2026-12-24: Phím côn và các hỗ trợ (V02-02)
+
+- Phím: côn Ctrl (Shift thì Windows bật Sticky Keys khi bấm nhiều lần), E lên số, Q xuống số, X nổ máy.
+- Phím chỉ có nhấn và nhả, nên chân côn do `manual_feet.gd` làm: giữ ga mà nhả phím thì côn dừng ở điểm bám tới khi xe bắt kịp máy; không ga mà nhả phím
+  thì chân bật khỏi côn và máy chết. Tay cầm, vô lăng sau này gọi thẳng `CarSim.set_clutch`.
+- Mặc định vẫn là số tự động, nhấn W là đi. Kiểu lái "Người mới" bật mọi hỗ trợ trừ tự sang số, vì chọn số sàn là muốn tự sang số; "Thực tế" tắt hết, kể cả
+  tự vào D, R và máy nổ sẵn.
+- Giữ phanh ngang dốc tối đa 3 giây, thôi giữ khi máy kéo đủ. Quá giờ thì xe trôi, như xe thật.
+- Đổi hộp số lúc đang lái thì xe đứng lại tại chỗ, đầy bình: hai bản là hai file thông số, không có cách đổi khi đang chạy.
+- Màn hình Cài đặt chia hai cột vì thêm năm hàng thì một cột cao quá màn hình.

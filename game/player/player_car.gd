@@ -3,10 +3,11 @@ extends Node3D
 ## khi xe đứng yên, nhún và nghiêng theo thân xe; đầu xe hướng -Z. Đây là nơi duy nhất gọi `CarSim.advance`.
 ##
 ## `driver` là đối tượng có `drive(car, delta) -> Dictionary` trả {throttle, brake, steer, handbrake, gear}; gear rỗng là
-## không đổi số. Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
+## không đổi số, các giá trị khác xem `CarSim.request_gear`. Có thể thêm `clutch` (0..1) và `start` (nhấn nút khởi động). Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
 
 const Layers := preload("res://world/layers.gd")
 const Dashboard := preload("res://player/dashboard.gd")
+const GearboxSetup := preload("res://player/gearbox_setup.gd")
 const CarAudioScript := preload("res://audio/car_audio.gd")
 
 const VEHICLE := "sedan_d"
@@ -16,6 +17,8 @@ const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 ## Bánh vẽ đi lên trong hốc nhiều nhất chừng này, m; nén quá mức đó (cú rơi mạnh) thì lốp xẹp chứ không xuyên hốc.
 const WHEEL_ROOM := 0.1
 
+## File thông số đang dùng trong data/vehicles/.
+var vehicle := VEHICLE
 var driver: Object
 ## Trạng thái mới nhất của CarSim, xem `get_state` trong crates/godot/src/car_sim.rs. Đồng hồ, âm thanh đọc ở đây.
 var state: Dictionary
@@ -36,7 +39,10 @@ func setup(start: Transform3D, with_model := true) -> String:
 	if not ClassDB.class_exists("CarSim"):
 		return "thiếu thư viện lõi CarSim, chạy scripts/test.sh trước"
 	_sim = ClassDB.instantiate("CarSim")
-	var error: String = _sim.call("load_vehicle", VEHICLE)
+	if with_model:
+		vehicle = GearboxSetup.vehicle()
+		add_child(GearboxSetup.new(self))
+	var error: String = _sim.call("load_vehicle", vehicle)
 	if error != "":
 		return error
 	_sim.call("set_world", get_world_3d().direct_space_state, Layers.SOLID, [] as Array[RID])
@@ -51,7 +57,6 @@ func setup(start: Transform3D, with_model := true) -> String:
 		dashboard.setup(model)
 		audio = CarAudioScript.new()
 		add_child(audio)
-		audio.set_engine_running(true)
 	reset(start)
 	return ""
 
@@ -70,6 +75,22 @@ func reset(start: Transform3D) -> void:
 	_sync()
 
 
+## Đổi sang file thông số khác của cùng chiếc xe: xe đứng lại tại chỗ, đầy bình. Trả nội dung lỗi, rỗng là được.
+func use_vehicle(id: String) -> String:
+	if id == vehicle:
+		return ""
+	var error: String = _sim.call("load_vehicle", id)
+	if error == "":
+		vehicle = id
+		reset(transform)
+	return error
+
+
+## Xem `CarSim.set_aids`.
+func set_aids(aids: Dictionary) -> void:
+	_sim.call("set_aids", aids)
+
+
 func _process(delta: float) -> void:
 	if _sim == null:
 		return
@@ -79,12 +100,16 @@ func _process(delta: float) -> void:
 		var c: Dictionary = driver.call("drive", self, delta)
 		throttle = c.throttle
 		brake = c.brake
+		_sim.call("set_clutch", c.get("clutch", 0.0))
 		_sim.call("set_input", c.throttle, c.brake, c.steer, c.handbrake)
 		if c.gear != "":
 			_sim.call("request_gear", c.gear)
+		if c.get("start", false):
+			_sim.call("press_start")
 	_sim.call("advance", delta)
 	_sync()
 	if audio:
+		audio.set_engine_running(state.engine in ["cranking", "running"])
 		audio.update(state, throttle, brake, delta)
 
 
