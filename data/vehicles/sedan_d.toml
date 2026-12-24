@@ -1,0 +1,78 @@
+# Sedan cỡ D dài 4.96 m, máy xăng 2.0 tăng áp, dẫn động cầu trước, số tự động 8 cấp.
+#
+# Nhãn sau mỗi dòng:
+#   [hãng]  số trong bảng thông số nhà sản xuất của xe tham chiếu (nguồn ghi ở DECISIONS.md)
+#   [ước]   ước lượng cho xe cùng cỡ, chỉnh để 0-100 km/h và quãng phanh gần số của hãng
+# Mô phỏng chỉ gần đúng. Đừng coi kết quả là số đo của xe thật.
+# Đơn vị SI: m, kg, N·m, rad, s. Tên trường có đuôi thì theo đuôi (rpm, deg, l).
+
+name = "Sedan D 2.0 AT"
+
+[body]
+length = 4.963             # [hãng]
+width = 1.879              # [hãng] không kể gương
+height = 1.443             # [hãng]
+ground_clearance = 0.152   # [hãng] xe không tải
+wheelbase = 2.941          # [hãng]
+front_overhang = 0.873     # [hãng] từ mũi xe tới tâm bánh trước
+track_front = 1.628        # [hãng] mâm 17-18 inch
+track_rear = 1.629         # [hãng] mâm 17-18 inch
+mass = 1850.0              # [ước] xe khoảng 1775 kg (hãng ghi 1770-2075 tùy bản) và người lái 75 kg
+front_weight_share = 0.57  # [ước] phần tải tĩnh trên cầu trước
+com_height = 0.54          # [ước]
+yaw_inertia = 3250.0       # [ước] kg·m²
+drag_coefficient = 0.27    # [hãng] 0.26-0.29 tùy bản
+frontal_area = 2.28        # [ước] m²
+
+[tire]
+radius = 0.335             # [ước] bán kính lăn khi chịu tải, lốp ngoài khoảng 0.34
+wheel_inertia = 1.3        # [ước] kg·m², mỗi bánh cả mâm và đĩa phanh
+grip = 1.09                # [ước] hệ số bám cực đại trên nhựa khô
+load_sensitivity = 0.10    # [ước] bám giảm bao nhiêu khi tải tăng gấp đôi
+longitudinal_stiffness = 22.0      # [ước] lực dọc / tải, trên một đơn vị trượt
+cornering_stiffness_front = 13.0   # [ước] lực ngang / tải, trên một rad góc trượt; đã gồm độ mềm hệ lái
+cornering_stiffness_rear = 17.0    # [ước]
+rolling_resistance = 0.010 # [ước]
+
+[engine]
+# Mô-men toàn tải [rpm, N·m]. [hãng] 350 N·m từ 1500 đến 4800, 187 kW tại 5500 (= 325 N·m). Các điểm khác [ước].
+torque_curve = [[600, 130], [1000, 220], [1500, 350], [4800, 350], [5500, 325], [6000, 285], [6500, 235]]
+idle_rpm = 850.0           # [hãng] 850 ± 100
+max_rpm = 6500.0           # [ước] cắt nhiên liệu từ đây
+inertia = 0.20             # [ước] kg·m², cả bánh đà và biến mô
+friction_torque = 22.0     # [ước] ma sát và bơm khí khi nhả ga, ở 0 rpm
+friction_torque_per_krpm = 6.5     # [ước] tăng thêm mỗi 1000 rpm
+indicated_efficiency = 0.38        # [ước] hiệu suất chỉ thị, dùng tính nhiên liệu
+
+[transmission]
+driven_axle = "front"      # [hãng]
+ratios = [5.250, 3.029, 1.950, 1.457, 1.221, 1.000, 0.809, 0.673]  # [hãng]
+reverse_ratio = 4.015      # [hãng]
+final_drive = 3.075        # [hãng]
+efficiency = 0.92          # [ước]
+stall_rpm = 2500.0         # [ước] vòng tua dừng của biến mô khi toàn tải
+stall_torque_ratio = 1.8   # [ước]
+shift_time = 0.25          # [ước]
+upshift_rpm = [1800.0, 6000.0]     # [ước] ngưỡng lên số khi nhả ga và khi đạp hết ga
+downshift_rpm = [1100.0, 4200.0]   # [ước] ngưỡng xuống số khi nhả ga và khi đạp hết ga
+
+[brakes]
+max_torque_front = 3100.0  # [ước] N·m mỗi bánh trước khi đạp hết
+max_torque_rear = 1450.0   # [ước] N·m mỗi bánh sau
+handbrake_torque = 1700.0  # [ước] N·m mỗi bánh sau
+abs = true                 # [hãng]
+
+[steering]
+max_angle_deg = 35.0       # [ước] góc bánh quy về giữa cầu, chọn theo vòng quay 11.4-11.8 m của hãng
+ratio = 15.5               # [ước] góc vô lăng / góc bánh
+rate_deg = 32.0            # [ước] tốc độ đánh lái tính ở bánh, độ mỗi giây
+
+[assist]
+traction_control = true    # [hãng]
+
+[collision]
+restitution = 0.15         # [ước] phần vận tốc bật lại khi đụng vật cứng
+friction = 0.30            # [ước] thân xe cà vào lan can
+
+[fuel]
+capacity_l = 55.0          # [hãng]

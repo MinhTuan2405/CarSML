@@ -1,0 +1,270 @@
+//! `CarSim`: xe mô phỏng nhìn từ GDScript. Lõi tính chuyển động, lớp này chỉ đổi kiểu dữ liệu và trả lời
+//! các câu hỏi về mặt đường, vật cản bằng truy vấn vào thế giới vật lý của Godot (Jolt).
+
+use carsml_core::units::ms_to_kmh;
+use carsml_core::vehicle::{
+    BodyBox, Contact, Controls, Pose, Selector, Vec3, VehicleSim, VehicleSpec, World,
+};
+use godot::classes::{
+    BoxShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
+    PhysicsShapeQueryParameters3D, ProjectSettings,
+};
+use godot::prelude::*;
+use std::path::{Path, PathBuf};
+
+/// Số cặp điểm chạm tối đa lấy về mỗi lần hỏi.
+const MAX_CONTACTS: i32 = 16;
+
+/// Cách dùng: `load_vehicle` → `set_world` → `reset`, rồi mỗi khung hình `set_input`, `advance(delta)`,
+/// gán `get_transform()` cho xe và đọc `get_state()`.
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+struct CarSim {
+    sim: Option<VehicleSim>,
+    world: Option<GodotWorld>,
+}
+
+#[godot_api]
+impl CarSim {
+    /// Nạp `data/vehicles/<id>.toml`. Trả chuỗi rỗng khi được, không thì trả nội dung lỗi.
+    #[func]
+    fn load_vehicle(&mut self, id: GString) -> GString {
+        match read_vehicle(&id.to_string()) {
+            Ok(spec) => {
+                self.sim = Some(VehicleSim::new(spec));
+                GString::new()
+            }
+            Err(error) => GString::from(&error),
+        }
+    }
+
+    /// Thế giới để dò mặt đường và va chạm, thường là `get_world_3d().direct_space_state`.
+    /// `exclude` chứa RID các vật phải bỏ qua, ví dụ thân va chạm gắn theo chính xe này.
+    #[func]
+    fn set_world(
+        &mut self,
+        space: Gd<PhysicsDirectSpaceState3D>,
+        collision_mask: u32,
+        exclude: Array<Rid>,
+    ) {
+        self.world = Some(GodotWorld::new(space, collision_mask, &exclude));
+    }
+
+    /// Đặt xe đứng yên ở số P, đầy bình. Gốc của `start` là điểm trên mặt đường dưới giữa thân xe,
+    /// đầu xe hướng về -Z của nó. Chỉ lấy vị trí và hướng, độ nghiêng xe tự theo mặt đường.
+    #[func]
+    fn reset(&mut self, start: Transform3D) {
+        if let Some(sim) = &mut self.sim {
+            let back = start.basis.col_c();
+            let yaw = f64::from(back.x).atan2(f64::from(back.z));
+            sim.reset(from_godot(start.origin), yaw);
+        }
+    }
+
+    /// Ga, phanh, phanh tay: 0..1. Lái: -1 hết trái, +1 hết phải. Giữ nguyên tới lần gọi sau.
+    #[func]
+    fn set_input(&mut self, throttle: f64, brake: f64, steer: f64, handbrake: f64) {
+        if let Some(sim) = &mut self.sim {
+            sim.set_controls(Controls {
+                throttle,
+                brake,
+                steer,
+                handbrake,
+            });
+        }
+    }
+
+    /// Gạt cần số: "P", "R", "N" hoặc "D". Trả `false` khi bị khóa: phải đạp phanh để rời P và để vào R, D
+    /// lúc đứng yên; không vào P hay đảo chiều khi xe còn chạy. Gọi sau `set_input` của khung hình đó.
+    #[func]
+    fn request_gear(&mut self, selector: GString) -> bool {
+        let to = match selector.to_string().as_str() {
+            "P" => Selector::P,
+            "R" => Selector::R,
+            "N" => Selector::N,
+            "D" => Selector::D,
+            other => {
+                godot_error!("CarSim.request_gear: không có số '{other}'");
+                return false;
+            }
+        };
+        self.sim.as_mut().is_some_and(|sim| sim.select(to))
+    }
+
+    /// Chạy mô phỏng thêm `delta` giây ở nhịp cố định bên trong. Gọi từ `_process` hay `_physics_process`
+    /// đều cho cùng quỹ đạo, miễn chỉ gọi ở một nơi.
+    #[func]
+    fn advance(&mut self, delta: f64) {
+        let (Some(sim), Some(world)) = (&mut self.sim, &self.world) else {
+            godot_error!("CarSim.advance: cần gọi load_vehicle và set_world trước");
+            return;
+        };
+        if !world.space.is_instance_valid() {
+            godot_error!("CarSim.advance: thế giới vật lý đã bị xóa, gọi lại set_world");
+            return;
+        }
+        sim.advance(delta, world);
+    }
+
+    /// Vị trí để vẽ xe, đã nội suy cho mượt. Gốc và hướng như trong `reset`.
+    #[func]
+    fn get_transform(&self) -> Transform3D {
+        self.sim.as_ref().map_or(Transform3D::IDENTITY, |sim| {
+            transform_of(&sim.render_pose())
+        })
+    }
+
+    /// Lượng xăng trong bình, lít.
+    #[func]
+    fn set_fuel(&mut self, liters: f64) {
+        if let Some(sim) = &mut self.sim {
+            sim.set_fuel(liters);
+        }
+    }
+
+    /// Trạng thái sau nhịp gần nhất; rỗng khi chưa nạp xe. Mảng bốn bánh xếp: trước trái, trước phải,
+    /// sau trái, sau phải.
+    #[func]
+    fn get_state(&self) -> VarDictionary {
+        let Some(sim) = &self.sim else {
+            return VarDictionary::new();
+        };
+        let s = sim.state();
+        let four = |v: [f64; 4]| PackedFloat64Array::from(v);
+        let selector = match s.selector {
+            Selector::P => "P",
+            Selector::R => "R",
+            Selector::N => "N",
+            Selector::D => "D",
+        };
+        vdict! {
+            // Tốc độ theo hướng đầu xe, âm khi lùi.
+            "speed_kmh" => ms_to_kmh(s.speed),
+            "speed" => s.speed,
+            "velocity" => to_godot(s.velocity),
+            // rad/s, dương là quay trái.
+            "yaw_rate" => s.yaw_rate,
+            "rpm" => s.engine_rpm,
+            "selector" => selector,
+            // -1 lùi, 0 không gài, 1.. số tiến.
+            "gear" => s.gear,
+            // Góc quanh trục Y, rad, dương là trái: gán thẳng cho rotation.y của bánh.
+            "wheel_steer" => &four(s.wheel_steer),
+            // rad, dương là trái.
+            "steering_wheel" => s.steering_wheel,
+            // rad/s, dương khi xe tiến.
+            "wheel_speed" => &four(s.wheel_speed),
+            // rad, 0..2π.
+            "wheel_angle" => &four(s.wheel_angle),
+            // Mặt lốp trượt trên đường, m/s.
+            "wheel_slip" => &four(s.wheel_slip),
+            "fuel_l" => s.fuel_l,
+            "fuel_used_l" => s.fuel_used_l,
+            "fuel_capacity_l" => sim.spec().fuel.capacity_l,
+            "distance_m" => s.distance,
+            "wheels_on_ground" => s.wheels_on_ground as i64,
+        }
+    }
+}
+
+/// Trả lời câu hỏi của lõi bằng truy vấn không gian của Godot. Giữ sẵn các đối tượng truy vấn để khỏi cấp phát mỗi nhịp.
+struct GodotWorld {
+    space: Gd<PhysicsDirectSpaceState3D>,
+    ray: Gd<PhysicsRayQueryParameters3D>,
+    body: Gd<PhysicsShapeQueryParameters3D>,
+    shape: Gd<BoxShape3D>,
+}
+
+impl GodotWorld {
+    fn new(space: Gd<PhysicsDirectSpaceState3D>, mask: u32, exclude: &Array<Rid>) -> Self {
+        let mut ray = PhysicsRayQueryParameters3D::new_gd();
+        ray.set_collision_mask(mask);
+        ray.set_exclude(exclude);
+        let shape = BoxShape3D::new_gd();
+        let mut body = PhysicsShapeQueryParameters3D::new_gd();
+        body.set_collision_mask(mask);
+        body.set_exclude(exclude);
+        body.set_shape(&shape);
+        Self {
+            space,
+            ray,
+            body,
+            shape,
+        }
+    }
+}
+
+impl World for GodotWorld {
+    fn ground_height(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<f64> {
+        let mut ray = self.ray.clone();
+        ray.set_from(to_godot(Vec3::new(x, top, z)));
+        ray.set_to(to_godot(Vec3::new(x, bottom, z)));
+        let hit = self.space.clone().intersect_ray(&ray);
+        let point = hit.get("position")?.try_to::<Vector3>().ok()?;
+        Some(f64::from(point.y))
+    }
+
+    fn contacts(&self, body: &BodyBox, out: &mut Vec<Contact>) {
+        let mut shape = self.shape.clone();
+        shape.set_size(to_godot(body.half_extents * 2.0));
+        let mut query = self.body.clone();
+        query.set_transform(Transform3D::new(basis_of(body.axes), to_godot(body.center)));
+        let pairs = self
+            .space
+            .clone()
+            .collide_shape_ex(&query)
+            .max_results(MAX_CONTACTS)
+            .done();
+        // Mỗi cặp: điểm sâu nhất của xe trong vật cản, rồi điểm tương ứng trên mặt vật cản.
+        for i in (0..pairs.len() / 2).map(|i| 2 * i) {
+            let (inside, surface) = (from_godot(pairs.at(i)), from_godot(pairs.at(i + 1)));
+            let out_of = surface - inside;
+            let depth = out_of.length();
+            if depth > 1e-6 {
+                out.push(Contact {
+                    point: surface,
+                    normal: out_of * (1.0 / depth),
+                    depth,
+                });
+            }
+        }
+    }
+}
+
+/// Bản đã xuất đọc thư mục `data` cạnh file exe, khi phát triển thì đọc `data` ở gốc repo.
+fn data_dir() -> PathBuf {
+    if Os::singleton().has_feature("template") {
+        let exe = Os::singleton().get_executable_path().to_string();
+        Path::new(&exe).with_file_name("data")
+    } else {
+        let game = ProjectSettings::singleton().globalize_path("res://");
+        Path::new(&game.to_string()).join("../data")
+    }
+}
+
+fn read_vehicle(id: &str) -> Result<VehicleSpec, String> {
+    let valid = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    if id.is_empty() || !id.chars().all(valid) {
+        return Err(format!("mã xe không hợp lệ: '{id}'"));
+    }
+    let path = data_dir().join("vehicles").join(format!("{id}.toml"));
+    let text =
+        std::fs::read_to_string(&path).map_err(|e| format!("không đọc được {path:?}: {e}"))?;
+    VehicleSpec::from_toml(&text).map_err(|e| format!("{path:?}: {e}"))
+}
+
+fn to_godot(v: Vec3) -> Vector3 {
+    Vector3::new(v.x as f32, v.y as f32, v.z as f32)
+}
+
+fn from_godot(v: Vector3) -> Vec3 {
+    Vec3::new(v.x.into(), v.y.into(), v.z.into())
+}
+
+fn basis_of([right, up, back]: [Vec3; 3]) -> Basis {
+    Basis::from_cols(to_godot(right), to_godot(up), to_godot(back))
+}
+
+fn transform_of(pose: &Pose) -> Transform3D {
+    Transform3D::new(basis_of(pose.axes()), to_godot(pose.position))
+}
