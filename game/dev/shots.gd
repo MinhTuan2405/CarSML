@@ -1,8 +1,9 @@
 extends Node
-## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive]
+## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|camera]
 ##   (không ghi gì)  4 góc mẫu ở điểm đầu, in FPS từng góc; kèm ảnh cận ba gương
 ##   close           cận cảnh từng phần của xe
 ##   drive           tài xế máy lái hết tuyến, chụp ở vài mốc; chạy cùng --fixed-fps để nhanh và lặp lại được
+##   camera          góc nhìn ngoài xe, lúc đổi góc, nhìn quanh, hướng dẫn phím; nằm ở camera_shots.gd, chạy cùng --fixed-fps 60
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
@@ -52,6 +53,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive"] else ""
+	if args[-1] == "camera":
+		set_process(false)
+		add_child(load("res://dev/camera_shots.gd").new(_dir))
+		return
 	_main = Main.instantiate()
 	add_child(_main)
 	if _main.error != "":
