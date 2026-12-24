@@ -14,7 +14,10 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
-| Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | 33 test đạt |
+| Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
+| Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lật khỏi mép vực | `cargo test -p carsml-core --test suspension` | Đạt |
+| Phanh gấp từ 100 km/h trong cảnh chơi: thân xe chúi, quãng phanh khớp lõi | `--drive-test brake`, Godot headless | PASS: 38,58 m, chúi nhất 2,3 độ |
+| Nhìn thấy thân xe chúi khi phanh, nghiêng khi cua | `--shot <thư mục> body`, đã mở ảnh xem | Đạt |
 | `CarSim` chạy trong Godot: tăng tốc, đụng tường, lùi | Smoke test, Linux và Wine | PASS |
 | Lái hết đoạn cao tốc mẫu (2.6 km) | `scripts/test.sh`: tài xế máy lái bằng `CarSim.set_input`, có xe giao thông | PASS: 111 s, cao nhất 90 km/h, không nhịp nào ra khỏi mặt đường hay hẫng bánh, không khựng (giảm tốc mạnh nhất 0.4 m/s²) |
 | Đâm chéo vào hộ lan ngoài và dải phân cách | `scripts/test.sh`: 12 lần, 45-125 km/h, nhiều góc | PASS: không xuyên, không rơi, lấn sâu nhất 1.6 cm; cà nhẹ thì xe vẫn trượt đi tiếp |
@@ -58,16 +61,23 @@ Lần thử clone mới dùng lại cache cargo, toolchain, export template và 
 
 ### Số đo của sedan D (mô phỏng)
 
-| Số đo | Kết quả | Bảng thông số xe tham chiếu |
-|---|---|---|
-| 0-50 km/h | 2.95 s | không có |
-| 0-100 km/h | 7.00 s | 6.8 s |
-| Phanh 100-0 km/h, gồm độ trễ chân phanh | 38.5 m | 35 m |
-| Đường kính quay đầu giữa hai lề | 11.65 m | 11.4-11.8 m |
-| Thả trôi 100-50 km/h ở N / ở D | 1575 m / 975 m | không có |
-| Tự bò ở D | 6.4 km/h | không có |
-| Tiêu hao ở 90 km/h đều | 5.8 l/100 km | không có số cùng điều kiện |
-| Kịch bản 35 s ở 30 so với 60, 120, 144 FPS và FPS thất thường | lệch 0 (ngưỡng 1e-6 m, rad, m/s) | |
+| Số đo | v0.1 | Từ V02-01 | Bảng thông số xe tham chiếu |
+|---|---|---|---|
+| 0-50 km/h | 2,95 s | 3,00 s | không có |
+| 0-100 km/h | 7,00 s | 7,23 s | 6,8 s |
+| Tốc độ tối đa | khoảng 267 km/h | 237 km/h | 230 km/h |
+| Phanh 100-0 km/h, gồm độ trễ chân phanh | 38,5 m | 38,6 m | 35 m |
+| Phanh 50-0 km/h | chưa đo | 10,8 m | không có |
+| Phanh 100-0 km/h đường ướt (độ bám 0,7) | chưa có | 53,3 m | không có |
+| Đường kính quay đầu giữa hai lề | 11,65 m | 11,65 m | 11,4-11,8 m |
+| Thả trôi 100-50 km/h ở N / ở D | 1575 / 975 m | 1357 / 877 m | không có |
+| Chúi khi phanh gấp / nghiêng khi cua | không có | 1,8 độ / 4,3 độ mỗi g | không có |
+| Gia tốc ngang lớn nhất | 7,8 m/s² | 9,1 m/s² | không có |
+| Dốc lớn nhất đề-pa lên được / tốc độ trên dốc 6 % | chưa đo | 40 % / 195 km/h | không có |
+| Thả lái 10 s ở 100 km/h, đường phẳng | chưa đo | lệch 0 m | không có |
+| Tự bò ở D | 6,4 km/h | 6,4 km/h | không có |
+| Tiêu hao ở 90 km/h đều | 5,8 l/100 km | 6,6 l/100 km | không có số cùng điều kiện |
+| Kịch bản 35 s ở 30 so với 60, 120, 144 FPS và FPS thất thường | lệch 0 | lệch 0 (ngưỡng 1e-6 m, rad, m/s) | |
 
 ### Số đo tiếng xe (bản thu, chưa ai nghe bằng tai)
 
@@ -142,8 +152,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
-- Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
-  mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
+- Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
 - Bảng đồng hồ: vành vô lăng che mép trên của bảng, nên mặt số phải thu nhỏ; muốn to hơn thì nâng mắt trong `driver_camera.gd` (V01-09). Quãng đường tính
   từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có đèn báo, nhiệt độ máy, đồng hồ giờ. FPS sau khi thêm bảng chưa đo.
@@ -160,5 +169,5 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Model xe người chơi đổi dáng và đổi tên ở V01-15 (`player_sedan.glb`, `player_sedan_lod.glb`): checkout nào còn file tên cũ phải chạy lại
   `tools/build_models.sh player`, lệnh này xóa file cũ.
 - Thân xe, cửa, kính, gương và nội thất vẫn là lưới gốc. Đèn xe mới là hình tĩnh, chưa bật tắt được; hốc biển số sau để trống.
-- Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
-  xe tham chiếu.
+- Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
+- Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.

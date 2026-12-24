@@ -256,3 +256,46 @@ rồi dựng lại:
   `LICENSE.txt`, `COPYRIGHT.txt` của Godot 4.8-stable và giấy phép MinGW-w64 runtime của image build. Đổi bản Godot hay image thì chép lại các file này.
 - Phông: dòng bản quyền đọc từ bảng `name` của `game/tex/font.ttf`, kèm nguyên văn `OFL-1.1.txt` (bản đi theo toolchain Rust). Đổi hay thêm phông thì
   `licenses.py` dừng cho tới khi được cập nhật.
+
+## 2026-12-24: Thân xe 6 bậc tự do tựa trên bốn hệ treo (V02-01)
+
+Thay mục "Mức chi tiết của vật lý xe v0.1".
+
+- Thân xe là một vật rắn (quaternion, ba mô-men quán tính). Mỗi bánh có lò xo, giảm chấn nén và hồi, thanh cân bằng, cao su chặn hai đầu. Bánh không có
+  khối lượng riêng theo phương đứng: nó luôn bám mặt đường trong hành trình, nên không mô phỏng được bánh tự rung (khoảng 11 Hz ở xe thật).
+- Lực lốp đặt đúng chỗ lốp chạm đường, vuông góc và song song với mặt đường ở đó. Chuyển tải, chúi, nghiêng, dốc tự sinh ra từ đó, không còn công thức
+  chuyển tải riêng. Phần chuyển tải đi qua cần treo (tâm lắc, `anti_pitch`) cộng thẳng vào tải bánh.
+- `World::ground` trả độ cao, pháp tuyến và độ bám, hỏi một lần mỗi nhịp cho mỗi bánh; trong nhịp coi mặt đường dưới bánh là phẳng. Gờ cao thì bánh lăn lên
+  dần chứ không nhảy.
+- Xe đứng yên: ma sát nghỉ giữ phần trượt, thân xe vẫn nhún tới khi lò xo tắt rồi dừng hẳn, nên không rung và không bò.
+- Đụng vật đứng: xung lực đặt ngang tầm trọng tâm và chỉ đẩy ngang. Hộp va chạm cứng không bẹp như đầu xe thật, đặt lực đúng điểm chạm thì xe lộn vòng.
+- Điểm chạm "mặt đường" sâu quá 10 cm bị bỏ: Godot báo cả mặt trên của khối hộ lan, đẩy theo nó thì xe bắn lên trời (test đâm hộ lan bắt được).
+
+**Giữ 8 bước con (480 Hz).** Chạy cùng bộ test với số bước khác nhau:
+
+| Bước con | 0-100 km/h | Phanh 100-0 | Lún khi rơi 0,5 m | Test hỏng |
+|---|---|---|---|---|
+| 1 | 6,92 s | 35,69 m | 141 mm | có |
+| 2 | 7,08 s | 37,19 m | 141 mm | có |
+| 4 | 7,18 s | 38,05 m | 143 mm | có |
+| 8 | 7,23 s | 38,58 m | 143 mm | không |
+| 16 | 7,25 s | 38,80 m | 142 mm | không |
+| 32 | 7,27 s | 38,96 m | 142 mm | không |
+
+8 bước lệch 1 % so với 32 bước. Treo không cần nhanh vậy; ABS và lốp mới cần.
+
+## 2026-12-24: Thông số treo và tốc độ tối đa (V02-01)
+
+Không tìm số lò xo, giảm chấn của xe tham chiếu nên mọi số trong `[suspension]` là `[ước]`, chọn theo đặc tính chung của sedan êm: tần số nhún khoảng
+1,25 Hz trước và 1,4 Hz sau, giảm chấn khoảng 0,23 khi nén và 0,45 khi hồi, nghiêng khoảng 4 độ mỗi g, chúi khoảng 1,8 độ khi phanh 1 g.
+
+Tốc độ tối đa từ 267 xuống 237 km/h (hãng ghi 230) bằng thông số, không chặn cứng: hệ số cản 0,29 (đầu trên của khoảng 0,26-0,29 hãng ghi), diện tích cản
+2,30 m², cản lăn tăng theo bình phương tốc độ, hiệu suất truyền động 0,90, mô-men giảm nhanh hơn sau 5500 vòng/phút. Cái giá là 0-100 km/h từ 7,00 lên
+7,23 s, xa số 6,8 s của hãng hơn.
+
+Độ bám đường ướt trong test là 0,7 lần đường khô: mức thường gặp của nhựa ướt, chưa có trượt nước.
+
+## 2026-12-24: Đường truyền độ bám mặt đường (V02-01)
+
+Cả tuyến: khóa `"grip"` trong `data/roads/*.json`, không ghi là 1 (nhựa khô). `player_car.gd` đọc rồi gọi `CarSim.set_road_grip`. Từng chỗ: `set_meta("grip", ...)`
+trên thân va chạm của mặt đường, nhân với độ bám cả tuyến. Chưa tuyến nào dùng.
