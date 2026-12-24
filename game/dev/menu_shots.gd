@@ -117,6 +117,8 @@ func _trip_states(tag: String) -> void:
 	await _save("hoi_bo_chuyen" + tag)
 	_shell.act("back")
 	_shell.act("back")
+	# Các ảnh sau vẫn chụp ở mạng mặc định, để so được giữa các bản.
+	_shell._picked = {}
 	_shell.trips.saved = {}
 	_shell.main_menu.set_trip({}, true)
 	if tag == "":
@@ -165,7 +167,6 @@ class _PackagedCore:
 
 
 func _levels() -> void:
-	_shell._picked = {}
 	_shell.act("new_trip")
 	_shell.world.traffic.running = false
 	for level: String in ["low", "medium", "high"]:
