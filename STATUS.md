@@ -122,15 +122,15 @@ giật 2,1 m/s², nhả côn đột ngột giật 4,6 m/s² rồi chết máy; d
 Đạp ga từ đứng yên không còn rít: khi đạp ga, `CarAudio` bỏ qua mức trượt mà kiểm soát lực kéo cho phép (0.4 m/s + 9% tốc độ, lúc lăn bánh thì rộng hơn).
 Phanh gấp và trượt ngang giữ ngưỡng cũ.
 
-Tiếng hộp số, mức trong dải tần của từng tiếng ở bản trộn cuối, ngay trước và ngay sau sự kiện, máy nổ không tải:
+Tiếng hộp số, mức trong dải tần của từng tiếng ở bản trộn cuối, ngay trước và trong lúc phát, máy nổ không tải:
 
 | Tiếng | Dải | Trước -> sau |
 |---|---|---|
-| Vào số sàn / về mo | 900-4000 Hz | -55,4 -> -38,9 / -55,6 -> -42,1 dBFS |
-| Cần số tự động | 1200-5000 Hz | -61,0 -> -42,1 dBFS |
-| Rít số | 1500-5000 Hz | -61,2 -> -30,2 dBFS |
-| Máy chết | 40-160 Hz | -36,5 -> -22,2 dBFS |
-| Đề máy | 250-2000 Hz | -97,3 -> -31,0 dBFS |
+| Vào số sàn / về mo | 900-4000 Hz | -55,4 -> -37,7 / -55,6 -> -39,5 dBFS |
+| Cần số tự động | 1200-5000 Hz | -58,8 -> -39,9 dBFS |
+| Rít số | 1500-5000 Hz | -61,3 -> -29,7 dBFS |
+| Máy chết | 40-160 Hz | -36,1 -> -21,7 dBFS |
+| Đề máy | 250-2000 Hz | -97,4 -> -30,8 dBFS |
 
 ### FPS trong cabin (V01-04)
 
