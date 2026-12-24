@@ -10,7 +10,7 @@ rc=0
 # Chạy từ thư mục khác, trong đường dẫn có dấu và khoảng trắng (mục 53).
 docker run --rm --network none -v "$WINDOWS_OUT:/src:ro" "$TOOLCHAIN_IMAGE" bash -c '
   dir="/games/Trò chơi/CarSML"
-  mkdir -p "$dir" && cp /src/* "$dir/" && cd /
+  mkdir -p "$dir" && cp -r /src/* "$dir/" && cd /
   wine --version
   timeout 90 wine "$dir/CarSML.exe" --headless --smoke-test
 ' >"$log" 2>&1 || rc=$?

@@ -35,5 +35,8 @@ timeout 300 "$GODOT" --headless --path game --export-release Windows "$WINDOWS_O
 for f in CarSML.exe CarSML.pck carsml_godot.dll; do
   [[ -s $WINDOWS_OUT/$f ]] || { tail -40 "$log"; die "Thiếu $f sau khi xuất"; }
 done
+# CarSim đọc thông số xe từ thư mục data cạnh exe.
+rm -rf "$WINDOWS_OUT/data"
+cp -r data "$WINDOWS_OUT/data"
 cmp game/bin/carsml_godot.dll "$WINDOWS_OUT/carsml_godot.dll"
 ls -l "$WINDOWS_OUT"

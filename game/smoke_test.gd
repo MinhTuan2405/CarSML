@@ -3,20 +3,99 @@ extends RefCounted
 ## Lớp Rust gọi qua ClassDB: nếu thiếu thư viện thì báo FAIL thay vì hỏng cả script.
 
 const CORE_CLASS := "CarSmlCore"
+const CAR_CLASS := "CarSim"
+## Mặt gần của bức tường chắn ngang đường, m.
+const WALL_Z := -150.0
 
 var _failures := 0
 
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
 		_check("ms_to_kmh(25)", snappedf(core.call("ms_to_kmh", 25.0), 1e-6), 90.0)
 		_check("kmh_to_ms(-18)", snappedf(core.call("kmh_to_ms", -18.0), 1e-6), -5.0)
+		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
+
+
+## Lái CarSim trong một không gian vật lý riêng: mặt đường phẳng và một bức tường dày 20 cm.
+func _check_car() -> void:
+	var space := PhysicsServer3D.space_create()
+	PhysicsServer3D.space_set_active(space, true)
+	var rids: Array[RID] = []
+	rids.append_array(_static_box(space, Vector3(100, 1, 1000), Vector3(0, -0.5, 0)))
+	rids.append_array(_static_box(space, Vector3(100, 2, 0.2), Vector3(0, 1, WALL_Z - 0.1)))
+
+	var car: Object = ClassDB.instantiate(CAR_CLASS)
+	_check("car_missing_file_reported", car.call("load_vehicle", "khong_co") != "", true)
+	_check("car_load_vehicle", car.call("load_vehicle", "sedan_d"), "")
+	car.call("set_world", PhysicsServer3D.space_get_direct_state(space), 1, [] as Array[RID])
+	car.call("reset", Transform3D(Basis(Vector3.UP, PI / 2), Vector3(3, 0, 5)))
+	_check("car_reset_keeps_pose", car.call("get_transform").is_equal_approx(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(3, 0, 5))), true)
+	_check("car_park_lock_needs_brake", car.call("request_gear", "D"), false)
+
+	var slow := _drive_into_wall(car, 30)
+	var fast := _drive_into_wall(car, 120)
+	print("[SMOKE] car 30fps=%s" % slow)
+	print("[SMOKE] car 120fps=%s" % fast)
+	_check("car_selector", slow.selected, true)
+	_check("car_moves", slow.top_kmh > 60.0 and slow.rpm > 1000.0 and slow.gear >= 2, true)
+	_check("car_on_ground", absf(slow.height) < 0.01, true)
+	# Mũi xe cách gốc xe nửa chiều dài thân. Sai số 2 cm.
+	_check("car_stopped_by_wall", slow.nearest - 4.963 / 2 > WALL_Z - 0.02 and slow.nearest - 4.963 / 2 < WALL_Z + 1.0, true)
+	_check("car_bounces_off_wall", slow.bounce_kmh < -3.0, true)
+	_check("car_reverses", slow.reverse_kmh < -5.0, true)
+	_check("car_burns_fuel", slow.fuel_used_l > 0.0, true)
+	_check("car_same_at_30_and_120_fps", slow.end.distance_to(fast.end) < 1e-4 and absf(slow.reverse_kmh - fast.reverse_kmh) < 1e-4, true)
+
+	for rid in rids:
+		PhysicsServer3D.free_rid(rid)
+	PhysicsServer3D.free_rid(space)
+
+
+## Đạp hết ga vào tường, dừng lại, rồi lùi ra. Trả các số đo dọc đường.
+func _drive_into_wall(car: Object, fps: int) -> Dictionary:
+	car.call("reset", Transform3D(Basis(), Vector3.ZERO))
+	car.call("set_input", 0.0, 1.0, 0.0, 0.0)
+	var m := {"selected": car.call("request_gear", "D"), "top_kmh": 0.0, "bounce_kmh": 0.0, "nearest": 0.0, "rpm": 0.0, "gear": 0}
+	car.call("set_input", 1.0, 0.0, 0.0, 0.0)
+	for i in 12 * fps:
+		if i == 10 * fps:
+			car.call("set_input", 0.0, 1.0, 0.0, 0.0)
+		car.call("advance", 1.0 / fps)
+		var s: Dictionary = car.call("get_state")
+		if s.speed_kmh > m.top_kmh:
+			m.top_kmh = s.speed_kmh
+			m.rpm = s.rpm
+			m.gear = s.gear
+		m.bounce_kmh = minf(m.bounce_kmh, s.speed_kmh)
+		m.nearest = minf(m.nearest, car.call("get_transform").origin.z)
+	m.selected = m.selected and car.call("request_gear", "R")
+	car.call("set_input", 0.5, 0.0, 0.3, 0.0)
+	for i in 3 * fps:
+		car.call("advance", 1.0 / fps)
+	var state: Dictionary = car.call("get_state")
+	m.reverse_kmh = state.speed_kmh
+	m.fuel_used_l = state.fuel_used_l
+	m.end = car.call("get_transform").origin
+	m.height = m.end.y
+	return m
+
+
+func _static_box(space: RID, size: Vector3, center: Vector3) -> Array[RID]:
+	var shape := PhysicsServer3D.box_shape_create()
+	PhysicsServer3D.shape_set_data(shape, size / 2)
+	var body := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_add_shape(body, shape)
+	PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), center))
+	PhysicsServer3D.body_set_space(body, space)
+	return [body, shape]
 
 
 func _check(check: String, actual: Variant, expected: Variant) -> void:
