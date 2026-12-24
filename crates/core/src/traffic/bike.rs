@@ -50,6 +50,8 @@ const TIGHT: f64 = 0.12;
 const OVER: f64 = 0.06;
 /// Lách sang làn bên cần chừng này mét.
 const MERGE: f64 = 22.0;
+/// Đi sau ô tô thì chỗ lệch sang khe bên cạnh nó đáng giá hơn chỗ ngay sau đuôi, bằng chừng này mét đường trống.
+const STAGGER: f64 = 12.0;
 /// Bắt đầu dời về bên sẽ rẽ khi còn cách vạch chừng này, m; còn phải sang làn khác thì dời ngay từ đầu đoạn.
 const PREPARE: f64 = 60.0;
 /// Đường rẽ đổi hướng hơn mức này (rad) là rẽ, xe dài cắt góc.
@@ -933,8 +935,11 @@ impl Traffic {
                     // Đang đứng sát sau nó, không đủ đường để lách: giữ chỗ bên cạnh chỉ chắn người khác.
                     useless = 3.0;
                 }
-                if t.meets(spot, room) || late || squeezes {
+                if t.meets(spot, room) || late {
                     free = free.min(gap + 4.0 * t.v.max(0.0));
+                } else if squeezes {
+                    // Chưa vượt được, nhưng đi lệch sang khe bên cạnh nó thì nó chậm lại là lách lên ngay.
+                    free = free.min(gap + 4.0 * t.v.max(0.0) + STAGGER);
                 }
             }
             5.0 * (1.0 + free / 3.0).ln()

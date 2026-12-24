@@ -4,7 +4,7 @@
 use super::body::Body;
 use super::spec::{Spec, VehicleKind};
 use crate::road::curve::{Curve, direction, flat_distance, heading_of, right_of, wrap};
-use crate::road::data::Class;
+use crate::road::data::{Border, Class};
 use crate::road::{LEFT, LaneId, Network, NodeKind, RIGHT, Segment, Turn};
 use crate::signals::{Light, Plan};
 use crate::vehicle::Vec3;
@@ -27,6 +27,8 @@ const CLEAR: f64 = 0.25;
 const MOST_BACK: f64 = 6.0;
 /// Thân xe máy cách mặt bó vỉa hay mép nhựa ít nhất chừng này, m.
 const KERB: f64 = 0.15;
+/// Như trên, với hộ lan: cột và tôn sóng nhô ra ngang tay lái nên người ta đi xa hơn.
+const RAIL: f64 = 0.35;
 /// Phần bên trái làn trong cùng mà xe máy được dùng, tính từ tim làn: bằng nửa bề ngang xe buýt, nên chỗ đã đủ cho xe buýt thì đủ cho nó.
 const LEFT_HALF: f64 = 1.27;
 /// Thân xe máy tính cả khe hở, khi xét chạm nhau trong nút giao: nửa chiều dài, m.
@@ -245,6 +247,8 @@ pub struct Gate {
 #[derive(Clone, Debug)]
 struct Guide {
     roads: Vec<Class>,
+    /// Xe máy: làn đang đi hết thì cứ theo mép đường mà đi tiếp, không phải đổi làn, nên không tính giá.
+    bike: bool,
     /// Số giây từ cuối đường này tới đầu cụt, khi đi hết nó mà không đổi làn; vô cực là không tới được.
     after: Vec<f64>,
     next: Vec<Option<PathId>>,
@@ -366,9 +370,11 @@ impl Map {
             guide_of: Vec::new(),
         };
         for v in &spec.vehicles {
-            let known = map.guides.iter().position(|g| g.roads == v.roads);
+            let bike = v.bike.is_some();
+            let same = |g: &Guide| g.roads == v.roads && g.bike == bike;
+            let known = map.guides.iter().position(same);
             let guide = known.unwrap_or_else(|| {
-                let guide = map.guide(&v.roads);
+                let guide = map.guide(&v.roads, bike);
                 map.guides.push(guide);
                 map.guides.len() - 1
             });
@@ -412,7 +418,8 @@ impl Map {
     /// Số giây từ đầu `path` tới `exit`, đổi làn khi cần.
     pub fn whole(&self, vehicle: usize, exit: usize, path: PathId) -> f64 {
         let after = |p: PathId| self.after(vehicle, exit, p);
-        self.paths[path].time + self.best_lane(path, &after).1
+        let bike = self.guides[self.guide_of[vehicle]].bike;
+        self.paths[path].time + self.best_lane(path, bike, &after).1
     }
 
     pub fn time(&self, path: PathId) -> f64 {
@@ -422,11 +429,17 @@ impl Map {
     /// Nên ở làn nào lúc hết đoạn này: (bên, số làn phải đổi) và số giây kể cả giá đổi làn. Bên: -1 trái, 1 phải, 0 là ở nguyên.
     pub fn wanted_side(&self, vehicle: usize, exit: usize, path: PathId) -> (i32, usize, f64) {
         let after = |p: PathId| self.after(vehicle, exit, p);
-        let ((side, count), cost) = self.best_lane(path, &after);
+        let bike = self.guides[self.guide_of[vehicle]].bike;
+        let ((side, count), cost) = self.best_lane(path, bike, &after);
         (side, count, cost)
     }
 
-    fn best_lane(&self, path: PathId, after: &dyn Fn(PathId) -> f64) -> ((i32, usize), f64) {
+    fn best_lane(
+        &self,
+        path: PathId,
+        bike: bool,
+        after: &dyn Fn(PathId) -> f64,
+    ) -> ((i32, usize), f64) {
         let mut best = ((0, 0), after(path));
         for side in 0..2 {
             let (mut at, mut cost) = (path, 0.0);
@@ -434,7 +447,9 @@ impl Map {
                 let Some(beside) = self.paths[at].beside[side] else {
                     break;
                 };
-                cost += CHANGE_COST * (1.0 + 200.0 / (beside.to - beside.from));
+                if !(bike && self.paths[at].is_dead_end()) {
+                    cost += CHANGE_COST * (1.0 + 200.0 / (beside.to - beside.from));
+                }
                 at = beside.path;
                 if cost + after(at) < best.1 {
                     best = (([-1, 1][side], count), cost + after(at));
@@ -444,7 +459,7 @@ impl Map {
         best
     }
 
-    fn guide(&self, roads: &[Class]) -> Guide {
+    fn guide(&self, roads: &[Class], bike: bool) -> Guide {
         let n = self.paths.len();
         let mut after = vec![f64::INFINITY; n * self.gates.len()];
         let mut next = vec![None; n * self.gates.len()];
@@ -469,7 +484,8 @@ impl Map {
                             Turn::Right => 2.0,
                             _ => 0.0,
                         };
-                        let cost = turning + self.paths[q].time + self.best_lane(q, &|p| row[p]).1;
+                        let cost =
+                            turning + self.paths[q].time + self.best_lane(q, bike, &|p| row[p]).1;
                         if cost < row[p] - 1e-6 {
                             row[p] = cost;
                             next[gate * n + p] = Some(q);
@@ -484,6 +500,7 @@ impl Map {
         }
         Guide {
             roads: roads.to_vec(),
+            bike,
             after,
             next,
         }
@@ -622,12 +639,16 @@ fn lane_room(seg: &Segment, id: LaneId, stations: &[f64]) -> Vec<(f64, f64)> {
     if seg.class != Class::Street {
         return Vec::new();
     }
+    let clear = match seg.sides[side_of(id.lane)].own.border {
+        Border::Guardrail => RAIL,
+        _ => KERB,
+    };
     let room = |&s: &f64| {
         let side = seg.side_at(s, side_of(id.lane));
         let center = side.center(id.lane.unsigned_abs() as usize);
         (
             side.center(1) - LEFT_HALF - center,
-            side.border - KERB - center,
+            side.border - clear - center,
         )
     };
     stations.iter().map(room).collect()

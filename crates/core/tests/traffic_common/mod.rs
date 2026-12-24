@@ -72,6 +72,8 @@ impl Default for Audit {
             tightest: f64::INFINITY,
             signal_lead: [(0, f64::INFINITY); 2],
             along_edge: 0,
+            outer: (0, 0),
+            queued: (0, 0),
         }
     }
 }
@@ -98,6 +100,10 @@ pub struct Audit {
     pub signal_lead: [(usize, f64); 2],
     /// Số lần xe máy đổi làn chỉ vì làn mở ra hay hết: đi theo mép, không cắt vạch, không xi nhan.
     pub along_edge: usize,
+    /// Số nhịp xe máy đi thẳng ở đường nhiều làn, còn xa vạch: tất cả, và ở làn ngoài cùng.
+    pub outer: (usize, usize),
+    /// Số lượt xe máy đứng chờ trên đường nhiều làn, tính theo nhịp: tất cả, và đứng nối đuôi ngay sau một ô tô.
+    pub queued: (usize, usize),
 }
 
 /// Các mức khe hở để dò `Audit::tightest`.
@@ -132,11 +138,34 @@ impl Audit {
         for car in t.cars() {
             waiting += usize::from(car.v < 0.1);
             let seen = self.follow(t, car, time);
+            self.habits(t, car);
             now.insert(car.id, seen);
         }
         self.seen = now;
         self.most_cars = self.most_cars.max(t.cars().len());
         self.most_waiting = self.most_waiting.max(waiting);
+    }
+
+    /// Xe máy có đi sát lề, và có luồn lên khi đường đông không.
+    fn habits(&mut self, t: &Traffic, car: &Car) {
+        let path = &t.map.paths[car.path];
+        if car.ride.is_none() || (path.near[0].is_none() && path.near[1].is_none()) {
+            return;
+        }
+        let Some((_, line)) = path.stop else { return };
+        let straight = t
+            .map
+            .next(car.kind, car.exit, car.path)
+            .is_some_and(|l| t.map.paths[l].bearing.abs() < 0.6);
+        if straight && line - car.u > 80.0 {
+            self.outer.0 += 1;
+            self.outer.1 += usize::from(path.near[1].is_none());
+        }
+        if car.v < 0.1 {
+            self.queued.0 += 1;
+            let behind = |id: u32| t.car(id).is_some_and(|c| c.ride.is_none());
+            self.queued.1 += usize::from(matches!(car.why, Why::Behind(id) if behind(id)));
+        }
     }
 
     fn overlaps(&mut self, t: &Traffic, time: f64) {

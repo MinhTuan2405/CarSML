@@ -1,0 +1,437 @@
+//! Các ca nhỏ của xe máy, mỗi ca một điều; và ca âm: bộ kiểm phải bắt được lỗi của xe hẹp. Chạy 30 phút ở `traffic_long.rs`.
+
+mod traffic_common;
+
+use carsml_core::road::curve::{direction, flat_distance, right_of};
+use carsml_core::road::{LaneId, Network, Turn};
+use carsml_core::signals::Light;
+use carsml_core::traffic::map::PathKind;
+use carsml_core::traffic::{Event, Player, TICK, Traffic, Why};
+use std::sync::Arc;
+use traffic_common::*;
+
+const HNHP: &str = "ha_noi_hai_phong_01";
+/// Phố một làn mỗi chiều của tuyến đang chơi, và bản hẹp: ô tô đứng giữa làn thì hai bên không còn chỗ cho xe máy.
+const WIDE: &str = "\"lane_width\": 3.5, \"strip\": 0.5";
+const NARROW: &str = "\"lane_width\": 2.9, \"strip\": 0.1";
+
+fn on(net: Arc<Network>) -> Traffic {
+    Traffic::new(net, spec(), 1)
+}
+
+/// Tuyến đang chơi, mọi phố hai chiều một làn đổi thành làn hẹp; đại lộ cũng vậy.
+fn narrow() -> Arc<Network> {
+    let path = format!(
+        "{}/../../data/roads/{HNHP}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains(WIDE));
+    let text = text.replace(WIDE, NARROW).replace(
+        "\"lane_width\": 3.5, \"inner\": 0.3, \"strip\": 0.5",
+        "\"lane_width\": 2.9, \"inner\": 0.0, \"strip\": 0.1",
+    );
+    parse(&text)
+}
+
+fn put(t: &mut Traffic, model: &str, at: (&str, i32, f64), v: f64, exit: &str) -> u32 {
+    let segment = t.net.segment_index(at.0).unwrap();
+    let id = LaneId {
+        segment,
+        lane: at.1,
+    };
+    let car = t.place(model, id, at.2, v).unwrap();
+    let node = t.net.nodes.iter().position(|n| n.id == exit).unwrap();
+    let gate = t.map.gates.iter().position(|g| g.node == node).unwrap();
+    t.car_mut(car).unwrap().exit = gate;
+    car
+}
+
+fn player_on(net: &Network, at: (&str, i32, f64), x: f64, v: f64) -> Player {
+    let seg = &net.segments[net.segment_index(at.0).unwrap()];
+    let center = seg.curve.at(at.2, seg.lane_center(at.2, at.1) + x);
+    player(center, seg.curve.heading(at.2), v)
+}
+
+/// Từ xe `from` tới xe `to`: dọc và ngang theo hướng của xe `from`, m.
+fn offset(t: &Traffic, from: u32, to: u32) -> (f64, f64) {
+    let (a, b) = (t.body(t.car(from).unwrap()), t.body(t.car(to).unwrap()));
+    let d = b.at - a.at;
+    (d.dot(direction(a.heading)), d.dot(right_of(a.heading)))
+}
+
+/// Lúc đèn của hướng này vừa chuyển sang `light` và còn ít nhất `left` giây.
+fn when(net: &Network, segment: &str, turn: Turn, light: Light, left: f64) -> f64 {
+    let s = net.segment_index(segment).unwrap();
+    let node = net.segments[s].to;
+    let plan = net.nodes[node].signals.clone().unwrap();
+    let ok = |time: f64| {
+        let state = plan.state((s, turn), time);
+        state.light == light && state.left > left
+    };
+    (1..400)
+        .map(f64::from)
+        .find(|&time| ok(time) && !ok(time - 1.0))
+        .unwrap()
+}
+
+/// Mũi xe còn cách vạch dừng bao xa.
+fn to_line(t: &Traffic, id: u32) -> Option<f64> {
+    let car = t.car(id)?;
+    let line = t.map.paths[car.path].stop?.1;
+    Some(line - car.u - t.body(car).half_length)
+}
+
+fn in_junction(t: &Traffic, id: u32) -> bool {
+    t.car(id)
+        .is_some_and(|c| matches!(t.map.paths[c.path].kind, PathKind::Link(_)))
+}
+
+fn steps(t: &mut Traffic, from: f64, seconds: f64, audit: &mut Audit) {
+    for i in 1..=(seconds / TICK).round() as usize {
+        t.step(from + i as f64 * TICK, None);
+        audit.look(t);
+    }
+}
+
+#[test]
+fn passes_a_crawling_car_only_where_the_lane_leaves_room() {
+    let passes = |net: Arc<Network>| {
+        let mut t = on(net);
+        let car = put(&mut t, "sedan", ("pho_2", 1, 60.0), 2.5, "nc_dong");
+        t.car_mut(car).unwrap().limit = 2.5;
+        let bike = put(&mut t, "xe_so", ("pho_2", 1, 30.0), 8.0, "nc_dong");
+        let mut audit = Audit::default();
+        let mut beside = 0;
+        for i in 1..=700 {
+            t.step(f64::from(i) * TICK, None);
+            audit.look(&mut t);
+            let (along, aside) = offset(&t, car, bike);
+            if along.abs() < 2.0 {
+                beside += 1;
+                assert!(aside.abs() > 1.2, "cách tim ô tô {aside:.2} m");
+            }
+        }
+        let ahead = offset(&t, car, bike).0;
+        println!(
+            "đi ngang hông {beside} nhịp, sau cùng cách {ahead:.1} m, phanh {:.1}",
+            audit.hardest_brake
+        );
+        audit.finish();
+        (beside > 0, ahead > 5.0)
+    };
+    assert_eq!(passes(network(HNHP)), (true, true));
+    assert_eq!(passes(narrow()), (false, false));
+}
+
+#[test]
+fn keeps_station_beside_a_moving_car_without_either_braking() {
+    let mut t = on(network(HNHP));
+    let car = put(&mut t, "sedan", ("pho_2", 1, 60.0), 9.0, "nc_dong");
+    let bike = put(&mut t, "xe_ga", ("pho_2", 1, 60.0), 9.0, "nc_dong");
+    for id in [car, bike] {
+        t.car_mut(id).unwrap().limit = 9.0;
+    }
+    let mut audit = Audit::default();
+    run(&mut t, 20.0, &mut audit);
+    let (along, aside) = offset(&t, car, bike);
+    println!("sau 20 giây: dọc {along:.1} m, ngang {aside:.2} m");
+    assert!(along.abs() < 3.0 && aside > 1.2);
+    assert!(audit.hardest_brake < 1.0);
+    assert_eq!(audit.beside.len(), 1);
+    audit.finish();
+}
+
+/// Hai hàng ô tô chờ đèn đỏ, một xe máy tới sau cùng.
+#[test]
+fn filters_up_to_the_line_between_standing_cars_but_not_through_a_tight_gap() {
+    let gap = |net: Arc<Network>, lane: i32, exit: &str| {
+        let mut t = on(net);
+        let start = when(&t.net, "dai_lo_1", Turn::Straight, Light::Red, 22.0);
+        let line = t.map.paths[t
+            .map
+            .lane(LaneId {
+                segment: t.net.segment_index("dai_lo_1").unwrap(),
+                lane: 1,
+            })
+            .unwrap()]
+        .stop
+        .unwrap()
+        .1;
+        for lane in [1, 2] {
+            for n in 0..4 {
+                let s = line - 4.0 - 7.0 * f64::from(n);
+                put(&mut t, "sedan", ("dai_lo_1", lane, s), 0.0, "nc_dong");
+            }
+        }
+        let from = ("dai_lo_1", lane, line - 70.0);
+        let bike = put(&mut t, "xe_so", from, 9.0, exit);
+        let mut audit = Audit::default();
+        steps(&mut t, start, 21.0, &mut audit);
+        let left = to_line(&t, bike).unwrap();
+        println!(
+            "dừng cách vạch {left:.1} m: {}",
+            place(&t, t.car(bike).unwrap())
+        );
+        audit.finish();
+        left
+    };
+    // Ở lề phải, và ở giữa hai hàng xe.
+    for (lane, exit) in [(2, "nc_dong"), (1, "n2_bac")] {
+        let wide = gap(network(HNHP), lane, exit);
+        assert!((0.0..4.0).contains(&wide));
+        let tight = gap(narrow(), lane, exit);
+        assert!((25.0..32.0).contains(&tight), "phải dừng sau xe cuối");
+    }
+}
+
+#[test]
+fn bunches_up_at_the_red_light_then_leaves_before_the_cars() {
+    let mut t = on(network(HNHP));
+    let start = when(&t.net, "dai_lo_1", Turn::Straight, Light::Red, 22.0);
+    let mut cars = Vec::new();
+    let mut bikes = Vec::new();
+    for lane in [1, 2] {
+        for n in 0..3 {
+            let s = 150.0 - 14.0 * f64::from(n);
+            cars.push(put(&mut t, "sedan", ("dai_lo_1", lane, s), 9.0, "nc_dong"));
+        }
+    }
+    for n in 0..8_i32 {
+        let s = 100.0 - 6.0 * f64::from(n);
+        let model = ["xe_so", "xe_ga"][(n % 2) as usize];
+        bikes.push(put(&mut t, model, ("dai_lo_1", 2, s), 9.0, "nc_dong"));
+    }
+    let mut audit = Audit::default();
+    let segment = t.net.segment_index("dai_lo_1").unwrap();
+    let node = t.net.segments[segment].to;
+    let plan = t.net.nodes[node].signals.clone().unwrap();
+    let left = plan.state((segment, Turn::Straight), start).left;
+    steps(&mut t, start, left - 0.5, &mut audit);
+    let near = |ids: &[u32], within: f64| {
+        let far = ids.iter().filter_map(|&id| to_line(&t, id));
+        far.filter(|&d| (0.0..within).contains(&d)).count()
+    };
+    let (bunched, first) = (near(&bikes, 14.0), near(&bikes, 4.0));
+    println!("trước khi xanh: {bunched} xe máy cách vạch dưới 14 m, {first} xe dưới 4 m");
+    assert!(bunched >= 5 && first >= 2);
+    let was: Vec<(u32, _)> = t.cars().iter().map(|c| (c.id, t.body(c).at)).collect();
+    steps(&mut t, start + left - 0.5, 4.5, &mut audit);
+    let moved = |ids: &[u32]| {
+        let far = was.iter().filter(|(id, _)| ids.contains(id));
+        far.filter_map(|(id, at)| Some(flat_distance(t.body(t.car(*id)?).at, *at)))
+            .fold(0.0, f64::max)
+    };
+    let (bike, car) = (moved(&bikes), moved(&cars));
+    println!("bốn giây sau khi xanh: xe máy đi được {bike:.1} m, ô tô {car:.1} m");
+    assert!(bike > car + 1.0);
+    steps(&mut t, start + left + 4.0, 30.0, &mut audit);
+    assert!(
+        bikes
+            .iter()
+            .chain(&cars)
+            .all(|&id| to_line(&t, id).is_none_or(|d| d > 30.0))
+    );
+    audit.finish();
+}
+
+#[test]
+fn a_car_turning_right_lets_the_motorbike_beside_it_go_first() {
+    let mut t = on(network(HNHP));
+    let start = when(&t.net, "pho_1", Turn::Straight, Light::Red, 14.0);
+    let car = put(&mut t, "suv", ("pho_1", 1, 20.0), 8.0, "n1_nam");
+    let bike = put(&mut t, "xe_so", ("pho_1", 1, 15.0), 8.0, "nc_dong");
+    // Tới vạch lúc đèn đỏ, rồi cùng đi khi đèn xanh.
+    let mut audit = Audit::default();
+    let (mut turned, mut went, mut signalled, mut slowed) = (None, None, false, 0.0_f64);
+    for i in 1..=900 {
+        let time = start + f64::from(i) * TICK;
+        t.step(time, None);
+        audit.look(&mut t);
+        if in_junction(&t, car) {
+            turned.get_or_insert(f64::from(i) * TICK);
+        } else if turned.is_none() {
+            signalled |= t.car(car).unwrap().signal == 1;
+        }
+        if in_junction(&t, bike) {
+            went.get_or_insert(f64::from(i) * TICK);
+        }
+        if let Some(b) = t.car(bike)
+            && b.why == Why::Behind(car)
+        {
+            slowed = slowed.min(b.a);
+        }
+    }
+    println!(
+        "xe máy vào nút {went:.1?} s, ô tô rẽ {turned:.1?} s, xe máy phanh vì ô tô {slowed:.1}"
+    );
+    assert!(signalled);
+    assert!(turned.unwrap() > went.unwrap());
+    // Không quá mức phanh êm của xe máy.
+    assert!(slowed > -2.4);
+    audit.finish();
+}
+
+#[test]
+fn turns_left_from_the_kerb_by_drifting_across_in_time() {
+    let mut t = on(network(HNHP));
+    let start = when(&t.net, "dai_lo_1", Turn::Left, Light::Red, 22.0) - 5.0;
+    let bike = put(&mut t, "xe_ga", ("dai_lo_1", 2, 40.0), 8.0, "n2_bac");
+    t.car_mut(bike).unwrap().limit = 8.0;
+    // Hai ô tô ở làn trong, nhanh hơn: một ngay sau xe máy, một ở xa.
+    let mut cars = Vec::new();
+    for s in [32.0, 5.0] {
+        cars.push(put(&mut t, "sedan", ("dai_lo_1", 1, s), 12.0, "nc_dong"));
+    }
+    let mut audit = Audit::default();
+    let (mut turned, mut hardest) = (None, 0.0_f64);
+    for i in 1..=2400 {
+        t.step(start + f64::from(i) * TICK, None);
+        audit.look(&mut t);
+        for &id in &cars {
+            hardest = hardest.min(t.car(id).map_or(0.0, |c| c.a));
+        }
+        if in_junction(&t, bike) && turned.is_none() {
+            let PathKind::Link(l) = t.map.paths[t.car(bike).unwrap().path].kind else {
+                unreachable!()
+            };
+            turned = Some(t.net.links[l].turn);
+        }
+    }
+    println!(
+        "rẽ {turned:?}, sang làn {} lần, xi nhan trước {:.1} s; ô tô phanh nhiều nhất {hardest:.1}",
+        audit.signal_lead[1].0, audit.signal_lead[1].1
+    );
+    assert_eq!(turned, Some(Turn::Left));
+    assert_eq!(audit.signal_lead[1].0, 1);
+    assert!(hardest > -4.0);
+    audit.finish();
+}
+
+/// Người chơi chạy sát lề: bên phải họ không còn chỗ cho một xe máy.
+#[test]
+fn slows_behind_a_player_hugging_the_kerb() {
+    let mut t = on(network(HNHP));
+    let bike = put(&mut t, "xe_so", ("pho_2", 1, 30.0), 11.0, "nc_dong");
+    let mut audit = Audit::default();
+    let mut slowest = f64::MAX;
+    for i in 1..=500 {
+        let time = f64::from(i) * TICK;
+        let me = player_on(&t.net, ("pho_2", 1, 60.0 + 6.0 * time), 1.0, 6.0);
+        t.step(time, Some(me));
+        audit.look(&mut t);
+        let to = t.body(t.car(bike).unwrap()).at - me.body.at;
+        let (along, aside) = (
+            to.dot(direction(me.body.heading)),
+            to.dot(right_of(me.body.heading)),
+        );
+        assert!(
+            along < -3.0 || aside < 0.0,
+            "chui vào bên phải người chơi: dọc {along:.1}, ngang {aside:.2}"
+        );
+        slowest = slowest.min(t.car(bike).unwrap().v);
+    }
+    println!(
+        "chậm nhất {slowest:.1} m/s, phanh {:.1}, {:?}",
+        audit.hardest_brake,
+        t.car(bike).unwrap().why
+    );
+    assert!(slowest < 6.5);
+    assert_eq!(t.car(bike).unwrap().why, Why::Player);
+    assert!(audit.hardest_brake < 3.0);
+    audit.finish();
+}
+
+#[test]
+fn records_a_motorbike_in_the_blind_spot_once() {
+    let seen = |behind: f64| {
+        let mut t = on(network(HNHP));
+        let bike = put(&mut t, "xe_ga", ("pho_2", 1, 60.0 - behind), 7.0, "nc_dong");
+        t.car_mut(bike).unwrap().limit = 7.0;
+        let mut events = Vec::new();
+        for i in 1..=100 {
+            let time = f64::from(i) * TICK;
+            let me = player_on(&t.net, ("pho_2", 1, 60.0 + 7.0 * time), -0.3, 7.0);
+            t.step(time, Some(me));
+            for e in t.events() {
+                match e {
+                    Event::BlindSpot { id, side } => events.push((id == bike, side)),
+                    other => panic!("{other:?}"),
+                }
+            }
+        }
+        events
+    };
+    assert_eq!(seen(3.0), [(true, 1)]);
+    assert_eq!(seen(-12.0), []);
+    assert_eq!(seen(25.0), []);
+}
+
+#[test]
+fn the_same_seed_gives_the_same_motorbikes_to_the_last_bit() {
+    let bits = |seed: u64| {
+        let mut t = Traffic::new(network(HNHP), spec(), seed);
+        t.set_target(60);
+        t.set_bikes(110);
+        t.populate(None);
+        assert_eq!(t.cars().len(), 170);
+        for i in 1..=4000 {
+            t.step(f64::from(i) * TICK, None);
+        }
+        let of = |c: &carsml_core::traffic::Car| {
+            let b = t.body(c);
+            let x = c.ride.map_or(0.0, |r| r.x);
+            [f64::from(c.id), b.at.x, b.at.z, b.heading, c.v, x].map(f64::to_bits)
+        };
+        t.cars().iter().flat_map(of).collect::<Vec<u64>>()
+    };
+    let first = bits(5);
+    assert_eq!(first, bits(5));
+    assert_ne!(first, bits(6));
+}
+
+// Ca âm: cố ý gây lỗi, bộ kiểm phải kêu; và không được kêu khi hai xe chỉ sát nhau.
+
+#[test]
+fn the_checker_sees_narrow_boxes_touching() {
+    let says = |net: Arc<Network>, cars: &[(&str, f64)]| {
+        let mut t = on(net);
+        for &(model, s) in cars {
+            put(&mut t, model, ("pho_2", 1, s), 0.0, "nc_dong");
+        }
+        let mut audit = Audit::default();
+        t.step(TICK, None);
+        audit.look(&mut t);
+        audit.problems.iter().any(|p| p.contains("chồng lên"))
+    };
+    let wide = || network(HNHP);
+    // Ô tô và xe máy cùng chỗ trong làn hẹp thì hộp lấn nhau vài phân; làn rộng thì chỉ đứng cạnh nhau.
+    assert!(says(narrow(), &[("sedan", 100.0), ("xe_so", 100.0)]));
+    assert!(!says(wide(), &[("sedan", 100.0), ("xe_so", 100.0)]));
+    // Hai xe máy cùng sát lề.
+    assert!(says(wide(), &[("xe_so", 100.0), ("xe_ga", 101.8)]));
+    assert!(!says(wide(), &[("xe_so", 100.0), ("xe_ga", 102.0)]));
+}
+
+#[test]
+fn the_checker_sees_a_lane_change_without_a_signal() {
+    let problems = |hide: bool, model: &str, exit: &str| {
+        let mut t = on(network(HNHP));
+        let id = put(&mut t, model, ("dai_lo_1", 2, 40.0), 9.0, exit);
+        let mut audit = Audit::default();
+        for i in 1..=500 {
+            t.step(f64::from(i) * TICK, None);
+            if hide && let Some(car) = t.car_mut(id) {
+                car.signal = 0;
+            }
+            audit.look(&mut t);
+        }
+        assert_eq!(audit.lane_changes, 1);
+        let says = |p: &String| p.contains("xi nhan mới bật");
+        audit.problems.iter().filter(|p| says(p)).count()
+    };
+    for model in ["sedan", "xe_so"] {
+        assert_eq!(problems(true, model, "n2_bac"), 1, "{model}");
+        assert_eq!(problems(false, model, "n2_bac"), 0, "{model}");
+    }
+}
