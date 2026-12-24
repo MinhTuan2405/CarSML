@@ -11,6 +11,7 @@ step "Kiểm tra môi trường"
 have cc "cần gcc để link bản Linux"
 have unzip "cần để giải nén export template"
 have zip "cần để đóng gói bản thử cập nhật"
+have uv "cần để kiểm tấm ảnh biển báo (tools/signs/draw_atlas.py), cài: https://docs.astral.sh/uv"
 if command -v rustup >/dev/null; then
   # Chạy trong repo để rustup tự cài đúng bản ghim ở rust-toolchain.toml.
   if v=$(cd "$ROOT" && rustc --version); then ok "$v"; else bad "toolchain Rust ghim trong rust-toolchain.toml"; fi

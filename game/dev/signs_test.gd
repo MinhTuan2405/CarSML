@@ -16,8 +16,6 @@ const Layers := preload("res://world/layers.gd")
 ## Bài khác dùng lại với mạng đường khác thì đổi ba biến này, xem route_signs_test.gd.
 var file := "thu_nut_giao"
 var heads := 8
-## Chỗ để dành chưa ghi biển.
-var reserved := []
 ## Mắt người lái cao hơn mặt đường.
 const EYE := 1.2
 ## Lúc sát biển thì biển đã ra khỏi khung kính, nên chỉ xét từ 60 m tới 12 m.
@@ -116,7 +114,7 @@ func _plates() -> void:
 		var want: int = spot.signs.size()
 		for item: Dictionary in spot.signs:
 			want += int(item.extra != "")
-		if spot.kind != "signal" and not spot.id in reserved and (want == 0 or count.get(spot.id, 0) != want):
+		if spot.kind != "signal" and (want == 0 or count.get(spot.id, 0) != want):
 			missing.append(spot.id)
 	print("[DRIVE] %d tấm biển trên %d chỗ, %d mã" % [_signs.plates.size(), count.size(), _signs.plates.map(func(p: Dictionary) -> String: return p.code).reduce(func(a: Dictionary, c: String) -> Dictionary: return a.merged({c: 1}), {}).size()])
 	check("every_slot_has_its_signs", missing, [])

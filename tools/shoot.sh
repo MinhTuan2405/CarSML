@@ -13,7 +13,7 @@
 #   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
 #   manual      : đồng hồ và câu nhắc của xe số sàn
 #   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao
-#   signs       : bảng tổng hợp biển báo, biển nhìn từ ghế lái ở 30 m và 80 m, đèn tín hiệu ba màu, giá long môn, ban đêm.
+#   signs       : bảng tổng hợp biển báo, biển nhìn từ ghế lái ở 30 m và 80 m, đèn tín hiệu ba màu, giá long môn, ban đêm, vài biển của tuyến đang chơi.
 #                 SIGNS_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   gps         : màn hình GPS từ ghế lái và cận cảnh: đi thẳng, trước chỗ rẽ, đang tìm đường, tới đích...; HUD khi nhìn từ sau xe
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
@@ -21,6 +21,8 @@
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
 #   people      : người đi bộ và xe máy có người lái trên phố mẫu, bản gần cạnh bản xa. PEOPLE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
+#   traffic     : xe do máy lái: chờ đèn đỏ sau hai xe (kèm ba gương), xe ngược chiều, xe đổi làn và nhập làn trên cao tốc, ngã tư từ trên cao,
+#                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh)
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -30,7 +32,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -76,9 +78,19 @@ case $mode in
   quality)
     want=({nga_tu,cao_toc}_{ghe,sau}_{thap,vua,cao} ghep_{nga_tu,cao_toc}_{ghe,sau})
     mapfile -t -O ${#want[@]} want < <(with_mirrors {nga_tu,cao_toc}_ghe_{thap,vua,cao}) ;;
+  traffic)
+    want=()
+    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh}"); do
+      case $v in
+        cho_den_do) want+=(cho_den_do cho_den_do_Glass{L,C,R}) ;;
+        can_canh) want+=(can_canh_{sedan,citybus,pickup}) ;;
+        *) want+=("$v") ;;
+      esac
+    done ;;
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}
+      lai_{nhap_lan_30,loi_ra_gan_60,bai_do_20,gieng_da_can_canh,nhap_lan_can_canh,bai_do_can_canh}
       den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
     [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
   people)

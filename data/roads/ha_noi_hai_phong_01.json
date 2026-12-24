@@ -10,6 +10,7 @@
   ],
   "name": "Hà Nội - Hải Phòng, chặng 1",
   "field_level": -0.4,
+  "traffic": {"cars": 90},
   "sections": {
     "pho_hai_lan": {
       "class": "street",
@@ -68,41 +69,41 @@
     }
   },
   "nodes": [
-    {"id": "dau_pho", "at": [-130, 0]},
+    {"id": "dau_pho", "at": [-130, 0], "traffic": {"flow": 0.8}},
     {"id": "truoc_bai", "at": [-50, 0]},
     {"id": "sau_bai", "at": [15, 0]},
     {"id": "nga_tu_1", "at": [190, 0], "junction": {"corner_radius": 8, "crosswalks": true,
       "signals": {"offset": 0, "yellow": 3, "all_red": 2, "phases": [{"green": 25, "arms": ["pho_1", "pho_2"]}, {"green": 18, "arms": ["ngang_1_bac", "ngang_1_nam"]}]}}},
-    {"id": "n1_bac", "at": [190, -100]},
-    {"id": "n1_nam", "at": [190, 100]},
+    {"id": "n1_bac", "at": [190, -100], "traffic": {"flow": 0.6}},
+    {"id": "n1_nam", "at": [190, 100], "traffic": {"flow": 0.6}},
     {"id": "nga_ba", "at": [390, 260], "junction": {"corner_radius": 8, "crosswalks": true,
       "signals": {"offset": 10, "yellow": 3, "all_red": 2, "phases": [{"green": 20, "arms": ["pho_2"]}, {"green": 25, "arms": ["dai_lo_tay", "dai_lo_1"]}]}}},
     {"id": "nb_tay", "at": [270, 260]},
     {"id": "nga_tu_2", "at": [660, 260], "junction": {"corner_radius": 8, "crosswalks": true,
       "signals": {"offset": 20, "yellow": 3, "all_red": 2, "phases": [{"green": 28, "arms": ["dai_lo_1", "dai_lo_2"]}, {"green": 18, "arms": ["ngang_2_bac", "ngang_2_nam"]}]}}},
-    {"id": "n2_bac", "at": [660, 160]},
+    {"id": "n2_bac", "at": [660, 160], "traffic": {"flow": 0.5}},
     {"id": "n2_nam", "at": [660, 360]},
     {"id": "nga_tu_3", "at": [930, 260], "junction": {"corner_radius": 8, "crosswalks": true,
       "signals": {"offset": 5, "yellow": 3, "all_red": 2, "phases": [{"green": 28, "arms": ["dai_lo_2", "dai_lo_3"]}, {"green": 18, "arms": ["ngang_3_bac", "ngang_3_nam"]}]}}},
-    {"id": "n3_bac", "at": [930, 160]},
+    {"id": "n3_bac", "at": [930, 160], "traffic": {"flow": 0.5}},
     {"id": "n3_nam", "at": [930, 360]},
     {"id": "het_dai_lo", "at": [1170, 260]},
-    {"id": "nga_ba_cao_toc", "at": [1830, 200], "junction": {"corner_radius": 10, "crosswalks": false}},
+    {"id": "nga_ba_cao_toc", "at": [1830, 200], "junction": {"corner_radius": 10, "crosswalks": false, "priority": ["duong_ngoai", "duong_ngoai_dong"]}},
     {"id": "nc_dong", "at": [2010, 200]},
-    {"id": "ct_tay", "at": [900, -430], "y": 2.5},
+    {"id": "ct_tay", "at": [900, -430], "y": 2.5, "traffic": {"flow": 2.5}},
     {"id": "nhap", "at": [2350, -150], "y": 5.5, "ramps": {"duong_len": 3}},
     {"id": "het_lan_nhap", "at": [2730, -150], "y": 5},
     {"id": "mo_lan_ra", "at": [5224.543, 62.827], "y": 3.5},
     {"id": "tach", "at": [5524.361, 52.357], "y": 3.5, "ramps": {"loi_ra": 3}},
-    {"id": "ct_dong", "at": [6780, -120], "y": 2.5},
-    {"id": "cv_bac", "at": [3862.34, -347.85]},
-    {"id": "cv_nam", "at": [3737.66, 239.05]},
-    {"id": "nga_ba_cuoi", "at": [5800, 340], "junction": {"corner_radius": 9, "crosswalks": true,
+    {"id": "ct_dong", "at": [6780, -120], "y": 2.5, "traffic": {"flow": 2.5}},
+    {"id": "cv_bac", "at": [3862.34, -347.85], "traffic": {"flow": 0.4}},
+    {"id": "cv_nam", "at": [3737.66, 239.05], "traffic": {"flow": 0.4}},
+    {"id": "nga_ba_cuoi", "at": [5800, 340], "junction": {"corner_radius": 14, "crosswalks": true,
       "signals": {"offset": 0, "yellow": 3, "all_red": 2, "phases": [{"green": 20, "arms": ["loi_ra"]}, {"green": 22, "arms": ["pho_xa_tay", "pho_xa_1"]}]}}},
-    {"id": "nx_tay", "at": [5680, 340]},
+    {"id": "nx_tay", "at": [5680, 340], "traffic": {"flow": 0.6}},
     {"id": "truoc_bai_dich", "at": [5980, 340]},
     {"id": "sau_bai_dich", "at": [6060, 340]},
-    {"id": "cuoi_pho", "at": [6160, 340]}
+    {"id": "cuoi_pho", "at": [6160, 340], "traffic": {"flow": 0.7}}
   ],
   "segments": [
     {"id": "pho_dau", "name": "Phố Cây Sấu", "from": "dau_pho", "to": "truoc_bai", "section": "pho_hai_lan", "zone": "dan_cu"},
@@ -176,7 +177,7 @@
       "slots": [
         {"id": "toc_do_duong_len", "kind": "sign", "s": 45, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
         {"id": "vao_cao_toc", "kind": "sign", "s": 470, "side": "right", "signs": [{"code": "IE.452", "number": "CT.00", "text": ["HÀ NỘI - HẢI PHÒNG", "EXPRESSWAY"], "value": 80}]},
-        {"id": "nhap_lan", "kind": "sign", "s": 410, "side": "right"}
+        {"id": "nhap_lan", "kind": "sign", "s": 388, "side": "right", "signs": [{"code": "IE.467b", "text": ["400"]}]}
       ]
     },
     {
@@ -203,7 +204,7 @@
     },
     {
       "id": "ct_3", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "mo_lan_ra", "to": "tach", "section": "cao_toc_lan_phu",
-      "slots": [{"id": "loi_ra_gan", "kind": "sign", "s": 60, "side": "right"}]
+      "slots": [{"id": "loi_ra_gan", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "IE.464a", "text": ["PHỐ HÀNG MÂY TRE"]}]}]
     },
     {
       "id": "ct_4", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "tach", "to": "ct_dong", "section": "cao_toc",
@@ -234,8 +235,8 @@
     {
       "id": "pho_xa_1", "name": "Phố Hàng Mây Tre", "from": "nga_ba_cuoi", "to": "truoc_bai_dich", "section": "pho_hai_lan", "zone": "ven_do",
       "slots": [
-        {"id": "toc_do_pho_xa", "kind": "sign", "s": 32, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
-        {"id": "bao_bai_dich", "kind": "sign", "s": 150, "side": "right"}
+        {"id": "toc_do_pho_xa", "kind": "sign", "s": 37, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
+        {"id": "bao_bai_dich", "kind": "sign", "s": 150, "side": "right", "signs": [{"code": "I.408", "extra": {"code": "S.502", "text": "60 m"}}]}
       ]
     },
     {"id": "pho_xa_bai", "name": "Phố Hàng Mây Tre", "from": "truoc_bai_dich", "to": "sau_bai_dich", "section": "pho_bai_ben_phai", "zone": "ven_do"},
@@ -259,7 +260,7 @@
         "road_types": ["Đường đô thị", "Đường ngoại thành", "Đường dẫn cao tốc", "Cao tốc"],
         "directions": ["Hà Nội - Hải Phòng"],
         "weather": ["Trời nắng"],
-        "traffic_note": "Có xe chạy trên cao tốc. Trong phố chưa có xe; xe trong phố là việc của v0.4.",
+        "traffic_note": "Có ô tô, xe tải nhỏ, xe buýt trên mọi loại đường, dừng đèn đỏ và nhường đường. Chưa có xe máy và người đi bộ.",
         "map_version": "0.3.0",
         "data_source": "Hình học do dự án tự dựng theo đặc trưng hành lang Hà Nội - Hải Phòng, không lấy từ bản đồ nào.",
         "validation_status": "Đã qua bộ kiểm dữ liệu của game. Chưa đối chiếu với đường thật; giới hạn tốc độ là số [ước]."

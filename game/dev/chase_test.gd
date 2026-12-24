@@ -2,7 +2,7 @@ extends "res://dev/camera_test.gd"
 ## Camera sau xe, dùng cách xem từng khung hình của camera_test.gd.
 ## chase         tài xế máy lái hết tuyến có giao thông, đổi góc 20 lần ở cạnh cột đèn, dưới giá long môn, sát hộ lan;
 ##               tốc độ và số ở góc màn hình so với lõi ở mọi khung hình.
-## chase_blocks  hình va chạm riêng cho camera: đúng chỗ, xe không va vào, camera tránh được. Trong game hộ lan chặn camera trước
+## chase_blocks  hình va chạm của cột, biển, cây: đúng chỗ, phần trên cao chỉ camera chạm, camera tránh được. Trong game hộ lan chặn camera trước
 ##               khi nó tới các cột này, nên bài này bỏ hộ lan đi để cột là thứ duy nhất chắn camera.
 
 const Main_ := preload("res://main.gd")
@@ -137,7 +137,7 @@ func _check_hud_texts() -> void:
 	check("hud_texts_match_core", [_hud_wrong, _first_hud], [0, ""])
 
 
-## Mỗi loại vật có hình đúng chỗ vẽ, chỉ trên lớp của camera.
+## Mỗi loại vật có hình đúng chỗ vẽ: cột ở cả lớp của camera lẫn lớp xe va vào, mặt biển trên cao chỉ ở lớp của camera.
 func _check_shapes() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -156,7 +156,7 @@ func _check_shapes() -> void:
 			point.collision_mask = mask
 			point.position = places[what]
 			found.append(space.intersect_point(point, 1).size())
-		check("shape_%s" % what, found, [1, 0])
+		check("shape_%s" % what, found, [1, 0] if what in ["gantry_sign", "board"] else [1, 1])
 	# Thân cây: so với chỗ đặt trong lưới cây gần đang vẽ.
 	var trunks := 0
 	var missing := 0
@@ -164,12 +164,12 @@ func _check_shapes() -> void:
 		if n.layers == Layers.DETAIL and n.visibility_range_end == Main_.Roadside.TREE_NEAR and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			for i in n.multimesh.instance_count:
 				trunks += 1
-				point.collision_mask = Layers.CAMERA_ONLY
+				point.collision_mask = SOLID
 				point.position = n.multimesh.get_instance_transform(i) * Vector3(0, 2, 0)
 				missing += int(space.intersect_point(point, 1).is_empty())
 	var shapes := 0
-	for n: Node in _main.find_children("CameraBlocks*", "StaticBody3D", true, false):
-		shapes += n.get_shape_owners().size()
+	for n: StaticBody3D in _main.find_children("*", "StaticBody3D", true, false):
+		shapes += n.get_shape_owners().size() if n.collision_layer & Layers.CAMERA_ONLY else 0
 	print("[DRIVE] %d thân cây gần đường, %d hình va chạm cho camera" % [trunks, shapes])
 	check("tree_trunks_have_shapes", [trunks > 500, missing], [true, 0])
 

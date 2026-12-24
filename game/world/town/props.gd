@@ -6,6 +6,9 @@ const Kit := preload("res://world/town/kit.gd")
 const S := Kit.Surface
 const F := Kit.Finish
 
+## Hộp bao thùng rác, cho va chạm.
+const BIN := Vector3(0.6, 1.04, 0.72)
+
 const INOX := Color(0.8, 0.81, 0.82)
 const WHITE := Color(0.88, 0.87, 0.84)
 const DARK := Color(0.12, 0.12, 0.13)

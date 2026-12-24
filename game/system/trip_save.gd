@@ -88,8 +88,9 @@ func resume() -> bool:
 		saved = {}
 		broken = true
 		return false
-	_world.resume_at(saved.seconds, saved.station, saved.segments)
+	# Đồng hồ đèn trước: `resume_at` xếp lại xe trên đường theo đèn lúc đó.
 	_world.signals.time = saved.signal_seconds
+	_world.resume_at(saved.seconds, saved.station, saved.segments)
 	distance = saved.distance_m
 	_drive()
 	return true

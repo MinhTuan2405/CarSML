@@ -40,7 +40,7 @@ var road := _argument("--road", ROAD)
 var route := _argument("--route", "")
 ## Các đoạn sẽ đi khi người chơi chọn đường khác tuyến trong file; rỗng là đi đúng tuyến. Đổi trước khi thêm cảnh, hoặc gọi `set_way`.
 var way := PackedStringArray()
-## Đường đang được chỉ. Đi sai thì `navigator` đổi sang đường mới; cảnh hai bên và xe giao thông vẫn theo tuyến trong file.
+## Đường đang được chỉ. Đi sai thì `navigator` đổi sang đường mới; cảnh hai bên vẫn theo tuyến trong file. Xe khác chạy khắp mạng.
 var path := RoadPath.new()
 var navigator: Navigator
 var surroundings := Surroundings.new()
@@ -69,7 +69,7 @@ var error := ""
 
 var _mirror_sky: Environment
 
-## Tuyến trong file, cảnh và giao thông dựng theo nó.
+## Tuyến trong file, cảnh hai bên dựng theo nó.
 var _scene_path := path
 ## Vị trí xe trên tuyến đó: (lý trình, lệch ngang).
 var _scene_place := Vector2.ZERO
@@ -98,6 +98,7 @@ func _build() -> String:
 	signs = Signs.new(path.net, stream)
 	signs.lit_by(car, surroundings.sun)
 	signals = Signals.new(path.net, stream)
+	traffic.signals = signals
 	if RouteScenery.wanted(path):
 		scenery = RouteScenery.new(path, signs, stream)
 	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột. Bộ tải đứng trước xe, để mặt đường có trước khi xe chạy.
@@ -141,8 +142,9 @@ func _build() -> String:
 	gps.setup(car, navigator)
 	hud.nav.gps = gps
 	keyboard.gps_pressed.connect(gps.press)
-	traffic.player = car
 	_track()
+	traffic.player = car
+	traffic.restart()
 	return ""
 
 
@@ -208,7 +210,7 @@ func resume_at(trip_seconds: float, station := -1.0, segments := PackedStringArr
 	place.x = station
 	_track()
 	_track_scene(INF)
-	traffic.restart(traffic.player_at.x)
+	traffic.restart()
 	hud.show_banner("")
 
 
@@ -241,7 +243,7 @@ func _track() -> void:
 	stream.station = place.x
 
 
-## Cảnh hai bên và xe giao thông theo tuyến trong file, nên cần biết người chơi ở đâu trên tuyến đó. `delta` là INF: xe vừa được đặt chỗ khác.
+## Cảnh hai bên theo tuyến trong file, nên cần biết người chơi ở đâu trên tuyến đó. `delta` là INF: xe vừa được đặt chỗ khác.
 func _track_scene(delta: float) -> void:
 	_scene_wait -= delta
 	if path == _scene_path:
@@ -253,7 +255,6 @@ func _track_scene(delta: float) -> void:
 			_scene_wait = 0.5
 			near = -1.0
 		_scene_place = _scene_path.locate(car.position, near)
-	traffic.see_player(car.position, _scene_place)
 	if scenery:
 		scenery.follow(_scene_place.x, surroundings, _mirror_sky)
 

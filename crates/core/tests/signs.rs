@@ -40,7 +40,7 @@ fn library_has_every_required_sign() {
     for code in [
         "P.127", "DP.134", "P.102", "P.123a", "P.123b", "P.124a", "P.130", "R.122", "W.208",
         "I.401", "W.209", "W.224", "W.201a", "W.201b", "W.203a", "R.301a", "R.301h", "IE.452",
-        "IE.453c", "IE.454", "IE.474", "I.414c", "TEN_PHO", "S.502",
+        "IE.453c", "IE.454", "IE.474", "I.414c", "TEN_PHO", "S.502", "I.408", "IE.464a", "IE.467b",
     ] {
         assert!(lib.find(code).is_some(), "thiếu {code}");
     }
