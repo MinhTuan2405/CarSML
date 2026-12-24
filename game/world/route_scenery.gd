@@ -27,6 +27,8 @@ const STEP := 7.0
 const CUT_SLACK := 0.1
 ## Nhà nhìn được từ xa chừng này, m.
 const HOUSE_END := 650.0
+## Phố ngang nằm khuất sau nhà của phố trên tuyến nên tắt sớm hơn.
+const SIDE_STREET_END := 300.0
 ## Dãy nhà bịt cuối phố rộng ra mỗi bên chừng này để che lưng dãy hai bên.
 const CLOSING_LEAD := 15.0
 ## Sâu của một dãy nhà kể từ mép trong vỉa hè, để cây và nhà khác tránh ra.
@@ -211,7 +213,8 @@ static func _thin(line: PackedVector3Array) -> PackedVector3Array:
 
 
 func _add_chain(c: Dictionary) -> void:
-	var options := {"seen": _seen, "sidewalk": walk(_segments[c.first[0]], c.first[2]), "view_end": HOUSE_END}
+	var options := {"seen": _seen, "sidewalk": walk(_segments[c.first[0]], c.first[2]),
+		"view_end": HOUSE_END if c.parts.any(func(id: String) -> bool: return _on_route.has(id)) else SIDE_STREET_END}
 	for which: String in ["first", "last"]:
 		var end := "from" if which == "first" else "to"
 		var at: Array = c[which]

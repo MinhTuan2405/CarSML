@@ -166,7 +166,7 @@ func _poles(seg: Dictionary) -> void:
 		solids.append([shape, at.translated_local(Vector3.UP * Poles.HEIGHT / 2)])
 		path.occupy(at.origin, 1.0)
 		if not last.is_empty():
-			Poles.link(wires, last, pole, _rng)
+			Poles.link(wires, last, pole, _rng, c.detail)
 		last = pole
 		if i % 3 == 2:
 			_wires.append(wires)

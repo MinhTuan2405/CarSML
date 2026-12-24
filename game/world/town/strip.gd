@@ -414,6 +414,7 @@ static func add_curb(k: Kit, frames: Array[Transform3D], depth: float) -> void:
 
 func _poles() -> void:
 	var count := maxi(1, roundi((_length - 6.0) / POLE_SPACING))
+	var kits: Array[Kit] = []
 	for i in count + 1:
 		var s := clampf(3.2 + (_length - 7.0) * i / count, 2.0, _length - 2.0)
 		for shift: float in [1.6, -1.6, 3.2, -3.2]:
@@ -423,10 +424,11 @@ func _poles() -> void:
 		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
 		var c := _chunk_at(s)
 		poles.append(Poles.add_pole(c.base, c.detail, c.pictures, _wires, at, _rng, _o.lamps))
+		kits.append(c.detail)
 		_taken.append(s)
 		_solid_pole(at, Poles.FOOT, Poles.HEIGHT)
 	for i in poles.size() - 1:
-		Poles.link(_wires, poles[i], poles[i + 1], _rng)
+		Poles.link(_wires, poles[i], poles[i + 1], _rng, kits[i])
 	# Dây vào nhà: mỗi nhà hai sợi từ cột gần nhất.
 	for h in houses:
 		var s := clampf(h.at + h.width / 2, 0.0, _length)
@@ -528,7 +530,7 @@ func _show(c: Dictionary) -> void:
 		mirror.layers = Layers.MIRROR_ONLY
 		var far := scatter(self, meshes[1], c.trees[kind])
 		far.visibility_range_begin = TREE_NEAR
-		far.visibility_range_end = TREE_END
+		far.visibility_range_end = minf(TREE_END, _o.view_end) if _o.view_end > 0.0 else TREE_END
 
 
 ## Nhiều bản của một lưới; `colors` là màu riêng từng bản, vào `INSTANCE_CUSTOM`.
