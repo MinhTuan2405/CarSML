@@ -8,7 +8,7 @@ use super::driveline::{Driveline, DriverAids, Refusal, Selector, Situation};
 use super::engine::EngineState;
 use super::spec::{Axle, Gearbox, VehicleSpec};
 use super::suspension::{damper_force, spring_force};
-use super::tire::{SlipStiffness, grip, slip_stiffness};
+use super::tire::{Grip, SlipStiffness, grip, slip_stiffness};
 use super::world::{BodyBox, Contact, Vec3, World};
 use std::f64::consts::PI;
 
@@ -814,7 +814,7 @@ impl VehicleSim {
         let mut along = [0.0; 4];
         let mut across = [0.0; 4];
         let mut stiffness = [SlipStiffness::default(); 4];
-        let mut peak = [0.0; 4];
+        let mut peak = [Grip::default(); 4];
         let t = &self.spec.tire;
         for (i, w) in self.wheels.iter().enumerate() {
             let p = &patches[i];
@@ -865,7 +865,7 @@ impl VehicleSim {
             torque = torque + p.arm.cross(press);
             let rub = p.ahead * long + p.left * lat;
             if spins[i].held {
-                holding += (p.load * peak[i]).min(resistance[i] / radius);
+                holding += (p.load * peak[i].lat).min(resistance[i] / radius);
                 sliding = sliding + rub;
                 sliding_torque = sliding_torque + p.arm.cross(rub);
             } else {

@@ -4,10 +4,13 @@ use super::super::driveline::{RPM, Selector};
 use super::super::engine::EngineState;
 use super::super::tire::SlipStiffness;
 use super::{DT, VehicleSim};
+use crate::units::kmh_to_ms;
 
 /// Độ trượt ABS và kiểm soát lực kéo giữ quanh đó trên đường khô, sát dưới đỉnh lực dọc. Đường trơn thì đỉnh đến sớm hơn.
 const ABS_SLIP: f64 = 0.11;
 const TRACTION_SLIP: f64 = 0.09;
+/// Giới hạn tốc độ điện tử giảm ga dần từ hết ga về 0 trong khoảng này quanh mức giới hạn, m/s.
+const SPEED_LIMIT_BAND: f64 = 1.0;
 /// Dưới tốc độ này ABS không can thiệp để xe dừng hẳn được, m/s.
 const ABS_MIN_SPEED: f64 = 2.0;
 const DIFFERENTIAL_ITERATIONS: usize = 12;
@@ -57,10 +60,18 @@ impl VehicleSim {
         out
     }
 
+    /// Mức ga sau giới hạn tốc độ điện tử. Chỉ bớt ga chứ không phanh, nên xuống dốc xe vẫn vượt mức giới hạn được.
+    fn limit_speed(&self) -> f64 {
+        let left = kmh_to_ms(self.spec.engine.speed_limit_kmh) - self.state.speed;
+        self.throttle
+            .min((0.5 + left / SPEED_LIMIT_BAND).clamp(0.0, 1.0))
+    }
+
     /// Kiểm soát lực kéo: giảm ga khi bánh chủ động trượt quá mức.
     pub(super) fn limit_throttle(&mut self, along: &[f64; 4]) -> f64 {
+        let throttle = self.limit_speed();
         if !self.spec.assist.traction_control {
-            return self.throttle;
+            return throttle;
         }
         let radius = self.spec.tire.radius;
         let excess = (0..4)
@@ -74,7 +85,7 @@ impl VehicleSim {
         self.traction = (self.traction - (8.0 * excess).clamp(-3.0, 6.0) * DT).clamp(0.0, 1.0);
         let allowed = (self.traction - 0.35 * excess.max(0.0)).max(0.0);
         self.state.traction_control_active |= allowed < 0.95 && self.throttle > 0.05;
-        self.throttle * allowed
+        throttle * allowed
     }
 
     /// Tốc độ mới của bốn bánh và động cơ. Lốp và biến mô rất cứng so với quán tính bánh nên giải ẩn.
@@ -119,8 +130,9 @@ impl VehicleSim {
         };
         self.wheel_torque = ratio * efficiency * c.turbine;
         let throttle = self.driveline.throttle(&self.spec, throttle);
+        let idle_rpm = self.driveline.idle_rpm(&self.spec);
         let motor = &mut self.driveline.motor;
-        let engine_torque = motor.drive(&self.spec.engine, throttle, c.pump, DT);
+        let engine_torque = motor.drive(&self.spec.engine, throttle, idle_rpm, c.pump, DT);
         let engine = motor.speed;
         let engine_inertia = self.spec.engine.inertia;
         let to_wheel = 0.5 * ratio * efficiency;

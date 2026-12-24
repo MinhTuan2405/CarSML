@@ -123,16 +123,28 @@ impl ManualBox {
         }
     }
 
-    /// Mô-men qua côn: bằng nhau ở hai phía, tối đa theo lực ép của đĩa.
-    pub fn torque(&self, c: &Clutch, engine: f64, input: f64) -> (f64, f64) {
+    /// Mô-men qua côn: bằng nhau ở hai phía, tối đa theo lực ép của đĩa. Độ dốc là mô-men chia cho độ trượt chứ không phải tiếp
+    /// tuyến: côn trượt hẳn thì tiếp tuyến bằng 0, mô-men của bước này đẩy hai trục vọt qua nhau rồi đảo chiều, dao động mãi.
+    pub fn coupling(&self, c: &Clutch, engine: f64, input: f64) -> Coupling {
         // Lực ép tăng chậm lúc đĩa vừa chạm, nên quanh điểm bám dễ ga côn hơn.
         let most = c.max_torque * self.grip * self.grip;
         if most <= 0.0 {
-            return (0.0, 0.0);
+            return Coupling::default();
         }
-        let x = ((engine - input) / (most / STIFFNESS).max(MIN_SLIP)).clamp(-1.0, 1.0);
-        let torque = most * (1.5 * x - 0.5 * x * x * x);
-        (torque, torque)
+        let width = (most / STIFFNESS).max(MIN_SLIP);
+        let slip = engine - input;
+        let x = (slip / width).abs().min(1.0);
+        // Trong khoảng `width` thì mô-men là most·(1.5x - 0.5x³), ngoài khoảng đó là `most`.
+        let slope = most * (1.5 - 0.5 * x * x) / slip.abs().max(width);
+        let torque = slope * slip;
+        Coupling {
+            pump: torque,
+            turbine: torque,
+            pump_by_engine: slope,
+            pump_by_turbine: slope,
+            turbine_by_engine: slope,
+            turbine_by_turbine: slope,
+        }
     }
 }
 

@@ -45,7 +45,9 @@ pub struct Body {
 pub struct Tire {
     pub radius: f64,
     pub wheel_inertia: f64,
+    /// Hệ số bám cực đại theo hướng lăn (phanh, kéo) và theo hướng ngang (cua) trên nhựa khô.
     pub grip: f64,
+    pub lateral_grip: f64,
     pub load_sensitivity: f64,
     pub longitudinal_stiffness: f64,
     pub cornering_stiffness_front: f64,
@@ -93,6 +95,8 @@ pub struct Engine {
     pub max_rpm: f64,
     /// Máy đang nổ mà quay chậm hơn mức này thì chết máy.
     pub stall_rpm: f64,
+    /// Chạy tới tốc độ này thì hộp điều khiển máy tự giảm ga, km/h.
+    pub speed_limit_kmh: f64,
     pub inertia: f64,
     pub friction_torque: f64,
     pub friction_torque_per_krpm: f64,
@@ -127,6 +131,8 @@ pub enum Gearbox {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Automatic {
+    /// Vòng tua không tải khi đang gài R hay D: hộp điều khiển máy hạ xuống cho xe bớt chồm. Ở P, N dùng `engine.idle_rpm`.
+    pub idle_rpm_in_gear: f64,
     pub stall_rpm: f64,
     pub stall_torque_ratio: f64,
     pub shift_time: f64,
@@ -226,6 +232,7 @@ impl VehicleSpec {
             ("tire.radius", t.radius),
             ("tire.wheel_inertia", t.wheel_inertia),
             ("tire.grip", t.grip),
+            ("tire.lateral_grip", t.lateral_grip),
             ("tire.longitudinal_stiffness", t.longitudinal_stiffness),
             (
                 "tire.cornering_stiffness_front",
@@ -235,6 +242,7 @@ impl VehicleSpec {
             ("tire.rolling_resistance", t.rolling_resistance),
             ("engine.idle_rpm", e.idle_rpm),
             ("engine.stall_rpm", e.stall_rpm),
+            ("engine.speed_limit_kmh", e.speed_limit_kmh),
             ("engine.inertia", e.inertia),
             ("engine.friction_torque", e.friction_torque),
             (
@@ -330,7 +338,12 @@ impl Gearbox {
             Self::Manual(c) => (c.assisted_shift_time, c.upshift_rpm, c.downshift_rpm),
         };
         let own = match self {
-            Self::Automatic(a) => a.stall_rpm > 0.0 && a.stall_torque_ratio >= 1.0,
+            Self::Automatic(a) => {
+                a.stall_rpm > 0.0
+                    && a.stall_torque_ratio >= 1.0
+                    && a.idle_rpm_in_gear <= e.idle_rpm
+                    && e.stall_rpm < 0.8 * a.idle_rpm_in_gear
+            }
             Self::Manual(c) => {
                 let [free, full] = c.bite;
                 c.max_torque > 0.0
@@ -355,7 +368,7 @@ impl Gearbox {
             ),
             (
                 own,
-                "biến mô: stall_rpm dương, stall_torque_ratio từ 1; côn: max_torque trong 0-5000, bite giảm dần trong 0-0.95",
+                "biến mô: stall_rpm dương, stall_torque_ratio từ 1, idle_rpm_in_gear không quá engine.idle_rpm và cách xa engine.stall_rpm; côn: max_torque trong 0-5000, bite giảm dần trong 0-0.95",
             ),
         ];
         for (ok, msg) in checks {
@@ -456,6 +469,8 @@ mod tests {
             ("spring_rate = 32500.0", "spring_rate = 0.0"),
             ("spring_rate = 32500.0", "spring_rate = 1e8"),
             ("anti_pitch = 0.25", "anti_pitch = 3.0"),
+            ("lateral_grip = 1.09", "lateral_grip = 0.0"),
+            ("idle_rpm_in_gear = 780.0", "idle_rpm_in_gear = 500.0"),
         ] {
             assert!(SEDAN.contains(from), "{from}");
             let error = VehicleSpec::from_toml(&SEDAN.replacen(from, to, 1)).unwrap_err();

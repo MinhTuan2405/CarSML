@@ -163,6 +163,25 @@ fn dumping_the_clutch_jerks_and_stalls() {
 }
 
 #[test]
+fn stalled_car_stops_however_the_clutch_was_dumped() {
+    // Lỗi cũ: tùy tốc độ nhả côn, mô-men côn đảo chiều mỗi bước con, bánh trước quay ngược và xe trôi mấy giây sau khi chết máy.
+    let mut stalls = 0;
+    for step in 1..=60 {
+        let seconds = 4.0 / f64::from(step);
+        let mut car = manual(DriverAids::NONE);
+        in_gear(&mut car, &flat(), 1);
+        release_clutch(&mut car, &flat(), 0.0, seconds);
+        if car.state().engine == EngineState::Stalled {
+            stalls += 1;
+            run(&mut car, &flat(), 1.0);
+            let s = car.state();
+            assert!(s.speed.abs() < 0.02, "nhả côn trong {seconds:.2} s: {s:?}");
+        }
+    }
+    assert!(stalls > 30, "{stalls}");
+}
+
+#[test]
 fn slow_release_without_gas_creeps_away() {
     let mut car = manual(DriverAids::NONE);
     in_gear(&mut car, &flat(), 1);
@@ -628,11 +647,16 @@ fn kickdown_drops_several_gears() {
 #[test]
 fn creeps_at_walking_speed() {
     // Số lùi dài hơn số 1 (4.0 so với 5.25) nên bò nhanh hơn một chút.
-    for (selector, most) in [(Selector::D, 8.0), (Selector::R, 9.0)] {
+    for (selector, what) in [
+        (Selector::D, "Tự bò ở D, km/h"),
+        (Selector::R, "Tự bò ở R, km/h"),
+    ] {
         let mut car = ready(selector);
         car.set_controls(Controls::default());
         run(&mut car, &flat(), 15.0);
-        assert_between("Tự bò, km/h", ms_to_kmh(car.state().speed).abs(), 5.0, most);
+        assert_between(what, ms_to_kmh(car.state().speed).abs(), 5.0, 8.0);
+        // Gài số thì máy chạy chậm hơn ở N, và không được ì tới mức chết máy.
+        assert!((700.0..800.0).contains(&car.state().engine_rpm));
     }
 }
 

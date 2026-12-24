@@ -250,7 +250,7 @@ fn violent_steering_at_120_does_not_roll_the_car() {
         "Bẻ lái hết cỡ qua lại ở 120 km/h: nghiêng nhất {:.1} độ",
         lean.to_degrees()
     );
-    // Bề rộng vết bánh / (2 × cao trọng tâm) = 1.5, lớn hơn độ bám 1.09: xe trượt trước khi lật.
+    // Bề rộng vết bánh / (2 × cao trọng tâm) = 1.5, lớn hơn độ bám ngang 1.09: xe trượt trước khi lật.
     assert!(lean.to_degrees() < 12.0);
 }
 
@@ -265,11 +265,28 @@ fn top_speed_is_near_the_reference_car() {
         s.gear, s.engine_rpm
     );
     // Hãng ghi 230 km/h.
-    assert_between("Tốc độ tối đa, km/h", ms_to_kmh(s.speed), 222.0, 240.0);
-    assert!(
-        s.engine_rpm < 6300.0,
-        "do cản gió, không phải do cắt nhiên liệu"
-    );
+    assert_between("Tốc độ tối đa, km/h", ms_to_kmh(s.speed), 225.0, 235.0);
+    assert!(s.engine_rpm < 6300.0, "không phải do cắt nhiên liệu");
+    // Giới hạn điện tử giữ êm: ga không giật qua lại.
+    let (mut low, mut high) = (f64::MAX, f64::MIN);
+    for _ in 0..(10.0 / TICK) as usize {
+        car.advance(TICK, &flat());
+        low = low.min(car.state().speed);
+        high = high.max(car.state().speed);
+    }
+    assert!(high - low < 0.01, "{low} {high}");
+
+    // Bỏ giới hạn thì cản gió và cản lăn chặn ở mức cao hơn.
+    let mut free = spec();
+    free.engine.speed_limit_kmh = 1000.0;
+    let mut car = VehicleSim::new(free);
+    car.set_controls(pedals(0.0, 1.0));
+    assert!(car.select(Selector::D));
+    car.set_controls(pedals(1.0, 0.0));
+    run(&mut car, &flat(), 150.0);
+    let speed = ms_to_kmh(car.state().speed);
+    println!("Không có giới hạn điện tử: {speed:.1} km/h");
+    assert!(speed > 230.0);
 }
 
 /// Các dốc để thử, phần trăm và mặt đường của nó.
@@ -300,7 +317,7 @@ fn climbs_steep_hills_until_the_front_tires_slip() {
         }
     }
     // Dẫn động cầu trước: lên dốc thì tải dồn ra sau, bánh trước mất bám trước khi máy hết sức.
-    // Tính tay với hệ số bám 1.09: khoảng 45-52%.
+    // Tính tay với hệ số bám dọc 1.17: khoảng 48-55%.
     assert_between("Dốc lớn nhất đề-pa lên được, %", steepest, 30.0, 50.0);
 
     let world = hill(|_, z| Some(-0.06 * z));

@@ -112,13 +112,13 @@ impl Motor {
         }
     }
 
-    /// Mô-men trên trục khuỷu, có giữ không tải và cắt nhiên liệu. `load` là mô-men mà côn hay biến mô đang lấy đi.
-    pub fn drive(&mut self, e: &Engine, throttle: f64, load: f64, dt: f64) -> f64 {
+    /// Mô-men trên trục khuỷu, có giữ không tải ở `idle_rpm` và cắt nhiên liệu. `load` là mô-men mà côn hay biến mô đang lấy đi.
+    pub fn drive(&mut self, e: &Engine, throttle: f64, idle_rpm: f64, load: f64, dt: f64) -> f64 {
         let rpm = self.speed * RPM;
         let drag = e.friction_torque + e.friction_torque_per_krpm * rpm.abs() / 1000.0;
         self.load = 0.0;
         self.torque = match self.state {
-            EngineState::Running => self.burn(e, throttle, drag, dt) - drag,
+            EngineState::Running => self.burn(e, throttle, idle_rpm, drag, dt) - drag,
             EngineState::Cranking => {
                 (CRANK_GAIN * (CRANK_RPM - rpm) / RPM).clamp(0.0, CRANK_TORQUE) - drag
             }
@@ -129,7 +129,7 @@ impl Motor {
     }
 
     /// Mô-men khí cháy sinh ra; cộng luôn nhiên liệu đã đốt.
-    fn burn(&mut self, e: &Engine, throttle: f64, drag: f64, dt: f64) -> f64 {
+    fn burn(&mut self, e: &Engine, throttle: f64, idle_rpm: f64, drag: f64, dt: f64) -> f64 {
         let rpm = self.speed.max(0.0) * RPM;
         // Cắt nhiên liệu dần trong 100 vòng/phút cuối để không giật ở vòng tua tối đa.
         let limiter = ((e.max_rpm - rpm) / 100.0).clamp(0.0, 1.0);
@@ -137,7 +137,7 @@ impl Motor {
         let opening = 1.0 - (1.0 - throttle).powf(exponent);
         let most = full_torque(e, rpm) + drag;
         let pedal = opening * most * limiter;
-        let idle = (drag + IDLE_GAIN * (e.idle_rpm - rpm) / RPM).clamp(0.0, IDLE_MAX_TORQUE);
+        let idle = (drag + IDLE_GAIN * (idle_rpm - rpm) / RPM).clamp(0.0, IDLE_MAX_TORQUE);
         let indicated = pedal.max(idle);
         let power = indicated * self.speed.max(0.0);
         self.fuel_burned_l += power * dt / (e.indicated_efficiency * FUEL_HEAT * FUEL_DENSITY);

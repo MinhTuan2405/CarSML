@@ -453,6 +453,14 @@ impl Driveline {
         }
     }
 
+    /// Vòng tua mà máy tự giữ khi không đạp ga.
+    pub fn idle_rpm(&self, spec: &VehicleSpec) -> f64 {
+        match &spec.transmission.gearbox {
+            Gearbox::Automatic(a) if self.gear != 0 => a.idle_rpm_in_gear,
+            _ => spec.engine.idle_rpm,
+        }
+    }
+
     /// Cập nhật máy và côn cho một bước con. `turbine_speed` là tốc độ trục vào hộp số.
     pub fn update_clutch(
         &mut self,
@@ -481,14 +489,14 @@ impl Driveline {
         if self.gear == 0 {
             return Coupling::default();
         }
-        linearize(
-            self.motor.speed,
-            turbine_speed,
-            |engine, turbine| match &spec.transmission.gearbox {
-                Gearbox::Automatic(a) => self.converter_torque(spec, a, engine, turbine),
-                Gearbox::Manual(c) => self.manual.torque(c, engine, turbine),
-            },
-        )
+        match &spec.transmission.gearbox {
+            Gearbox::Automatic(a) => {
+                linearize(self.motor.speed, turbine_speed, |engine, turbine| {
+                    self.converter_torque(spec, a, engine, turbine)
+                })
+            }
+            Gearbox::Manual(c) => self.manual.coupling(c, self.motor.speed, turbine_speed),
+        }
     }
 
     fn converter_torque(

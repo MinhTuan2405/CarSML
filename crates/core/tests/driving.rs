@@ -33,7 +33,7 @@ fn holding_speed(car: &VehicleSim, kmh: f64, steer: f64) -> Controls {
 fn accelerates_like_the_reference_car() {
     // Hãng ghi 0-100 trong 6.8 s. Xe ở đây chở thêm người và có độ trễ chân ga.
     assert_between("0-50 km/h, s", time_to(50.0), 2.4, 3.8);
-    assert_between("0-100 km/h, s", time_to(100.0), 6.3, 7.8);
+    assert_between("0-100 km/h, s", time_to(100.0), 6.5, 7.1);
 }
 
 #[test]
@@ -46,15 +46,22 @@ fn brakes_from_100_in_a_realistic_distance() {
     assert_between(
         "Phanh 100-0 km/h, m",
         car.state().distance - start,
-        34.0,
-        41.0,
+        33.0,
+        37.0,
     );
 
-    // Thân xe còn nhún lại sau khi dừng, nhưng xe không trôi; hết nhún thì đứng im tuyệt đối.
-    let stopped = car.state().pose.position;
+    // Thân xe còn nhún lại sau khi dừng, nhưng xe không trôi; hết nhún thì đứng im tuyệt đối. Đo ở tầm trọng tâm: gốc `pose` nằm
+    // sát đường nên tự quét gần 2 cm khi thân xe hết chúi, dù bánh không nhúc nhích.
+    let middle = |car: &VehicleSim| {
+        let pose = car.state().pose;
+        pose.position + pose.axes()[1] * car.spec().body.com_height
+    };
+    let stopped = middle(&car);
     run(&mut car, &flat(), 4.0);
     let still = car.state().pose;
-    assert!((still.position - stopped).length() < 0.02);
+    let drift = middle(&car) - stopped;
+    assert!(drift.x.hypot(drift.z) < 0.002, "{drift:?}");
+    assert!(drift.y.abs() < 0.02, "{drift:?}");
     run(&mut car, &flat(), 5.0);
     assert_eq!(car.state().pose, still, "đã dừng thì không được trôi");
 }
@@ -242,7 +249,7 @@ fn creeps_from_standstill_and_brake_holds_it() {
     assert_eq!(car.state().speed, 0.0, "đạp phanh ở D thì đứng yên");
     car.set_controls(Controls::default());
     run(&mut car, &flat(), 15.0);
-    assert_between("Tốc độ bò, km/h", ms_to_kmh(car.state().speed), 4.0, 9.0);
+    assert_between("Tốc độ bò, km/h", ms_to_kmh(car.state().speed), 5.0, 8.0);
 }
 
 #[test]
