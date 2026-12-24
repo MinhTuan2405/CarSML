@@ -135,6 +135,15 @@ func _add(mesh: Mesh, far: float) -> MeshInstance3D:
 	return node
 
 
+## Chỉ bật đèn chiếu gần, cho đèn trước của xe máy: sáng cả ban ngày, quầng thì chỉ lúc trời tối.
+func show_low(dark: bool) -> void:
+	if _glass and (lit.x != 1.0 or _halo.visible != dark):
+		lit = Vector4(1, 0, 0, 0)
+		_glass.set_instance_shader_parameter("lit", lit)
+		_halo.set_instance_shader_parameter("lit", lit)
+		_halo.visible = dark
+
+
 ## `lamps` là các bit ở trên, đã tính nhịp nháy; `dark` là trời tối: bật đèn chiếu gần và đèn hậu.
 func show_lamps(lamps: int, dark: bool) -> void:
 	var now := Vector4(float(dark), 2.0 if lamps & BRAKE else float(dark), float(lamps & LEFT != 0), float(lamps & RIGHT != 0))

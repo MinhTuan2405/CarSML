@@ -9,6 +9,7 @@ const RoadPath := preload("res://world/road_path.gd")
 const Layers := preload("res://world/layers.gd")
 const Lod := preload("res://world/lod.gd")
 const CarModel := preload("res://traffic/car_model.gd")
+const BikeModel := preload("res://traffic/bike_model.gd")
 const CarBeams := preload("res://traffic/car_beams.gd")
 
 ## Gầm xe cách mặt đường chừng này, m: hộp va chạm bắt đầu từ đó.
@@ -32,10 +33,14 @@ var player: Node3D
 var signals: Node3D
 ## Số xe muốn có, thay cho số trong file đường; -1 là theo file. Đổi rồi gọi `restart`. Mật độ theo giờ là việc của V04-04.
 var amount := -1
+## Số xe máy muốn có; -1 là theo file, nhưng đã đặt `amount` thì mặc định không có xe máy nào.
+var bikes := -1
 ## Gọi trong `restart` trước khi rải xe, để cảnh chụp ảnh đặt vài xe vào chỗ định trước.
 var staged := Callable()
 ## Người chơi đã chạm vào xe `id` ở tốc độ tương đối `speed`, m/s.
 signal hit(id: int, speed: float)
+## Xe máy `id` đã ở trong điểm mù của người chơi quá một giây; `side` -1 là bên trái. Lõi chỉ báo, chưa ai dùng (V04-05, v0.5).
+signal blind_spot(id: int, side: int)
 
 var core: RefCounted
 ## Đèn xe rọi mặt đường lúc trời tối. Đứng cạnh node này trong cây chứ không phải con: mỗi con trực tiếp là thân một xe.
@@ -66,9 +71,12 @@ func _ready() -> void:
 	_kinds.assign(core.call("kinds"))
 	_tick = core.call("tick")
 	for kind in _kinds:
-		CarModel.prepare(kind)
+		if kind.bike:
+			BikeModel.prepare(kind)
+		else:
+			CarModel.prepare(kind)
 	_seed = 1 if _is_test() else randi()
-	for i in maxi(_target(), _path.data.traffic.size()):
+	for i in maxi(_target() + _wanted_bikes(), _path.data.traffic.size()):
 		_add_body()
 
 
@@ -80,6 +88,12 @@ static func _is_test() -> bool:
 
 func _target() -> int:
 	return amount if amount >= 0 else int(core.call("wanted_cars"))
+
+
+func _wanted_bikes() -> int:
+	if bikes >= 0:
+		return bikes
+	return 0 if amount >= 0 else int(core.call("wanted_bikes"))
 
 
 func _add_body() -> void:
@@ -112,6 +126,7 @@ func restart() -> void:
 	else:
 		_place_list()
 		core.call("set_target", core.call("count"))
+	core.call("set_bikes", _wanted_bikes())
 	core.call("populate")
 	for id: int in _bodies.keys():
 		_release(id)
@@ -150,6 +165,8 @@ func _process(delta: float) -> void:
 	for e: Dictionary in core.call("events"):
 		if e.kind == "hit":
 			hit.emit(e.id, e.speed)
+		elif e.kind == "blind_spot":
+			blind_spot.emit(e.id, e.side)
 		else:
 			print("[TRAFFIC] xe %d đứng %.0f giây vì %s: %s" % [e.id, e.seconds, e.why, core.call("car", e.id)])
 	_draw(_late / _tick, delta, BUILDS_PER_FRAME)
@@ -190,6 +207,8 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 			if distance > SEEN or builds <= 0:
 				continue
 			builds -= int(_dress(body))
+		if _kinds[now.kinds[i]].bike:
+			body.get_child(1).ride(now.speeds[i], now.bends[i], delta)
 		body.get_child(1).show_at(distance, now.speeds[i] * delta)
 		body.get_child(1).lamps.show_lamps(now.lamps[i], dark)
 		if dark and distance < CarBeams.NEAR:
@@ -216,6 +235,7 @@ func _take(id: int, kind: int) -> StaticBody3D:
 	shape.shape.size = size - Vector3(0, CLEARANCE, 0)
 	shape.position.y = (size.y + CLEARANCE) / 2
 	body.set_meta("kind", kind)
+	body.set_meta("id", id)
 	body.visible = true
 	_bodies[id] = body
 	return body
@@ -226,7 +246,10 @@ func _dress(body: StaticBody3D) -> bool:
 	var kind: int = body.get_meta("kind")
 	var idle: Array = _models.get(kind, [])
 	var fresh := idle.is_empty()
-	var model: CarModel = CarModel.new(_kinds[kind]) if fresh else idle.pop_back()
+	var bike: bool = _kinds[kind].bike
+	var model: Node3D = (BikeModel.new(_kinds[kind]) if bike else CarModel.new(_kinds[kind])) if fresh else idle.pop_back()
+	if bike:
+		model.dress(hash([_seed, body.get_meta("id")]))
 	body.add_child(model)
 	# Mức đồ họa có thể đã đổi trong lúc hình này nằm chờ.
 	Lod.refresh(model)
@@ -250,6 +273,7 @@ func _exit_tree() -> void:
 		for model: Node in _models[kind]:
 			model.free()
 	_models.clear()
+	BikeModel.clear()
 	if beams.get_parent() == null:
 		beams.free()
 
@@ -257,6 +281,10 @@ func _exit_tree() -> void:
 ## Các xe đang có: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`.
 func cars() -> Dictionary:
 	return _bodies
+
+
+func is_bike(id: int) -> bool:
+	return _kinds[_bodies[id].get_meta("kind")].bike
 
 
 func size_of(id: int) -> Vector3:

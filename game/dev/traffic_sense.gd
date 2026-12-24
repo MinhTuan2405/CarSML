@@ -53,7 +53,8 @@ func speed_behind(s: float, x: float, v: float) -> float:
 
 
 ## Từ lý trình `s`, tốc độ `v`, đi tiếp ngay thì trong vài giây có đụng xe nào đang băng ngang không. Xe đang đứng thì coi như nhường.
-func crosses(s: float, v: float, top := 7.0) -> bool:
+## `joining`: đang từ lề nhập vào, nên xe chạy cùng chiều tới từ phía sau cũng phải tính.
+func crosses(s: float, v: float, top := 7.0, joining := false) -> bool:
 	var mine: Array[Transform3D] = []
 	var at := s
 	var speed := v
@@ -69,7 +70,7 @@ func crosses(s: float, v: float, top := 7.0) -> bool:
 		var size: Vector3 = _traffic.size_of(id)
 		var forward := -body.basis.z
 		# Cùng hướng với mình ở chỗ này là xe trước, không phải xe cắt ngang.
-		if forward.dot(-_path.upright(s, 0.0).basis.z) > 0.8:
+		if not joining and forward.dot(-_path.upright(s, 0.0).basis.z) > 0.8:
 			continue
 		for i in mine.size():
 			var to := body.basis.inverse() * (mine[i].origin - (body.position + forward * fast * (i + 1) / 2.0))

@@ -22,7 +22,7 @@ const MOVED := 0.1
 ## Phần thống kê: số phút mô phỏng, và xi nhan phải bật trước lúc sang làn ít nhất chừng này giây.
 ## Đây là mức tối thiểu, không phải số của lõi: lõi báo sớm hơn thì bài vẫn đạt.
 const MINUTES := 8
-const LEAST_WARNING := 1.4
+const LEAST_WARNING := 2.9
 ## Đèn phanh sáng hay tắt ngắn hơn mức này, giây, thì mắt thấy là nhấp nháy. Tài xế nhả rồi đạp lại ngay vẫn có thật, nên cho phép một phần nhỏ.
 const FLICKER := 0.25
 const FLICKER_SHARE := 0.02
@@ -157,6 +157,8 @@ func _night() -> void:
 	await seconds(1.0)
 	print("[DRIVE] %d xe có hình" % _dressed().size())
 	check("lamps_off_by_day", [_dressed().size() > 5, _dressed().all(func(l: Vector4) -> bool: return l.x == 0.0 and l.y != 1.0), _main.traffic.beams.count()], [true, true, 0])
+	var bikes := _dressed(true)
+	check("bike_headlamps_on_all_day", [bikes.size() > 5, bikes.all(func(l: Vector4) -> bool: return l.x == 1.0 and l.y != 1.0)], [true, true])
 	_main.surroundings.set_night(true)
 	await seconds(1.0)
 	var most := 0
@@ -170,9 +172,9 @@ func _night() -> void:
 	check("lamps_off_again", [_dressed().all(func(l: Vector4) -> bool: return l.x == 0.0), _main.traffic.beams.count()], [true, 0])
 
 
-## Đèn của các xe đang có hình.
-func _dressed() -> Array:
-	return _main.traffic.cars().values().filter(func(b: Node) -> bool: return b.get_child_count() > 1).map(func(b: Node) -> Vector4: return b.get_child(1).lamps.lit)
+## Đèn của các ô tô đang có hình; `bikes` là lấy xe máy.
+func _dressed(bikes := false) -> Array:
+	return _main.traffic.cars().values().filter(func(b: Node) -> bool: return b.get_child_count() > 1 and _main.traffic.is_bike(b.get_meta("id")) == bikes).map(func(b: Node) -> Vector4: return b.get_child(1).lamps.lit)
 
 
 ## Chỉ chạy lõi, không vẽ. Lúc đổi làn lõi chuyển xe sang làn mới đúng ở nhịp bắt đầu dịch ngang, nên đó là mốc để tính xi nhan sớm bao lâu.
