@@ -241,5 +241,6 @@ rồi dựng lại:
 - Mỗi đầu xe trải phẳng thành mặt trụ (u, z). Một mặt cong mịn đi qua mép vỏ gốc và các chỗ vỏ gốc còn phẳng, nên chỗ nối liền cả vị trí lẫn pháp tuyến.
 - Hình mới là các đường viền ghi bằng số trong file, muốn đổi dáng thì sửa số. Đầu xe: lưới tổ ong thấp và rộng, đèn mảnh với hai bóng tròn, hốc gió hai bên.
   Đuôi xe: dải đèn ngang suốt bề rộng, biển số chuyển từ cản lên nắp cốp, cản liền với tấm khuếch tán đen, không lộ ống xả. Mâm chín nan thẳng.
+- Mép mới giáp nắp ca-pô lấy đúng tọa độ mép cản gốc. Góc trên cản sau gốc có một bậc từng nằm khuất dưới đèn cũ, nên được vuốt xuống tối đa 1 cm.
 - Giữ nguyên tên node, gốc tọa độ và chiều dài 4,96 m. Script dừng nếu thiếu node, sai chiều dài hoặc còn tên hãng trong tên node, vật liệu.
 - Tên file model là `player_sedan`, vì `sedan.glb` đã là xe giao thông. File nguồn tải về vẫn mang tên gốc `volvo.glb` để tra được với `CREDITS.md`.

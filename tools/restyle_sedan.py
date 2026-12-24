@@ -299,12 +299,13 @@ def ends_taper(P, e, length=0.012):
 
 
 def panel(part, skin, lines, seeds, rim=None, off=0.0, h=0.013, rho=0.0025, depth=0.022):
-    """Tấm vỏ trên mặt skin. lines: [(điểm, khép kín)], tấm nằm bên trái chiều đi; mép bo tròn bán kính rho rồi gập vào depth.
+    """Tấm vỏ trên mặt skin. lines: [(điểm, khép kín[, độ bo])], tấm nằm bên trái chiều đi; mép bo tròn bán kính rho rồi gập vào depth.
     rim: [(hai điểm uz, hai điểm xyz, hai pháp tuyến)] là mép vỏ gốc mà tấm phải khớp đúng từng đỉnh."""
     inner = []
     turn = np.linspace(0, np.pi / 2, 5)
-    for P, closed in lines:
-        e = np.full(len(P), rho) if closed else ends_taper(P, rho)
+    for P, closed, *own in lines:
+        bevel = own[0] if own else rho
+        e = np.full(len(P), bevel) if closed else ends_taper(P, bevel)
         full, small = offset(P, e, closed), P
         inner.append((full, closed))
         # Hướng ra khỏi tấm, tính trên mặt cong.
@@ -527,10 +528,16 @@ def material(name, color, rough, metal=0.0, alpha=1.0, glow=None, strength=1.0):
 
 # ---------- Hình vẽ: đầu xe ----------
 # Nửa phải của từng đường viền, (u, z) tính bằng mét.
-LAMP = [(0.557, 0.738), (0.612, 0.7625), (0.660, 0.768), (0.710, 0.7735), (0.800, 0.783), (0.900, 0.7885), (1.000, 0.7875), (1.050, 0.7765),
-        (1.003, 0.748), (0.900, 0.722), (0.750, 0.702), (0.600, 0.692), (0.524, 0.694)]
-HOOD_LINE = [(0.610, 0.7680), (0.600, 0.7736), (0.580, 0.7841), (0.567, 0.7903), (0.555, 0.7930), (0.530, 0.7953), (0.500, 0.7992), (0.480, 0.8031), (0.467, 0.8070),
-             (0.455, 0.8113), (0.410, 0.8131), (0.330, 0.8153), (0.250, 0.8176), (0.170, 0.8196), (0.090, 0.8208), (0, 0.8213)]
+LAMP = [(0.557, 0.738), (0.6215, 0.7575), (0.660, 0.768), (0.710, 0.7735), (0.800, 0.783), (0.900, 0.7885), (1.000, 0.7905), (1.022, 0.7910),
+        (1.040, 0.7865), (1.0600, 0.7775), (1.003, 0.748), (0.900, 0.722), (0.750, 0.702), (0.600, 0.692), (0.524, 0.694)]
+LAMP_TIP = 9
+# Đúng mép cản của xe gốc (u, z, r), để khe với nắp ca-pô vẫn hẹp và đều.
+HOOD_EDGE = [(0.6205, 0.7588, 1.2329), (0.6181, 0.7613, 1.2365), (0.6157, 0.7643, 1.2386), (0.6113, 0.7675, 1.2380), (0.6046, 0.7714, 1.2361), (0.5935, 0.7773, 1.2329),
+             (0.5804, 0.7842, 1.2293), (0.5684, 0.7900, 1.2263), (0.5622, 0.7926, 1.2245), (0.5462, 0.7940, 1.2199), (0.5274, 0.7959, 1.2149), (0.5052, 0.7986, 1.2096),
+             (0.4856, 0.8021, 1.2056), (0.4712, 0.8056, 1.2028), (0.4631, 0.8087, 1.2009), (0.4586, 0.8113, 1.1996), (0.4473, 0.8121, 1.1977), (0.4106, 0.8133, 1.1908),
+             (0.3415, 0.8152, 1.1801), (0.2956, 0.8165, 1.1737), (0.2435, 0.8180, 1.1674), (0.1868, 0.8195, 1.1617), (0.1265, 0.8206, 1.1574), (0.0638, 0.8213, 1.1550),
+             (0.0000, 0.8215, 1.1542)]
+HOOD_LINE = [q[:2] for q in HOOD_EDGE]
 ARCH = [(1.0345, 0.395), (1.0265, 0.350), (1.0205, 0.305), (1.0145, 0.262), (0.998, 0.246), (0.970, 0.2295), (0.900, 0.2235), (0.600, 0.2235), (0, 0.2235)]
 GRILLE = [(0, 0.768), (0.300, 0.766), (0.440, 0.756), (0.492, 0.735), (0.455, 0.668), (0.375, 0.622), (0, 0.612)]
 INTAKE = [(0, 0.478), (0.400, 0.472), (0.470, 0.448), (0.575, 0.338), (0.540, 0.312), (0, 0.306)]
@@ -549,6 +556,8 @@ def front(named, mats):
     rim, near = cut_away(bumper, skin, zone)
     ring = np.concatenate([np.c_[q, skin.flat(p)[:, 2]] for q, p, _ in rim])
     skin.add(ring, 0.004, 1e-7)
+    edge = np.array(HOOD_EDGE)
+    skin.add(np.concatenate([edge, edge * [-1, 1, 1]]), 0.004, 1e-7)
     near = near[loop_dist(near[:, :2], zone) < 0.05]
     skin.add(near, 0.015)
     u, z = np.abs(old[:, 0]), old[:, 1]
@@ -573,10 +582,10 @@ def front(named, mats):
     skin.fit()
 
     paint = Part('Bumper Front_Car Paint_0', bumper.data.materials[0])
-    lamp = rounded(LAMP, [0.02, 0, 0, 0, 0, 0, 0, 0, 0.03, 0.05, 0.05, 0.03, 0.014])
+    lamp = rounded(LAMP, [0.02, 0, 0, 0, 0, 0, 0, 0.03, 0.03, 0, 0.03, 0.05, 0.05, 0.03, 0.014])
     # Sơn nằm bên trái chiều đi: từ gờ hốc bánh phải, vòng dưới đèn, theo mép ca-pô sang trái, rồi ngược lại ở mép dưới.
-    near_lamp = offset(rounded(LAMP[7:] + LAMP[:2], [0, 0.03, 0.05, 0.05, 0.03, 0.014, 0.02, 0], False), 0.002, False)
-    top = np.concatenate([[(1.068, 0.7715)], near_lamp[:-1], rounded(HOOD_LINE, [0] + [0.03] * 14 + [0], False)])
+    near_lamp = offset(rounded(LAMP[LAMP_TIP:] + LAMP[:2], [0, 0.03, 0.05, 0.05, 0.03, 0.014, 0.02, 0], False), 0.002, False)
+    top = np.concatenate([[(1.0662, 0.7758), (1.0643, 0.7768)], near_lamp[:-1], rounded(HOOD_LINE, 0, False)])
     top = np.concatenate([top, top[-2::-1] * [-1, 1]])
     bottom = rounded(ARCH, [0, 0.1, 0.1, 0.02, 0.05, 0.05, 0.1, 0, 0], False)
     bottom = np.concatenate([bottom * [-1, 1], bottom[-2::-1]])
@@ -586,7 +595,7 @@ def front(named, mats):
     pocket = rounded(POCKET, 0.018)
     holes = [grille, intake, pocket, mirror(pocket)]
     holes = [P if area(P) < 0 else P[::-1] for P in holes]
-    hits = panel(paint, skin, [(top, False), (bottom, False)] + [(P, True) for P in holes], [(0, 0.55)], rim, depth=0.024)
+    hits = panel(paint, skin, [(top, False, 0.001), (bottom, False)] + [(P, True) for P in holes], [(0, 0.55)], rim, depth=0.024)
     print(f'@@đầu xe: mép vỏ {len(rim)} cạnh, khớp {hits} đỉnh, {len(skin.P)} mẫu')
     made.append((paint, bumper))
 
@@ -649,18 +658,42 @@ def front(named, mats):
 
 
 # ---------- Hình vẽ: đuôi xe ----------
-TAIL = [(0.6255, 0.7950), (0.6255, 0.9115), (0.670, 0.9095), (0.710, 0.9072), (0.750, 0.9050), (0.790, 0.9026), (0.826, 0.8975), (0.848, 0.8860),
-        (0.868, 0.8615), (0.9045, 0.8035), (0.875, 0.7985), (0.800, 0.7965)]
-TAIL_MID = [(0, 0.9110), (0.350, 0.9130), (0.6215, 0.9115), (0.6215, 0.7950), (0.530, 0.8045), (0.420, 0.8440), (0, 0.8520)]
-TRUNK = [(0.6215, 0.7920), (0.6215, 0.7750), (0.600, 0.7340), (0.545, 0.6780), (0.505, 0.6365), (0.462, 0.6110), (0.410, 0.6055), (0.330, 0.6025), (0.210, 0.5995),
+TAIL = [(0.6250, 0.7950), (0.6250, 0.9115), (0.670, 0.9095), (0.710, 0.9072), (0.750, 0.9050), (0.790, 0.9026), (0.826, 0.8988), (0.8395, 0.8925),
+        (0.8500, 0.8830), (0.8690, 0.8625), (0.9065, 0.8030), (0.875, 0.7985), (0.800, 0.7965)]
+TAIL_MID = [(0, 0.9110), (0.350, 0.9130), (0.6225, 0.9115), (0.6225, 0.7950), (0.530, 0.8045), (0.420, 0.8440), (0, 0.8520)]
+TRUNK = [(0.6225, 0.7920), (0.6225, 0.7750), (0.600, 0.7340), (0.545, 0.6780), (0.505, 0.6365), (0.462, 0.6110), (0.410, 0.6055), (0.330, 0.6025), (0.210, 0.5995),
          (0.090, 0.5965), (0, 0.5958)]
 PLATE = [(0, 0.8090), (0.292, 0.8060), (0.280, 0.6700), (0, 0.6680)]
-FILLER = [(1.050, 0.6552), (1.020, 0.6606), (0.990, 0.6694), (0.965, 0.6785), (0.910, 0.6790), (0.750, 0.6757), (0.5475, 0.6745), (0.6035, 0.7320), (0.6255, 0.7740),
-          (0.6255, 0.7920), (0.800, 0.7935), (0.875, 0.7955), (0.9080, 0.8015)]
+# Mép trên cản sau gốc có một bậc ở góc, trước kia nằm khuất dưới đèn. LEDGE là mép gốc, từ (0.86) tới (1.0503) vuốt lại thành đường cong đều.
+LEDGE = [(0.860, 0.6777), (0.895, 0.6785), (0.930, 0.6789), (0.9661, 0.6788), (0.9700, 0.6784), (0.9719, 0.6778), (0.9736, 0.6766), (0.9753, 0.6742),
+         (0.9813, 0.6705), (0.9942, 0.6653), (1.0175, 0.6589), (1.0503, 0.6529)]
+
+
+def ledge(u):
+    """Độ cao mép trên cản sau sau khi vuốt."""
+    (a, za), (b, zb) = LEDGE[0], LEDGE[-1]
+    t = np.clip((np.abs(u) - a) / (b - a), 0, 1)
+    return za + (zb - za) * t * t * (3 - 2 * t) - 0.13 * (b - a) * t * t * (t - 1)
+
+
+# Khe với nắp cốp rộng đều 2,5 mm: các điểm giữa là TRUNK dời sang ngang.
+FILLER = [(u, float(ledge(u)) + 0.0012) for u in np.linspace(1.035, 0.875, 17)] + [
+    (0.750, 0.6757), (0.5456, 0.6748), (0.6021, 0.7325), (0.6250, 0.7743), (0.6250, 0.7930), (0.800, 0.7945), (0.875, 0.7965), (0.9080, 0.8020)]
 QUARTER_ZONE = [(0.850, 0.8060), (0.940, 0.8060), (1.000, 0.800), (1.050, 0.760), (1.050, 0.600), (0.850, 0.600)]
 OLD_TAIL = [(0.6235, 0.914), (0.750, 0.9065), (0.826, 0.900), (0.848, 0.886), (0.870, 0.8614), (0.910, 0.797), (0.970, 0.681), (0.540, 0.6745), (0.565, 0.722), (0.640, 0.740)]
 BUMPER_ZONE = [(0, 0.556), (0.220, 0.556), (0.360, 0.546), (0.930, 0.541), (0.930, 0.100), (0, 0.100)]
 BUMPER_LOW = [(0.930, 0.2490), (0.860, 0.2610), (0.790, 0.2830), (0.700, 0.3450), (0.630, 0.3700), (0.540, 0.3780), (0, 0.3830)]
+
+
+def lower_ledge(bm, skin):
+    """Hạ góc trên của cản sau gốc xuống đường ledge(). Đỉnh trượt dọc theo mặt cản, tắt dần trong 7 cm phía dưới."""
+    verts = list(bm.verts)
+    q = skin.flat(np.array([v.co[:] for v in verts]))
+    old = np.interp(np.abs(q[:, 0]), *np.array(LEDGE).T)
+    drop = np.minimum(ledge(q[:, 0]) - old, 0) * smooth((q[:, 1] - old + 0.07) / 0.066)
+    drop[(np.abs(q[:, 0]) <= LEDGE[0][0]) | (np.abs(q[:, 0]) >= LEDGE[-1][0]) | (np.array([v.co.y for v in verts]) < AXIS)] = 0
+    for v, p in zip(verts, skin.point(q[:, :2] + np.c_[0 * drop, drop], q[:, 2] - 0.115 * drop)):  # mặt cản ở đây ngả vào 0,115 m mỗi mét cao
+        v.co = p
 
 
 def rear(named, mats):
@@ -691,7 +724,7 @@ def rear(named, mats):
     skin.fit()
 
     lid, side = Part('Trunk_Car Paint_0', paint), Part('Body Frame_Car Paint_0', paint)
-    mid = rounded(whole(TAIL_MID), [0.1, 0.1, 0.006, 0.006, 0.05, 0.08, 0.3, 0.08, 0.05, 0.006, 0.006, 0.1][:len(whole(TAIL_MID))])
+    mid = rounded(whole(TAIL_MID), [0.1, 0.1, 0.003, 0.003, 0.05, 0.08, 0.3, 0.08, 0.05, 0.003, 0.003, 0.1][:len(whole(TAIL_MID))])
     half = rounded(TAIL_MID[3:], [0, 0.05, 0.08, 0], False)  # mép trên của nắp cốp chạy dưới đèn, cách 3 mm
     half = offset(half, -0.003, False)
     half = half if half[:, 1].mean() < rounded(TAIL_MID[3:], 0, False)[:, 1].mean() else offset(half, 0.006, False)
@@ -702,15 +735,15 @@ def rear(named, mats):
     loop = loop if area(loop) > 0 else loop[::-1]
     plate = rounded(whole(PLATE), 0.02)
     plate = plate if area(plate) < 0 else plate[::-1]
-    panel(lid, skin, [(loop, True), (plate, True)], [(0, 0.63)], depth=0.02)
+    panel(lid, skin, [(loop, True, 0.0015), (plate, True)], [(0, 0.63)], depth=0.02)
     fill(lid, skin, offset(plate, 0.004), -0.012, 0.02)
     hits = 0
     for m, rim in zip((1, -1), rims):
         rim = on_skin(rim, skin)
-        F = rounded(FILLER, [0, 0.05, 0.05, 0.02, 0.1, 0.1, 0.006, 0.08, 0.05, 0.004, 0.05, 0.02, 0], False) * [m, 1]
+        F = rounded([(1.0469, 0.6545)] + FILLER, [0] * 18 + [0.1, 0.0015, 0.08, 0.05, 0.002, 0.05, 0.02, 0], False) * [m, 1]
         F = snap(F[::-1] if m == 1 else F, rim)
         # Tấm nằm bên trái chiều đi.
-        hits += panel(side, skin, [(F, False)], [(0.80 * m, 0.74)], rim, depth=0.02)
+        hits += panel(side, skin, [(F, False)], [(0.80 * m, 0.74)], rim, rho=0.0015, depth=0.02)
     print(f'@@đuôi xe: mép hông {sum(map(len, rims))} cạnh, khớp {hits} đỉnh, {len(skin.P)} mẫu')
     made += [(lid, trunk), (side, body)]
 
@@ -718,7 +751,7 @@ def rear(named, mats):
         lens=('Taillight glass_Glass_0', mats['red']), edge=('Taillight Edge_Black Glossy_0', mats['black']),
         box=('Taillight Housing_Black Glossy_0', mats['black']), glow=('Taillight Glow_0', mats['tail']),
         stop=('Taillight Stop_0', mats['stop']), white=('Reverselight_0', mats['white'])).items()}
-    tail = rounded(TAIL, [0.006, 0.006, 0, 0, 0, 0, 0.03, 0.03, 0.05, 0.008, 0.05, 0.05])
+    tail = rounded(TAIL, [0.003, 0.003, 0, 0, 0, 0, 0.03, 0.02, 0.03, 0.05, 0.0015, 0.05, 0.05])
     for L in (mid, tail, mirror(tail)):
         L = L if area(L) > 0 else L[::-1]
         fill(parts['lens'], skin, offset(L, -0.0005), -0.0015, 0.013)
@@ -743,6 +776,7 @@ def rear(named, mats):
 
     # Cản sau.
     skin = Skin(1)
+    keep_normals(bumper.data, lambda bm, _: lower_ledge(bm, skin))
     old = verts_facing(bumper, skin)
     Z = whole(BUMPER_ZONE)
     rim, near = cut_away(bumper, skin, Z)
