@@ -383,7 +383,7 @@ func _make_corners(_none: Variant, here: Array) -> Array:
 			if named == 0 or here.size() < 4 or here.find(c) == 2:
 				var inset: float = c.radius * 0.36 + 0.9
 				var at: Transform3D = c.transform.translated_local(Vector3(inset, Strip.CURB, -inset))
-				Junction.add_street_names(k, pictures, at, names[1], names[0])
+				solids.append(Junction.add_street_names(k, pictures, at, names[1], names[0]))
 				named += 1
 	var steps := [_show.bind("Corner", k.commit(Materials.surface()), HOUSE_END, true), func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID)]
 	if not pictures.is_empty():

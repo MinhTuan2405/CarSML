@@ -1,6 +1,6 @@
 extends Node3D
-## Cảnh hai bên: biển, giá long môn, cột đèn, cọc tiêu, cột km, cây, nhà, đồng ruộng, núi. Xe không va vào
-## chúng vì tất cả nằm ngoài hộ lan; cột, biển và thân cây gần đường chỉ chắn camera sau xe. Vị trí sinh từ RoadPath và một hạt giống
+## Cảnh hai bên: biển, giá long môn, cột đèn, cọc tiêu, cột km, cây, nhà, đồng ruộng, núi. Cột và thân cây gần
+## đường chặn cả xe lẫn camera sau xe; mặt biển, xà ngang chỉ chắn camera. Cọc tiêu, cột km, cây và nhà ở xa thì không va chạm. Vị trí sinh từ RoadPath và một hạt giống
 ## cố định lúc vào cảnh, nên lần nào cũng giống nhau. Node và hình va chạm thì do bộ tải (`stream`) dựng quanh xe theo từng cụm, không có
 ## bộ tải thì dựng hết ngay.
 
@@ -72,7 +72,7 @@ func _ready() -> void:
 	_pieces = []
 
 
-## Một cụm cho bộ tải: `build` chạy ở luồng chính, nhận node chứa và danh sách hình chắn camera để thêm vào.
+## Một cụm cho bộ tải: `build` chạy ở luồng chính, nhận node chứa và danh sách hình va chạm để thêm vào.
 func _piece(label: String, places: Array, end: float, build: Callable, kind := Lod.FAR) -> void:
 	var p := Stream.Piece.new()
 	p.label = "%s_%d" % [label, _pieces.size()]
@@ -84,14 +84,14 @@ func _piece(label: String, places: Array, end: float, build: Callable, kind := L
 		return [func(root: Node3D) -> void:
 			var solids := []
 			build.call(root, solids)
-			Solids.body(root, solids, Layers.CAMERA_ONLY, "CameraBlocks")]
+			Solids.roadside(root, solids)]
 	_pieces.append(p)
 
 
-## Như `_part`, thêm hình chắn camera.
-func _solid_part(root: Node3D, solids: Array, size: Vector3, at: Vector3, material: Material) -> void:
+## Như `_part`, thêm hình va chạm; `high` là phần trên cao, xe không với tới.
+func _solid_part(root: Node3D, solids: Array, size: Vector3, at: Vector3, material: Material, high := false) -> void:
 	_part(root, size, at, material)
-	solids.append([size, root.transform.translated_local(at)])
+	solids.append([size, root.transform.translated_local(at)] + ([Solids.HIGH] if high else []))
 
 
 func _lamps() -> void:
@@ -135,7 +135,7 @@ func _gantry(parent: Node3D, solids: Array, s: float, text: String, arrow: bool)
 	for x: float in [0.0, right]:
 		_solid_part(root, solids, Vector3(0.3, 7.6, 0.3), Vector3(x, 3.8, 0), _steel)
 	for y: float in [6.3, 7.4]:
-		_solid_part(root, solids, Vector3(right, 0.16, 0.16), Vector3(right / 2, y, 0), _steel)
+		_solid_part(root, solids, Vector3(right, 0.16, 0.16), Vector3(right / 2, y, 0), _steel, true)
 	var braces := []
 	for i in int(right):
 		braces.append(Transform3D(Basis(Vector3.BACK, 0.75 * (1 if i % 2 else -1)), Vector3(0.6 + i, 6.85, 0)))
@@ -166,7 +166,7 @@ func _board(parent: Node3D, solids: Array, s: float, text: String) -> void:
 
 
 func _sign(root: Node3D, solids: Array, at: Vector3, size: Vector2, text: String, letter: float, text_x := 0.0) -> void:
-	_solid_part(root, solids, Vector3(size.x, size.y, 0.06), at, _green)
+	_solid_part(root, solids, Vector3(size.x, size.y, 0.06), at, _green, true)
 	var w := size - Vector2.ONE * 0.16
 	for d: float in [-1.0, 1.0]:
 		_part(root, Vector3(w.x, 0.05, 0.02), at + Vector3(0, d * w.y / 2, 0.035), _white)

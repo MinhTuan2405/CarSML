@@ -233,7 +233,7 @@ func _corners() -> void:
 			_solids.append(Solids.pole(0.11, 4.0, at))
 	for way: float in [-1.0, 1.0]:
 		var at := Transform3D(Basis(Vector3.UP, 0.0 if way > 0 else PI), Vector3(way * (MAIN + 1.9), Strip.CURB, way * (CROSS + 1.9)))
-		Junction.add_street_names(k, pictures, at, "PHỐ BẾN GẠO", "PHỐ CÂY SẤU")
+		_solids.append(Junction.add_street_names(k, pictures, at, "PHỐ BẾN GẠO", "PHỐ CÂY SẤU"))
 	# Rào tôn công trường bịt bốn đầu phố chắn.
 	for way: float in [-1.0, 1.0]:
 		for side: float in [-1.0, 1.0]:
