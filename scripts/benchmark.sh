@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3]
+# Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3] [--low-beam | --high-beam] [--small-window]
 # Cần GPU, xvfb và game/models/. Kết quả từng lần: .scratch/benchmark/<giờ>-<lần>.json, kèm tình trạng máy lúc đo.
 # Máy không có màn hình nên khung hình đi qua Xvfb, tốn thêm khoảng 5 ms mỗi khung so với màn hình thật (đo bằng cảnh rỗng).
 source "$(dirname "$0")/lib.sh"
@@ -23,7 +23,7 @@ for i in $(seq "$runs"); do
   { echo "tải CPU trước khi đo: $(cut -d' ' -f1-3 /proc/loadavg) trên $(nproc) luồng"; echo "GPU trước khi đo: $(gpu_state)"; } | tee "$log"
   rc=0
   timeout 170 xvfb-run -a -s '-screen 0 1920x1080x24' "$GODOT" --path "$ROOT/game" --resolution 1920x1080 \
-    --disable-vsync --fixed-fps 60 -- --benchmark "$json" >>"$log" 2>&1 || rc=$?
+    --disable-vsync --fixed-fps 60 -- --benchmark "$json" "${@:2}" >>"$log" 2>&1 || rc=$?
   if [[ $rc -ne 0 || ! -s $json ]] || grep -q 'SCRIPT ERROR' "$log"; then tail -20 "$log"; die "Đo hỏng (mã thoát $rc), xem $log"; fi
   cat "$json"
   echo "tải CPU sau khi đo: $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$log"

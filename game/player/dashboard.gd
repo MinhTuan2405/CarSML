@@ -29,6 +29,10 @@ const DIGIT_HYSTERESIS := 0.6
 ## Dưới phần bình này thì vạch xăng đổi màu.
 const LOW_FUEL := 0.12
 const BRIGHTNESS := 1.3
+## Kim nhích ít thì chỉ vẽ lại chừng này lần mỗi giây: mỗi lần vẽ mất khoảng 2 ms CPU. Chữ đổi thì vẽ ngay.
+const NEEDLE_FPS := 30.0
+## Kim đã lệch quá chừng này so với hình đang hiện (vòng tua lúc sang số) thì cũng vẽ ngay để không giật.
+const NEEDLE_JUMP := deg_to_rad(3.0)
 ## Bật đèn ngoài thì bảng dịu lại, để ban đêm không chói mắt.
 const BRIGHTNESS_NIGHT := 0.8
 const GEARS := ["P", "R", "N", "D"]
@@ -91,6 +95,9 @@ var _gear_text := "P"
 var _fuel := 0.0
 var _fuel_capacity := 1.0
 var _trip_text := ""
+## Góc kim tốc độ, vòng tua và mức xăng đang hiện trên hình; lúc được vẽ lần tới, micro giây.
+var _drawn := Vector3.INF
+var _next_draw := 0
 var _manual := false
 ## Trạng thái máy khi chưa nổ, hiện thay quãng đường; rỗng là máy đang nổ.
 var _engine_text := ""
@@ -128,7 +135,7 @@ func setup(model: Node3D) -> void:
 
 func show_state(state: Dictionary) -> void:
 	var speed := absf(state.speed_kmh)
-	var before := [_speed_angle, _rpm_angle, _speed_number, _gear_text, _trip_text, _engine_text, snappedf(_fuel, 0.05)]
+	var texts := _texts()
 	_speed_angle = _angle(speed / SPEED_MAX)
 	_rpm_angle = _angle(state.rpm / RPM_MAX)
 	if absf(speed - _speed_number) > DIGIT_HYSTERESIS:
@@ -140,7 +147,33 @@ func show_state(state: Dictionary) -> void:
 	_fuel = state.fuel_l
 	_fuel_capacity = maxf(state.fuel_capacity_l, 0.001)
 	_trip_text = TEXT.trip % ("%.1f" % (state.distance_m / 1000.0)).replace(".", TEXT.decimal)
-	if _viewport and before != [_speed_angle, _rpm_angle, _speed_number, _gear_text, _trip_text, _engine_text, snappedf(_fuel, 0.05)]:
+	if texts != _texts() or _needles_due():
+		request_redraw()
+
+
+## Mọi thứ trên bảng phải hiện ngay khi đổi, không chờ nhịp của kim. Thêm chữ hay kiểu vẽ mới thì thêm vào đây.
+func _texts() -> Array:
+	return [_speed_number, _selector, _gear_text, _trip_text, _engine_text, _manual]
+
+
+func _shown_now() -> Vector3:
+	return Vector3(_speed_angle, _rpm_angle, snappedf(_fuel, 0.05))
+
+
+func _needles_due() -> bool:
+	var now := _shown_now()
+	if now == _drawn:
+		return false
+	# Sớm hơn hạn 4 ms cũng vẽ, để ở 60 FPS nhịp vẽ đều đúng hai khung hình một lần.
+	return Time.get_ticks_usec() > _next_draw - 4000 or absf(now.x - _drawn.x) > NEEDLE_JUMP or absf(now.y - _drawn.y) > NEEDLE_JUMP
+
+
+## Vẽ lại bảng ngay ở khung hình này. Thứ gì phải hiện tức thì (chữ, đèn báo) thì gọi hàm này khi nó đổi.
+func request_redraw() -> void:
+	var now := Time.get_ticks_usec()
+	_drawn = _shown_now()
+	_next_draw = clampi(_next_draw, now, now + 4000) + int(1e6 / NEEDLE_FPS)
+	if _viewport:
 		_needles.queue_redraw()
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -152,9 +185,7 @@ func show_lights(lights: Dictionary) -> void:
 		now[lamp] = lights[lamp]
 	if now != _lamps:
 		_lamps = now
-		if _viewport:
-			_needles.queue_redraw()
-			_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		request_redraw()
 	_brightness = BRIGHTNESS_NIGHT if lights.position else BRIGHTNESS
 	for m in _panels:
 		m.set_shader_parameter("brightness", _brightness)
