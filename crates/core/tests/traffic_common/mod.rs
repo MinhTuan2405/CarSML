@@ -48,7 +48,12 @@ struct Seen {
     rest: (Vec3, f64),
     /// Vừa qua vạch lúc này, chưa vào đường rẽ.
     crossed_line: Option<f64>,
+    /// Xi nhan đang bật bên nào, và từ lúc nào.
+    signal: (i32, f64),
 }
+
+/// Xi nhan phải bật trước khi bắt đầu sang làn ít nhất chừng này giây: ô tô, xe máy.
+pub const SIGNAL_FIRST: [f64; 2] = [3.0, 1.5];
 
 impl Default for Audit {
     fn default() -> Self {
@@ -65,6 +70,8 @@ impl Default for Audit {
             blind_spots: 0,
             beside: Default::default(),
             tightest: f64::INFINITY,
+            signal_lead: [(0, f64::INFINITY); 2],
+            along_edge: 0,
         }
     }
 }
@@ -87,6 +94,10 @@ pub struct Audit {
     pub beside: std::collections::BTreeSet<u32>,
     /// Khe hở hẹp nhất từng có giữa hai thân xe mà có ít nhất một xe máy, m, dò theo các mức của `ROOMS`.
     pub tightest: f64,
+    /// Số lần sang làn và lần báo trước ngắn nhất, giây: ô tô, xe máy.
+    pub signal_lead: [(usize, f64); 2],
+    /// Số lần xe máy đổi làn chỉ vì làn mở ra hay hết: đi theo mép, không cắt vạch, không xi nhan.
+    pub along_edge: usize,
 }
 
 /// Các mức khe hở để dò `Audit::tightest`.
@@ -191,7 +202,13 @@ impl Audit {
                 since: time,
                 rest: (at, time),
                 crossed_line: None,
+                signal: (car.signal, time),
             };
+        };
+        let signal = if car.signal == old.signal.0 {
+            old.signal
+        } else {
+            (car.signal, time)
         };
         let moved = flat_distance(at, old.at);
         if car.a < -4.5 && old.v > 2.0 && time > 1.0 && self.hard.len() < 40 {
@@ -246,6 +263,30 @@ impl Audit {
             && a != b
         {
             self.lane_changes += 1;
+            // Ô tô: nhịp này là lúc bắt đầu dịch ngang. Xe máy: nhịp này là lúc tâm xe qua vạch, sau khi đã dịch một quãng.
+            let bike = usize::from(car.ride.is_some());
+            let side = if b.lane.abs() > a.lane.abs() { 1 } else { -1 };
+            let lead = if signal.0 == side {
+                time - signal.1
+            } else {
+                0.0
+            };
+            // Làn đang đi hết thì xe máy chỉ đổi cách tính, bánh không qua vạch nào.
+            // Làn vừa mở thêm ở bên phải cũng vậy: xe đi theo mép đường đang rộng ra.
+            let edge = map.paths[old.path].is_dead_end() || (car.u < 5.0 && path.near[0].is_some());
+            if bike == 1 && edge {
+                self.along_edge += 1;
+            } else {
+                let least = &mut self.signal_lead[bike];
+                *least = (least.0 + 1, least.1.min(lead));
+                if lead < SIGNAL_FIRST[bike] - 1e-6 {
+                    self.blame(format!(
+                        "{time:.2}s: xe {} sang làn mà xi nhan mới bật {lead:.2} s, {}",
+                        car.id,
+                        place(t, car)
+                    ));
+                }
+            }
         }
         let limit = path
             .speed_at(car.u)
@@ -291,6 +332,7 @@ impl Audit {
             since: old.since,
             rest,
             crossed_line,
+            signal,
         }
     }
 

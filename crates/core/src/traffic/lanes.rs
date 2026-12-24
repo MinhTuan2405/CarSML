@@ -9,8 +9,9 @@ use crate::road::data::Class;
 
 /// Mỗi xe nghĩ lại về làn sau chừng này nhịp.
 const THINK: u64 = 10;
-/// Bật xi nhan ít nhất chừng này giây rồi mới sang.
-const WARN: f64 = 1.5;
+/// Bật xi nhan ít nhất chừng này giây rồi mới bắt đầu dịch sang, để người lái phía sau kịp thấy [ước]. Lõi không có kiểu đổi làn khẩn cấp
+/// nào được bỏ qua mức này: gặp vật cản thì xe phanh, rồi mới xin sang như mọi lần. Thêm kiểu ấy thì phải ghi một `Event`.
+const WARN: f64 = 3.0;
 /// Xe khác phải phanh hơn mức này (m/s²) thì không chen vào.
 const SAFE_BRAKE: f64 = 2.0;
 const MUST_BRAKE: f64 = 2.6;

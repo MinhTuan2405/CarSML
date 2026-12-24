@@ -44,7 +44,7 @@ fn half_an_hour(road: &str, seed: u64, cars: usize, bikes: usize) {
     println!(
         "{road} seed {seed}, {cars} ô tô, {bikes} xe máy (xếp được {placed}, đông nhất {}): {seconds:.1} s, {trips} xe tới nơi, {} lần đổi làn, \
          nhiều nhất {} xe đứng chờ, đứng lâu nhất {:.0} s ({}), phanh gấp nhất {:.1} m/s², \
-         {} xe máy từng đi cạnh ô tô, khe hẹp nhất dưới {:.2} m",
+         {} xe máy từng đi cạnh ô tô, khe hẹp nhất dưới {:.2} m, xi nhan trước khi sang làn: ô tô {} lần ngắn nhất {:.2} s, xe máy {} lần ngắn nhất {:.2} s, đi theo mép {} lần",
         audit.most_cars,
         audit.lane_changes,
         audit.most_waiting,
@@ -52,7 +52,12 @@ fn half_an_hour(road: &str, seed: u64, cars: usize, bikes: usize) {
         audit.longest_wait.1,
         audit.hardest_brake,
         audit.beside.len(),
-        audit.tightest
+        audit.tightest,
+        audit.signal_lead[0].0,
+        audit.signal_lead[0].1,
+        audit.signal_lead[1].0,
+        audit.signal_lead[1].1,
+        audit.along_edge
     );
     for (p, path) in t.map.paths.iter().enumerate() {
         let PathKind::Link(l) = path.kind else {

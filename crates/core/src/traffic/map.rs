@@ -33,6 +33,10 @@ const LEFT_HALF: f64 = 1.27;
 const BIKE_HALF: f64 = 1.1;
 /// Đã sắp vào nút thì thân xe máy nằm trong làn mình, cách vạch chừng này, m: hai làn cạnh nhau vào nút không vướng nhau.
 pub const INSIDE: f64 = -0.15;
+/// Đi song song với làn bên qua nút thì được cưỡi vạch: thân xe lấn sang chừng này, m, đủ để đi giữa hai hàng ô tô.
+pub const ASTRIDE: f64 = 0.4;
+/// Vào nút từ chỗ đứng trên vạch như thế thì thu dần vào trong từng này mét đầu đường rẽ.
+const GATHER: f64 = 10.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathKind {
@@ -649,12 +653,19 @@ fn keep_apart(paths: &mut [Path], link: PathId) {
         return;
     }
     let (from, to) = (paths[link].previous[0], paths[link].next[0]);
-    let a = own_room(&paths[from], paths[from].length(), [INSIDE; 2]);
+    let entry = |u: f64| {
+        let out = ASTRIDE * (1.0 - u / GATHER).max(0.0);
+        own_room(&paths[from], paths[from].length(), [out; 2])
+    };
+    let step = paths[link].curve.step;
+    let entries: Vec<_> = (0..paths[link].room.len())
+        .map(|i| entry(i as f64 * step))
+        .collect();
     // Ra tới đường mới thì còn dời tiếp được, nên chỉ kể mép đường, không kể vạch giữa hai làn.
     let b = paths[to].room(0.0);
     let path = &mut paths[link];
     // Hẹp như đầu hẹp hơn ngay từ lúc vào: ba hàng xe máy không phải dồn lại giữa nút, chỗ không ai nhường được ai.
-    for room in &mut path.room {
+    for (room, a) in path.room.iter_mut().zip(entries) {
         if path.near[0].is_none() {
             room.0 = room.0.max(a.0.max(b.0));
         }

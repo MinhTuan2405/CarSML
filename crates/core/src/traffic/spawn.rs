@@ -213,6 +213,7 @@ impl Traffic {
             target: x,
             wish: x,
             slant: 0.0,
+            leaving: None,
             habit,
             hidden: 0.0,
         });

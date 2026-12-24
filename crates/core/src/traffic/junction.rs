@@ -22,6 +22,8 @@ pub struct Grant {
     pub link: PathId,
     pub order: u64,
     pub since: f64,
+    /// Đã chờ bao lâu mới được quyền; bị thu quyền lúc chưa đi thì tính tiếp từ đó.
+    waited: f64,
 }
 
 impl Grant {
@@ -64,11 +66,22 @@ impl Traffic {
         let map = self.map.clone();
         let mut granted: Vec<Vec<(Grant, usize)>> = vec![Vec::new(); map.junctions.len()];
         for i in 0..self.cars.len() {
-            if self.cars[i].grant.is_some() && !self.keeps_grant(&map, i) {
-                self.cars[i].grant = None;
+            if let Some(grant) = self.cars[i].grant
+                && !self.keeps_grant(&map, i)
+            {
+                // Có quyền mà không đi vì phía trước không thông thì xếp hàng lại từ đầu.
+                if self.lights[grant.link].0 == Light::Green {
+                    self.cars[i].waited = 0.0;
+                    self.cars[i].grant = None;
+                } else {
+                    self.take_back(i);
+                }
             }
         }
         self.keep_grants_in_line(&map);
+        if self.bikes > 0 {
+            self.untangle();
+        }
         for (i, car) in self.cars.iter().enumerate() {
             if let Some(grant) = car.grant {
                 granted[grant.junction].push((grant, i));
@@ -82,6 +95,57 @@ impl Traffic {
         }
         let names = |list: &Vec<(Grant, usize)>| list.iter().map(|g| g.1).collect();
         self.holders = granted.iter().map(names).collect();
+    }
+
+    /// Thu quyền của xe chưa qua vạch, giữ nguyên thời gian nó đã chờ.
+    fn take_back(&mut self, i: usize) {
+        if let Some(grant) = self.cars[i].grant.take() {
+            self.cars[i].waited = grant.waited;
+        }
+    }
+
+    /// Trong nút, xe máy vượt lên trước mặt một xe được cấp quyền sớm hơn nó, rồi dừng nhường xe hướng khác có lượt ở giữa; xe ấy lại
+    /// nhường xe đang kẹt sau xe máy: ba bên đứng mãi. Khi tất cả đã đứng yên thì đổi lượt hai xe cùng hướng cho nhau.
+    fn untangle(&mut self) {
+        let still = |t: &Self, i: usize| t.cars[i].v < 0.05;
+        // `self.holders` là của nhịp trước, xe trong đó có thể đã rời đường.
+        let mut by_junction: Vec<Vec<usize>> = vec![Vec::new(); self.map.junctions.len()];
+        for (i, car) in self.cars.iter().enumerate() {
+            if let Some(grant) = car.grant {
+                by_junction[grant.junction].push(i);
+            }
+        }
+        for holders in by_junction {
+            for &i in &holders {
+                let Why::Behind(id) = self.cars[i].why else {
+                    continue;
+                };
+                let Some(&k) = holders.iter().find(|&&k| self.cars[k].id == id) else {
+                    continue;
+                };
+                let (Some(a), Some(b)) = (self.cars[i].grant, self.cars[k].grant) else {
+                    continue;
+                };
+                let between = |&c: &usize| {
+                    let order = self.cars[c].grant.map_or(0, |g| g.order);
+                    (a.order..=b.order).contains(&order)
+                };
+                if a.order > b.order
+                    || self.cars[k].why != Why::Yield
+                    || !holders
+                        .iter()
+                        .filter(|c| between(c))
+                        .all(|&c| still(self, c))
+                {
+                    continue;
+                }
+                for (car, order) in [(i, b.order), (k, a.order)] {
+                    if let Some(grant) = &mut self.cars[car].grant {
+                        grant.order = order;
+                    }
+                }
+            }
+        }
     }
 
     /// Xe trước chưa có quyền, vì vừa mất hoặc vừa chen vào, thì các xe sau nó cùng làn trả quyền lại. Nếu không, xe trước được cấp quyền
@@ -104,7 +168,7 @@ impl Traffic {
                     && (waiting.iter().any(must_wait)
                         || (self.can_still_stop(i, distance) && self.is_hooked(map, i)))
                 {
-                    self.cars[i].grant = None;
+                    self.take_back(i);
                 }
                 if self.cars[i].grant.is_none() {
                     waiting.push(i);
@@ -175,7 +239,9 @@ impl Traffic {
             return true;
         }
         let idle = car.still.min(self.time - grant.since);
-        if self.closed[grant.junction] || idle > 2.0 {
+        // Xe ngay trước đang chạy ra thì sắp tới lượt mình, chưa phải là để phí quyền.
+        let leaving = matches!(car.why, Why::Behind(id) if self.car(id).is_some_and(|c| c.v > 0.5));
+        if self.closed[grant.junction] || (idle > 2.0 && !leaving) {
             return false;
         }
         let (light, until) = self.lights[grant.link];
@@ -351,6 +417,7 @@ impl Traffic {
                 link: c.link,
                 order: self.next_grant,
                 since: self.time,
+                waited: car.waited,
             };
             self.next_grant += 1;
             car.grant = Some(grant);
@@ -441,6 +508,8 @@ impl Traffic {
         comers.iter().any(|o| {
             if !junction.yields(c.link, o.link)
                 || self.lights[o.link].0 != Light::Green
+                // Đứng yên mà chưa tới lượt thì xe trước nó mới là xe phải nhường.
+                || (!o.first && self.cars[o.car].v < 0.3)
                 || matches!(self.cars[o.car].why, Why::Room(_) | Why::Player | Why::Hit)
             {
                 return false;

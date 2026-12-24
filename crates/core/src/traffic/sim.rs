@@ -22,6 +22,8 @@ pub const TICK: f64 = 0.05;
 pub(super) const SIDE_ROOM: f64 = 0.25;
 /// Xe đứng yên quá chừng này giây mà không phải vì đèn đỏ thì ghi sự kiện.
 const STUCK_AFTER: f64 = 60.0;
+/// Từ lúc bị chặn mà nhích được chừng này, m, thì đếm lại từ đầu.
+const CREEP: f64 = 2.0;
 /// Trộn vào seed để dãy ngẫu nhiên của xe máy khác dãy của ô tô.
 const BIKES: u64 = 0x6d6f_746f;
 /// Bị đâm thì đứng lại chừng này giây rồi mới đi tiếp.
@@ -122,6 +124,8 @@ pub struct Car {
     touching: bool,
     /// Đã đứng bao lâu mà gốc không phải đèn đỏ.
     pub(super) blocked: f64,
+    /// Đã nhích được bao xa từ lúc bị chặn, m.
+    crept: f64,
     /// Chỉ xe máy mới có: chỗ đứng ngang trong làn.
     pub ride: Option<Ride>,
     /// Thân xe đang quay bao nhiêu trên mỗi mét, rad/m, dương là sang phải: cho góc lái và độ nghiêng lúc vẽ.
@@ -786,7 +790,7 @@ impl Traffic {
             let bend = wrap(car.trail.heading - was) / step.max(1e-3);
             car.bend += (bend - car.bend) * step.min(1.0);
         }
-        let aside = car.ride.is_some_and(|r| (r.target - r.x).abs() > 1.2);
+        let aside = car.ride.is_some_and(|r| r.leaving.is_some());
         if car.change.is_none() && car.wish.is_none() && !aside {
             car.signal = turn_signal(&map, car);
         }
@@ -794,6 +798,15 @@ impl Traffic {
             car.still += TICK;
         } else if v > 0.4 {
             car.still = 0.0;
+            car.blocked = 0.0;
+        }
+        // Hàng dài nhích từng chút dưới mức trên vẫn là đang đi.
+        car.crept = if car.blocked > 0.0 {
+            car.crept + step
+        } else {
+            0.0
+        };
+        if car.crept > CREEP {
             car.blocked = 0.0;
         }
     }
@@ -829,7 +842,8 @@ impl Traffic {
             let car = &self.cars[i];
             if car.v < 0.05 {
                 let why = self.root(car);
-                if why != Why::Light {
+                // Xe đầu hàng đang chạy thì cả hàng sắp đi, chưa phải bị chặn.
+                if !matches!(why, Why::Light | Why::Free) {
                     let (id, before) = (car.id, car.blocked);
                     let seconds = before + TICK;
                     self.cars[i].blocked = seconds;
@@ -900,6 +914,7 @@ impl Traffic {
             hit_until: f64::NEG_INFINITY,
             touching: false,
             blocked: 0.0,
+            crept: 0.0,
             ride: None,
             bend: 0.0,
         }
