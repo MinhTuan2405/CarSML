@@ -3,6 +3,7 @@ extends Node
 ##   --whole-route  tài xế máy lái từ ô đỗ tới đích: FPS, khung hình dài kèm lý trình, bộ nhớ ở đầu, giữa, cuối tuyến.
 ##                  Tài xế dừng 1 giây ở mọi vạch dừng và không chờ đèn đỏ, để số đo không có quãng đứng yên.
 ##   --opening      chỉ mở cảnh ở đầu tuyến rồi thoát: thời gian tới khung hình đầu tiên lái được, bộ nhớ lúc đứng ở ô đỗ.
+##                  Thêm --models-ready: model xe đã đọc xong trước khi bấm giờ, như lúc chọn tuyến trong menu (ui/shell.gd đọc sẵn).
 ## Cảnh chơi luôn dựng như trong game; nhịp `--fixed-fps 60` như benchmark.gd.
 
 const Main := preload("res://main.tscn")
@@ -31,6 +32,7 @@ var _most_triangles := 0
 var _long := []
 var _memory := {}
 var _open_ms := {}
+var _models := []
 
 
 func _init(file: String, opening: bool, level: String) -> void:
@@ -40,6 +42,10 @@ func _init(file: String, opening: bool, level: String) -> void:
 
 
 func _ready() -> void:
+	if "--models-ready" in OS.get_cmdline_user_args():
+		for file in ResourceLoader.list_directory("res://models"):
+			if file.ends_with(".glb"):
+				_models.append(load("res://models/" + file))
 	var from := Time.get_ticks_usec()
 	_main = Main.instantiate()
 	add_child(_main)
@@ -73,7 +79,8 @@ func _ready() -> void:
 
 ## Bộ nhớ của tiến trình (RAM thật đang giữ) và bộ nhớ hình, MB.
 static func memory() -> Dictionary:
-	var out := {"video_mb": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0)}
+	var out := {"video_mb": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0),
+		"godot_mb": int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)}
 	var status := FileAccess.open("/proc/self/status", FileAccess.READ)
 	while status and not status.eof_reached():
 		var line := status.get_line()

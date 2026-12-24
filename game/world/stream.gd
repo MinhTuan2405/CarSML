@@ -22,6 +22,8 @@ const LEADS := [2.5, 5.0]
 const SCAN_FRAMES := 6
 ## Dời xa hơn mức này trong một khung hình là bị đặt chỗ khác, không phải chạy.
 const JUMP := 12.0
+## Không xe nào nhanh hơn mức này, m/s; xe vừa bị nhích đi vài mét thì không được hiểu là đang bay.
+const TOP_SPEED := 80.0
 ## Quanh chỗ mới dựng xong chừng này mét rồi mới cho chạy, phần xa hơn tải tiếp.
 const SETTLE := 240.0
 const GUARD := 45.0
@@ -30,7 +32,8 @@ const GRID := 120.0
 ## Số phần đang tính cùng lúc, và số phần tính xong đang đợi gắn.
 const MOST_WAITING := 24
 
-enum { IDLE, QUEUED, MAKING, READY, SHOWN }
+## LEAVING: vẫn còn trong cảnh, sắp gỡ.
+enum { IDLE, QUEUED, MAKING, READY, SHOWN, LEAVING }
 
 
 class Piece:
@@ -88,6 +91,7 @@ var _focus: PackedVector2Array = []
 var _scan := 0
 var _queue: Array[Piece] = []
 var _making: Array[Piece] = []
+var _leaving: Array[Piece] = []
 var _ready_list: Array[Piece] = []
 var _most_making := clampi(OS.get_processor_count() / 2, 1, 6)
 var _stats := {"attached": 0, "freed": 0, "steps": 0, "worst_step_ms": 0.0, "worst_step": "", "worst_frame_ms": 0.0, "over_2_ms": 0, "settles": 0, "last_settle_ms": 0.0}
@@ -120,6 +124,8 @@ static func build_all(list: Array) -> void:
 	if list.is_empty():
 		return
 	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: list[i].work(), list.size(), -1, true)
+	while not WorkerThreadPool.is_group_task_completed(task):
+		_let_others_work()
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for p: Piece in list:
 		_open(p)
@@ -128,6 +134,18 @@ static func build_all(list: Array) -> void:
 		_close(p)
 		p.make = Callable()
 		p.fetch = Callable()
+
+
+## Đợi một việc ở luồng phụ mà vẫn chạy các lệnh nó, hay luồng đang đọc file, gửi cho máy chủ hình ảnh. Đợi trơ thì hai bên có thể đợi nhau mãi.
+static func _wait(task: int) -> void:
+	while not WorkerThreadPool.is_task_completed(task):
+		_let_others_work()
+	WorkerThreadPool.wait_for_task_completion(task)
+
+
+static func _let_others_work() -> void:
+	RenderingServer.force_sync()
+	OS.delay_usec(100)
 
 
 static func _open(p: Piece) -> void:
@@ -164,7 +182,7 @@ func _process(delta: float) -> void:
 	if at.distance_to(_last) > JUMP:
 		settle(at)
 		from = Time.get_ticks_usec()
-	var velocity := (at - _last) / maxf(delta, 1e-4)
+	var velocity := ((at - _last) / maxf(delta, 1e-4)).limit_length(TOP_SPEED)
 	_last = at
 	_look_ahead(at, velocity)
 	_guard(at, velocity.length())
@@ -174,6 +192,7 @@ func _process(delta: float) -> void:
 	_collect()
 	_start_tasks()
 	_attach(from)
+	_free_far(from)
 	var spent := (Time.get_ticks_usec() - from) / 1000.0
 	_stats.worst_frame_ms = maxf(_stats.worst_frame_ms, spent)
 	_stats.over_2_ms += int(spent > 2.0)
@@ -208,7 +227,7 @@ func _guard(at: Vector3, speed: float) -> void:
 	var near := GUARD + speed * GUARD_SECONDS
 	for cell in _cells(Rect2(here, Vector2.ZERO).grow(near)):
 		for p: Piece in _solids.get(cell, []):
-			if p.state != SHOWN and p.area.grow(near).has_point(here):
+			if p.state < SHOWN and p.area.grow(near).has_point(here):
 				late += 1
 				_now(p)
 
@@ -224,7 +243,7 @@ static func _cells(area: Rect2) -> Array[Vector2i]:
 ## Làm trọn một phần ngay ở luồng chính.
 func _now(p: Piece) -> void:
 	if p.state == MAKING:
-		WorkerThreadPool.wait_for_task_completion(p.task)
+		_wait(p.task)
 		_making.erase(p)
 	elif p.state in [IDLE, QUEUED]:
 		_queue.erase(p)
@@ -262,11 +281,12 @@ func _finish(p: Piece) -> void:
 
 
 func _drop(p: Piece) -> void:
-	if p.state == SHOWN:
+	if p.state in [SHOWN, LEAVING]:
 		shown -= 1
 		_stats.freed += 1
 	if p.root:
-		p.root.queue_free()
+		# Gỡ ngay chứ không để cuối khung hình, để tính vào thời gian của bộ tải.
+		p.root.free()
 		p.root = null
 	p.steps = []
 	p.given = null
@@ -274,7 +294,6 @@ func _drop(p: Piece) -> void:
 
 
 func _rescan() -> void:
-	var freed := false
 	var i := _scan
 	_scan = (_scan + 1) % SCAN_FRAMES
 	while i < pieces.size():
@@ -292,10 +311,9 @@ func _rescan() -> void:
 			elif p.state == READY:
 				_ready_list.erase(p)
 				_drop(p)
-			elif p.state == SHOWN and not freed:
-				# Gỡ cũng tốn thời gian: mỗi khung hình một phần.
-				freed = true
-				_drop(p)
+			elif p.state == SHOWN:
+				p.state = LEAVING
+				_leaving.append(p)
 
 
 ## Nhận các phần luồng phụ đã tính xong.
@@ -310,6 +328,16 @@ func _collect() -> void:
 
 
 func _start_tasks() -> void:
+	# Mặt đường chỉ chép tam giác, chưa tới 0,2 ms: làm luôn ở đây, khỏi đợi luồng phụ đang bận dựng nhà.
+	for i in range(_queue.size() - 1, -1, -1):
+		var p := _queue[i]
+		if p.solid:
+			_queue.remove_at(i)
+			_fetch(p)
+			p.work()
+			p.state = READY
+			_ready_list.append(p)
+			break
 	while _making.size() < _most_making and not _queue.is_empty() and _ready_list.size() < MOST_WAITING:
 		var p := _take_nearest(_queue)
 		_fetch(p)
@@ -353,9 +381,20 @@ func _attach(from: int) -> void:
 		_finish(p)
 
 
-## Dựng xong mọi thứ quanh `at` trong tầm `radius`, đợi tới khi có đủ.
-func settle(at: Vector3, radius := SETTLE) -> void:
-	var from := Time.get_ticks_usec()
+## Gỡ những phần đã xa, trong phần thời gian còn lại của khung hình; mỗi khung hình ít nhất một phần để không dồn lại.
+func _free_far(from: int) -> void:
+	while not _leaving.is_empty():
+		var p: Piece = _leaving.pop_back()
+		if p.gap > p.reach + KEEP and not hold_all:
+			_drop(p)
+		else:
+			p.state = SHOWN
+		if Time.get_ticks_usec() - from > BUDGET_USEC:
+			return
+
+
+## Cho luồng phụ bắt đầu tính các phần quanh `at` mà chưa đợi; luồng chính làm việc khác rồi gọi `settle`.
+func start_around(at: Vector3, radius := SETTLE) -> Array[Piece]:
 	_last = at
 	_focus = PackedVector2Array([Vector2(at.x, at.z)])
 	var wanted: Array[Piece] = []
@@ -367,8 +406,15 @@ func settle(at: Vector3, radius := SETTLE) -> void:
 				_queue.erase(p)
 				_fetch(p)
 				_send(p, true)
+	return wanted
+
+
+## Dựng xong mọi thứ quanh `at` trong tầm `radius`, đợi tới khi có đủ.
+func settle(at: Vector3, radius := SETTLE) -> void:
+	var from := Time.get_ticks_usec()
+	var wanted := start_around(at, radius)
 	for p in wanted:
-		if p.state != SHOWN:
+		if p.state < SHOWN:
 			_now(p)
 	for f in followers:
 		f.call(at)
@@ -384,7 +430,7 @@ func load_everything() -> void:
 
 ## Không còn gì đang đợi: mọi phần trong tầm đã có mặt.
 func is_idle() -> bool:
-	return _queue.is_empty() and _making.is_empty() and _ready_list.is_empty()
+	return _queue.is_empty() and _making.is_empty() and _ready_list.is_empty() and _leaving.is_empty()
 
 
 func report() -> Dictionary:
@@ -396,12 +442,13 @@ func report() -> Dictionary:
 ## Rời cảnh giữa lúc luồng phụ đang tính: đợi các việc đã bắt đầu (mỗi việc vài chục ms), rồi mới cho xóa dữ liệu chúng đang đọc.
 func _exit_tree() -> void:
 	for p in _making:
-		WorkerThreadPool.wait_for_task_completion(p.task)
+		_wait(p.task)
 		p.steps = []
 		p.state = IDLE
 	_making.clear()
 	_queue.clear()
 	_ready_list.clear()
+	_leaving.clear()
 	# Phần nào cũng giữ hàm của chủ nó, và chủ nó giữ phần: cắt vòng để không rò.
 	for p in pieces:
 		p.make = Callable()

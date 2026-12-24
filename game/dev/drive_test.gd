@@ -35,6 +35,8 @@ const OTHER_TESTS := {
 	"trip": "res://dev/trip_test.gd", "signs": "res://dev/signs_test.gd",
 	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
 	"guide_no_way": "res://dev/guide_test.gd",
+	"stream_fast": "res://dev/stream_test.gd", "stream_lanes": "res://dev/stream_test.gd", "stream_rebuild": "res://dev/stream_test.gd", "stream_trip": "res://dev/stream_test.gd",
+	"stream_levels": "res://dev/stream_test.gd", "stream_quit": "res://dev/stream_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
 }

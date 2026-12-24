@@ -101,10 +101,14 @@ func _build() -> String:
 	if RouteScenery.wanted(path):
 		scenery = RouteScenery.new(path, signs, stream)
 	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột. Bộ tải đứng trước xe, để mặt đường có trước khi xe chạy.
-	for n: Node in [surroundings, Road.new(path, stream), signs, signals, scenery, Roadside.new(path, stream), traffic, stream, car]:
+	for n: Node in [surroundings, signs, signals, scenery, Roadside.new(path, stream), Road.new(path, stream), stream]:
 		if n:
 			add_child(n)
+	# Luồng phụ tính cảnh quanh điểm đầu trong lúc luồng chính dựng các xe.
+	stream.start_around(start_transform().origin)
+	add_child(traffic)
 	stream.settle(start_transform().origin)
+	add_child(car)
 	var problem := car.setup(start_transform())
 	if problem != "":
 		return problem
