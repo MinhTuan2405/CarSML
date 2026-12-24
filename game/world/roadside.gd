@@ -47,8 +47,9 @@ func _ready() -> void:
 		_gantry(g.at, g.text, g.get("arrow", false))
 	for b: Dictionary in path.data.boards:
 		_board(b.at, b.text)
-	_ground_line(path.start)
-	_ground_line(path.finish)
+	if path.data.start_pose == null:
+		_ground_line(path.start)
+		_ground_line(path.finish)
 	_small_posts()
 	_fields()
 	_trees()
@@ -205,6 +206,11 @@ func _small_posts() -> void:
 	var km := int(path.data.first_km)
 	s = path.start
 	while s < path.length:
+		if not path.has_rail(s, 1.0):
+			# Trong phố và đường làng không có cột kilomet của cao tốc.
+			km += 1
+			s += 1000.0
+			continue
 		var root := Node3D.new()
 		root.transform = path.upright(s, path.walk_at(s, 1.0) + 0.9)
 		add_child(root)
@@ -369,8 +375,8 @@ func _leaf_material() -> StandardMaterial3D:
 		var c := Vector2(SIZE, SIZE) / 2 + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf() * 118
 		var turn := _rng.randf() * TAU
 		var color := Color.from_hsv(_rng.randf_range(0.2, 0.3), _rng.randf_range(0.45, 0.7), _rng.randf_range(0.2, 0.5))
-		for y in range(-15, 16):
-			for x in range(-15, 16):
+		for y in range(-11, 12):
+			for x in range(-11, 12):
 				var q := Vector2(x, y).rotated(turn)
 				if q.x * q.x / 110.0 + q.y * q.y / 14.0 < 1.0:
 					im.set_pixel(clampi(int(c.x) + x, 0, SIZE - 1), clampi(int(c.y) + y, 0, SIZE - 1), color.lightened(clampf(q.y * 0.05, 0, 1)))

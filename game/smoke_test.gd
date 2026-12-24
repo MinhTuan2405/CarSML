@@ -74,7 +74,7 @@ func _check_roads() -> void:
 	_check("roads_under_bridge", roads.call("is_under_bridge", Vector3(0, 0, 200), 5.0), false)
 	_check("roads_new_route", roads.call("load_file", "ha_noi_hai_phong_01"), [] as Array[Dictionary])
 	var card: Dictionary = JSON.parse_string(roads.call("route", "ha_noi_hai_phong_01").info)
-	_check("roads_route_card", [card.about.difficulty, card.start_pose.at.size(), card.zones.size() > 5, card.traffic_range.size()], ["trung_binh", 3, true, 2])
+	_check("roads_route_card", [card.about.difficulty, card.start_pose.at.size(), card.zones.size() > 5, card.traffic_route], ["trung_binh", 3, true, "doc_cao_toc"])
 
 
 func _check_updater() -> void:
@@ -211,6 +211,8 @@ func _check_trip(car: Object) -> void:
 	_check("trip_save_in_background", [trip.call("save", car, lights, about, false), trip.call("flush")], ["", ""])
 	var seen: Dictionary = trip.call("look", "cao_toc_mau", "mau")
 	_check("trip_look", [seen.route, seen.station, seen.vehicle, seen.distance_m, seen.seconds, seen.moving, seen.problems.size()], ["Thử", 12.5, "sedan_d", 20.5, 3.0, true, 0])
+	var anywhere: Dictionary = trip.call("look_anywhere")
+	_check("trip_look_anywhere", [anywhere.get("road"), anywhere.get("route_id"), anywhere.get("station")], ["cao_toc_mau", "mau", 12.5])
 	var then: Dictionary = car.call("get_state")
 	var at: Transform3D = car.call("get_transform")
 	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 250)))

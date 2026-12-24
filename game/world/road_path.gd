@@ -12,6 +12,7 @@ const RAIL_BULGE := 0.085
 const SIDE_VALUES := 5
 ## Phần xe chạy hẹp hơn mức này (m) thì chưa phải một làn.
 const MIN_LANE := 3.0
+const OCCUPIED_CELL := 16.0
 
 ## Cả mạng đường (`CarSmlRoads`): lưới, định vị theo làn, tìm đường. Xem crates/godot/src/roads.rs.
 var net: RefCounted
@@ -50,6 +51,8 @@ var _sides := PackedFloat64Array()
 var _walks := PackedFloat64Array()
 var _rails := PackedByteArray()
 var _lanes := {}
+## Ô vuông -> [(x, z, bán kính)] của những thứ đã đặt cạnh đường.
+var _occupied := {}
 
 
 ## Đọc file đường `id`, lấy tuyến `route` (rỗng là tuyến đầu tiên). Trả chuỗi rỗng khi được, không thì trả nội dung lỗi.
@@ -206,7 +209,25 @@ func has_barrier(s: float) -> bool:
 
 ## Vị trí `x` ở `s` cách mọi mặt đường ít nhất `margin` mét. Đường không có nút thì mọi thứ đặt theo mặt cắt đã đúng chỗ.
 func is_clear(p: Vector3, margin: float) -> bool:
-	return uniform or net.call("is_clear", p, margin)
+	return uniform or (net.call("is_clear", p, margin) and not _is_occupied(p, margin))
+
+
+## Ghi nhận một chỗ đã có nhà, cây (hình tròn trên mặt bằng), để thứ đặt sau tránh ra.
+func occupy(p: Vector3, radius: float) -> void:
+	for x in range(floori((p.x - radius) / OCCUPIED_CELL), floori((p.x + radius) / OCCUPIED_CELL) + 1):
+		for z in range(floori((p.z - radius) / OCCUPIED_CELL), floori((p.z + radius) / OCCUPIED_CELL) + 1):
+			_occupied.get_or_add(Vector2i(x, z), []).append(Vector3(p.x, p.z, radius))
+
+
+func _is_occupied(p: Vector3, margin: float) -> bool:
+	if _occupied.is_empty():
+		return false
+	for x in range(floori((p.x - margin) / OCCUPIED_CELL), floori((p.x + margin) / OCCUPIED_CELL) + 1):
+		for z in range(floori((p.z - margin) / OCCUPIED_CELL), floori((p.z + margin) / OCCUPIED_CELL) + 1):
+			for c: Vector3 in _occupied.get(Vector2i(x, z), []):
+				if Vector2(c.x - p.x, c.y - p.z).length() < c.z + margin:
+					return true
+	return false
 
 
 ## Đưa mặt cắt tại chỗ xe đang ở vào các biến `rail`, `edge`...

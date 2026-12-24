@@ -6,10 +6,12 @@ signal arrived
 ## Xe vừa được đưa về điểm đầu.
 signal restarted
 
+const HomeRoad := preload("res://world/home_road.gd")
 const RoadPath := preload("res://world/road_path.gd")
 const Surroundings := preload("res://world/environment.gd")
 const Road := preload("res://world/road.gd")
 const Roadside := preload("res://world/roadside.gd")
+const RouteScenery := preload("res://world/route_scenery.gd")
 const Traffic := preload("res://traffic/traffic.gd")
 const PlayerCar := preload("res://player/player_car.gd")
 const CarCamera := preload("res://player/car_camera.gd")
@@ -21,16 +23,17 @@ const Hint := preload("res://ui/hint.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
 
-const ROAD := "cao_toc_mau"
 ## Lý trình lưu và lý trình dò lại lệch hơn mức này (m) thì không còn là cùng một đường.
 const SAME_STATION := 5.0
 
 ## File trong data/roads/ và tuyến trong file (rỗng là tuyến đầu tiên). Đổi trước khi thêm cảnh vào cây.
-var road := ROAD
-var route := ""
+var road := HomeRoad.road()
+var route := HomeRoad.route()
 var path := RoadPath.new()
 var surroundings := Surroundings.new()
 var traffic: Traffic
+## Phố và ngoại thành hai bên đường; null khi tuyến không có.
+var scenery: RouteScenery
 var car := PlayerCar.new()
 var camera := CarCamera.new()
 var mirrors := Mirrors.new()
@@ -45,6 +48,8 @@ var place := Vector2.ZERO
 var has_arrived := false
 ## Nội dung lỗi khi không mở được cảnh.
 var error := ""
+
+var _mirror_sky: Environment
 
 ## Thời gian của chuyến, giây, đếm từ lúc xe lăn bánh.
 var seconds := 0.0
@@ -64,8 +69,11 @@ func _ready() -> void:
 
 func _build() -> String:
 	traffic = Traffic.new(path)
-	for n: Node in [surroundings, Road.new(path), Roadside.new(path), traffic, car]:
-		add_child(n)
+	if RouteScenery.wanted(path):
+		scenery = RouteScenery.new(path)
+	for n: Node in [surroundings, Road.new(path), scenery, Roadside.new(path), traffic, car]:
+		if n:
+			add_child(n)
 	var problem := car.setup(start_transform())
 	if problem != "":
 		return problem
@@ -88,7 +96,8 @@ func _build() -> String:
 	keyboard.hint.connect(hint.show_hint)
 	keyboard.guide_pressed.connect(key_guide.open)
 	keyboard.overlay_pressed.connect(perf_overlay.toggle)
-	mirrors.setup(car, surroundings.mirror_environment())
+	_mirror_sky = surroundings.mirror_environment()
+	mirrors.setup(car, _mirror_sky)
 	gps.setup(car, path)
 	traffic.player = car
 	_track()
@@ -96,6 +105,9 @@ func _build() -> String:
 
 
 func start_transform() -> Transform3D:
+	var pose: Variant = path.data.start_pose
+	if pose != null:
+		return Transform3D(Basis(Vector3.UP, -pose.heading), Vector3(pose.at[0], pose.at[1], pose.at[2]))
 	return path.upright(path.start, path.lane_x(path.start, path.start_lane))
 
 
@@ -145,4 +157,6 @@ func _process(delta: float) -> void:
 func _track() -> void:
 	place = path.locate(car.position, place.x if place.x > 0.0 else -1.0)
 	path.follow(place)
-	traffic.player_at = place
+	traffic.see_player(car.position, place)
+	if scenery:
+		scenery.follow(place.x, surroundings, _mirror_sky)
