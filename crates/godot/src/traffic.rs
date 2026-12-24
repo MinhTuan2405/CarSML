@@ -165,6 +165,47 @@ impl CarSmlTraffic {
         self.traffic.as_ref().map_or(0, |t| t.cars().len() as i64)
     }
 
+    /// Chỗ thân xe loại `kind` đi qua ở từng đường rẽ của mạng, để thử xem có vướng gì trong cảnh: `from`, `from_lane`, `to`, `to_lane`,
+    /// `at` (cách nhau nửa mét).
+    #[func]
+    fn turns(&self, kind: i64) -> Array<VarDictionary> {
+        let mut out = Array::new();
+        let Some((t, vehicle)) = self
+            .traffic
+            .as_ref()
+            .and_then(|t| Some((t, t.spec.vehicles.get(usize::try_from(kind).ok()?)?)))
+        else {
+            return out;
+        };
+        for (link, path) in t.map.paths.iter().enumerate() {
+            let PathKind::Link(l) = path.kind else {
+                continue;
+            };
+            let l = &t.net.links[l];
+            let at: Array<Transform3D> = t
+                .map
+                .sweep(link, vehicle)
+                .iter()
+                .map(|b| {
+                    transform_of(Pose {
+                        id: 0,
+                        at: b.at,
+                        heading: b.heading,
+                        pitch: 0.0,
+                    })
+                })
+                .collect();
+            out.push(&vdict! {
+                "from" => &GString::from(&t.net.segments[l.from.segment].id),
+                "from_lane" => l.from.lane,
+                "to" => &GString::from(&t.net.segments[l.to.segment].id),
+                "to_lane" => l.to.lane,
+                "at" => &at,
+            });
+        }
+        out
+    }
+
     /// Các xe cách `at` dưới `range` mét, vẽ ở giữa nhịp trước (`blend` 0) và nhịp này (1). Các mảng cùng thứ tự: `ids`, `kinds`, `at`,
     /// `speeds` (m/s), `accelerations`, `signals` (-1 trái, 1 phải).
     #[func]

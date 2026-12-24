@@ -627,6 +627,9 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   model gốc, có sẵn các mức lưới thưa.
 - **Thân va chạm chỉ bật trong 150 m quanh người chơi**, và được tạo sẵn đủ số lúc mở cảnh, vì camera chỉ hỏi danh sách xe một lần.
 - **Bài lái hết tuyến cũ (`hnhp_drive`) chạy trên đường trống** (`traffic.amount = 0`) để số đo mặt đường không lẫn với việc nhường xe; `hnhp_traffic` là bài lái giữa dòng xe.
+- **Lõi không biết cột và cây trong cảnh**, nên bài `hnhp_posts` dò thay: nó hỏi lõi đường thân xe qua mọi chỗ rẽ (`turns`). Đặt vật mới sát đường mà bài này FAIL thì dời vật hoặc nới góc
+  cua, không cho xe né. Góc `nga_ba_cuoi` vì thế nới từ 9 lên 14 m: xe buýt từ lối ra cao tốc rẽ trái từng thò đầu qua bó vỉa, xuyên thùng rác.
+- **Xe dài tính cả phần đầu văng ra ngoài ở khúc cong** khi xét xe đang sang làn dở bên cạnh (`swing` trong `sim.rs`); trước đó xe buýt quệt xe đứng chéo, 2 trong 300 lượt 30 phút ở `thu_nut_giao`.
 - **`scripts/test.sh` chạy nhiều nhất 24 bài Godot cùng lúc** (`TESTS_AT_ONCE`). Hơn 50 bài một lúc lên tới 35 GB, máy dùng chung hết RAM và nhân giết ngẫu nhiên một tiến trình.
 
 ## 2026-12-25: Cột, cây va chạm được; chữ và ba biển còn thiếu (V04-07)

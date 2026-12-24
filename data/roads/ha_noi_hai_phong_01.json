@@ -98,7 +98,7 @@
     {"id": "ct_dong", "at": [6780, -120], "y": 2.5, "traffic": {"flow": 2.5}},
     {"id": "cv_bac", "at": [3862.34, -347.85], "traffic": {"flow": 0.4}},
     {"id": "cv_nam", "at": [3737.66, 239.05], "traffic": {"flow": 0.4}},
-    {"id": "nga_ba_cuoi", "at": [5800, 340], "junction": {"corner_radius": 9, "crosswalks": true,
+    {"id": "nga_ba_cuoi", "at": [5800, 340], "junction": {"corner_radius": 14, "crosswalks": true,
       "signals": {"offset": 0, "yellow": 3, "all_red": 2, "phases": [{"green": 20, "arms": ["loi_ra"]}, {"green": 22, "arms": ["pho_xa_tay", "pho_xa_1"]}]}}},
     {"id": "nx_tay", "at": [5680, 340], "traffic": {"flow": 0.6}},
     {"id": "truoc_bai_dich", "at": [5980, 340]},
@@ -235,7 +235,7 @@
     {
       "id": "pho_xa_1", "name": "Phố Hàng Mây Tre", "from": "nga_ba_cuoi", "to": "truoc_bai_dich", "section": "pho_hai_lan", "zone": "ven_do",
       "slots": [
-        {"id": "toc_do_pho_xa", "kind": "sign", "s": 32, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
+        {"id": "toc_do_pho_xa", "kind": "sign", "s": 37, "side": "right", "signs": [{"code": "P.127", "value": 50}]},
         {"id": "bao_bai_dich", "kind": "sign", "s": 150, "side": "right", "signs": [{"code": "I.408", "extra": {"code": "S.502", "text": "60 m"}}]}
       ]
     },

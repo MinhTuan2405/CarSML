@@ -2,7 +2,7 @@
 //! Tính một lần lúc mở mạng: tốc độ nên chạy ở từng mét, chỗ được đổi làn, đường tới từng đầu cụt, hai đường rẽ nào chạm nhau.
 
 use super::body::Body;
-use super::spec::Spec;
+use super::spec::{Spec, VehicleKind};
 use crate::road::curve::{Curve, direction, flat_distance, heading_of, right_of, wrap};
 use crate::road::data::Class;
 use crate::road::{LaneId, Network, NodeKind, Turn};
@@ -272,6 +272,17 @@ impl Map {
             map.guide_of.push(guide);
         }
         map
+    }
+
+    /// Thân một xe ở từng nửa mét dọc đường rẽ, kể cả quãng làn trước và sau nút.
+    pub fn sweep(&self, link: PathId, vehicle: &VehicleKind) -> Vec<Body> {
+        let size = (
+            vehicle.length - CLEAR,
+            vehicle.width - CLEAR,
+            vehicle.wheelbase,
+        );
+        let swept = sweep(&self.paths, link, size);
+        swept.into_iter().map(|(_, body)| body).collect()
     }
 
     /// Mọi đường khác đi ra từ cùng làn với đường rẽ này.
