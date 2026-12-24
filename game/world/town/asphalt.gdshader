@@ -18,7 +18,7 @@ void fragment() {
 	// Chia cho độ sáng trung bình của ảnh, nên hai số này quanh 1.
 	float broad = texture(colors, world.xz * 0.021).g / 0.058;
 	float spots = texture(colors, world.zx * 0.09 + 0.37).g / 0.058;
-	vec3 albedo = base * vec3(0.80, 0.81, 0.83) * mix(0.62, 1.38, clamp(broad * 0.6 + spots * 0.6 - 0.7, 0.0, 1.0));
+	vec3 albedo = base * vec3(0.62, 0.65, 0.70) * mix(0.62, 1.38, clamp(broad * 0.6 + spots * 0.6 - 0.7, 0.0, 1.0));
 	float rough = texture(roughs, at).r;
 	if (UV2.y > 0.0) {
 		// Vệt bánh xe miết bóng, sẫm hơn; bụi đất dồn về mép đường.

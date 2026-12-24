@@ -68,7 +68,7 @@ static func _wood(k: Kit, fork: float, lean: Vector3, limbs: Array, near: bool) 
 		if near:
 			var side := (tip - top).cross(Vector3.UP).normalized()
 			for d: float in [-1.0, 1.0]:
-				k.tube(PackedVector3Array([half, half.lerp(tip, 0.55) + side * d * 0.7 + Vector3.UP * 0.4]), PackedFloat32Array([0.06, 0.015]), 4, S.BARK, BARK)
+				k.tube(PackedVector3Array([half, half.lerp(tip, 0.9) + side * d * 0.75 + Vector3.UP * 0.45]), PackedFloat32Array([0.06, 0.015]), 4, S.BARK, BARK)
 
 
 static func _leaves(k: Kit, rng: RandomNumberGenerator, clumps: Array, middle: Vector3, size: Vector3, count: int, half: float) -> void:
@@ -85,7 +85,7 @@ static func _leaves(k: Kit, rng: RandomNumberGenerator, clumps: Array, middle: V
 		var n := (away * 1.1 + d * 0.5 + Vector3.UP * 0.35).normalized()
 		var depth := clampf(away.length() * 0.95 - 0.12 + 0.25 * maxf(0.0, away.y), 0.12, 1.0)
 		var tone := 0.92 + 0.12 * sin(float(i % clumps.size()) * 2.3)
-		var color := Color(tone * 0.68, tone * 0.69, tone * 0.52, depth)
+		var color := Color(tone * 0.7, tone * 0.67, tone * 0.62, depth)
 		var cell := Vector2(0.5 * (i % 2), 0.0)
 		k.points.append_array(PackedVector3Array([p - u - w, p + u - w, p + u + w, p - u + w]))
 		k.normals.append_array(PackedVector3Array([n, n, n, n]))

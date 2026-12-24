@@ -258,7 +258,7 @@ func _garage() -> void:
 	_shelf(_l + 0.34, -2.2, 2.0, PI / 2, 1.8)
 	# Lốp treo hàng trên cao, xếp chồng bên cửa.
 	for i in 7:
-		_detail.stamp(Props.get_kit("tire"), Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, i), Vector3(lerpf(_l + 0.35, _r - 0.35, i / 6.0), _t - 0.55, -0.5)), 0.6)
+		_detail.stamp(Props.get_kit("tire"), Transform3D(Basis(Vector3.UP, 1.05) * Basis(Vector3.RIGHT, PI / 2), Vector3(lerpf(_l + 0.35, _r - 0.35, i / 6.0), _t - 0.55, -0.5)), 0.6)
 	_detail.ao = 0.85
 	var x := _r - 0.4 if _p.seed % 2 else _l + 0.4
 	for i in 7:

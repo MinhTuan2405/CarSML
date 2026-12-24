@@ -1,7 +1,7 @@
 """Dựng và chụp bốn cụm lá thành ảnh nền trong cho cây ven đường và cây cảnh.
 
 Dùng: blender -b --python tools/town/bake_leaves.py
-Ra: game/world/town/tex/leaves.png, 2 x 2 ô:
+Ra: game/world/town/tex/leaves.webp, 2 x 2 ô:
     hai ô trên  cành lá bầu dục của cây bóng mát
     dưới trái   chậu cây lá dài        dưới phải   hoa giấy
 """
@@ -13,7 +13,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "game/world/town/tex/leaves.png"
+OUT = ROOT / "game/world/town/tex/leaves.webp"
 SIZE = 1024
 rng = random.Random(4)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -176,7 +176,8 @@ scene.cycles.use_denoising = False
 scene.render.film_transparent = True
 scene.render.resolution_x = scene.render.resolution_y = SIZE * 2
 scene.view_settings.view_transform = "Standard"
-scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.file_format = "WEBP"
+scene.render.image_settings.quality = 90
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.filepath = str(OUT)
 bpy.ops.render.render(write_still=True)

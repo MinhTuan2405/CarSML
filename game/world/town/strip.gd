@@ -421,7 +421,7 @@ func _trees() -> void:
 		var c := _chunk_at(s)
 		var at := frame(s).translated_local(Vector3(0, CURB, -TREE_LINE))
 		_tree_pit(c.base, at)
-		var scale := _rng.randf_range(0.98, 1.26)
+		var scale := _rng.randf_range(1.12, 1.4)
 		# Tán ngả ra đường, không đâm vào nhà.
 		var turn := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6))
 		var kind: int = (int(s / CHUNK) + _seed + (_rng.randi() % 2)) % Trees.KINDS

@@ -71,7 +71,9 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 		for n in 12:
 			var t := n / 11.0
 			var y := lerpf(6.2, rng.randf_range(0.3, 0.5), t)
-			path.append(at * Vector3(beside + sin(t * 7.0 + i * 1.7) * 0.03, y, FOOT + out * (1.0 + 1.5 * absf(sin(t * 6.0 + i)))))
+			# Hai đầu bó chụm sát thân cột.
+			var loose := sin(t * PI)
+			path.append(at * Vector3(lerpf(beside * 0.5, beside, loose) + sin(t * 7.0 + i * 1.7) * 0.03 * loose, y, FOOT - 0.01 + out * loose * (1.0 + 1.5 * absf(sin(t * 6.0 + i)))))
 		add_wire(wires, path, rng.randf_range(0.013, 0.026))
 	for i in rng.randi_range(5, 9):
 		var from: Vector3 = telecom[rng.randi() % TELECOM]

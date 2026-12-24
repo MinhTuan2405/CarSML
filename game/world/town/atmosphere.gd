@@ -4,12 +4,12 @@ extends RefCounted
 
 ## [thuộc tính của Environment, ngoài phố, trong phố]
 const VALUES := [
-	["fog_density", 0.00055, 0.0013],
+	["fog_density", 0.00055, 0.0009],
 	["fog_sky_affect", 0.15, 0.3],
 	["fog_aerial_perspective", 0.5, 0.35],
-	["adjustment_saturation", 1.22, 1.12],
-	["adjustment_contrast", 1.12, 1.2],
-	["tonemap_exposure", 1.0, 1.06],
+	["adjustment_saturation", 1.22, 1.16],
+	["adjustment_contrast", 1.12, 1.27],
+	["tonemap_exposure", 1.0, 1.08],
 ]
 const FOG := [Color(0.68, 0.77, 0.86), Color(0.87, 0.85, 0.80)]
 const SUN := [Color(1, 0.95, 0.87), Color(1, 0.90, 0.75)]

@@ -16,16 +16,17 @@ void vertex() {
 void fragment() {
 	vec4 leaf = texture(leaves, UV);
 	float inside = COLOR.a;
-	ALBEDO = leaf.rgb * pow(COLOR.rgb, vec3(2.2)) * own_color * mix(0.4, 1.0, inside);
+	ALBEDO = leaf.rgb * pow(COLOR.rgb, vec3(2.2)) * own_color * mix(0.5, 1.0, inside);
 	// Ảnh thu nhỏ làm lá mỏng đi, bù lại để tán ở xa không trơ cành.
 	ALPHA = clamp(leaf.a * (1.0 + max(0.0, textureQueryLod(leaves, UV).x) * 0.28), 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(leaves, 0));
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	ROUGHNESS = 0.62;
-	SPECULAR = 0.3;
-	BACKLIGHT = ALBEDO * 0.45;
+	ROUGHNESS = 0.8;
+	// Phiến lá nhìn sượt mà phản chiếu mạnh thì trắng bệch từng mảng trên ngọn cây.
+	SPECULAR = 0.06;
+	BACKLIGHT = ALBEDO * 0.6;
 	AO = mix(0.25, 1.0, inside);
 	AO_LIGHT_AFFECT = 0.3;
 }
