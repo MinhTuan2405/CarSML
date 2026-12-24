@@ -541,3 +541,20 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **File lưu ghi thêm mã tuyến và lý trình.** Vị trí xe vẫn là tọa độ thế giới. Lý trình chỉ để biết đang ở lượt nào khi tuyến qua một nút giao nhiều lần; nó không khớp chỗ xe
   đứng quá 5 m (dữ liệu đường đã đổi) thì bỏ qua và dò theo vị trí. Hai mục này không bắt buộc nên không tăng version của định dạng.
 - Xe giao thông ngược chiều không có làn trên đường một chiều thì nhảy tới chỗ kế tiếp có làn và còn trống. Tuyến có mặt cắt không đổi như cao tốc mẫu không đi qua nhánh này.
+
+## 2026-12-24: Biển báo và đèn tín hiệu (V03-04)
+
+- **Căn cứ là QCVN 41:2024/BGTVT** (Thông tư 51/2024/TT-BGTVT), đọc bản đăng Công báo ngày 2026-12-24. 43 mã, 24 mã đối chiếu đủ. Hình trong bản Công báo là ảnh xám, nên
+  màu suy từ mô tả bằng chữ và độ xám; mã nào còn điều chưa đọc được trong nguồn thì `validation_status` là `chua_doi_chieu` và `unverified` kể rõ điều gì. Lõi từ chối thư viện ghi
+  đã đối chiếu mà `unverified` còn mục. Dự án chưa nhờ người có chuyên môn xem lại.
+- **Hình biển vẽ bằng mã** (`tools/signs/draw_atlas.py`) theo lưới z của phụ lục M, không tải hình nào. Biển có chữ không vẽ sẵn: chữ lấy từ dữ liệu đường và xếp lúc dựng cảnh
+  từ ô chữ trong cùng tấm ảnh. Mọi biển, cột chung một ảnh, một vật liệu, mỗi chỗ một lệnh vẽ.
+- **Đèn là hàm của thời gian.** Lõi chỉ nhận số giây; chuyến lưu thêm `signal_seconds` (không bắt buộc, không tăng version). Hai làn cắt nhau cùng xanh là lỗi dữ liệu, tính từ
+  hình học của liên kết làn. Rẽ trái chung pha với xe đối diện được miễn vì đó là tình huống nhường đường bình thường.
+- **Biển P.127 tự sinh cho cả hai chiều ở mỗi lần đổi giới hạn**, để người làm đường không quên. Khai biển riêng trong vòng 20 m thì thôi tự sinh.
+- **Phản quang ban đêm có hai phần**: ánh sáng rọi thẳng (đèn pha) tính trong `light()`; đèn cốt cắt dưới tầm biển nên phần tán xạ do shader tự cộng, chỉ khi trời tối và đèn bật.
+  Độ sáng là số chỉnh bằng mắt [ước]. Ban ngày phần này bằng 0.
+- **Biển chỉ hướng I.414 trong phố thử dùng cỡ `duong_doi`**, lớn hơn cỡ đô thị: ở 1080p, chữ của cỡ đô thị cách 30 m chỉ cao khoảng 3 điểm màn hình.
+- **Biển cũ của cao tốc mẫu giữ nguyên** trong `roadside.gd`: chuyển sang thư viện thì đổi hình đoạn mẫu đã duyệt mà chưa ai cần.
+- Test nhìn thấy biển: năm điểm trên tấm biển, thấy ba là thấy; xét 60 m tới 12 m trước biển, lúc biển nằm trong 20 độ quanh hướng xe chạy; khuất quá một phần tư quãng là lỗi.
+  Các ngưỡng này là số ước. Bản headless của Godot trả vị trí rỗng cho `MultiMesh`, nên test tự ghi lại từng cây.

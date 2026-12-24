@@ -21,7 +21,7 @@ const SAMPLES := {
 const BOARDS := ["cam", "hieu_lenh", "nguy_hiem", "chi_dan", "cao_toc", "phu"]
 ## [tên ảnh, tuyến, chỗ đặt biển, cách biển bao nhiêu mét]
 const SEAT := [
-	["toc_do_80", "di_thang", "pho_vong_40", 80.0], ["toc_do_30", "di_thang", "pho_vong_40", 30.0],
+	["toc_do_80", "qua_cao_toc", "duong_dan.speed.330", 80.0], ["toc_do_30", "di_thang", "pho_vong_40", 30.0],
 	["cua_30", "di_thang", "pho_tay_ngoat", 30.0], ["hep_30", "qua_cao_toc", "pho_dong_hep", 30.0],
 	["cam_re_30", "di_thang", "pho_vong_re_trai", 30.0],
 	["chi_huong_80", "qua_cao_toc", "pho_nam_chi_huong", 80.0], ["chi_huong_30", "qua_cao_toc", "pho_nam_chi_huong", 30.0],
@@ -35,7 +35,7 @@ const LIGHTS := [
 	["den_do_50m", "qua_cao_toc", 0, 50.0, 40.0], ["den_mui_ten", "re_trai", 0, 14.0, 58.0], ["den_nga_ba", "re_trai", 1, 12.0, 5.0],
 ]
 const NIGHT := [
-	["dem_toc_do_30", "di_thang", "pho_vong_40", 30.0], ["dem_toc_do_80", "di_thang", "pho_vong_40", 80.0],
+	["dem_toc_do_30", "di_thang", "pho_vong_40", 30.0], ["dem_toc_do_80", "qua_cao_toc", "duong_dan.speed.330", 80.0],
 	["dem_chi_huong_30", "qua_cao_toc", "pho_nam_chi_huong", 30.0], ["dem_long_mon_80", "qua_cao_toc", "ct_3_loi_ra_1km", 80.0], ["dem_pha_long_mon_80", "qua_cao_toc", "ct_3_loi_ra_1km", 80.0],
 ]
 const NIGHT_LIGHT := ["dem_den_do", "qua_cao_toc", 0, 20.0, 40.0]

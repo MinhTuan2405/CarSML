@@ -15,6 +15,8 @@ dựng lại bằng `tools/build_models.sh`.
 - Biển hiệu, biển tên phố, số nhà, tờ rơi, cờ (`game/world/town/tex/signs.webp`): tự vẽ bằng `tools/town/make_signs.py`; tên cửa hàng, tên phố, số điện thoại
   đều đặt ra. Chữ vẽ bằng các phông SIL OFL 1.1 của Google Fonts (Lobster, Anton, Pacifico, Bungee, Patrick Hand, Paytone One, Be Vietnam Pro, Saira Condensed,
   Sigmar One, Chonburi, Yeseva One, Alfa Slab One, Coiny); game chỉ có ảnh chữ, không kèm file phông nào trong số này
+- Biển báo (`game/world/signs/tex/atlas.png`): tự vẽ bằng mã trong `tools/signs/draw_atlas.py`, theo mô tả và kích thước của QCVN 41:2024/BGTVT; không chép file hình nào.
+  Chữ vẽ bằng Be Vietnam Pro. Cột, giá long môn, đèn tín hiệu: tự dựng bằng mã trong `game/world/signs/`
 - Nhà, cột điện, cây, xe máy, đồ đạc của khu phố: tự dựng bằng mã trong `game/world/town/`; cụm lá (`leaves.webp`) tự dựng bằng `tools/town/bake_leaves.py`
 - Âm thanh xe trong `game/audio/`: tự tổng hợp (generated locally), xem bảng dưới
 

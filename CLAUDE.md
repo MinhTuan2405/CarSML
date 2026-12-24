@@ -23,11 +23,12 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
 | `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|town]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|signs\|town]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
 | `godot --path game -- --road-view [file]` | Xem mạng đường trong `data/roads/` từ trên xuống: nút, làn, tốc độ, lỗi dữ liệu. R đọc lại file |
 | `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu. Kết quả không phụ thuộc tải máy |
 | `godot --path game -- --town-sample` | Lái thử ở ngã tư đô thị mẫu bằng bàn phím |
 | `tools/town/*.py` | Dựng ảnh của khu phố vào `game/world/town/tex/` (đã có trong git, chỉ chạy khi sửa): `fetch_sources.py` tải nguồn, rồi `make_surfaces.py`, `make_signs.py`, `bake_leaves.py` (Blender) |
+| `uv run tools/signs/draw_atlas.py [--sheet ảnh.png]` | Vẽ lại tấm ảnh biển báo từ `data/signs/signs.json` (đã có trong git, chỉ chạy khi sửa hình hay thêm mã) |
 | `scripts/test-shoot.sh` | Thử phần báo lỗi của ba script chụp ảnh và thu âm bằng Godot giả (nằm trong `build-all.sh`) |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
@@ -46,6 +47,8 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
   `sim/wheels.rs` phanh và tốc độ bánh, `sim/collide.rs` va chạm.
 - `crates/core/src/road`: mạng đường. `data.rs` định dạng file, `build.rs` dựng mạng và gom lỗi, `check.rs` kiểm hình học, `lanes.rs` đồ thị làn, `place.rs` định vị,
   `route.rs` tuyến và tìm đường, `mesh.rs` lưới vẽ và va chạm, `markings.rs` kích thước vạch.
+- `crates/core/src/signs.rs`: thư viện biển báo; `road/signs.rs` kiểm biển và đèn khai trong mạng đường, trả lời "làn này đang đèn gì". `signals.rs`: chu kỳ đèn tín hiệu,
+  chỉ là hàm của thời gian.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
 - `crates/core/src/save`: chuyến đi đang lưu: định dạng có version và checksum (`format.rs`), ghi an toàn và bản dự phòng (`store.rs`). Trạng thái xe lấy ra, đặt lại ở
   `vehicle/sim/snapshot.rs`; thêm trường vào `VehicleSim` thì trình biên dịch bắt khai ở đó. Đổi hình dạng file lưu thì tăng `VERSION` và thêm một bước vào `MIGRATIONS`.
@@ -53,7 +56,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
   `CarLights` (đèn; `car_lights.rs`), `CarSmlTrip` (file lưu chuyến đi; `trip.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`), `CarSmlRoads` (mạng đường; `roads.rs`).
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
-  định dạng ở [README](data/roads/README.md). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
+  định dạng ở [README](data/roads/README.md). `data/signs/signs.json`: biển báo, căn cứ và phần chưa đối chiếu của từng mã ([README](data/signs/README.md)). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
 - `scripts/`: build và test. `tools/`: tải và xử lý model, chụp ảnh.
 
@@ -71,6 +74,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `world/town/strip.gd` | **Khu phố**: một dải ven đường (hai điểm hoặc đường cong, bên, seed, khu) thành dãy nhà, vỉa hè, cột điện, cây, xe máy; cách gọi ở đầu file |
 | `world/town/junction.gd` | Góc vỉa hè bo tròn, vạch đi bộ, vạch dừng, cột đèn tín hiệu, biển tên phố |
 | `world/town/` còn lại | `house_plan.gd` chọn kiểu nhà từ seed, `house.gd`, `shopfront.gd` dựng nhà, `props.gd` đồ đạc, `motorbike.gd`, `trees.gd`, `poles.gd`, `kit.gd` gom mặt lưới, `materials.gd` và shader, `atmosphere.gd` ánh sáng trong phố |
+| `world/signs/signs.gd` | Dựng cột, biển, giá long môn từ `spots` của mạng đường. Dựng dãy phố thì gọi `signs.keep_clear(strip)` trước `add_child` để cây không che biển |
+| `world/signs/signals.gd` | Đèn tín hiệu: cột, bóng sáng, số đếm; `time` là đồng hồ đèn, `light_for(đoạn, làn, hướng)` trả đèn của một làn, `on_route(path)` các vạch dừng trên tuyến |
+| `world/signs/` còn lại | `library.gd` đọc thư viện và bảng tra ảnh, `face.gd` xếp chữ và hình lên mặt biển, `sign_kit.gd` gom mặt lưới, `sign.gdshader` (phản quang), `lamp*.gdshader` bóng đèn và quầng |
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
 | `player/keyboard.gd` | Bàn phím và tay cầm: làm mượt phím (cần, cò analog thì đi thẳng), giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
 | `input/bindings.gd` | Gán phím, nút: đổi chỗ khi trùng, về mặc định, lưu ở `user://controls.json`. Input Map là nơi giữ kết quả; mặc định là `[input]` của `project.godot` |
@@ -109,6 +115,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
 | `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng |
+| `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.

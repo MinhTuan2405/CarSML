@@ -79,7 +79,9 @@ func _check_signs(roads: Object) -> void:
 	_check("signals_lane_light", [straight.light, straight.left, straight.node], ["green", 1.0, "nga_tu"])
 	_check("signals_own_left_turn", [roads.call("signal_at", "pho_tay", 1, "", 30.0).light, roads.call("signal_at", "pho_tay", 1, "left", 30.0).light], ["green", "red"])
 	_check("signals_none_on_expressway", roads.call("signal_at", "ct_1", 1, "", 0.0), {})
-	var bad: Array = roads.call("load_text", FileAccess.get_file_as_string("res://../data/roads/thu_nut_giao.json").replace("P.123a", "P.999"))
+	var bad: Array = roads.call("load_text", FileAccess.get_file_as_string(load("res://world/road_path.gd").data_dir().path_join("roads/thu_nut_giao.json")).replace("P.123a", "P.999"))
+	var library: GDScript = load("res://world/signs/library.gd")
+	_check("signs_atlas_and_library", [library.codes().size() > 40, library.tile("faces", "P.127/50").has("rect"), library.tile("glyphs", "Ố").has("rect")], [true, true, true])
 	_check("signs_unknown_code_reported", bad.size() == 1 and "P.999" in bad[0].text, true)
 
 
