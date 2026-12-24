@@ -16,6 +16,12 @@ const VIEWS := [
 	["sau", Vector3(-1.2, 2.2, 7.5), null, 50.0],
 ]
 const CLOSEUPS := [
+	["dau_thang", Vector3(0, 0.95, -6.6), Vector3(0, 0.62, -2.3), 26.0],
+	["dau_goc", Vector3(-3.0, 1.25, -5.0), Vector3(-0.1, 0.62, -1.5), 32.0],
+	["den_truoc", Vector3(-1.35, 0.95, -3.2), Vector3(-0.68, 0.7, -2.15), 32.0],
+	["duoi_thang", Vector3(0, 1.0, 6.6), Vector3(0, 0.68, 2.3), 26.0],
+	["duoi_goc", Vector3(-3.0, 1.35, 5.0), Vector3(-0.1, 0.65, 1.5), 32.0],
+	["den_sau", Vector3(-1.35, 1.05, 3.2), Vector3(-0.68, 0.78, 2.15), 32.0],
 	["cua_ngoai", Vector3(-2.5, 1.25, -0.95), Vector3(-0.9, 0.78, -0.25), 42.0],
 	["tam_cua", Vector3(-0.2, 1.05, 0.1), Vector3(-0.85, 0.7, -0.38), 62.0],
 	["dau_xe", Vector3(-0.45, 0.85, -3.7), Vector3(0, 0.6, -2.4), 34.0],
