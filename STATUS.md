@@ -58,6 +58,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Bật từng đèn: đúng nguồn sáng, đúng vật liệu trên xe, đúng đèn báo trên bảng đồng hồ, và chỉ những thứ đó | `--drive-test lights`: 12 trường hợp, đọc `dashboard.reading()` và lưới của xe | PASS |
 | Xi nhan 1,5 Hz, đèn báo cùng nhịp đèn ngoài, mỗi lần đổi một tiếng; tự trả sau khi cua hai bên, chuyển làn nhẹ thì không trả | `--drive-test lights` | PASS |
 | Hai cần gạt quét hết tầm rồi về chỗ | `--drive-test lights`: quét 79 và 76 độ | PASS |
+| Người lái thấy hai cần gạt quét qua kính | `--drive-test lights`: dò tia từ mắt tới lưới cần ở giữa hành trình, cố tình ẩn cần thì FAIL; ảnh `ngay_gat_mua_cabin` | PASS (cần `game/models/`, clone mới thì bỏ qua) |
+| Cần xi nhan và cần gạt mưa trên trục lái quay đúng góc, đúng chiều | `--drive-test lights`: 7,4 độ mỗi bên, 3,4 độ mỗi nấc | PASS (cần `game/models/`) |
 | Đèn chiếu lên mặt đường và hộ lan khi trời tối, pha xa hơn cốt; ban ngày đèn vẫn trông sáng; đèn phanh, lùi, xi nhan | `tools/shoot.sh lights`, đã mở ảnh xem | Đạt. Trời tối chỉ có trong dev |
 | Chỉnh ghế, gương: đúng chiều, đúng lượng, mắt không ra khỏi khoảng trống của cabin; mỗi khung vẫn vẽ một gương | `--drive-test camera` | PASS |
 | Màn hình chỉnh ghế và gương: từng nút, phím mũi tên, F4, về mặc định, đóng thì lái tiếp ở góc cũ | `--menu-test buttons` | PASS |
