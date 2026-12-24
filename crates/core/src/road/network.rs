@@ -31,6 +31,8 @@ pub struct Network {
     pub routes: Vec<RouteInfo>,
     /// Số xe do máy lái giữ trên mạng, nếu file có ghi.
     pub cars: Option<usize>,
+    /// Số xe máy muốn giữ.
+    pub bikes: usize,
     pub(super) grid: Grid,
     /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
     pub(super) around: Vec<Around>,

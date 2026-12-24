@@ -1,5 +1,6 @@
 //! Trạng thái của các xe và một nhịp mô phỏng: quyết định trước, rồi mọi xe cùng dời đi.
 
+use super::bike::Ride;
 use super::body::Body;
 use super::follow::{self, Style};
 use super::junction::Grant;
@@ -18,9 +19,11 @@ use std::sync::Arc;
 /// Độ dài một nhịp, giây mô phỏng.
 pub const TICK: f64 = 0.05;
 /// Hở ngang dưới mức này (m) thì coi như còn chắn đường nhau.
-const SIDE_ROOM: f64 = 0.25;
+pub(super) const SIDE_ROOM: f64 = 0.25;
 /// Xe đứng yên quá chừng này giây mà không phải vì đèn đỏ thì ghi sự kiện.
 const STUCK_AFTER: f64 = 60.0;
+/// Trộn vào seed để dãy ngẫu nhiên của xe máy khác dãy của ô tô.
+const BIKES: u64 = 0x6d6f_746f;
 /// Bị đâm thì đứng lại chừng này giây rồi mới đi tiếp.
 const AFTER_HIT: f64 = 6.0;
 /// Thân xe người chơi cách dưới mức này (m) là đã chạm: va chạm của game chặn xe trước khi hai hình lún vào nhau.
@@ -43,6 +46,8 @@ pub(super) struct Slot {
     pub half: f64,
     pub lo: f64,
     pub hi: f64,
+    /// Như `lo`, `hi` nhưng đúng phần thân xe sẽ quét, kể cả lúc nằm chéo; xe máy lách theo số này.
+    pub wide: (f64, f64),
     pub v: f64,
     /// Đang phanh bao nhiêu, m/s².
     pub slowing: f64,
@@ -75,6 +80,8 @@ pub enum Event {
     Stuck { id: u32, why: Why, seconds: f64 },
     /// Người chơi chạm vào xe này; `speed` là tốc độ tương đối.
     Hit { id: u32, speed: f64 },
+    /// Xe máy này đã ở trong điểm mù của người chơi hơn một giây. `side`: -1 bên trái, 1 bên phải. Chỉ ghi lại, không ai làm gì theo.
+    BlindSpot { id: u32, side: i32 },
 }
 
 #[derive(Clone, Debug)]
@@ -109,10 +116,16 @@ pub struct Car {
     pub(super) grant: Option<Grant>,
     /// Đã chờ ở vạch bao lâu trong lúc đèn cho đi.
     pub(super) waited: f64,
-    hit_until: f64,
+    /// Đã đứng trước vạch lúc đèn xanh bao lâu, tính cho tới khi vào hẳn nút.
+    pub(super) held_up: f64,
+    pub(super) hit_until: f64,
     touching: bool,
     /// Đã đứng bao lâu mà gốc không phải đèn đỏ.
-    blocked: f64,
+    pub(super) blocked: f64,
+    /// Chỉ xe máy mới có: chỗ đứng ngang trong làn.
+    pub ride: Option<Ride>,
+    /// Thân xe đang quay bao nhiêu trên mỗi mét, rad/m, dương là sang phải: cho góc lái và độ nghiêng lúc vẽ.
+    pub bend: f64,
 }
 
 pub struct Traffic {
@@ -130,12 +143,19 @@ pub struct Traffic {
     pub(super) next_id: u32,
     pub(super) target: usize,
     pub(super) next_spawn: f64,
+    /// Riêng cho xe máy: số muốn giữ, số đang có, lúc thả xe kế, và dãy ngẫu nhiên, để thêm bớt xe máy không đổi chuyến của ô tô.
+    pub(super) bike_target: usize,
+    pub(super) bikes: usize,
+    pub(super) next_bike: f64,
+    pub(super) bike_random: Random,
     pub(super) next_grant: u64,
     /// Đèn của từng đường rẽ: màu, và giờ nó đổi.
     pub(super) lights: Vec<(Light, f64)>,
     /// Xe `i` nhường cho xe `helps[i]` nhập làn.
     pub(super) helps: Vec<Option<usize>>,
     pub(super) closed: Vec<bool>,
+    /// Các xe đang giữ quyền ở từng nút.
+    pub(super) holders: Vec<Vec<usize>>,
     events: Vec<Event>,
     /// Số xe đã đi vào từng đường rẽ.
     crossed: Vec<u32>,
@@ -151,6 +171,13 @@ pub(super) struct Ahead {
     pub slot: Slot,
 }
 
+impl Car {
+    /// Số thứ tự quyền vào nút đang giữ, nhỏ là được cấp trước. Để xem lại một chỗ kẹt.
+    pub fn grant_order(&self) -> Option<u64> {
+        self.grant.map(|g| g.order)
+    }
+}
+
 impl Traffic {
     pub fn new(net: Arc<Network>, spec: Spec, seed: u64) -> Self {
         let map = Arc::new(Map::new(&net, &spec));
@@ -162,6 +189,7 @@ impl Traffic {
         let paths = map.paths.len();
         Self {
             closed: vec![false; map.junctions.len()],
+            holders: vec![Vec::new(); map.junctions.len()],
             net,
             map,
             spec,
@@ -175,6 +203,10 @@ impl Traffic {
             next_id: 1,
             target: 0,
             next_spawn: 0.0,
+            bike_target: 0,
+            bikes: 0,
+            next_bike: 0.0,
+            bike_random: Random::new(seed ^ BIKES),
             next_grant: 0,
             lights: vec![(Light::Green, f64::NEG_INFINITY); paths],
             helps: Vec::new(),
@@ -190,6 +222,9 @@ impl Traffic {
         self.cars.clear();
         self.slots.iter_mut().for_each(Vec::clear);
         self.random = Random::new(seed);
+        self.bike_random = Random::new(seed ^ BIKES);
+        self.bikes = 0;
+        self.next_bike = time;
         self.set_clock(time);
         self.tick = 0;
         self.next_spawn = time;
@@ -207,9 +242,14 @@ impl Traffic {
         self.lights.fill((Light::Green, f64::NEG_INFINITY));
     }
 
-    /// Số xe muốn giữ trên mạng. Mức theo giờ, theo tầm nhìn (V04-04) chỉ cần đổi số này.
+    /// Số ô tô muốn giữ trên mạng. Mức theo giờ, theo tầm nhìn (V04-04) chỉ cần đổi số này và số ở `set_bikes`.
     pub fn set_target(&mut self, cars: usize) {
         self.target = cars;
+    }
+
+    /// Số xe máy muốn giữ trên mạng.
+    pub fn set_bikes(&mut self, bikes: usize) {
+        self.bike_target = bikes;
     }
 
     pub fn cars(&self) -> &[Car] {
@@ -280,11 +320,13 @@ impl Traffic {
         self.update_lights();
         self.grant_junctions();
         self.choose_lanes();
+        self.choose_sides();
         self.find_helpers();
         let speeds: Vec<(f64, Why)> = (0..self.cars.len()).map(|i| self.next_speed(i)).collect();
         for (i, (v, why)) in speeds.into_iter().enumerate() {
             self.cars[i].why = why;
             self.advance(i, v);
+            self.rebase(i);
         }
         self.remove_arrived();
         self.watch();
@@ -315,13 +357,26 @@ impl Traffic {
     }
 
     fn add_slots(&mut self, i: usize) {
+        if self.is_bike(i) {
+            for (path, slot) in self.bike_slots(i) {
+                self.slots[path].push(slot);
+            }
+            return;
+        }
         let (half, half_width) = (self.half(i), self.half_width(i));
         let car = &self.cars[i];
+        // Ở khúc cong, hai đầu xe thò ra ngoài so với tim đường.
+        let path = &self.map.paths[car.path];
+        let turn = wrap(car.trail.heading - path.curve.heading(car.u));
+        let deep = half_width * turn.cos().abs()
+            + half * turn.sin().abs()
+            + path.curve.curvature(car.u).abs() * half * half / 2.0;
         let slot = Slot {
             u: car.u,
             half,
             lo: -half_width,
             hi: half_width,
+            wide: (-deep, deep),
             v: car.v,
             slowing: (-car.a).max(0.0),
             who: Who::Car(i),
@@ -333,15 +388,19 @@ impl Traffic {
             let x = change.offset() - change.width;
             let turn = wrap(car.trail.heading - from.curve.heading(u));
             let wide = half_width * turn.cos().abs() + half * turn.sin().abs();
+            // Dải thân xe còn quét từ giờ tới lúc sang xong, nhìn từ làn cũ và từ làn mới.
+            let swept = |x: f64, end: f64| (x.min(end) - wide, x.max(end) + wide);
             self.slots[change.from].push(Slot {
                 u,
                 lo: x - wide,
                 hi: x + wide,
+                wide: swept(x, -change.width),
                 ..slot
             });
             self.slots[car.path].push(Slot {
                 lo: slot.lo.min(-1.6),
                 hi: slot.hi.max(1.6),
+                wide: swept(change.offset(), 0.0),
                 ..slot
             });
         } else {
@@ -392,7 +451,11 @@ impl Traffic {
         (best * driver.speed).min(top)
     }
 
-    /// Thứ gần nhất chắn phía trước xe `i`, nếu nó ở `path`, tâm ở `u`, chiếm ngang từ `lo` tới `hi`. Dò theo đường nó sẽ đi.
+    pub(super) fn slot_is_bike(&self, slot: &Slot) -> bool {
+        matches!(slot.who, Who::Car(k) if self.is_bike(k))
+    }
+
+    /// Thứ gần nhất chắn phía trước xe `i`, trừ xe máy (xem `bikes_ahead`), nếu nó ở `path`, tâm ở `u`, chiếm ngang từ `lo` tới `hi`. Dò theo đường nó sẽ đi.
     pub(super) fn ahead(
         &self,
         i: usize,
@@ -429,7 +492,11 @@ impl Traffic {
         loop {
             for slot in &self.slots[path] {
                 let distance = base + slot.u;
-                if distance <= 0.0 || slot.who == Who::Car(i) || !counts(path, slot) {
+                if distance <= 0.0
+                    || slot.who == Who::Car(i)
+                    || self.slot_is_bike(slot)
+                    || !counts(path, slot)
+                {
                     continue;
                 }
                 // Ở khúc cong, đầu xe dài văng ra phía ngoài: tính ở chỗ của vật kia, là chỗ mình sẽ đi ngang qua.
@@ -452,7 +519,11 @@ impl Traffic {
                     };
                     for slot in &self.slots[other] {
                         let distance = base + slot.u;
-                        if distance > 0.0 && slot.u <= until && slot.who != Who::Player {
+                        if distance > 0.0
+                            && slot.u <= until
+                            && slot.who != Who::Player
+                            && !self.slot_is_bike(slot)
+                        {
                             take(&mut best, slot, distance);
                             break;
                         }
@@ -474,7 +545,7 @@ impl Traffic {
 
     /// Đầu xe `i` văng khỏi tim làn bao nhiêu mét khi qua chỗ `u`: dương là sang trái, lúc cua phải. Trục sau bị kéo theo nên thân xe
     /// quay chậm hơn làn.
-    fn swing(&self, i: usize, path: PathId, u: f64) -> f64 {
+    pub(super) fn swing(&self, i: usize, path: PathId, u: f64) -> f64 {
         let path = &self.map.paths[path];
         if matches!(path.kind, PathKind::Link(_)) {
             return 0.0;
@@ -498,6 +569,9 @@ impl Traffic {
 
     /// Tốc độ ở nhịp sau, và điều gì đang giữ xe lại.
     fn next_speed(&self, i: usize) -> (f64, Why) {
+        if self.is_bike(i) {
+            return self.bike_speed(i);
+        }
         let car = &self.cars[i];
         let path = &self.map.paths[car.path];
         let (half, half_width) = (self.half(i), self.half_width(i));
@@ -579,6 +653,17 @@ impl Traffic {
             let safe = follow::safe(&style, front.gap, front.slot.v, TICK);
             limit((v + a * TICK).min(safe), reason(front.slot.who));
         }
+        for (gap, speed, slowing, k, touches) in self.bikes_ahead(i) {
+            let reason = Why::Behind(self.cars[k].id);
+            if gap < 0.1 && !touches {
+                // Xe máy đang được nhường còn ở ngang bên: chậm lại cho nó qua trước.
+                limit((v - style.brake * TICK).max(0.0), reason);
+                continue;
+            }
+            let a = follow::follow(&style, v, want.max(0.1), gap, speed, slowing);
+            let safe = follow::safe(&style, gap, speed, TICK);
+            limit((v + a * TICK).min(safe), reason);
+        }
         if let Some(helped) = self.helps[i] {
             limit(self.speed_to_help(i, helped, want), Why::Free);
         }
@@ -642,11 +727,16 @@ impl Traffic {
         let map = self.map.clone();
         let half = self.half(i);
         let mut grant = self.cars[i].grant;
+        let step = (self.cars[i].v + v) / 2.0 * TICK;
+        let along = if self.is_bike(i) {
+            self.ride_on(i, v, step)
+        } else {
+            step
+        };
         let car = &mut self.cars[i];
-        let step = (car.v + v) / 2.0 * TICK;
         car.a = (v - car.v) / TICK;
         car.v = v;
-        car.u += step;
+        car.u += along;
         if let Some(change) = &mut car.change
             && change.go(step)
         {
@@ -681,16 +771,23 @@ impl Traffic {
             && g.position(&map, car) > map.paths[g.link].length() + half + 1.0
         {
             grant = None;
+            car.held_up = 0.0;
         }
         car.grant = grant;
         if step > 0.0 {
             let path = &map.paths[car.path];
             let x = car.change.map_or(0.0, |c| c.offset());
+            let x = car.ride.map_or(x, |r| r.x);
             let level = path.curve.point(car.u);
+            let was = car.trail.heading;
             car.trail
                 .pull(level + right_of(path.curve.heading(car.u)) * x);
+            // Làm mượt trên khoảng một mét, để ghi đông lúc vẽ không rung.
+            let bend = wrap(car.trail.heading - was) / step.max(1e-3);
+            car.bend += (bend - car.bend) * step.min(1.0);
         }
-        if car.change.is_none() && car.wish.is_none() {
+        let aside = car.ride.is_some_and(|r| (r.target - r.x).abs() > 1.2);
+        if car.change.is_none() && car.wish.is_none() && !aside {
             car.signal = turn_signal(&map, car);
         }
         if v < 0.05 {
@@ -709,6 +806,7 @@ impl Traffic {
             path.exit.is_none() || c.u + spec.vehicles[c.kind].length / 2.0 < path.length()
         });
         self.left += (before - self.cars.len()) as u32;
+        self.bikes = self.cars.iter().filter(|c| c.ride.is_some()).count();
     }
 
     /// Gốc của việc đứng chờ: lần theo xe trước tới xe đầu hàng.
@@ -741,6 +839,10 @@ impl Traffic {
                 }
             }
             let Some(player) = self.player else { continue };
+            if let Some(side) = self.watch_blind_spot(i) {
+                let id = self.cars[i].id;
+                self.events.push(Event::BlindSpot { id, side });
+            }
             let car = &self.cars[i];
             let touching = self.body(car).grown(TOUCH).overlaps(&player.body);
             if touching && !car.touching {
@@ -786,7 +888,7 @@ impl Traffic {
                 brake: k.brake,
                 hard_brake: k.hard_brake,
                 headway: k.headway * d.headway,
-                gap: d.gap,
+                gap: d.gap * k.bike.as_ref().map_or(1.0, |b| b.stand),
             },
             trail: Trail::new(curve.point(u), curve.heading(u), k.wheelbase),
             change: None,
@@ -794,9 +896,12 @@ impl Traffic {
             settled_at: 0.0,
             grant: None,
             waited: 0.0,
+            held_up: 0.0,
             hit_until: f64::NEG_INFINITY,
             touching: false,
             blocked: 0.0,
+            ride: None,
+            bend: 0.0,
         }
     }
 }

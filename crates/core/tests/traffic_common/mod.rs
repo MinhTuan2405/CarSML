@@ -2,7 +2,8 @@
 #![allow(dead_code)]
 
 use carsml_core::road::Network;
-use carsml_core::road::curve::{flat_distance, wrap};
+use carsml_core::road::curve::{direction, flat_distance, wrap};
+use carsml_core::road::data::Class;
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::{Map, PathKind};
 use carsml_core::traffic::{Body, Car, Event, Player, Spec, TICK, Traffic, Why};
@@ -49,7 +50,25 @@ struct Seen {
     crossed_line: Option<f64>,
 }
 
-#[derive(Default)]
+impl Default for Audit {
+    fn default() -> Self {
+        Self {
+            seen: BTreeMap::new(),
+            problems: Vec::new(),
+            count: 0,
+            longest_wait: (0.0, String::new()),
+            hardest_brake: 0.0,
+            hard: Vec::new(),
+            most_cars: 0,
+            lane_changes: 0,
+            most_waiting: 0,
+            blind_spots: 0,
+            beside: Default::default(),
+            tightest: f64::INFINITY,
+        }
+    }
+}
+
 pub struct Audit {
     seen: BTreeMap<u32, Seen>,
     /// Tối đa vài chục lỗi đầu, đủ để tìm nguyên nhân.
@@ -63,7 +82,15 @@ pub struct Audit {
     pub most_cars: usize,
     pub lane_changes: usize,
     pub most_waiting: usize,
+    pub blind_spots: usize,
+    /// Số xe máy từng đi ngang hông một ô tô cùng chiều, cách dưới 1 m.
+    pub beside: std::collections::BTreeSet<u32>,
+    /// Khe hở hẹp nhất từng có giữa hai thân xe mà có ít nhất một xe máy, m, dò theo các mức của `ROOMS`.
+    pub tightest: f64,
 }
+
+/// Các mức khe hở để dò `Audit::tightest`.
+const ROOMS: [f64; 4] = [0.0, 0.05, 0.1, 0.2];
 
 impl Audit {
     pub fn blame(&mut self, what: String) {
@@ -85,6 +112,7 @@ impl Audit {
                     ));
                 }
                 Event::Hit { id, .. } => self.blame(format!("{time:.1}s: xe {id} chạm người chơi")),
+                Event::BlindSpot { .. } => self.blind_spots += 1,
             }
         }
         self.overlaps(t, time);
@@ -103,10 +131,29 @@ impl Audit {
     fn overlaps(&mut self, t: &Traffic, time: f64) {
         let mut bodies: Vec<(u32, Body)> = t.cars().iter().map(|c| (c.id, t.body(c))).collect();
         bodies.sort_by(|a, b| a.1.at.x.total_cmp(&b.1.at.x));
+        let bike = |id: u32| t.car(id).unwrap().ride.is_some();
         for (i, (id, body)) in bodies.iter().enumerate() {
             for (other, there) in &bodies[i + 1..] {
                 if there.at.x - body.at.x > 12.0 {
                     break;
+                }
+                let bikes = [bike(*id), bike(*other)];
+                if bikes != [false, false] && flat_distance(body.at, there.at) < 8.0 {
+                    for room in ROOMS {
+                        if room < self.tightest && body.grown(room).overlaps(there) {
+                            self.tightest = room;
+                        }
+                    }
+                    let same_way = wrap(body.heading - there.heading).abs() < 0.3;
+                    let to = there.at - body.at;
+                    let along = to.dot(direction(body.heading)).abs();
+                    if bikes[0] != bikes[1]
+                        && same_way
+                        && along < 1.5
+                        && body.grown(1.0).overlaps(there)
+                    {
+                        self.beside.insert(if bikes[0] { *id } else { *other });
+                    }
                 }
                 if body.overlaps(there) {
                     let at = |id: u32| place(t, t.car(id).unwrap());
@@ -127,6 +174,13 @@ impl Audit {
         let at = t.body(car).at;
         let heading = t.body(car).heading;
         self.hardest_brake = self.hardest_brake.max(-car.a);
+        if car.ride.is_some() && path.class != Class::Street {
+            self.blame(format!(
+                "{time:.1}s: xe máy {} ở đường cấm, {}",
+                car.id,
+                place(t, car)
+            ));
+        }
         let Some(old) = self.seen.remove(&car.id) else {
             return Seen {
                 at,
@@ -273,7 +327,9 @@ pub fn place(t: &Traffic, car: &Car) -> String {
         path.length(),
         car.v,
         car.why
-    )
+    ) + &car
+        .ride
+        .map_or(String::new(), |r| format!(" x={:.2}>{:.2}", r.x, r.target))
 }
 
 /// Người chơi đứng hay chạy thẳng ở một chỗ trên mặt bằng.
@@ -302,7 +358,7 @@ pub fn stuck_reasons(events: &[Event]) -> Vec<Why> {
         .iter()
         .filter_map(|e| match e {
             Event::Stuck { why, .. } => Some(*why),
-            Event::Hit { .. } => None,
+            _ => None,
         })
         .collect()
 }

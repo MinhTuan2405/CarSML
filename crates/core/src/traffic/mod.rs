@@ -10,9 +10,13 @@
 //!   nhau, nên không có vòng chờ nhau trong nút. Chỉ cấp khi bên kia nút còn chỗ.
 //! - Đổi làn (`lanes.rs`) chỉ bắt đầu khi xe sau ở làn kia còn kịp phanh êm; suốt lúc đổi, xe chiếm cả hai làn.
 //!
-//! Thêm loại xe hẹp đi chung làn hay vật cản khác (V04-02, V04-05): mọi thứ trên đường là một `Slot` có bề ngang riêng (`lo`, `hi`), và
-//! xe chỉ bám thứ nằm chắn ngang phần đường của nó.
+//! Xe máy (`bike.rs`) đi chung làn với ô tô, vị trí ngang là số liên tục; cách giữ cho chúng không chạm ai ghi ở đầu file đó.
+//!
+//! Thêm vật cản khác (người đi bộ V04-03, tình huống V04-05): mọi thứ trên đường là một `Slot` có bề ngang riêng (`lo`, `hi`, `wide`), và
+//! xe chỉ bám thứ nằm chắn ngang phần đường của nó. Vật không phải xe thì thêm một giá trị vào `Who` và đặt `Slot` như `player.rs` đang
+//! làm cho người chơi: ô tô (`ahead_where`) và xe máy (`view`) đều đọc từ đó.
 
+mod bike;
 pub mod body;
 pub mod follow;
 mod junction;
@@ -23,7 +27,8 @@ mod sim;
 mod spawn;
 mod spec;
 
+pub use bike::Ride;
 pub use body::Body;
 pub use player::Player;
 pub use sim::{Car, Event, TICK, Traffic, Why};
-pub use spec::{DriverKind, Spec, VehicleKind};
+pub use spec::{BikeKind, DriverKind, Spec, VehicleKind};

@@ -27,6 +27,20 @@ pub struct VehicleKind {
     pub headway: f64,
     pub share: f64,
     pub roads: Vec<Class>,
+    /// Chỉ xe máy mới có: cách đi chung làn.
+    pub bike: Option<BikeKind>,
+}
+
+/// Cách một loại xe máy len và nép. Ý nghĩa từng số ghi ở đầu file dữ liệu.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BikeKind {
+    pub side_gap: f64,
+    pub bike_gap: f64,
+    pub filter_kmh: f64,
+    pub squeeze_kmh: f64,
+    pub side_accel: f64,
+    pub stand: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -57,7 +71,8 @@ impl Spec {
 
     /// Xe dài nhất và rộng nhất: nút giao chừa chỗ theo nó.
     pub(super) fn largest(&self) -> (f64, f64, f64) {
-        self.vehicles.iter().fold((0.0, 0.0, 0.0), |m, v| {
+        let cars = self.vehicles.iter().filter(|v| v.bike.is_none());
+        cars.fold((0.0, 0.0, 0.0), |m, v| {
             (
                 f64::max(m.0, v.length),
                 f64::max(m.1, v.width),
@@ -78,6 +93,25 @@ impl Spec {
             }
             if v.wheelbase >= v.length || v.brake >= v.hard_brake || v.roads.is_empty() {
                 return Err(format!("xe \"{}\" có số không hợp nhau", v.model));
+            }
+            if let Some(b) = &v.bike {
+                let all = [
+                    b.side_gap,
+                    b.bike_gap,
+                    b.filter_kmh,
+                    b.squeeze_kmh,
+                    b.side_accel,
+                    b.stand,
+                ];
+                if all.iter().any(|n| *n <= 0.0) {
+                    return Err(format!("xe máy \"{}\" có số không dương", v.model));
+                }
+                if v.width > 1.0 || v.roads.contains(&Class::Expressway) {
+                    return Err(format!(
+                        "xe máy \"{}\": rộng quá 1 m, hoặc được phép lên cao tốc",
+                        v.model
+                    ));
+                }
             }
         }
         for d in &self.drivers {
@@ -100,9 +134,8 @@ impl Spec {
             }
         }
         let total = |shares: &mut dyn Iterator<Item = f64>| shares.sum::<f64>() > 0.0;
-        if !total(&mut self.vehicles.iter().map(|v| v.share))
-            || !total(&mut self.drivers.iter().map(|d| d.share))
-        {
+        let cars = self.vehicles.iter().filter(|v| v.bike.is_none());
+        if !total(&mut cars.map(|v| v.share)) || !total(&mut self.drivers.iter().map(|d| d.share)) {
             return Err("tổng share phải lớn hơn 0".into());
         }
         Ok(())
@@ -118,7 +151,9 @@ mod tests {
     #[test]
     fn shipped_file_is_valid() {
         let spec = Spec::from_toml(TEXT).unwrap();
-        assert_eq!(spec.vehicles.len(), 7);
+        assert_eq!(spec.vehicles.len(), 9);
+        let bikes = spec.vehicles.iter().filter(|v| v.bike.is_some());
+        assert_eq!(bikes.count(), 2);
         assert!(spec.find("citybus").is_some() && spec.find("tank").is_none());
         assert_eq!(spec.largest().0, 9.96);
     }
@@ -130,6 +165,11 @@ mod tests {
             ("length = 9.96", "length = -9.96"),
             ("wheelbase = 6.04", "wheelbase = 60.4"),
             ("top_kmh = 80 ", "topkmh = 80 "),
+            ("width = 0.75", "width = 1.75"),
+            (
+                "roads = [\"street\"] # xe số",
+                "roads = [\"street\", \"expressway\"]",
+            ),
         ] {
             assert_eq!(TEXT.matches(from).count(), 1, "{from}");
             assert!(Spec::from_toml(&TEXT.replace(from, to)).is_err(), "{to}");

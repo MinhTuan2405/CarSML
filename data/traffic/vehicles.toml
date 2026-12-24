@@ -9,6 +9,11 @@
 # `roads`: loại đường được đi (street phố, ramp đường dẫn, expressway cao tốc).
 # `top_kmh`: tốc độ mong muốn cao nhất, dù biển cho hơn. `accel`, `brake`, `hard_brake`: tăng tốc, phanh êm, phanh gấp nhất.
 # `headway`: giây giữ với xe trước. `height` chỉ để dựng hộp va chạm.
+# Có bảng `[vehicles.bike]` là xe máy: đi chung làn với ô tô, chỗ đứng ngang đổi liên tục. `share` của xe máy chỉ so với xe máy; số xe máy của mỗi
+# mạng đường ghi ở `traffic.bikes` của file đường. Các số riêng:
+#   `side_gap`, `bike_gap`: khe hở ngang phải chừa với ô tô và với xe máy khác, m. Khe hẹp hơn bề rộng xe cộng hai lần số này thì không chui vào.
+#   `filter_kmh`: chỉ len giữa các ô tô chạy chậm hơn mức này. `squeeze_kmh`: lúc len thì chạy nhanh hơn xe bên cạnh nhiều nhất chừng này.
+#   `side_accel`: gia tốc ngang khi đánh lái dời chỗ, m/s². `stand`: nhân vào `gap` của tài xế, vì xe máy đứng sát nhau hơn.
 
 [[vehicles]]
 model = "sedan"
@@ -115,6 +120,53 @@ hard_brake = 6.0     # [ước]
 headway = 1.9        # [ước]
 share = 6            # [ước]
 roads = ["street", "ramp", "expressway"]
+
+# Xe máy có người lái. Không được lên đường dẫn và cao tốc.
+[[vehicles]]
+model = "xe_so"
+length = 1.93        # [model]
+width = 0.75         # [model] cả gương
+height = 1.75        # [model] cả người lái
+wheelbase = 1.24     # [model]
+wheel_radius = 0.290 # [model]
+top_kmh = 50         # [ước] trong phố
+accel = 2.3          # [ước]
+brake = 2.4          # [ước]
+hard_brake = 6.5     # [ước]
+headway = 0.9        # [ước]
+share = 45           # [ước]
+roads = ["street"] # xe số
+
+[vehicles.bike]
+side_gap = 0.25      # [ước]
+bike_gap = 0.3       # [ước]
+filter_kmh = 15      # [ước]
+squeeze_kmh = 9      # [ước]
+side_accel = 1.4     # [ước]
+stand = 0.35         # [ước]
+
+[[vehicles]]
+model = "xe_ga"
+length = 1.93        # [model]
+width = 0.76         # [model] cả gương
+height = 1.75        # [model] cả người lái
+wheelbase = 1.24     # [model]
+wheel_radius = 0.262 # [model]
+top_kmh = 50         # [ước] trong phố
+accel = 2.5          # [ước]
+brake = 2.4          # [ước]
+hard_brake = 6.5     # [ước]
+headway = 0.9        # [ước]
+share = 55           # [ước]
+roads = ["street"] # xe tay ga
+
+[vehicles.bike]
+side_gap = 0.25      # [ước]
+bike_gap = 0.3       # [ước]
+filter_kmh = 15      # [ước]
+squeeze_kmh = 9      # [ước]
+side_accel = 1.4     # [ước]
+stand = 0.35         # [ước]
 
 # Kiểu tài xế nhân lên các số của xe.
 # `speed`: phần của giới hạn tốc độ mà người này chạy, không bao giờ quá 1. `gap`: mét giữ với xe trước khi đứng.
