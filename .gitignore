@@ -1,0 +1,4 @@
+.scratch/
+.godot/
+*.blend1
+game/models/
