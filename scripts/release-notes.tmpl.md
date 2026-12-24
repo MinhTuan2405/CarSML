@@ -11,7 +11,7 @@
 - Như bản trước: số tự động và số sàn có hỗ trợ, đèn, xi nhan, còi, gạt mưa, chỉnh ghế và gương, camera ghế lái và sau xe, đổi phím, tự cập nhật.
 
 **Đã sửa từ bản trước**
-- Cảnh được tải theo từng đoạn quanh xe, nên vào cảnh lái nhanh hơn và tốn ít bộ nhớ hơn so với dựng cả tuyến một lượt.
+- Mức đồ họa Thấp và Vừa giờ giảm cả tầm vẽ, chi tiết nhỏ, mật độ cây và độ nét của gương, không chỉ bóng đổ và hậu kỳ.
 - Xe bị đẩy qua dải phân cách trong một số cú đâm chéo hiếm gặp.
 
 **Chưa có**
