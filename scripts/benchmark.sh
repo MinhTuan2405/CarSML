@@ -2,6 +2,7 @@
 # Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3] [--low-beam | --high-beam] [--small-window]
 # Cần GPU, xvfb và game/models/. Kết quả từng lần: .scratch/benchmark/<giờ>-<lần>.json, kèm tình trạng máy lúc đo.
 # Máy không có màn hình nên khung hình đi qua Xvfb, tốn thêm khoảng 5 ms mỗi khung so với màn hình thật (đo bằng cảnh rỗng).
+# Mốc 60 FPS của V01-04 tính bằng `scripts/benchmark.sh 3 --small-window`: vẫn vẽ đủ 1920x1080, thu vào cửa sổ nhỏ để bỏ khâu chép hình đó.
 source "$(dirname "$0")/lib.sh"
 runs=${1:-3}
 out=$ROOT/.scratch/benchmark
