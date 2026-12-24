@@ -1,9 +1,10 @@
 # /// script
-# dependencies = ["pillow"]
+# dependencies = ["pillow==12.0.0"]
 # ///
 """Vẽ tấm ảnh biển báo từ hình vectơ tự viết theo kích thước trong phụ lục M, P của QCVN 41:2024/BGTVT.
 
 Dùng: uv run tools/signs/draw_atlas.py [--sheet ảnh.png]
+      uv run tools/signs/draw_atlas.py --check   chỉ kiểm: mọi chữ nằm gọn trong ô, ảnh và bảng tra đúng là bản vẽ từ mã này
 Đọc:  data/signs/signs.json (mã, hình dạng, màu), game/tex/font.ttf (Be Vietnam Pro)
 Ra:   game/world/signs/tex/atlas.png
       game/world/signs/atlas.json {"faces": {mã hoặc mã/số: {"rect", "half"}}, "marks": {tên: ...}, "glyphs": {chữ: {"rect", "advance"}}}
@@ -16,7 +17,7 @@ import pathlib
 import sys
 import unicodedata
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIB = json.loads((ROOT / "data/signs/signs.json").read_text())
@@ -26,8 +27,10 @@ SIZE = (4096, 2048)
 CELL, PAD, OVER = 232, 12, 4
 COLORS = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in LIB["colors_srgb"].items()}
 SIGNS = {s["code"]: s for s in LIB["signs"]}
-# Chiều cao chữ hoa trong ô chữ, px; ô cao CAP * LINE, đường chân chữ cách đáy ô CAP * DROP.
-CAP, LINE, DROP = 56, 1.95, 0.42
+# Chiều cao chữ hoa trong ô chữ, px; ô cao CAP * LINE, đường chân chữ cách đáy ô CAP * DROP. Phải đủ chỗ cho chữ hoa hai dấu chồng (Ẵ, Ỗ).
+CAP, LINE, DROP = 56, 2.1, 0.42
+# Quanh mỗi chữ còn ít nhất chừng này điểm ảnh đen, để mức mipmap nhỏ không cắt cụt nét.
+CLEAR = 2
 
 
 class Tile:
@@ -299,6 +302,37 @@ def crossing_place(left):
     return make
 
 
+def parking(sign, _):
+    """Chữ P cao 6 z, rộng 5 z, cách mép trên 3 z; bề rộng nét 1,3 z đo theo lưới của hình."""
+    t = Tile(6.0, "blue")
+    frame(t, 6, 6, 0.1, 0.2)
+    pen, bowl, right = 1.3, 2.0, 4.0
+    for r, color in ((bowl, "white"), (bowl - pen, "blue")):
+        left = -1.0 if color == "white" else -1.0 + pen
+        t.disc((right - bowl, 3 - bowl), r, color)
+        t.box(left, 3 - bowl - r, right - bowl, 3 - bowl + r, color)
+    t.box(-1.0, -3.0, -1.0 + pen, 3.0, "white")
+    return t
+
+
+def merge(sign, _):
+    """Biểu tượng nhập làn của IE.467, cm, ô 200 x 200: hai làn thẳng, nhánh nhập xiên 45 độ từ bên phải."""
+    t = Tile(100.0, "black")
+    p = lambda pts: [(x - 100, 100 - y) for x, y in pts]
+    t.poly(p([(120, 0), (200, 0), (200, 125), (120, 45)]), "green")
+    t.poly(p([(120, 120), (200, 200), (120, 200)]), "green")
+    t.poly(p([(0, 0), (6, 0), (6, 200), (0, 200)]), "white")
+    t.poly(p([(114, 0), (120, 0), (120, 45), (200, 125), (200, 133.5), (114, 47.5)]), "white")
+    t.poly(p([(114, 120), (120, 120), (200, 200), (191.5, 200), (120, 128.5), (120, 200), (114, 200)]), "white")
+    for i in range(7):
+        t.poly(p([(57, 30 * i), (60, 30 * i), (60, 30 * i + 15), (57, 30 * i + 15)]), "white")
+    for x in (31.5, 87):
+        t.poly(p(arrow((x, 200), (x, 120), 20, 38, 46)), "white")
+    d = 80 / math.sqrt(2)
+    t.poly(p(arrow((190, 152), (190 - d, 152 - d), 20, 38, 46)), "flash_yellow")
+    return t
+
+
 def frame(t, w, h, inset, width, color="white", ground="blue"):
     t.box(-w + inset, -h + inset, w - inset, h - inset, color)
     t.box(-w + inset + width, -h + inset + width, w - inset - width, h - inset - width, ground)
@@ -367,8 +401,8 @@ FACES = {
     "R.301d": go(((-2.5, -3), (-2.5, 2.5), (3.73, 2.5))), "R.301e": go(((2.5, -3), (2.5, 2.5), (-3.73, 2.5))),
     "R.301f": go(((-2.5, -3), (-2.5, 3.5)), ((-2.5, 0), (4, 0))), "R.301g": go(((2.5, -3), (2.5, 3.5)), ((2.5, 0), (-4, 0))),
     "W.201a": bend(False), "W.201b": bend(True), "W.203a": narrow(True, True), "W.203b": narrow(True, False), "W.203c": narrow(False, True),
-    "W.208": give_way, "W.209": signals, "W.224": crossing, "I.401": priority, "I.423a": crossing_place(False), "I.423b": crossing_place(True),
-    "IE.453c": end_expressway, "S.503a": direction, "S.506a": main_road(True), "S.506b": main_road(False),
+    "W.208": give_way, "W.209": signals, "W.224": crossing, "I.401": priority, "I.408": parking, "I.423a": crossing_place(False), "I.423b": crossing_place(True),
+    "IE.453c": end_expressway, "IE.467b": merge, "S.503a": direction, "S.506a": main_road(True), "S.506b": main_road(False),
 }
 
 
@@ -418,6 +452,23 @@ def glyphs():
     return sorted(set(c for c in letters if len(c) == 1))
 
 
+def check(glyphs, table, sheet):
+    """Các chỗ sai: chữ chạm mép ô, bảng tra hay ảnh trong repo không phải bản vẽ từ mã này."""
+    bad = []
+    for c, ink in glyphs.items():
+        box = ink.point(lambda v: 255 if v > 8 else 0).getbbox()
+        gaps = (box[0], box[1], ink.width - box[2], ink.height - box[3])
+        if min(gaps) < CLEAR:
+            bad.append(f"chữ {c}: cách mép trái, trên, phải, dưới {gaps} điểm ảnh, cần {CLEAR}")
+    if json.loads((OUT / "atlas.json").read_text()) != table:
+        bad.append("atlas.json khác bản vẽ từ mã: chạy lại draw_atlas.py")
+    old = Image.open(OUT / "tex/atlas.png").convert("RGB")
+    # Bản Pillow khác làm lệch vài mức xám ở mép nét; quá mức đó là hình đã khác.
+    if old.size != sheet.size or max(high for _, high in ImageChops.difference(old, sheet).getextrema()) > 40:
+        bad.append("atlas.png khác bản vẽ từ mã: chạy lại draw_atlas.py")
+    return bad
+
+
 def main():
     sheet = Image.new("RGB", SIZE, (128, 128, 128))
     table = {"faces": {}, "marks": {}, "glyphs": {}}
@@ -433,7 +484,8 @@ def main():
         x += cell
 
     for code, sign in SIGNS.items():
-        if "layout" in sign:
+        # Biển có chữ thì game xếp chữ; chỉ vẽ phần hình của nó, nếu có.
+        if "layout" in sign and code not in FACES:
             continue
         values = sign.get("value", {}).get("allowed", [None])
         for v in values:
@@ -448,6 +500,7 @@ def main():
     font = ImageFont.truetype(FONT, 100 * CAP * OVER / cap)
     high, edge = round(CAP * LINE), 8
     ImageDraw.Draw(sheet).rectangle((0, y - gap, *SIZE), fill=(0, 0, 0))
+    drawn = {}
     for c in glyphs():
         advance = font.getlength(c) / OVER
         wide = math.ceil(advance) + 2 * edge
@@ -455,12 +508,17 @@ def main():
             x, y = 0, y + high + gap
         big = Image.new("L", (wide * OVER, high * OVER))
         ImageDraw.Draw(big).text((edge * OVER, (high - CAP * DROP) * OVER), c, fill=255, font=font, anchor="ls")
-        sheet.paste(Image.merge("RGB", [big.resize((wide, high), Image.LANCZOS)] * 3), (x, y))
+        drawn[c] = big.resize((wide, high), Image.LANCZOS)
+        sheet.paste(Image.merge("RGB", [drawn[c]] * 3), (x, y))
         # Đơn vị là chiều cao chữ hoa: ô rộng `width`, chữ kế tiếp cách `advance`.
         table["glyphs"][c] = {"rect": [round(v, 6) for v in (x / SIZE[0], y / SIZE[1], wide / SIZE[0], high / SIZE[1])], "width": round(wide / CAP, 4), "advance": round(advance / CAP, 4)}
         x += wide
     assert y + high <= SIZE[1], f"ảnh không đủ chỗ: cần {y + high}"
     table["glyph_box"] = {"height": round(high / CAP, 4), "drop": DROP, "edge": round(edge / CAP, 4)}
+    bad = check(drawn, table, sheet) if "--check" in sys.argv else []
+    if "--check" in sys.argv:
+        print("\n".join(bad) if bad else f"{len(drawn)} chữ nằm gọn trong ô, ảnh và bảng tra đúng bản")
+        sys.exit(1 if bad else 0)
     (OUT / "tex").mkdir(parents=True, exist_ok=True)
     sheet.save(OUT / "tex/atlas.png", optimize=True)
     (OUT / "atlas.json").write_text(json.dumps(table, ensure_ascii=False, separators=(",", ":")) + "\n")

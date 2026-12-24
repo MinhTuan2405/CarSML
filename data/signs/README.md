@@ -4,7 +4,7 @@
 game vẽ bằng `game/world/signs/`. Hình biển do `tools/signs/draw_atlas.py` vẽ từ số đo, không chép ảnh của ai.
 
 Nguồn: **QCVN 41:2024/BGTVT**, ban hành kèm Thông tư 51/2024/TT-BGTVT (hiệu lực 01/01/2025), đọc ngày 2026-12-24 từ
-[bản Công báo](https://congbao.chinhphu.vn/noi-dung-van-ban-so-51-2024-tt-bgtvt-43387?cbid=53148) số 1359+1360 đến 1367+1368. Lúc đọc có một bản
+[bản Công báo](https://congbao.chinhphu.vn/noi-dung-van-ban-so-51-2024-tt-bgtvt-43387?cbid=53148) số 1359+1360 đến 1367+1368 (I.408, IE.464a, IE.467b đọc ngày 2026-12-25). Lúc đọc có một bản
 **dự thảo** QCVN 41:2026/BXD sẽ thay nó; chưa thấy bản ban hành. Có bản mới thì phải đối chiếu lại.
 
 ## Mã biển
@@ -39,6 +39,7 @@ CÓ là mọi trường đã đối chiếu với bản Công báo. CHƯA là c�
 | `W.224` | Đường người đi bộ cắt ngang | CHƯA |
 | `W.208` | Giao nhau với đường ưu tiên | CÓ |
 | `I.401` | Bắt đầu đường ưu tiên | CHƯA |
+| `I.408` | Nơi đỗ xe | CHƯA |
 | `I.414c` | Chỉ hướng đường: hai hướng, nhiều địa danh | CÓ |
 | `I.414d` | Chỉ hướng đường: ba hướng, nhiều địa danh | CÓ |
 | `I.423a` | Vị trí người đi bộ sang ngang | CHƯA |
@@ -48,7 +49,9 @@ CÓ là mọi trường đã đối chiếu với bản Công báo. CHƯA là c�
 | `IE.452` | Bắt đầu đường cao tốc | CHƯA |
 | `IE.453c` | Hết đường cao tốc | CHƯA |
 | `IE.454` | Khoảng cách đến lối ra phía trước | CHƯA |
+| `IE.464a` | Địa điểm và phương hướng trước lối ra | CHƯA |
 | `IE.464b` | Hướng ra tại lối ra | CHƯA |
+| `IE.467b` | Khoảng cách đến vị trí nhập làn | CHƯA |
 | `IE.474` | Lối ra | CHƯA |
 | `S.501` | Phạm vi tác dụng của biển | CÓ |
 | `S.502` | Khoảng cách đến đối tượng báo hiệu | CÓ |
@@ -84,7 +87,7 @@ Khai trong `slots` của đoạn, ở `data/roads/*.json`:
 | `value` | P.127, DP.134 và IE.452: số km/h. Phải khớp giới hạn của đoạn ngay sau biển (DP.134: ngay trước) |
 | `extra` | Biển phụ `{"code", "text"}`. S.502 dưới P.127 thì số trên biển được so ở chỗ cách biển chừng đó mét |
 | `groups` | I.414c, I.414d: `[{"arrow": "up"/"left"/"right"/"up_left"/"up_right", "lines": ["HẢI PHÒNG 96 km"]}]`. Trong một hướng, nơi xa hơn viết dưới |
-| `text` | TEN_PHO, I.449: một dòng. IE.452: tên đường, dòng cuối là `EXPRESSWAY`. IE.454: tên lối ra rồi tới các địa danh. IE.464b: địa danh |
+| `text` | TEN_PHO, I.449: một dòng. IE.452: tên đường, dòng cuối là `EXPRESSWAY`. IE.454: tên lối ra rồi tới các địa danh. IE.464a, IE.464b: địa danh. IE.467b: số mét, như `400` |
 | `number`, `km` | IE.452: số hiệu `CT.01`. IE.454: số km tới lối ra |
 
 Biển tốc độ tự sinh cho từng chiều ở mỗi chỗ `speeds` đổi giới hạn, trừ khi trong 20 m đã khai biển tốc độ cho chiều đó.
@@ -96,3 +99,4 @@ Lõi báo lỗi, nêu dòng trong file, khi: mã không có, biển thiếu ch�
 
 1. Thêm một mục vào `signs.json`. Trường nào không đọc được từ văn bản gốc thì ghi vào `unverified` và để `chua_doi_chieu`; test không cho ghi `da_doi_chieu` khi `unverified` còn chữ.
 2. Biển hình cố định: thêm hàm vẽ vào `FACES` của `tools/signs/draw_atlas.py` rồi chạy lại. Biển có chữ: chọn `layout` có sẵn trong `game/world/signs/face.gd`.
+   `draw_atlas.py --check` (nằm trong `scripts/test.sh`) báo FAIL khi chữ chạm mép ô hoặc ảnh cũ hơn mã.

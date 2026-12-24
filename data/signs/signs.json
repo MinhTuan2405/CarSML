@@ -629,6 +629,30 @@
    "unverified": ["colors: hình in xám, chưa đọc được chữ ghi màu của riêng biển này"]
   },
   {
+   "code": "I.408",
+   "name": "Nơi đỗ xe",
+   "category": "chi_dan",
+   "shape": "rect",
+   "colors": {"ground": "blue", "border": "white", "symbol": "white"},
+   "symbol": "Chữ P",
+   "dimensions": {"width": 12, "height": 12, "unit": "z", "table": "guide"},
+   "placement": {"mount": "post", "rule": "Ngay trước và sát nơi đỗ xe; đặt cách xa hơn thì phải kèm S.502"},
+   "orientation": "Mặt biển thẳng đứng, vuông góc với chiều đi, quay về phía xe đang tới",
+   "effective_direction": "Chiều đi mà mặt biển quay về",
+   "effective_area": "Nơi đỗ xe, bãi đỗ; hết hiệu lực 10 m trước nơi đường giao nhau tiếp theo",
+   "lane_applicability": "Mọi làn của chiều đi",
+   "vehicle_applicability": "Mọi xe",
+   "time_applicability": "Mọi lúc",
+   "supplementary": ["S.502"],
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 38.2, 39.4; Phụ lục E, mục E.8", "figure": "Phụ lục M, Công báo 1365+1366 trang 33"},
+   "version": "QCVN 41:2024/BGTVT",
+   "validation_status": "chua_doi_chieu",
+   "unverified": [
+    "symbol: hình chỉ ghi khung chữ 5z x 6z, bề rộng nét chữ P đo theo lưới",
+    "symbol: phụ lục M ghi chữ P cách mép trái 5z nên lệch phải, hình E.8 lại in gần giữa biển; game theo phụ lục M"
+   ]
+  },
+  {
    "code": "I.414c",
    "name": "Chỉ hướng đường: hai hướng, nhiều địa danh",
    "category": "chi_dan",
@@ -824,6 +848,31 @@
    "layout": "exit_distance"
   },
   {
+   "code": "IE.464a",
+   "name": "Địa điểm và phương hướng trước lối ra",
+   "category": "cao_toc",
+   "shape": "rect",
+   "colors": {"ground": "green", "border": "white", "symbol": "white"},
+   "symbol": "Địa danh, dưới là mũi tên xiên lên phía lối ra",
+   "dimensions": {"width": 560, "height": 220, "unit": "cm", "table": "fit"},
+   "placement": {"mount": "gantry", "rule": "Trên giá long môn trước khu vực lối ra, tâm biển ở giữa làn mà biển chỉ"},
+   "orientation": "Mặt biển thẳng đứng, vuông góc với chiều đi, quay về phía xe đang tới",
+   "effective_direction": "Chiều đi mà mặt biển quay về",
+   "effective_area": "Khu vực lối ra phía trước",
+   "lane_applicability": "Làn nằm dưới biển",
+   "vehicle_applicability": "Mọi xe được đi trên đường cao tốc",
+   "time_applicability": "Mọi lúc",
+   "supplementary": [],
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 47.15; Phụ lục P, mục P.16", "figure": "Phụ lục P, Công báo 1367+1368 trang 28, 29"},
+   "version": "QCVN 41:2024/BGTVT",
+   "validation_status": "chua_doi_chieu",
+   "unverified": [
+    "symbol: hình có thêm ô ký hiệu đường 70 x 150 cm; đường ra trong game không có số hiệu nên bỏ ô này, ngăn trên từ 230 còn 120 cm",
+    "dimensions: bề rộng theo chữ, quy chuẩn chỉ cho cỡ chữ và khoảng cách"
+   ],
+   "layout": "exit_lane"
+  },
+  {
    "code": "IE.464b",
    "name": "Hướng ra tại lối ra",
    "category": "cao_toc",
@@ -844,6 +893,28 @@
    "validation_status": "chua_doi_chieu",
    "unverified": ["dimensions: bề rộng theo chữ, quy chuẩn chỉ cho cỡ chữ và khoảng cách"],
    "layout": "exit_direction"
+  },
+  {
+   "code": "IE.467b",
+   "name": "Khoảng cách đến vị trí nhập làn",
+   "category": "cao_toc",
+   "shape": "rect",
+   "colors": {"ground": "green", "border": "white", "symbol": "white"},
+   "symbol": "Hai làn thẳng và nhánh nhập từ bên phải, chữ NHẬP LÀN, MERGE LANE, số mét",
+   "dimensions": {"width": 266, "height": 482, "unit": "cm", "table": "fixed"},
+   "placement": {"mount": "post", "rule": "Bên lề đường, gần vị trí nút giao, trước chỗ nhập làn"},
+   "orientation": "Mặt biển thẳng đứng, vuông góc với chiều đi, quay về phía xe đang tới",
+   "effective_direction": "Chiều đi mà mặt biển quay về",
+   "effective_area": "Chỗ nhập làn phía trước",
+   "lane_applicability": "Mọi làn của chiều đi",
+   "vehicle_applicability": "Mọi xe được đi trên đường cao tốc",
+   "time_applicability": "Mọi lúc",
+   "supplementary": [],
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 47.18; Phụ lục P, mục P.19", "figure": "Phụ lục P, Công báo 1367+1368 trang 35, 36"},
+   "version": "QCVN 41:2024/BGTVT",
+   "validation_status": "chua_doi_chieu",
+   "unverified": ["symbol: quy chuẩn chỉ cho khung mũi tên 80 x 48 cm, dáng mũi tên tự vẽ"],
+   "layout": "merge"
   },
   {
    "code": "IE.474",

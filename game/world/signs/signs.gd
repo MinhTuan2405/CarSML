@@ -7,7 +7,6 @@ extends Node3D
 const Library := preload("res://world/signs/library.gd")
 const SignKit := preload("res://world/signs/sign_kit.gd")
 const Face := preload("res://world/signs/face.gd")
-const Layers := preload("res://world/layers.gd")
 const Lod := preload("res://world/lod.gd")
 const Solids := preload("res://world/solids.gd")
 const Stream := preload("res://world/stream.gd")
@@ -16,6 +15,8 @@ const RANGE := {"do_thi": 260.0, "thong_thuong": 350.0, "duong_doi": 450.0, "cao
 const GANTRY_RANGE := 1000.0
 ## Biển rộng hơn mức này thì đứng trên hai cột.
 const TWO_POSTS := 1.7
+## Bề rộng một làn cao tốc, để đặt biển vào giữa làn.
+const LANE := 3.75
 
 ## Các tấm biển đã dựng, để test và ảnh chụp tìm: {slot, code, segment, s, lane_sign, transform (tâm biển, +z ra phía người xem), size,
 ## bottom (độ cao mép dưới so với chân cột), mount}.
@@ -164,7 +165,7 @@ func _plan(spot: Dictionary) -> Stream.Piece:
 			node.transform = place
 			Lod.give(node, view_end, Lod.FIXED)
 			root.add_child(node)
-			Solids.body(root, solids, Layers.CAMERA_ONLY, "CameraBlocks")]
+			Solids.roadside(root, solids)]
 	return p
 
 
@@ -207,7 +208,7 @@ func _plate(kit: SignKit, solids: Array, spot: Dictionary, item: Dictionary, x: 
 		kit.frame = Transform3D(Basis(), center)
 		Face.draw(kit, item, spot.size, spot.min_kmh)
 		kit.frame = Transform3D.IDENTITY
-		solids.append([Vector3(size.x, reach.x + reach.y, 0.03), spot.transform.translated_local(middle + Vector3(0, 0, -0.01))])
+		solids.append([Vector3(size.x, reach.x + reach.y, 0.03), spot.transform.translated_local(middle + Vector3(0, 0, -0.01)), Solids.HIGH])
 		return bottom + reach.x + reach.y
 	plates.append({
 		"slot": spot.id, "code": item.code, "segment": spot.segment, "s": spot.s, "lane_sign": spot.lane_sign,
@@ -226,6 +227,9 @@ func _gantry(kit: SignKit, solids: Array, spot: Dictionary, items: Array, rules:
 	var inner: float = local.call(0.0 if absf(spot.lanes.x) >= 0.6 else -way * (spot.borders[1 - own] + 0.9))
 	var bottom: float = rules.gantry_bottom_m["cao_toc" if spot.size == "cao_toc" else "other"] + 0.3
 	var center: float = local.call((spot.lanes.x + spot.lanes.y) / 2)
+	if Library.sign_of(items[0].code).get("layout", "") == "exit_lane":
+		# Biển của riêng làn ra: tâm biển ở giữa làn ngoài cùng.
+		center = local.call(way * (maxf(absf(spot.lanes.x), absf(spot.lanes.y)) - LANE / 2))
 	var y := bottom
 	for i in range(items.size() - 1, -1, -1):
 		y = _plate(kit, solids, spot, items[i], center, y, "gantry") + rules.gap_m
@@ -239,7 +243,7 @@ func _gantry(kit: SignKit, solids: Array, spot: Dictionary, items: Array, rules:
 	var levels := [bottom + 0.5, top - 0.35]
 	for level: float in levels:
 		kit.tube(Vector3(inner, level, back), Vector3(outer, level, back), 0.08, 8)
-		_bar(solids, spot, Vector3(inner, level, back), Vector3(outer, level, back), 0.08)
+		_bar(solids, spot, Vector3(inner, level, back), Vector3(outer, level, back), 0.08, true)
 	var n := maxi(2, roundi(absf(outer - inner) / 1.3))
 	for i in n:
 		var a := lerpf(inner, outer, float(i) / n)
@@ -247,5 +251,5 @@ func _gantry(kit: SignKit, solids: Array, spot: Dictionary, items: Array, rules:
 		kit.tube(Vector3(a, levels[i % 2], back), Vector3(b, levels[1 - i % 2], back), 0.035, 6)
 
 
-func _bar(solids: Array, spot: Dictionary, a: Vector3, b: Vector3, radius: float) -> void:
-	solids.append([(b - a).abs() + Vector3.ONE * radius * 2, spot.transform.translated_local((a + b) / 2)])
+func _bar(solids: Array, spot: Dictionary, a: Vector3, b: Vector3, radius: float, high := false) -> void:
+	solids.append([(b - a).abs() + Vector3.ONE * radius * 2, spot.transform.translated_local((a + b) / 2)] + ([Solids.HIGH] if high else []))

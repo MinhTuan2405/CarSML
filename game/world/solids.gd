@@ -1,6 +1,11 @@
 extends RefCounted
 ## Hình va chạm viết thành dữ liệu, để luồng phụ tính được mà chỉ luồng chính mới tạo hình và thân vật lý.
 ## Mỗi mục: [hình, vị trí], hình là Vector3 (hộp), Vector2 (trụ: bán kính, cao) hoặc PackedVector3Array (khối lồi).
+## Mục có phần tử thứ ba là `HIGH`: vật ở cao hơn nóc xe (mặt biển, xà ngang), chỉ camera tránh; xem `roadside`.
+
+const Layers := preload("res://world/layers.gd")
+
+const HIGH := true
 
 
 ## Trụ cao `height`, chân ở gốc của `foot`, luôn thẳng đứng theo trục y của nó.
@@ -25,6 +30,13 @@ static func shape_of(what: Variant) -> Shape3D:
 	var hull := ConvexPolygonShape3D.new()
 	hull.points = what
 	return hull
+
+
+## Vật đứng ven đường: cột, thân cây vào một thân chặn cả xe lẫn camera; phần `HIGH` vào một thân chỉ chặn camera.
+static func roadside(parent: Node, solids: Array) -> void:
+	var is_high := func(s: Array) -> bool: return s.size() > 2
+	body(parent, solids.filter(func(s: Array) -> bool: return not is_high.call(s)), Layers.SOLID | Layers.CAMERA_ONLY, "PostBlocks")
+	body(parent, solids.filter(is_high), Layers.CAMERA_ONLY, "CameraBlocks")
 
 
 ## Một thân tĩnh chứa mọi hình, gắn vào `parent`. Vào cảnh sau khi đã đủ hình nên thế giới vật lý chỉ dựng nó một lần.

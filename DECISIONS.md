@@ -610,3 +610,13 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   model từ trước rồi, nên người chơi không gặp phần chờ đó.
 - **Điểm chạm lật chiều của Jolt bị bỏ** ở `car_sim.rs`: khi thân xe lún vào tường mỏng, Jolt có lúc trả hướng thoát ngược về phía tâm xe và đẩy xe xuyên qua. Lỗi có từ trước.
 - **Mạng thử ẩn bằng danh sách tên trong `route_menu.gd`**, không thêm khóa vào định dạng file đường. Chuyến đã lưu ở mạng đó vẫn tiếp tục được.
+
+## 2026-12-25: Cột, cây va chạm được; chữ và ba biển còn thiếu (V04-07)
+
+- **Cột và thân cây nằm ở cả hai lớp va chạm** (`SOLID | CAMERA_ONLY`): xe va vào, còn camera sau xe vẫn dò trước vật mảnh như cũ. Mặt biển và xà ngang trên cao tách sang một thân
+  chỉ camera chạm (`Solids.HIGH`, `Solids.roadside`), nên mỗi đoạn cảnh nhiều nhất hai thân, không thêm lưới hay lệnh vẽ.
+- **Test đâm cột lấy cột từ chính cảnh**, tự tìm một cột có đường chạy tới trống, và bỏ hộ lan: trong game nhiều cột đứng sau hộ lan nên xe không tới được.
+- **Ô chữ của tấm ảnh biển cao thêm** (`LINE` 1,95 lên 2,1) thay vì hạ chữ xuống: chân chữ và bề rộng không đổi nên biển cũ không xê dịch.
+- **Nhập làn dùng IE.467b** ở 400 m trước chỗ nhập. **Báo trước lối ra dùng IE.464a** trên giá long môn, tâm biển ở giữa làn ngoài cùng: IE.454 chỉ dành cho số km chẵn (Điều 47.5) nên không
+  dùng được ở 240 m. **Bãi đỗ dùng I.408 kèm S.502** vì biển đứng trước cổng bãi 60 m.
+- IE.464a trong quy chuẩn có ô số hiệu đường; đường ra trong game không có số hiệu nên bỏ ô đó và ghi vào `unverified`, không đặt số giả.

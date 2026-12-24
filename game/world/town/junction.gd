@@ -7,9 +7,12 @@ const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
 const Strip := preload("res://world/town/strip.gd")
 const Materials := preload("res://world/town/materials.gd")
+const Solids := preload("res://world/solids.gd")
 const S := Kit.Surface
 const F := Kit.Finish
 
+## Bán kính cột biển tên phố.
+const NAME_POST := 0.035
 const PAINT := Vector2(1.0, 0.0)
 const PAINT_HEIGHT := 0.012
 const LENSES := {"red": Color(1.0, 0.1, 0.05), "yellow": Color(1.0, 0.62, 0.05), "green": Color(0.05, 0.95, 0.45)}
@@ -153,10 +156,11 @@ static func _head(k: Kit, at: Transform3D, radius: float, lit: String, spots: Di
 
 
 ## Cột biển tên phố: hai biển vuông góc. `at`: gốc trên vỉa hè; biển thứ nhất nằm dọc trục x, biển thứ hai dọc trục z.
-static func add_street_names(k: Kit, pictures: Kit, at: Transform3D, along_x: String, along_z: String) -> void:
+## Trả hình va chạm của cột.
+static func add_street_names(k: Kit, pictures: Kit, at: Transform3D, along_x: String, along_z: String) -> Array:
 	const GREY := Color(0.55, 0.57, 0.58)
 	var post := Kit.new()
-	post.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 2.95, 0)]), PackedFloat32Array([0.035, 0.035]), 8, S.PLAIN, GREY, F.METAL)
+	post.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 2.95, 0)]), PackedFloat32Array([NAME_POST, NAME_POST]), 8, S.PLAIN, GREY, F.METAL)
 	post.lathe([[0.05, 0.0], [0.05, 0.03], [0.0, 0.05]], 8, Transform3D(Basis(), Vector3(0, 2.95, 0)), S.PLAIN, GREY, F.METAL)
 	var plates := Kit.new()
 	for i in 2:
@@ -174,3 +178,4 @@ static func add_street_names(k: Kit, pictures: Kit, at: Transform3D, along_x: St
 			plates.picture(turn * (shift + Vector3(-x, -h, z)), turn * (shift + Vector3(x, -h, z)), turn * (shift + Vector3(x, h, z)), turn * (shift + Vector3(-x, h, z)), rect)
 	k.stamp(post, at)
 	pictures.stamp(plates, at)
+	return Solids.pole(NAME_POST, 2.95, at)
