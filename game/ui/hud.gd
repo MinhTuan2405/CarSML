@@ -7,8 +7,49 @@ var _keys := _label(20, Control.PRESET_BOTTOM_RIGHT)
 var _banner := _label(46, Control.PRESET_CENTER_TOP)
 
 
+const KeyGuide := preload("res://ui/key_guide.gd")
+const Bindings := preload("res://input/bindings.gd")
+const Gamepad := preload("res://input/gamepad.gd")
+
+## Dòng phím: [các hành động, việc]. Phần giữa theo hộp số và thiết bị đang dùng, phím lấy từ Input Map.
+const FIRST := [[["throttle", "brake"], "ga, phanh"], [["steer_left", "steer_right"], "lái"], [["handbrake"], "phanh tay"]]
+const AUTO := [[["gear_p", "gear_r", "gear_n", "gear_d"], "P R N D"]]
+const AUTO_PAD := [[["lever_up", "lever_down"], "gạt cần số"]]
+const MANUAL := [[["clutch"], "côn"], [["shift_up", "shift_down"], "lên, xuống số"], [["engine_start"], "nổ máy"]]
+const LAST := [[["restart"], "về điểm đầu"], [["key_guide"], "xem mọi phím"]]
+
+var _shown := []
+
+
 func _ready() -> void:
-	_keys.text = "W S A D hoặc phím mũi tên: ga, phanh, lái   Space: phanh tay   1 2 3 4: P R N D   Enter: về điểm đầu"
+	show_keys(false)
+
+
+## Viết lại dòng phím khi đổi hộp số, đổi phím hay chuyển giữa bàn phím và tay cầm. Gọi mỗi khung hình được.
+func show_keys(manual: bool) -> void:
+	var now := [manual, Gamepad.in_use, Bindings.revision]
+	if now == _shown:
+		return
+	_shown = now
+	var parts := PackedStringArray()
+	for item: Array in FIRST + (MANUAL if manual else (AUTO_PAD if Gamepad.in_use else AUTO)) + LAST:
+		parts.append("%s: %s" % [_together(item[0]), item[1]])
+	_keys.text = "   ".join(parts)
+
+
+## Phím chính của các hành động, gộp phần đầu giống nhau: "Cần trái ←" và "Cần trái →" thành "Cần trái ← →".
+static func _together(actions: Array) -> String:
+	var out := ""
+	var head := ""
+	for action: String in actions:
+		var name_ := KeyGuide.keys_of(action)[0]
+		var cut := name_.rfind(" ")
+		if cut > 0 and name_.left(cut) == head:
+			name_ = name_.substr(cut + 1)
+		elif cut > 0:
+			head = name_.left(cut)
+		out += (" " if out != "" else "") + name_
+	return out
 
 
 func show_banner(text: String) -> void:

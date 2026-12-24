@@ -78,6 +78,7 @@ func _build() -> String:
 	keyboard.restart_pressed.connect(restart)
 	keyboard.hint.connect(hint.show_hint)
 	keyboard.guide_pressed.connect(key_guide.open)
+	keyboard.overlay_pressed.connect(perf_overlay.toggle)
 	mirrors.setup(car, surroundings.mirror_environment())
 	gps.setup(car, path)
 	traffic.player = car
@@ -104,11 +105,12 @@ func restart() -> void:
 func _process(delta: float) -> void:
 	_track()
 	gps.show_position(place.x, delta)
+	hud.show_keys(car.state.manual)
 	if not has_arrived:
 		_seconds += delta if absf(car.state.speed_kmh) > 0.1 or _seconds > 0.0 else 0.0
 		if place.x >= path.finish:
 			has_arrived = true
-			hud.show_banner("Đã đến điểm cuối   %d:%02d\nNhấn Enter để chạy lại" % [int(_seconds) / 60, int(_seconds) % 60])
+			hud.show_banner("Đã đến điểm cuối   %d:%02d\nNhấn %s để chạy lại" % [int(_seconds) / 60, int(_seconds) % 60, KeyGuide.keys_of("restart")[0]])
 			arrived.emit()
 	if place.x < path.limit_min or place.x > path.limit_max:
 		restart()
