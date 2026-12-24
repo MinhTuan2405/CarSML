@@ -94,16 +94,70 @@ check_frame_limit() { # <log>
   local limit fps
   limit=$(sed -n 's/^const MENU_FPS := //p' "$ROOT/game/ui/shell.gd")
   fps=$(tr -d '\r' <"$1" | sed -n 's/^Project FPS: \([0-9]*\).*/\1/p' | sort -n | tail -1)
-  if [[ -z $limit || -z $fps ]] || ((fps > limit + 1)) || grep -q 'SCRIPT ERROR' "$1"; then
+  if [[ -z $limit || -z $fps ]] || ((fps > limit + 1)) || odd_warnings "$1"; then
     tail -30 "$1"; die "Giới hạn FPS FAIL: cao nhất ${fps:-không đo được}, giới hạn ${limit:-không có}, xem $1"
   fi
   echo "Game thường: cao nhất $fps FPS, giới hạn $limit"
 }
 
-# Đọc log của smoke test hoặc test lái: cần dòng RESULT PASS, mã thoát 0 và không có lỗi script.
+# Dòng cảnh báo mà bài thử cố ý gây ra (ca âm), theo tên log. Thêm ca âm mới thì thêm ở đây.
+expected_warnings() { # <log>
+  case $(basename "$1") in
+    menu-broken.log | menu-broken-windows.log) echo 'WARNING: File cài đặt hỏng, dùng mặc định: user://(settings|seat)\.json' ;;
+    menu-controls.log) echo 'WARNING: File cài đặt hỏng, dùng mặc định: user://controls\.json' ;;
+  esac
+  # Clone mới chưa dựng model, và bản Windows xuất với --allow-missing-models.
+  [[ -s $ROOT/game/models/player_sedan.glb ]] || echo 'WARNING: Chưa có model xe, chạy tools/build_models\.sh'
+}
+
+# In log, dòng cảnh báo cố ý thì ghi thêm [MONG ĐỢI] ở đầu.
+show_log() { # <log>
+  local e args=()
+  while read -r e; do args+=(-e "s#^$e#[MONG ĐỢI] &#"); done < <(expected_warnings "$1")
+  sed -E -e 's/\r$//' "${args[@]}" "$1"
+}
+
+# Các dòng ERROR, WARNING không mong đợi của log; không có thì trả mã 1.
+odd_warnings() { # <log>
+  show_log "$1" | grep -v '^\[MONG ĐỢI\]' | grep -aE '(^|[^A-Z_])(ERROR|WARNING):'
+}
+
+# Đọc log của smoke test hoặc test lái: cần dòng RESULT PASS, mã thoát 0, không có lỗi script và không có cảnh báo lạ.
 check_result() { # <mã thoát> <log>
-  cat "$2"
+  show_log "$2"
+  if odd_warnings "$2" >/dev/null; then die "Có ERROR hoặc WARNING không mong đợi trong $2: $(odd_warnings "$2" | sort -u | head -5)"; fi
   if [[ $1 -ne 0 ]] || ! tr -d '\r' <"$2" | grep -qE '^\[(SMOKE|DRIVE|MENU)\] RESULT PASS$' || grep -q 'SCRIPT ERROR' "$2"; then
     die "Test FAIL (mã thoát $1), xem $2"
   fi
+}
+
+# Nhận ảnh vừa chụp ở <mới> vào <đích>: phải đủ và đúng danh sách, game thoát 0, log không có lỗi. In mọi lý do hỏng rồi mới thoát.
+# Ảnh cũ cùng tên ở <đích> bị xóa trước, để ảnh lần trước không bị tưởng là ảnh lần này.
+take_shots() { # <mã thoát> <giới hạn giây> <log> <mới> <đích> <tên ảnh không đuôi>...
+  local rc=$1 limit=$2 log=$3 new=$4 out=$5 n f bad=() missing=() extra=(); shift 5
+  for n in "$@"; do
+    rm -f "$out/$n.png"
+    # Bị cắt giữa lúc ghi thì file có đó mà cụt: ảnh PNG trọn vẹn kết thúc bằng khối IEND.
+    if [[ -s $new/$n.png && $(tail -c 8 "$new/$n.png" | od -An -tx1 | tr -d ' \n') == 49454e44ae426082 ]]; then
+      mv "$new/$n.png" "$out/$n.png"
+    else
+      missing+=("$n")
+    fi
+  done
+  for f in "$new"/*.png; do
+    [[ ! -e $f ]] || case " $* " in *" $(basename "$f" .png) "*) ;; *) extra+=("$(basename "$f" .png)"); mv "$f" "$out/" ;; esac
+  done
+  case $rc in
+    0) ;;
+    124) bad+=("bị cắt vì quá $limit giây") ;;
+    *) bad+=("game thoát với mã $rc") ;;
+  esac
+  if grep -qE '(^|[^A-Z])ERROR:' "$log"; then bad+=("log có lỗi: $(grep -E '(^|[^A-Z])ERROR:' "$log" | sort -u | head -3 | paste -sd'|')"); fi
+  ((${#missing[@]} == 0)) || bad+=("thiếu ${#missing[@]}/$# ảnh: ${missing[*]}")
+  ((${#extra[@]} == 0)) || bad+=("có ảnh ngoài danh sách: ${extra[*]}")
+  if ((${#bad[@]})); then
+    printf 'HỎNG: %s\n' "${bad[@]}" >&2
+    die "Chụp ảnh không đạt, xem $log"
+  fi
+  echo "Đủ $# ảnh: $out"
 }

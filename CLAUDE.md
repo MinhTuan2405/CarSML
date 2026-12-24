@@ -16,15 +16,16 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
-| `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. Không đưa lên mạng |
+| `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. File FPS phải có dòng `Cách đo:`. Không đưa lên mạng |
 | `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, rồi cho bản 0.0.1 tự cập nhật lên đúng ZIP đó; kèm ca âm |
 | `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container, chạy smoke test và lái hết tuyến |
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
-| `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU) |
-| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). `--small-window` gần như bỏ khoản chép hình của Xvfb, là số phụ |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, ghế và gương, hoặc cần số ở từng số (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual`; camera sau xe: `chase` |
-| `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu |
+| `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
+| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
+| `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu. Kết quả không phụ thuộc tải máy |
+| `scripts/test-shoot.sh` | Thử phần báo lỗi của ba script chụp ảnh và thu âm bằng Godot giả (nằm trong `build-all.sh`) |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
 | `scripts/setup-windows-target.sh` | Giải nén export template, dựng image MinGW + Wine (hai lệnh trên tự gọi) |
@@ -75,6 +76,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `audio/car_audio.gd` | Tiếng máy, lốp, gió; `player_car.gd` tạo và cập nhật |
 | `audio/control_audio.gd` | Tiếng xi nhan, còi, gạt mưa |
 | `audio/gearbox_audio.gd` | Tiếng vào số, nghiến số, máy chết, phát theo sự kiện của lõi; tiếng đề ở `car_audio.gd` |
+| `audio/mix_recorder.gd` | Thu bus ra WAV khớp từng mẫu với kịch bản, cho các cảnh thu thử |
 | `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
@@ -84,6 +86,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
 | `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus. Nơi duy nhất gán `Engine.max_fps`; nơi khác gọi `FrameLimit.ask()` |
 | `system/safe_mode.gd` | `--safe-mode`; `SETTINGS` là các cài đặt mà `Settings` khóa lại trong lần chạy đó |
+| `system/mixer_guard.gd` | Autoload giữ luồng trộn âm thanh và luồng chính không giẫm nhau, và trả hết tiếng lúc thoát. Phải đứng đầu `[autoload]` |
 | `ui/controls_menu.gd` | Màn hình Điều khiển: ô phím, ô tay cầm của mọi hành động, cài đặt tay cầm |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. Tải `main.tscn` một lần; ở menu thì cảnh đứng yên làm nền |
@@ -105,6 +108,7 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 - Thêm phím: khai báo trong `[input]` của `project.godot` (nút tay cầm nếu còn nút trống), xử lý ở `_press` của `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
   `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
 - Chế độ thử trong `MODES` của `boot.gd` chạy không vsync, không giới hạn FPS; chỉ game mở bình thường mới qua `system/startup.gd`.
+- Log của test không được có `ERROR`, `WARNING`. Ca âm cố ý gây cảnh báo thì khai trong `expected_warnings` của `scripts/lib.sh`.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Dáng đầu, đuôi, mâm xe người chơi vẽ bằng số trong `tools/restyle_sedan.py`, cần số trong `tools/shifter_sedan.py`. Sửa các file này hay `tools/prep_player_sedan.py` thì dựng lại `game/models/` ở mọi worktree; thiếu node hay thiếu `player_sedan_lod.glb` thì game cảnh báo trong log.

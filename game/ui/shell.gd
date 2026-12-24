@@ -118,6 +118,7 @@ func _load_world() -> void:
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame
 	world.hud.visible = false
+	_make_room(screens[-1] == main_menu)
 	get_tree().paused = true
 	main_menu.set_world_ready(world.error)
 	if screens[-1] is SettingsMenu:
@@ -243,6 +244,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	# Thoát khi cảnh chưa tải xong thì máy ảnh nền chưa nằm trong cây, không ai xóa hộ.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_backdrop) and not _backdrop.is_inside_tree():
+		_backdrop.free()
 	# Chuyển sang cửa sổ khác thì dừng, kẻo xe chạy tiếp với phím đang giữ.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		pause()
@@ -301,6 +305,7 @@ func _open(screen: Control) -> void:
 
 func _focus_top() -> void:
 	var screen: Control = screens[-1]
+	_make_room(screen == main_menu)
 	screen.visible = true
 	screen.modulate.a = 0.0
 	create_tween().tween_property(screen, "modulate:a", 1.0, FADE_SECONDS)
@@ -314,7 +319,13 @@ func _close(screen: Node) -> void:
 		screen.queue_free()
 
 
+func _make_room(menu: bool) -> void:
+	if world:
+		world.perf_overlay.menu_width = float(MainMenu.WIDTH) if menu else 0.0
+
+
 func _close_all() -> void:
+	_make_room(false)
 	for screen in screens:
 		_close(screen)
 	screens.clear()

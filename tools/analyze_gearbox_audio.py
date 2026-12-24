@@ -26,12 +26,13 @@ rows = [(float(r["t"]), r["event"]) for r in csv.DictReader((folder / "events.cs
 wav = {}
 for bus in ("master", "engine", "gearbox"):
     rate, x = wavfile.read(folder / f"{bus}.wav")
-    wav[bus] = x.astype(float).reshape(len(x), -1).mean(axis=1) / 32768
+    # Đo ở 16 bit, xem analyze_car_audio.py.
+    wav[bus] = (np.trunc(np.clip(x, -1, 1) * 32767) / 32768).reshape(len(x), -1).mean(axis=1)
 end = rows.pop()[0]
-# Driver Dummy trộn lệch đồng hồ thật một chút, như trong analyze_car_audio.py.
-clock = len(wav["master"]) / rate / end
-assert 0.95 < clock < 1.02, f"bản thu dài {clock:.3f} lần kịch bản"
-events = [(t * clock, name) for t, name in rows]
+# Xem analyze_car_audio.py: bản thu và kịch bản chung một trục thời gian.
+extra = len(wav["master"]) / rate - end
+assert 0 <= extra < 0.2, f"bản thu dài hơn kịch bản {extra:.3f} s"
+events = rows
 failures = 0
 DRIFT = 0.15
 
@@ -71,7 +72,7 @@ check("no_clipping", peak < 0.95, f"đỉnh {db(peak):.1f} dBFS")
 for t, name in events:
     (lo, hi), length, bus, gain = SOUND[name]
     alone, mix = band(bus, lo, hi), band("master", lo, hi)
-    # Đồng hồ bộ trộn trôi vài chục mili giây so với đồng hồ thật khi máy bận, nên tìm chỗ tiếng bắt đầu quanh sự kiện rồi đo từ đó.
+    # Bộ trộn nhận lệnh phát theo từng khối 93 ms, nên tìm chỗ tiếng bắt đầu quanh sự kiện rồi đo từ đó.
     # Đúng khung hình hay không thì --drive-test shifter kiểm.
     loud = np.abs(wav[bus][int((t - DRIFT) * rate) : int((t + 0.3) * rate)])
     onset = np.argmax(loud > 0.1 * loud.max()) / rate - DRIFT
