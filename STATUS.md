@@ -9,7 +9,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
 | Xuất `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll` | `scripts/build-windows.sh` | Đạt; DLL chỉ cần thư viện có sẵn của Windows |
 | Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
-| Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, khoảng 73 giây |
+| Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | 33 test đạt |
 | `CarSim` chạy trong Godot: tăng tốc, đụng tường, lùi | Smoke test, Linux và Wine | PASS |
@@ -19,7 +19,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
 | `CarSim` với hộ lan mỏng 2 cm và 30 cm, vào ở 132 km/h | Script tạm, Godot headless, cả Jolt và GodotPhysics | Không xuyên, lấn sâu nhất 1.5 mm |
 
-Lần thử clone mới (ở V01-02) dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
+Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
 ### Số đo của sedan D (mô phỏng)
 
@@ -37,16 +37,29 @@ Lần thử clone mới (ở V01-02) dùng lại cache cargo, toolchain, export 
 ### FPS trong cabin (V01-04)
 
 `scripts/benchmark.sh`, 1920x1080, tắt vsync, ba gương bật, xe chạy 750 m trong giao thông. Máy: server huyqdinh, RTX 3060, Ryzen 9 5950X.
-Người khác cùng dùng CPU lúc đo; GPU rảnh trước mỗi lần.
+Server dùng chung: GPU rảnh trước mọi lần đo (0-1 %), nhưng CPU thì người khác dùng nhiều. Dưới đây là đủ 12 lần đo, không bỏ lần nào.
 
-| Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU (load 1 phút) | GPU trước khi đo |
+| Loạt | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước khi đo (32 luồng) |
 |---|---|---|---|---|---|
-| 1 | 66.0 | 31.6 | 25.1 | 9.9 | 0 %, 1 MiB |
-| 2 | 70.0 | 56.5 | 50.1 | 9.6 | 0 %, 1 MiB |
-| 3 | 67.4 | 55.1 | 50.5 | 6.9 | 1 %, 167 MiB |
+| 12:45 | 1 | 66.0 | 31.6 | 25.1 | 9.9 |
+| | 2 | 70.0 | 56.5 | 50.1 | 9.6 |
+| | 3 | 67.4 | 55.1 | 50.5 | 6.9 |
+| 12:51 | 1 | 65.2 | 28.4 | 9.8 | 7.5 |
+| | 2 | 37.6 | 9.8 | 4.0 | 9.1, lên 34 trong lúc đo |
+| | 3 | 71.4 | 46.5 | 34.4 | 34.1, xuống 21 trong lúc đo |
+| 12:59 | 1 | 43.5 | 16.5 | 12.5 | 27.7 |
+| | 2 | 42.0 | 17.9 | 13.2 | 36.5 |
+| | 3 | 38.5 | 13.6 | 11.4 | 37.4 |
+| 13:06 | 1 | 59.8 | 44.4 | 33.6 | 16.7 |
+| | 2 | 42.0 | 21.8 | 18.4 | 14.8, lên 29 trong lúc đo |
+| | 3 | 40.9 | 18.2 | 9.4 | 29.5, lên 40 trong lúc đo |
 
-Mỗi khung hình: 3.32 triệu tam giác, 820 lượt vẽ, một gương được vẽ lại. GPU mất 7.1-7.3 ms cho camera chính, 0.5-0.7 ms cho một gương. Trước V01-04, góc
-cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem DECISIONS.md).
+Khi tải CPU dưới 10 suốt lúc đo thì trung bình 65-70 FPS, đạt mốc 60. Khi máy bị chiếm gần hết CPU thì còn 38-44 FPS. Chưa có loạt nào đo lúc máy rảnh hẳn;
+nên chạy lại `scripts/benchmark.sh` khi server vắng.
+
+Mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gương được vẽ lại, giống nhau ở mọi lần. GPU mất 7.0-8.2 ms cho camera chính, 0.5-0.7 ms cho
+một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
+DECISIONS.md).
 
 ## Chưa kiểm chứng
 
@@ -60,7 +73,7 @@ cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số
 ## Lỗi và hạn chế còn lại
 
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
-- 1% thấp còn dưới 60 FPS (55-57, có lần 32 khi CPU bận).
+- 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
 - Bảng đồng hồ vẫn là ảnh tĩnh, luôn hiện số 0 (V01-07); tốc độ đang xem ở góc dưới màn hình.
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
