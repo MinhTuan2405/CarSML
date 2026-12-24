@@ -102,6 +102,23 @@ func reset(start: Transform3D) -> void:
 		gearbox_audio.snap(state)
 
 
+## Ghi trạng thái xe và đèn vào `trip` (lớp Rust CarSmlTrip); system/trip_save.gd gọi. Trả nội dung lỗi, rỗng là được.
+func save_trip(trip: Object, about: Dictionary, wait: bool) -> String:
+	return trip.call("save", _sim, lights._core, about, wait)
+
+
+## Đưa xe về đúng lúc lưu: vị trí, vận tốc, máy, số, đèn. Lỗi thì xe giữ nguyên.
+func restore_trip(trip: Object) -> String:
+	var error: String = trip.call("restore", _sim, lights._core)
+	if error == "":
+		_sync()
+		shifter.snap(state)
+		gearbox_audio.snap(state)
+		lights.advance(0.0, state, {"handbrake": 1.0 if state.parking_brake else 0.0})
+		dashboard.show_lights(lights.state)
+	return error
+
+
 ## Đổi sang file thông số khác của cùng chiếc xe: xe đứng lại tại chỗ, đầy bình. Trả nội dung lỗi, rỗng là được.
 func use_vehicle(id: String) -> String:
 	if id == vehicle:

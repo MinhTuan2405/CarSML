@@ -14,6 +14,7 @@ var _shell: Node
 var _seconds := 0.0
 var _last := -1
 var _clicked := false
+var _told := false
 
 
 func _init(shell: Node) -> void:
@@ -40,6 +41,10 @@ func _process(delta: float) -> void:
 	# Chờ cảnh tải xong để thử đúng lúc người chơi thật sẽ bấm.
 	if _shell.world == null or not get_tree().paused:
 		return
+	if not _told:
+		_told = true
+		if not _shell.trips.saved.is_empty():
+			_log("bản %s thấy chuyến đang lưu %.0f m" % [ProjectSettings.get_setting("application/config/version"), _shell.trips.saved.distance_m])
 	match u.state:
 		u.State.AVAILABLE:
 			if not _clicked:

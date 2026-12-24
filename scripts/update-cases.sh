@@ -39,12 +39,19 @@ update_ok() {
   setup ok
   echo '{"version": 1, "values": {"graphics": "low", "volume_car": 0.25}}' >"$USER_DIR/settings.json"
   echo "của người chơi" >"$GAME/ghi chú.txt"
+  # Chuyến đang lưu, đã đi 390 m. Chỉ test-update.sh đưa file này vào, vì bản phát hành cũ chưa biết lưu chuyến.
+  if [[ -f /trip.json ]]; then mkdir -p "$USER_DIR/saves" && cp /trip.json "$USER_DIR/saves/trip.json"; fi
   local settings_before; settings_before=$(cat "$USER_DIR/settings.json")
   # LIVE: hỏi và tải từ nguồn thật trong data/update.json; /releases/ok chỉ còn để so file.
   if [[ -n ${LIVE:-} ]]; then play live; else server_copy; serve ok 8101; play 8101; fi
   expect old_version_runs "^mở game version=$OLD core=$OLD " "$LOG"
   expect offer_seen "^thấy 'Có bản mới v$NEW', bấm 'Cập nhật'" "$LOG"
   expect new_version_reopened "^mở game version=$NEW core=$NEW last_run=updated graphics=low" "$LOG"
+  if [[ -f /trip.json ]]; then
+    expect trip_seen_by_old_version "^bản $OLD thấy chuyến đang lưu 390 m" "$LOG"
+    expect trip_seen_by_new_version "^bản $NEW thấy chuyến đang lưu 390 m" "$LOG"
+    same trip_untouched "$USER_DIR/saves/trip.json" /trip.json
+  fi
   expect new_version_is_latest "^RESULT đang dùng bản mới nhất" "$LOG"
   local file
   # Mọi file của bản mới, kể cả file bản cũ chưa có, phải nằm đúng chỗ.

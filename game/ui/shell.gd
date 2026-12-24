@@ -20,6 +20,8 @@ const Seat := preload("res://player/seat.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
 const Relaunch := preload("res://system/relaunch.gd")
 const Updater := preload("res://update/updater.gd")
+const TripSave := preload("res://system/trip_save.gd")
+const ConfirmBox := preload("res://ui/confirm_box.gd")
 const Layers := preload("res://world/layers.gd")
 
 ## Máy ảnh của nền menu, so với gốc xe. Nhìn lệch sang trái xe để xe nằm ở phần màn hình không bị cột nút che.
@@ -47,6 +49,9 @@ var key_guide: KeyGuide
 ## Ghế và gương người chơi đã chỉnh, camera và gương cùng dùng.
 var seat := Seat.new()
 
+## Chuyến đang chạy: tự lưu, và nạp lại khi bấm "Tiếp tục chuyến đi".
+var trips := TripSave.new()
+
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
 var _drive_camera: Camera3D
@@ -70,6 +75,7 @@ func _ready() -> void:
 	_rest(true)
 	RenderingServer.set_default_clear_color(Look.NAVY)
 	add_child(updater)
+	add_child(trips)
 	_ui.layer = 10
 	add_child(_ui)
 	main_menu = MainMenu.new(updater)
@@ -117,6 +123,8 @@ func _load_world() -> void:
 		_show_backdrop()
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame
+		trips.setup(world)
+		main_menu.set_trip(trips.saved, trips.broken)
 	world.hud.visible = false
 	_make_room(screens[-1] == main_menu)
 	get_tree().paused = true
@@ -131,8 +139,18 @@ func _load_world() -> void:
 func act(action: String) -> void:
 	match action:
 		"start":
+			if trips.saved.is_empty():
+				act("new_trip")
+			else:
+				var box := ConfirmBox.new(Texts.t("trip_ask"), Texts.t("trip_ask_text") % MainMenu.trip_text(trips.saved), "new_trip")
+				box.chosen.connect(act)
+				_open(box)
+		"new_trip":
 			world.restart()
+			trips.begin()
 			_drive()
+		"continue":
+			_continue_trip()
 		"resume":
 			_resume()
 		"restart":
@@ -153,7 +171,29 @@ func act(action: String) -> void:
 		"back":
 			_back()
 		"quit":
+			trips.save()
 			get_tree().quit()
+
+
+## Xe đang chạy lúc lưu thì mở lại ở trạng thái tạm dừng, để người chơi kịp đặt tay vào phím.
+func _continue_trip() -> void:
+	var moving: bool = trips.saved.moving
+	if not trips.resume():
+		world.restart()
+		main_menu.set_trip(trips.saved, trips.broken)
+		_focus_top()
+		return
+	_drive()
+	if not moving:
+		return
+	pause()
+	# Cho cảnh chạy vài khung hình mà xe đứng yên, để camera, gương và bản đồ vẽ đúng chỗ mới sau menu tạm dừng.
+	world.car.set_process(false)
+	get_tree().paused = false
+	for i in SETTLE_FRAMES:
+		await get_tree().process_frame
+	world.car.set_process(true)
+	get_tree().paused = state != State.DRIVING
 
 
 func pause(note := "") -> void:
@@ -189,7 +229,9 @@ func _to_main_menu() -> void:
 	get_tree().paused = true
 	_rest(true)
 	world.hud.visible = false
+	trips.leave()
 	world.restart()
+	main_menu.set_trip(trips.saved, trips.broken)
 	_show_backdrop()
 	_open(main_menu)
 

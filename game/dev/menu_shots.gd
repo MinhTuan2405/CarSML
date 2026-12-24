@@ -78,6 +78,7 @@ func _screens() -> void:
 		_shell.pause()
 		await _save("tam_dung" + tag)
 		_shell.act("main_menu")
+		await _trip_states(tag)
 		if tag != "":
 			continue
 		await _controls_states()
@@ -99,6 +100,22 @@ func _screens() -> void:
 		u.version = ""
 		u._go(Updater.State.IDLE)
 	get_window().size = Vector2i(1920, 1080)
+
+
+## Menu chính khi có chuyến đang lưu, và hộp hỏi lại, với số liệu ví dụ.
+func _trip_states(tag: String) -> void:
+	_shell.trips.saved = {"route": "Cao tốc mẫu", "distance_m": 1260.0, "saved_at": 1800000000}
+	_shell.main_menu.set_trip(_shell.trips.saved, false)
+	_shell.main_menu.focus_first()
+	await _save("menu_co_chuyen" + tag)
+	_shell.act("start")
+	await _save("hoi_bo_chuyen" + tag)
+	_shell.act("back")
+	_shell.trips.saved = {}
+	_shell.main_menu.set_trip({}, true)
+	if tag == "":
+		await _save("menu_chuyen_hong")
+	_shell.main_menu.set_trip({}, false)
 
 
 ## Màn hình Điều khiển khi đang chờ phím và khi hỏi đổi chỗ.

@@ -5,6 +5,7 @@ extends RefCounted
 const CORE_CLASS := "CarSmlCore"
 const CAR_CLASS := "CarSim"
 const GPU_CLASS := "CarSmlGpu"
+const TRIP_CLASS := "CarSmlTrip"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
 
@@ -13,7 +14,7 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(TRIP_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
@@ -86,6 +87,7 @@ func _check_car() -> void:
 
 	_check_suspension(car)
 	_check_manual(car)
+	_check_trip(car)
 
 	for rid in rids:
 		PhysicsServer3D.free_rid(rid)
@@ -148,6 +150,48 @@ func _check_manual(car: Object) -> void:
 	for i in 60:
 		car.call("advance", 1.0 / 60)
 	_check("manual_dumped_clutch_stalls", car.call("get_state").engine, "stalled")
+
+
+## Lưu xe đang chạy cùng đèn, nạp vào xe khác; chuyến ở tuyến lạ hay chỗ không có mặt đường thì bị từ chối.
+func _check_trip(car: Object) -> void:
+	var folder := OS.get_temp_dir().path_join("carsml-smoke-%d" % OS.get_process_id())
+	var trip: Object = ClassDB.instantiate(TRIP_CLASS)
+	trip.call("open", folder)
+	_check("trip_none_at_first", trip.call("look", "cao_toc_mau").has("route"), false)
+	car.call("set_aids", {"auto_start": true})
+	car.call("load_vehicle", "sedan_d")
+	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 200)))
+	car.call("set_input", 0.0, 1.0, 0.0, 0.0)
+	car.call("request_gear", "D")
+	car.call("set_input", 1.0, 0.0, 0.0, 0.0)
+	for i in 180:
+		car.call("advance", 1.0 / 60)
+	var lights: Object = ClassDB.instantiate("CarLights")
+	lights.call("press", "high")
+	var about := {"road": "cao_toc_mau", "route": "Thử", "vehicle": "sedan_d", "seconds": 3.0, "distance_m": 20.5}
+	_check("trip_save", trip.call("save", car, lights, about, true), "")
+	_check("trip_save_in_background", [trip.call("save", car, lights, about, false), trip.call("flush")], ["", ""])
+	var seen: Dictionary = trip.call("look", "cao_toc_mau")
+	_check("trip_look", [seen.route, seen.vehicle, seen.distance_m, seen.seconds, seen.moving, seen.problems.size()], ["Thử", "sedan_d", 20.5, 3.0, true, 0])
+	var then: Dictionary = car.call("get_state")
+	var at: Transform3D = car.call("get_transform")
+	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 250)))
+	var other: Object = ClassDB.instantiate("CarLights")
+	_check("trip_restore", trip.call("restore", car, other), "")
+	_check("trip_restores_car", [car.call("get_state") == then, car.call("get_transform") == at, other.call("get_state").high], [true, true, true])
+	var empty := PhysicsServer3D.space_create()
+	var lost: Object = ClassDB.instantiate(CAR_CLASS)
+	lost.call("load_vehicle", "sedan_d")
+	lost.call("set_world", PhysicsServer3D.space_get_direct_state(empty), 1, [] as Array[RID])
+	_check("trip_needs_road_under_car", trip.call("restore", lost, other) != "", true)
+	PhysicsServer3D.free_rid(empty)
+	trip.call("reject")
+	_check("trip_rejected", trip.call("look", "cao_toc_mau").has("route"), false)
+	trip.call("save", car, lights, about, true)
+	_check("trip_on_other_road_refused", [trip.call("look", "duong_khac").has("route"), trip.call("forget")], [false, ""])
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 
 
 ## Đạp hết ga vào tường, dừng lại, rồi lùi ra. Trả các số đo dọc đường.
