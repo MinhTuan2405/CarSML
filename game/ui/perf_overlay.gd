@@ -23,13 +23,14 @@ func _ready() -> void:
 	# Dưới bảng hướng dẫn phím (20).
 	layer = 15
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var column := VBoxContainer.new()
-	column.position = Vector2(24, 24)
-	column.add_theme_constant_override("separation", 12)
-	column.add_child(info)
-	column.add_child(message)
-	add_child(column)
+	info.position = Vector2(24, 24)
 	info.visible = false
+	add_child(info)
+	# Bên phải lớp F3 và cột nút của menu chính, bên trái gương trong xe.
+	message.position = Vector2(620, 24)
+	message.custom_minimum_size.x = 670
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(message)
 	message.text = Startup.notice
 	message.visible = message.text != ""
 
@@ -72,7 +73,6 @@ func _restart() -> void:
 
 func _panel(edge: Color) -> Label:
 	var l := Label.new()
-	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	l.add_theme_font_override("font", load("res://tex/font.ttf"))
 	l.add_theme_font_size_override("font_size", 22)
 	var box := StyleBoxFlat.new()

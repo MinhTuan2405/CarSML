@@ -20,6 +20,10 @@ const DGPU := {"name": "NVIDIA GeForce RTX 3050 Laptop GPU", "dedicated_mb": 396
 const DGPU2 := {"name": "AMD Radeon RX 6600M", "dedicated_mb": 8176, "software": false, "discrete": true}
 const BASIC := {"name": "Microsoft Basic Render Driver", "dedicated_mb": 0, "software": true, "discrete": false}
 
+## Tham số người chơi hoặc bài test đưa vào, phải còn nguyên khi game tự mở lại.
+const PLAYER_ARGS: PackedStringArray = ["--update-test", "http://127.0.0.1:8123", "Trò chơi (x86) & bạn"]
+const ENGINE_ARGS: PackedStringArray = ["--gpu-index", "0"]
+
 var _notices := []
 
 
@@ -48,6 +52,12 @@ func _ready() -> void:
 			await get_tree().create_timer(1.0).timeout
 			get_tree().quit()
 			return
+		"child-args":
+			var got := Relaunch.launch_args()
+			print("[DRIVE] con nhận ", got)
+			Relaunch.answer(_kept_everything(got))
+			get_tree().quit()
+			return
 		"child-no":
 			Relaunch.answer(false)
 			get_tree().quit()
@@ -60,7 +70,7 @@ func _ready() -> void:
 		"child-switch":
 			var gpu := GpuSwitch.new()
 			add_child(gpu)
-			print("[DRIVE] con: ", GpuInfo.lines())
+			print("[DRIVE] con: ", GpuInfo.lines(), Relaunch.launch_args())
 			await gpu.confirm()
 			get_tree().quit()
 			return
@@ -98,6 +108,8 @@ func _check_arguments() -> void:
 	check("args_plain", Array(Relaunch.compose([], ["--gpu-index", "0"], 7)), ["--gpu-index", "0", "--", "--relaunched=7"])
 	check("args_kept", Array(Relaunch.compose(["--path", "game", "--safe-mode", "--", "a", "--relaunched=3"], ["-w"], 7)),
 		["--path", "game", "--safe-mode", "-w", "--", "a", "--relaunched=7"])
+	check("args_windowed_and_update_test", Array(Relaunch.compose(["--windowed", "--update-test", "http://127.0.0.1:1", "--", "x y"], ["--gpu-index", "0"], 7)),
+		["--windowed", "--update-test", "http://127.0.0.1:1", "--gpu-index", "0", "--", "x y", "--relaunched=7"])
 
 
 func _check_limit() -> void:
@@ -115,30 +127,40 @@ func _check_limit() -> void:
 	await frames(2)
 	check("slows_down_without_focus", Engine.max_fps, FrameLimit.BACKGROUND_FPS)
 	# Menu cài đặt đổi mức khi cửa sổ không ở trước: chưa có tác dụng ngay, quay lại thì đúng mức mới.
-	Engine.max_fps = 45
-	await frames(2)
+	FrameLimit.ask(45)
 	check("still_slow_after_setting", Engine.max_fps, FrameLimit.BACKGROUND_FPS)
 	limit.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	await frames(2)
 	check("setting_wins_with_focus", Engine.max_fps, 45)
-	Engine.max_fps = 0
-	await frames(2)
+	FrameLimit.ask(FrameLimit.UNLIMITED)
 	check("setting_can_remove_limit", Engine.max_fps, 0)
 	limit.free()
 
 
 func _check_relaunch() -> void:
-	for case: Array in [["child-ok", true], ["child-no", false], ["child-dies", false], ["child-hangs", false]]:
+	for case: Array in [["child-ok", true], ["child-args", true], ["child-no", false], ["child-dies", false], ["child-hangs", false]]:
 		var relaunch := Relaunch.new()
 		add_child(relaunch)
-		if case[0] == "child-hangs":
-			relaunch.limit_seconds = 6.0
-		var args := Relaunch.compose(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--", "--gpu-test", case[0]], [], OS.get_process_id())
-		if not OS.has_feature("editor"):
-			args = Relaunch.compose(["--headless", "--", "--gpu-test", case[0]], [], OS.get_process_id())
+		# Server dùng chung có lúc rất chậm; giới hạn cho người chơi vẫn là LIMIT_SECONDS.
+		relaunch.limit_seconds = 6.0 if case[0] == "child-hangs" else 120.0
+		var original := PackedStringArray(["--headless", "--windowed"])
+		if OS.has_feature("editor"):
+			original.append_array(["--path", ProjectSettings.globalize_path("res://")])
+		original.append_array(["--", "--gpu-test", case[0]])
+		original.append_array(PLAYER_ARGS)
+		var args := Relaunch.compose(original, ENGINE_ARGS, OS.get_process_id())
 		check("relaunch_" + case[0], await relaunch.run(args), case[1])
 		check("no_file_left_" + case[0], FileAccess.file_exists(Relaunch._file(str(OS.get_process_id()))), false)
 	check("this_process_is_not_a_child", Relaunch.is_relaunched(), false)
+
+
+## Tiến trình con: tham số Godot, --windowed và mọi thứ sau `--` phải tới nơi, đúng thứ tự.
+func _kept_everything(got: PackedStringArray) -> bool:
+	var split := got.find("--")
+	var before := got.slice(0, split)
+	var wanted := PackedStringArray(["--gpu-test", "child-args"]) + PLAYER_ARGS
+	return "--windowed" in before and before.slice(-ENGINE_ARGS.size()) == PackedStringArray(ENGINE_ARGS) \
+		and got.slice(split + 1, -1) == wanted and got[-1].begins_with(Relaunch.FLAG)
 
 
 func _check_cap() -> void:
@@ -192,6 +214,7 @@ func _shot(dir: String) -> void:
 	add_child(FrameLimit.new())
 	Startup.notice = GpuSwitch.TEXT.failed % [DGPU.name, IGPU.name]
 	if SafeMode.active():
+		Settings.start(Relaunch.launch_args())
 		SafeMode.apply(get_window())
 		Startup.notice = SafeMode.NOTICE
 	var main := Main.instantiate()

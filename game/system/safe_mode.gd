@@ -5,6 +5,8 @@ extends RefCounted
 
 const FLAG := "--safe-mode"
 const ENGINE_ARGS := ["--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--windowed", "--resolution", "1280x720"]
+## Cài đặt bị giữ cứng trong lần chạy này, dù người chơi đã lưu gì. ui/settings.gd áp và khóa chúng, không ghi vào file.
+const SETTINGS := {"graphics": "low", "fullscreen": false, "vsync": true}
 const NOTICE := "Chế độ an toàn: OpenGL, hình ảnh ở mức thấp nhất."
 
 
@@ -16,12 +18,12 @@ static func on_safe_driver() -> bool:
 	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 
-## Gọi sau khi mọi cài đặt đồ họa khác đã áp, để đè lên chúng.
+## Phần nhẹ hơn cả mức Thấp. Gọi sau `Settings.start`, vì mức Thấp cũng đặt mấy giá trị này; sau đó không gì áp lại mức đồ họa
+## nữa do SETTINGS đã khóa.
 static func apply(window: Window) -> void:
-	window.mode = Window.MODE_WINDOWED
-	window.msaa_3d = Viewport.MSAA_DISABLED
-	window.scaling_3d_scale = 0.75
+	# FSR của mức Thấp không có trong OpenGL.
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	window.scaling_3d_scale = 0.67
 	window.mesh_lod_threshold = 4.0
 	RenderingServer.directional_shadow_atlas_set_size(1024, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)

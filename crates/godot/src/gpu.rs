@@ -31,15 +31,6 @@ impl CarSmlGpu {
     fn windows_prefers_integrated(&self) -> bool {
         gpu_preference().is_some_and(|flags| flags.split(';').any(|f| f == "GpuPreference=1"))
     }
-
-    /// Mọi tham số lúc mở game, gồm cả tham số Godot đã tự xử lý và dấu `--`.
-    #[func]
-    fn launch_args(&self) -> PackedStringArray {
-        std::env::args_os()
-            .skip(1)
-            .map(|a| GString::from(a.to_string_lossy().as_ref()))
-            .collect()
-    }
 }
 
 fn to_dictionary(a: &Adapter) -> VarDictionary {

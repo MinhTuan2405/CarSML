@@ -61,11 +61,11 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
 | `ui/hud.gd` | Chữ trên màn hình |
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
-| `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi: ghi log card, rồi các file dưới |
+| `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi sau `Settings.start` và trước `Shell`: ghi log card, rồi các file dưới |
 | `system/gpu_info.gd` | `read()` trả tên, loại card, driver, vsync cho lớp F3 và menu cài đặt |
 | `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
-| `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus; nơi khác cứ gán `Engine.max_fps` |
-| `system/safe_mode.gd` | `--safe-mode` |
+| `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus. Nơi duy nhất gán `Engine.max_fps`; nơi khác gọi `FrameLimit.ask()` |
+| `system/safe_mode.gd` | `--safe-mode`; `SETTINGS` là các cài đặt mà `Settings` khóa lại trong lần chạy đó |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. Tải `main.tscn` một lần; ở menu thì cảnh đứng yên làm nền |
 | `ui/settings.gd` | Autoload `Settings`: cài đặt có lưu, bảng mức đồ họa, cửa sổ. Thêm cài đặt: xem đầu file |

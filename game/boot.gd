@@ -15,6 +15,7 @@ extends Node
 const SmokeTest := preload("res://smoke_test.gd")
 const Shell := preload("res://ui/shell.gd")
 const Startup := preload("res://system/startup.gd")
+const Relaunch := preload("res://system/relaunch.gd")
 const MODES := {
 	"--drive-test": "res://dev/drive_test.gd",
 	"--menu-test": "res://dev/menu_test.gd",
@@ -41,7 +42,8 @@ func _ready() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 			add_child(script.new())
 			return
-	Settings.start(Shell.launch_args())
+	# Thứ tự này là bắt buộc: Startup đè chế độ an toàn lên cài đặt, và có thể chuyển game sang tiến trình khác.
+	Settings.start(Relaunch.launch_args())
 	if not await Startup.begin(self):
 		return
 	var shell := Shell.new()

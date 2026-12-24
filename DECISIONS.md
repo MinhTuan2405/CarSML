@@ -168,7 +168,8 @@ Dòng `Using Device #` trong log của bản xem trước, hoặc lớp F3 của
 ## 2026-12-24: Vsync và giới hạn FPS mặc định
 
 Vsync bật, và `game/system/frame_limit.gd` giới hạn theo tần số màn hình để vẫn không vẽ thừa khi driver ép tắt vsync. Mất focus còn 20 FPS, thu nhỏ
-còn 10 (thấp hơn 8 thì vật lý bị chậm vì mỗi khung chỉ được 8 nhịp). Nơi khác cứ gán `Engine.max_fps`, giá trị đó thành mức mới. Các chế độ thử trong
+còn 10 (thấp hơn 8 thì vật lý bị chậm vì mỗi khung chỉ được 8 nhịp). Chỉ file này gán `Engine.max_fps`; menu, cài đặt và phần tải bản mới
+gọi `FrameLimit.ask()`, và `scripts/test.sh` báo lỗi nếu có nơi khác gán. Lúc đang tải bản mới thì không giảm khi mất focus. Các chế độ thử trong
 `boot.gd` tự tắt vsync và không giới hạn, nên benchmark vẫn đo hết sức card.
 
 ## 2026-12-24: `--safe-mode`
@@ -176,6 +177,9 @@ còn 10 (thấp hơn 8 thì vật lý bị chậm vì mỗi khung chỉ được
 Driver phải chọn trước khi Godot khởi động nên cờ này tự mở lại game bằng OpenGL, cửa sổ 1280x720, mức thấp nhất. Máy hỏng tới mức chưa đọc được cờ
 đã chết thì chạy `CarSML-an-toan.bat` cạnh exe, nó truyền sẵn các tham số đó. Vulkan và Direct3D 12 cùng hỏng thì Godot tự lùi về OpenGL; nếu OpenGL cũng
 hỏng, hộp báo lỗi của Godot là tiếng Anh và chỉ đổi được khi tự build engine.
+
+Trong chế độ này mức đồ họa, toàn màn hình và vsync bị khóa: cài đặt đã lưu, F11 và menu không đổi được, vì đổi lại là có thể hỏng hình lần nữa. File cài đặt
+của người chơi giữ nguyên cho lần mở bình thường. Riêng nút Khôi phục mặc định vẫn ghi xuống file, để người bị một cài đặt làm hỏng game tự gỡ được.
 
 ## 2026-12-24: Menu nằm trên cảnh chơi, cảnh chỉ tải một lần
 
@@ -201,7 +205,8 @@ không đặt trong `project.godot`.
 **Quy ước bản phát hành (V01-12 làm theo):**
 
 - Tag `vX.Y.Z`, trùng `version` trong `Cargo.toml` và `config/version`. Không đánh dấu draft hay prerelease thì người chơi mới thấy.
-- File `CarSML-vX.Y.Z-win64.zip`, bên trong đúng một thư mục `CarSML/` có `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll`, `data/`. Tên ở tầng ngoài cùng
+- File `CarSML-vX.Y.Z-win64.zip`, bên trong đúng một thư mục `CarSML/` có `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll`, `data/`, và `CarSML-an-toan.bat` do
+  `build-windows.sh` tạo. Tên ở tầng ngoài cùng
   chỉ dùng chữ không dấu, số, dấu cách và `. _ -`. Chỉ nén kiểu deflate hoặc không nén. Không có liên kết (symlink).
 - File `SHA256SUMS` theo định dạng của lệnh `sha256sum`, có dòng cho file ZIP.
 - `scripts/test-update.sh` đóng gói đúng như vậy, có thể dùng làm mẫu.

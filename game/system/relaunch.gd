@@ -17,7 +17,8 @@ func run(args: PackedStringArray) -> bool:
 	var pid := OS.create_instance(args)
 	if pid <= 0:
 		return false
-	var deadline := Time.get_ticks_msec() + int(limit_seconds * 1000.0)
+	var start := Time.get_ticks_msec()
+	var deadline := start + int(limit_seconds * 1000.0)
 	var said := ""
 	while said == "" and Time.get_ticks_msec() < deadline:
 		await get_tree().create_timer(0.1, true, false, true).timeout
@@ -25,8 +26,12 @@ func run(args: PackedStringArray) -> bool:
 		said = _read(file)
 		if not alive:
 			break
-	if said == "" and OS.is_process_running(pid):
-		OS.kill(pid)
+	if said != "ok":
+		var hangs := said == "" and OS.is_process_running(pid)
+		if hangs:
+			OS.kill(pid)
+		var why := "báo không đạt" if said == "no" else ("không trả lời" if hangs else "đã thoát, mã %d" % OS.get_process_exit_code(pid))
+		print("[GPU] Tiến trình mới %s sau %.1f giây" % [why, (Time.get_ticks_msec() - start) / 1000.0])
 	if FileAccess.file_exists(file):
 		DirAccess.remove_absolute(file)
 	return said == "ok"
@@ -55,8 +60,8 @@ static func compose(original: PackedStringArray, engine_args: PackedStringArray,
 
 ## Tham số lúc mở game, kể cả những cái Godot đã tự xử lý nên không còn trong `OS.get_cmdline_args()`.
 static func launch_args() -> PackedStringArray:
-	if ClassDB.class_exists("CarSmlGpu"):
-		return ClassDB.instantiate("CarSmlGpu").call("launch_args")
+	if ClassDB.class_exists("CarSmlCore"):
+		return ClassDB.instantiate("CarSmlCore").call("launch_args")
 	return OS.get_cmdline_args() + PackedStringArray(["--"]) + OS.get_cmdline_user_args()
 
 

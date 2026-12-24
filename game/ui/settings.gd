@@ -9,6 +9,9 @@ extends Node
 
 signal changed(key: String)
 
+const SafeMode := preload("res://system/safe_mode.gd")
+const FrameLimit := preload("res://system/frame_limit.gd")
+
 const VERSION := 1
 const FILE := "user://settings.json"
 const SAVE_DELAY := 0.5
@@ -54,6 +57,8 @@ const MIN_WINDOW_SIZE := Vector2i(960, 540)
 var _values := {}
 ## Giá trị chỉ cho lần chạy này, từ tham số dòng lệnh; không ghi vào file.
 var _session := {}
+## Khóa bị giữ cứng trong lần chạy này (chế độ an toàn): `set_value` và F11 không đổi được.
+var _locked: Array = []
 var _started := false
 var _unsaved := false
 var _timer := Timer.new()
@@ -71,12 +76,17 @@ func _ready() -> void:
 	add_child(_timer)
 
 
-## Đọc file, xét tham số dòng lệnh, áp mọi cài đặt. `--reset-settings` đưa về mặc định, `--windowed` ép chạy cửa sổ lần này.
+## Đọc file, xét tham số dòng lệnh, áp mọi cài đặt. `--reset-settings` đưa về mặc định, `--windowed` ép chạy cửa sổ lần này,
+## `--safe-mode` giữ cứng các cài đặt trong SafeMode.SETTINGS.
 func start(args: PackedStringArray) -> void:
 	_started = true
 	_session = {}
 	if args.has("--windowed"):
 		_session.fullscreen = false
+	_locked = []
+	if args.has(SafeMode.FLAG):
+		_session.merge(SafeMode.SETTINGS, true)
+		_locked = SafeMode.SETTINGS.keys()
 	if args.has("--reset-settings"):
 		_values = defaults()
 		_unsaved = true
@@ -105,7 +115,13 @@ func value(key: String) -> Variant:
 	return _session.get(key, _values[key])
 
 
+func is_locked(key: String) -> bool:
+	return key in _locked
+
+
 func set_value(key: String, to: Variant) -> void:
+	if is_locked(key):
+		return
 	if not _valid(key, to):
 		push_error("Settings: giá trị không hợp lệ cho %s: %s" % [key, to])
 		return
@@ -120,8 +136,13 @@ func set_value(key: String, to: Variant) -> void:
 		changed.emit(key)
 
 
+## Khóa đang bị giữ cứng vẫn về mặc định trong file, để người phải vào chế độ an toàn sửa được cài đặt đã làm hỏng game.
 func reset() -> void:
 	for key: String in SCHEMA:
+		if is_locked(key) and _values[key] != SCHEMA[key].default:
+			_values[key] = SCHEMA[key].default
+			_unsaved = true
+			_timer.start()
 		set_value(key, SCHEMA[key].default)
 
 
@@ -130,15 +151,13 @@ func graphics() -> Dictionary:
 	return GRAPHICS[value("graphics")]
 
 
-## Số cho `Engine.max_fps` khi đang lái, 0 là không giới hạn. "Theo màn hình" là tần số quét, để card không vẽ thừa cả khi
-## vsync không có tác dụng.
+## Mức để đưa cho `FrameLimit.ask` khi đang lái.
 func fps_limit() -> int:
 	match value("fps_limit"):
 		"screen":
-			var rate := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
-			return roundi(rate) if rate >= 30.0 else 60
+			return FrameLimit.FOLLOW_SCREEN
 		"none":
-			return 0
+			return FrameLimit.UNLIMITED
 	return int(value("fps_limit"))
 
 

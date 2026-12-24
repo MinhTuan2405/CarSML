@@ -1,6 +1,6 @@
 extends Node
 ## Việc làm một lần lúc mở game bình thường, trước menu và cảnh chơi: ghi thông tin card vào log, giới hạn FPS, chế độ an toàn,
-## chuyển sang card rời. boot.gd gọi `if not await Startup.begin(self): return`.
+## chuyển sang card rời. boot.gd gọi sau `Settings.start`: `if not await Startup.begin(self): return`.
 
 const GpuInfo := preload("res://system/gpu_info.gd")
 const GpuSwitch := preload("res://system/gpu_switch.gd")

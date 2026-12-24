@@ -27,7 +27,10 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Luật chọn card: tích hợp + rời, chỉ tích hợp, hai card rời, danh sách rỗng, chỉ có bộ vẽ phần mềm | `cargo test -p carsml-core gpu`; `--gpu-test logic` trên Linux và Wine | PASS |
 | Mở lại game bằng tiến trình mới: con chạy tốt, từ chối, chết, treo | `--gpu-test relaunch`, Linux và Wine | PASS: chỉ khi con chạy tốt thì tiến trình cũ mới thoát |
 | Chuyển card trọn vẹn trên RTX 3060, giả vờ đang ở card tích hợp; rồi với driver không tồn tại | `--gpu-test switch`, Linux và bản Windows trong Wine có GPU | PASS: lên RTX 3060; driver hỏng thì chơi tiếp, có câu báo, lần sau không thử lại |
-| Game thường không vượt giới hạn FPS | `scripts/test.sh`, `scripts/test-windows.sh` với `--print-fps`; bản Windows trong Wine có GPU, 1080p | PASS: cao nhất 60, giới hạn 60 |
+| FPS đúng giới hạn ở menu (30), lúc lái (theo màn hình, 30, 120, không giới hạn), mất focus (20), đang tải bản mới; chỉ `frame_limit.gd` quyết định | `--menu-test fps`, đếm khung hình theo đồng hồ thật, Linux và Wine headless | PASS |
+| Cài đặt đã lưu, F11, Alt+Enter, bấm trong menu và Khôi phục mặc định không đè được `--safe-mode`; file cài đặt còn nguyên | `--menu-test safe`, Linux và Wine headless; thêm một lần có cửa sổ thật, từ Vulkan mở lại thành OpenGL (Xvfb, openbox) | PASS |
+| Tự mở lại game thì giữ `--windowed`, `--update-test <địa chỉ>` và mọi tham số sau `--`, kể cả có dấu, khoảng trắng, `&` | `--gpu-test relaunch` (tiến trình con tự kiểm tham số nhận được), Linux và Wine | PASS |
+| Cài đặt hiện tên card, card rời hay tích hợp, driver | `--menu-test buttons`; `scripts/shoot-menus.sh` trên RTX 3060, đã mở ảnh xem | Đúng: `NVIDIA GeForce RTX 3060 (card rời)`, `Vulkan 1.4.357` |
 | Lớp F3, bảng F1 có dòng F3 | `--gpu-test shot <thư mục>` trên RTX 3060, đã mở ảnh xem | Đúng: `NVIDIA GeForce RTX 3060 (card rời)`, `Vulkan 1.4.357` |
 | `--safe-mode` tự mở lại bằng OpenGL 1280x720 và vào được cảnh lái | Linux (Xvfb) và bản Windows trong Wine | PASS; trên server OpenGL chạy bằng CPU nên chưa biết tốc độ thật |
 | Bản Windows ghi log của người chơi, có tên card | `scripts/test-windows.sh` | PASS |
@@ -115,15 +118,14 @@ Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách x
 4. Vẫn ghi card tích hợp thì đọc câu báo ở góc trái trên, và gửi các file `.log` trong thư mục log. Dòng `[GPU] Card trong máy` cho biết Windows
    thấy những card nào.
 
-Thư mục log: gõ `%APPDATA%\Godot\app_userdata\CarSML\logs` vào thanh địa chỉ của File Explorer. Bản xem trước cũ cũng ghi ở đó: dòng
-`Using Device #` trong `godot.log` cho biết lần chơi báo 0 % thật ra dùng card nào.
+Thư mục log: gõ `%APPDATA%\CarSML\logs` vào thanh địa chỉ của File Explorer. Bản xem trước cũ ghi ở
+`%APPDATA%\Godot\app_userdata\CarSML\logs`: dòng `Using Device #` trong `godot.log` cho biết lần chơi báo 0 % thật ra dùng card nào.
 
 Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn tự chuyển card: `CarSML.exe --keep-gpu`.
 
 ## Chưa kiểm chứng
 
 - Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
-
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
@@ -137,7 +139,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
-- `ui/key_table.gd` là bảng phím tạm, xóa được khi `ui/key_guide.gd` (V01-08) có mặt; menu tự dùng `key_guide.gd` nếu thấy file.
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.

@@ -33,7 +33,6 @@ func _check_gpu() -> void:
 	var list: Array = gpu.call("adapters")
 	print("[SMOKE] cards=%s windows_prefers_integrated=%s" % [list, gpu.call("windows_prefers_integrated")])
 	_check("gpu_list_is_complete", list.all(func(a: Dictionary) -> bool: return a.has_all(["name", "dedicated_mb", "software", "discrete"])), true)
-	_check("gpu_launch_args", "--smoke-test" in gpu.call("launch_args"), true)
 	var fake: Array[Dictionary] = [{"name": "Card tích hợp", "dedicated_mb": 256, "software": false}, {"name": "Card rời", "dedicated_mb": 4096, "software": false}]
 	_check("gpu_better_index", gpu.call("better_index", "Card tích hợp", fake), 1)
 

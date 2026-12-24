@@ -5,10 +5,10 @@ signal chosen(action: String)
 
 const Look := preload("res://ui/menu_theme.gd")
 const Texts := preload("res://ui/texts.gd")
+const GpuInfo := preload("res://system/gpu_info.gd")
 const Updater := preload("res://update/updater.gd")
 
 const LABEL_WIDTH := 420
-const GPU_INFO := "res://system/gpu_info.gd"
 const CONTROL_WIDTH := 560
 
 var _updater: Updater
@@ -38,15 +38,15 @@ func _init(updater: Updater, driver: Object) -> void:
 	panel.add_child(_column)
 	_column.add_child(Look.label(Texts.t("settings"), 42))
 
-	_section("section_graphics")
+	_section("section_graphics", Texts.t("safe_mode_locks") if Settings.is_locked("graphics") else "")
 	_choices("graphics", {"low": "low", "medium": "medium", "high": "high"})
 	_choices("fullscreen", {true: "fullscreen_on", false: "fullscreen_off"})
 	_switch("vsync")
 	_choices("fps_limit", {"screen": "fps_screen", "30": "fps_30", "60": "fps_60", "120": "fps_120", "none": "fps_none"})
-	var card := Look.label(gpu_name(), 22, Look.MUTED)
+	var card := Look.label(gpu_text(GpuInfo.read()), 22, Look.MUTED)
 	card.name = "gpu"
 	card.custom_minimum_size.x = CONTROL_WIDTH
-	card.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_row(Look.label(Texts.t("gpu"), 25), card)
 	_section("section_audio")
@@ -94,15 +94,9 @@ func _init(updater: Updater, driver: Object) -> void:
 	_show_check()
 
 
-## Tên card đang vẽ game. system/gpu_info.gd (V01-16) biết thêm đó là card rời hay tích hợp; chưa có file đó thì chỉ có tên.
-static func gpu_name() -> String:
-	var found := RenderingServer.get_video_adapter_name()
-	if found == "":
-		return Texts.t("gpu_unknown")
-	if ResourceLoader.exists(GPU_INFO):
-		var info: Dictionary = load(GPU_INFO).read()
-		return "%s (%s)" % [info.name, info.kind_text]
-	return found
+## Card đang vẽ game, rời hay tích hợp, và driver; `info` là kết quả của `GpuInfo.read()`.
+static func gpu_text(info: Dictionary) -> String:
+	return "%s (%s)\n%s %s" % [info.name, info.kind_text, info.driver_text, info.api_version]
 
 
 func focus_first() -> void:
@@ -130,11 +124,19 @@ func _show_check() -> void:
 	_check_status.text = text
 
 
-func _section(key: String) -> void:
+## `note` nằm cùng hàng với tiêu đề vì bảng đã gần kín chiều cao màn hình.
+func _section(key: String, note := "") -> void:
 	var l := Look.label(Texts.t(key), 24, Look.AMBER)
 	l.custom_minimum_size.y = 40
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_column.add_child(l)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 24)
+	line.add_child(l)
+	if note != "":
+		var n := Look.label(note, 20, Look.MUTED)
+		n.size_flags_vertical = Control.SIZE_SHRINK_END
+		line.add_child(n)
+	_column.add_child(line)
 
 
 func _row(left: Control, right: Control) -> void:
@@ -168,6 +170,8 @@ func _choices(key: String, options: Dictionary) -> void:
 		b.text = Texts.t(options[option])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 22)
+		# Lựa chọn đang dùng vẫn sáng, các lựa chọn khác mờ đi.
+		b.disabled = Settings.is_locked(key) and option != Settings.value(key)
 		b.pressed.connect(Settings.set_value.bind(key, option))
 		line.add_child(b)
 		buttons[option] = b
