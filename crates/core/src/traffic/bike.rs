@@ -800,7 +800,9 @@ impl Traffic {
                 return true;
             }
             // Đã vướng nhau thì xe sau đang bám xe trước rồi. Nhưng hai xe ngang hông mà cùng đòi chỗ của nhau thì không ai được lấn thêm.
-            let abreast = t.from < half + 0.2 && t.to > -half - 0.2;
+            // Xe đứng ngay sát đuôi thì đã dừng chờ mình rồi, không phải đang ngang hông.
+            let tail = -half - if creeping { 0.0 } else { 0.2 };
+            let abreast = t.from < half + 0.2 && t.to > tail;
             if !abreast && t.meets(now, room - DEEP) {
                 // Nó giữ cả bề ngang đường rẽ nhưng thân còn ở bên cạnh thì phải còn đủ chỗ phanh mới dời ra sau nó.
                 return t.touches(now, room - DEEP)
@@ -834,7 +836,7 @@ impl Traffic {
                 // Phía trước: miễn là dừng kịp sau nó.
                 return self.fits_behind(&car.style, car.v, t.from - half, t.v);
             }
-            if t.to < -half - 0.2 {
+            if t.to < tail {
                 return self.lets_in(t, -half - t.to, car.v);
             }
             false
@@ -1315,7 +1317,8 @@ impl Traffic {
         let things = self.view(i, car.path, car.u, 8.0, self.reach(car.v));
         let found = things.iter().filter(|t| t.bike).filter_map(|t| {
             let Who::Car(k) = t.who else { return None };
-            let swing = self.swing(i, car.path, car.u + (t.from + t.to) / 2.0);
+            let at = (t.from + t.to) / 2.0;
+            let swing = self.swing(i, car.path, car.u + at) + self.swing_in_turn(i, at);
             let band = (band.0 - swing.max(0.0), band.1 - swing.min(0.0));
             // Xe máy được đi trước mà còn ở sau thì chỉ chờ khi nó có đường để vượt lên.
             let let_by = t.first && !t.touches(plain, room);
@@ -1323,6 +1326,31 @@ impl Traffic {
             counts.then(|| (t.from - half, t.v, t.slowing, k, t.touches(band, room)))
         });
         found.collect()
+    }
+
+    /// Như `swing`, cho khúc rẽ trong nút: mũi xe đi thẳng thêm một đoạn rồi mới quay theo, nên văng về phía xe máy đứng bên ngoài.
+    fn swing_in_turn(&self, i: usize, along: f64) -> f64 {
+        let car = &self.cars[i];
+        let here = &self.map.paths[car.path];
+        let (path, u) = if matches!(here.kind, PathKind::Link(_)) {
+            (here, car.u + along)
+        } else {
+            let Some(next) = self.next_path(i, car.path) else {
+                return 0.0;
+            };
+            (&self.map.paths[next], car.u + along - here.length())
+        };
+        if !matches!(path.kind, PathKind::Link(_)) || u <= 0.0 || u > path.length() {
+            return 0.0;
+        }
+        let half = self.half(i);
+        let wheelbase = self.spec.vehicles[car.kind].wheelbase;
+        let along = (0..=4).map(|k| {
+            path.curve
+                .curvature((u - half * 0.5 * f64::from(k)).max(0.0))
+        });
+        let most = along.fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
+        most * (half * (half + wheelbase)).min(u * u) / 2.0
     }
 
     /// Ô tô `i` dời ngang từ làn cũ sang chỗ `u` của làn `path` thì có xe máy nào ở ngang hay không kịp phanh không. `from` là tim làn cũ

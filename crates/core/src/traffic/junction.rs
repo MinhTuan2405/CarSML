@@ -139,13 +139,39 @@ impl Traffic {
                 {
                     continue;
                 }
-                for (car, order) in [(i, b.order), (k, a.order)] {
+                // Xe được đưa lên trước không được có ai đang đứng sẵn trên phần đường nó sẽ quét qua. Nếu có thì chính xe ấy đi trước.
+                let in_way = |x: usize| {
+                    let mut others = holders.iter().filter(|c| between(c)).copied();
+                    others.find(|&c| c != x && self.stands_in_way(x, c))
+                };
+                let (first, order) = match in_way(k) {
+                    None => (k, b.order),
+                    Some(c) if c != i && in_way(c).is_none() => {
+                        (c, self.cars[c].grant.map_or(b.order, |g| g.order))
+                    }
+                    Some(_) => continue,
+                };
+                for (car, order) in [(i, order), (first, a.order)] {
                     if let Some(grant) = &mut self.cars[car].grant {
                         grant.order = order;
                     }
                 }
             }
         }
+    }
+
+    /// Xe `c` đang ở trên phần đường mà xe `x` sẽ quét qua trong nút.
+    fn stands_in_way(&self, x: usize, c: usize) -> bool {
+        let (Some(a), Some(b)) = (self.cars[x].grant, self.cars[c].grant) else {
+            return false;
+        };
+        let junction = &self.map.junctions[a.junction];
+        let (one, other) = ((a.link, self.is_bike(x)), (b.link, self.is_bike(c)));
+        let Some(Meeting::Cross { theirs, .. }) = junction.meeting_of(one, other) else {
+            return false;
+        };
+        let position = b.position(&self.map, &self.cars[c]);
+        (theirs.0 - 0.6..=theirs.1).contains(&position)
     }
 
     /// Xe trước chưa có quyền, vì vừa mất hoặc vừa chen vào, thì các xe sau nó cùng làn trả quyền lại. Nếu không, xe trước được cấp quyền
