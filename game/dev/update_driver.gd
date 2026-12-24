@@ -1,11 +1,14 @@
 extends Node
 ## Chạy cùng `--update-test`: game mở như bình thường, file này đóng vai người chơi bấm nút Cập nhật rồi ghi lại điều nhìn
-## thấy. Bản mới được mở lại cũng với tham số này nên ghi tiếp vào cùng file. Dùng trong scripts/test-update.sh.
+## thấy. Bản mới được mở lại cũng với tham số này nên ghi tiếp vào cùng file. Dùng trong scripts/test-update.sh, test-package.sh
+## và test-update-live.sh (nguồn thật).
 ## Kết quả ghi vào user://update-test.log vì bản mở lại không còn nối với cửa sổ dòng lệnh của bản cũ.
 
 const Click := preload("res://dev/click.gd")
 const LOG := "user://update-test.log"
 const SECONDS := 150.0
+## Tải cả bản phát hành thật qua mạng lâu hơn nhiều so với máy chủ giả.
+const LIVE_SECONDS := 900.0
 
 var _shell: Node
 var _seconds := 0.0
@@ -28,7 +31,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_seconds += delta
 	var u: Node = _shell.updater
-	if _seconds > SECONDS:
+	if _seconds > (LIVE_SECONDS if u.live_test else SECONDS):
 		_end("RESULT hết giờ ở trạng thái %s" % u.State.find_key(u.state), 1)
 		return
 	if u.state != _last:

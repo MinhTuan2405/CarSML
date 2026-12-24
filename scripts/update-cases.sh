@@ -29,19 +29,19 @@ serve() { # <thư mục phát hành> <cổng>
   fail "máy chủ giả $1 không mở được"
 }
 server_copy() { mkdir -p "$GAME/../server" && cp -r /old/. "$GAME/../server/"; }
-play() { # <cổng>: mở game từ thư mục khác, chờ dòng RESULT kể cả của bản được mở lại
-  (cd / && timeout "${PLAY_LIMIT:-170}" wine "$GAME/CarSML.exe" --headless -- --update-test "http://127.0.0.1:$1") >"/logs/game-$1.log" 2>&1
+play() { # <cổng | live>: mở game từ thư mục khác, chờ dòng RESULT kể cả của bản được mở lại
+  (cd / && timeout "${PLAY_LIMIT:-170}" wine "$GAME/CarSML.exe" --headless -- --update-test "$([[ $1 == live ]] && echo live || echo "http://127.0.0.1:$1")") >"/logs/game-$1.log" 2>&1
   for _ in $(seq "${PLAY_LIMIT:-90}"); do sleep 0.5; grep -q RESULT "$LOG" 2>/dev/null && break; sleep 0.5; done
   cp "$LOG" "/logs/player-$1.log" 2>/dev/null || echo "không có log" >"/logs/player-$1.log"
 }
 
 update_ok() {
-  setup ok; server_copy
+  setup ok
   echo '{"version": 1, "values": {"graphics": "low", "volume_car": 0.25}}' >"$USER_DIR/settings.json"
   echo "của người chơi" >"$GAME/ghi chú.txt"
   local settings_before; settings_before=$(cat "$USER_DIR/settings.json")
-  serve ok 8101
-  play 8101
+  # LIVE: hỏi và tải từ nguồn thật trong data/update.json; /releases/ok chỉ còn để so file.
+  if [[ -n ${LIVE:-} ]]; then play live; else server_copy; serve ok 8101; play 8101; fi
   expect old_version_runs "^mở game version=$OLD core=$OLD " "$LOG"
   expect offer_seen "^thấy 'Có bản mới v$NEW', bấm 'Cập nhật'" "$LOG"
   expect new_version_reopened "^mở game version=$NEW core=$NEW last_run=updated graphics=low" "$LOG"
