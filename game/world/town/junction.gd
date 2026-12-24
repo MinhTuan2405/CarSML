@@ -1,7 +1,7 @@
 extends RefCounted
 ## Đồ của một ngã tư: góc vỉa hè bo tròn, vạch đi bộ, vạch dừng, cột đèn tín hiệu, biển tên phố.
-## Tất cả nhận khung `at`: gốc trên mặt đường, dựng vào các `Kit` của người gọi. Đèn mới có hình; chạy chu kỳ là việc của V03-04,
-## vị trí từng bóng nằm trong giá trị trả về của `add_signal`.
+## Tất cả nhận khung `at`: gốc trên mặt đường, dựng vào các `Kit` của người gọi. Ở đây chỉ có hình: `lit` rỗng thì mọi bóng tối, còn
+## bóng sáng theo chu kỳ do world/signs/signals.gd đặt vào các tâm bóng mà `add_signal` trả về.
 
 const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
@@ -85,7 +85,7 @@ static func add_markings(k: Kit, at: Transform3D, half: float, length: float) ->
 
 
 ## Cột đèn tín hiệu: cụm đèn trên cần vươn ra đường và cụm nhỏ ngang tầm mắt. `at`: gốc trên vỉa hè, +z ra đường,
-## người lái tới từ phía +x. `lit`: màu đang sáng. Trả {màu: [Vector3]}: tâm các bóng.
+## người lái tới từ phía +x. `lit`: màu đang sáng, rỗng là tắt cả. Trả {màu: [Vector3]}: tâm các bóng.
 static func add_signal(k: Kit, at: Transform3D, reach: float, lit: String) -> Dictionary:
 	const GREY := Color(0.62, 0.64, 0.65)
 	var post := Kit.new()
@@ -118,6 +118,11 @@ static func add_repeater(k: Kit, at: Transform3D, lit: String) -> Dictionary:
 	for name: String in spots:
 		spots[name] = spots[name].map(func(p: Vector3) -> Vector3: return at * p)
 	return spots
+
+
+## Thêm một cụm chưa bật (thí dụ mũi tên rẽ trái), mặt đèn hướng +z của `at`; tâm các bóng ghi vào `spots`.
+static func add_head(k: Kit, at: Transform3D, radius: float, spots: Dictionary) -> void:
+	_head(k, at, radius, "", spots)
 
 
 ## Cụm ba bóng dọc, mặt đèn hướng +z của `at`.

@@ -10,6 +10,8 @@ const RoadPath := preload("res://world/road_path.gd")
 const Surroundings := preload("res://world/environment.gd")
 const Road := preload("res://world/road.gd")
 const Roadside := preload("res://world/roadside.gd")
+const Signs := preload("res://world/signs/signs.gd")
+const Signals := preload("res://world/signs/signals.gd")
 const Traffic := preload("res://traffic/traffic.gd")
 const PlayerCar := preload("res://player/player_car.gd")
 const CarCamera := preload("res://player/car_camera.gd")
@@ -31,6 +33,9 @@ var route := ""
 var path := RoadPath.new()
 var surroundings := Surroundings.new()
 var traffic: Traffic
+var signs: Signs
+## Đèn tín hiệu; `signals.time` là đồng hồ đèn, lưu cùng chuyến đi.
+var signals: Signals
 var car := PlayerCar.new()
 var camera := CarCamera.new()
 var mirrors := Mirrors.new()
@@ -64,7 +69,10 @@ func _ready() -> void:
 
 func _build() -> String:
 	traffic = Traffic.new(path)
-	for n: Node in [surroundings, Road.new(path), Roadside.new(path), traffic, car]:
+	signs = Signs.new(path.net)
+	signs.lit_by(car, surroundings.sun)
+	signals = Signals.new(path.net)
+	for n: Node in [surroundings, Road.new(path), Roadside.new(path), signs, signals, traffic, car]:
 		add_child(n)
 	var problem := car.setup(start_transform())
 	if problem != "":
