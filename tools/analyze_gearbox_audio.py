@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy==2.2.6", "scipy==1.15.3", "matplotlib==3.10.3"]
 # ///
-"""Kiểm bản thu của game/audio/gearbox_recording.tscn: mỗi sự kiện của lõi có tiếng của nó, đúng lúc, nghe được trong bản trộn.
+"""Kiểm bản thu của game/audio/gearbox_audio_test.tscn: mỗi sự kiện của lõi có tiếng của nó, đúng lúc, nghe được trong bản trộn.
 Dùng: analyze_gearbox_audio.py <thư mục>; thoát 1 nếu FAIL.
 
 Với mỗi sự kiện, đo năng lượng trong dải tần của tiếng đó ngay trước và ngay sau sự kiện: ở bus hộp số (chỉ có tiếng này) và ở bản
@@ -33,6 +33,7 @@ clock = len(wav["master"]) / rate / end
 assert 0.95 < clock < 1.02, f"bản thu dài {clock:.3f} lần kịch bản"
 events = [(t * clock, name) for t, name in rows]
 failures = 0
+DRIFT = 0.15
 
 # Tiếng -> (dải tần Hz, độ dài s, bus có riêng tiếng đó, mức tăng tối thiểu trong bản trộn dB)
 SOUND = {
@@ -70,18 +71,20 @@ check("no_clipping", peak < 0.95, f"đỉnh {db(peak):.1f} dBFS")
 for t, name in events:
     (lo, hi), length, bus, gain = SOUND[name]
     alone, mix = band(bus, lo, hi), band("master", lo, hi)
-    # Bộ trộn phát theo khối nên tiếng tới trễ vài chục mili giây; đo từ sự kiện tới hết tiếng.
-    own = db(rms(alone, t, t + length + 0.05)), db(rms(alone, t - 0.35, t - 0.05))
-    both = db(rms(mix, t, t + length + 0.05)), db(rms(mix, t - 0.35, t - 0.05))
-    loud = np.abs(wav[bus][int((t - 0.05) * rate) : int((t + 0.3) * rate)])
-    onset = np.argmax(loud > 0.1 * loud.max()) / rate - 0.05
-    ok = own[0] > -50 and own[0] > own[1] + 15 and (gain is None or both[0] > both[1] + gain) and -0.03 < onset < 0.12
-    check(f"{name}_at_{t:.2f}s", ok, f"{lo}-{hi} Hz, bus {bus} {own[1]:.1f} -> {own[0]:.1f} dBFS, bản trộn {both[1]:.1f} -> {both[0]:.1f} dBFS, trễ {onset * 1000:.0f} ms")
+    # Đồng hồ bộ trộn trôi vài chục mili giây so với đồng hồ thật khi máy bận, nên tìm chỗ tiếng bắt đầu quanh sự kiện rồi đo từ đó.
+    # Đúng khung hình hay không thì --drive-test shifter kiểm.
+    loud = np.abs(wav[bus][int((t - DRIFT) * rate) : int((t + 0.3) * rate)])
+    onset = np.argmax(loud > 0.1 * loud.max()) / rate - DRIFT
+    at = t + onset - 0.005
+    own = db(rms(alone, at, at + length)), db(rms(alone, at - 0.35, at - 0.05))
+    both = db(rms(mix, at, at + length)), db(rms(mix, at - 0.35, at - 0.05))
+    ok = own[0] > -50 and own[0] > own[1] + 15 and (gain is None or both[0] > both[1] + gain) and abs(onset) < DRIFT - 0.01
+    check(f"{name}_at_{t:.2f}s", ok, f"{lo}-{hi} Hz, bus {bus} {own[1]:.1f} -> {own[0]:.1f} dBFS, bản trộn {both[1]:.1f} -> {both[0]:.1f} dBFS, lệch {onset * 1000:+.0f} ms")
 
 # Ngoài lúc có sự kiện thì bus hộp số phải câm.
 quiet = np.ones(len(wav["gearbox"]), bool)
 for t, _ in events:
-    quiet[int((t - 0.05) * rate) : int((t + 1.0) * rate)] = False
+    quiet[int((t - DRIFT) * rate) : int((t + 1.0) * rate)] = False
 rest = np.sqrt(np.mean(wav["gearbox"][quiet] ** 2))
 check("silent_between_events", rest < 1e-4, f"{db(rest):.0f} dBFS trong {quiet.sum() / rate:.1f} s")
 

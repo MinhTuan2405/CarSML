@@ -6,7 +6,7 @@
 source "$(dirname "$0")/../scripts/lib.sh"
 case ${1:-} in
   '') scene=audio_test analyze=analyze_car_audio.py out=$ROOT/.scratch/V01-10 ;;
-  gearbox) scene=gearbox_recording analyze=analyze_gearbox_audio.py out=$ROOT/.scratch/V02-07/audio ;;
+  gearbox) scene=gearbox_audio_test analyze=analyze_gearbox_audio.py out=$ROOT/.scratch/V02-07/audio ;;
   *) die "Không hiểu '$1': dùng gearbox hoặc không ghi gì" ;;
 esac
 mkdir -p "$out"
