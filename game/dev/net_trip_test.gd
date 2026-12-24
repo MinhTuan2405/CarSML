@@ -33,7 +33,7 @@ func _ready() -> void:
 
 
 func _pilot() -> NetPilot:
-	return NetPilot.new(_main.path, _main.place.x)
+	return NetPilot.new(_main.path, _main.place.x, _main.signals)
 
 
 func _here() -> Vector2:
@@ -62,9 +62,11 @@ func _after_a_turn() -> void:
 	var place := _here()
 	check("saved_while_moving", then.speed > 15.0, true)
 	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join("trip.json")))
+	check("signal_clock_saved", absf(file.trip.signal_seconds - _main.signals.time) < 0.05 and _main.signals.time > 1.0, true)
 	check("file_names_road_and_route", [file.trip.road, file.trip.route_id, file.trip.route], [NET, "qua_cao_toc", "Phố Nam ra cao tốc rồi xuống lối ra"])
 	await seconds(1)
 	var later := _picture()
+	var lights: PackedFloat64Array = _main.path.net.call("signal_states", _main.signals.time)
 
 	await _close()
 	await _open()
@@ -81,6 +83,8 @@ func _after_a_turn() -> void:
 	_check_traffic("resumed", _main.path, _main.traffic, _main.place, true)
 	await seconds(1)
 	_compare("one_second_later", _picture(), later)
+	var now: PackedFloat64Array = _main.path.net.call("signal_states", _main.signals.time)
+	check("lights_in_the_same_phase", range(now.size()).all(func(i: int) -> bool: return absf(now[i] - lights[i]) < 0.05), true)
 
 	# Tài xế của mạng không biết nhường xe, nên phần còn lại chạy trên đường trống.
 	for c in _main.traffic._cars:
@@ -91,7 +95,7 @@ func _after_a_turn() -> void:
 	var arrived := func() -> bool:
 		ends.four_wheels = ends.four_wheels and _main.car.state.wheels_on_ground == 4
 		return _main.has_arrived
-	check("drives_on_to_the_finish", await wait_for(arrived, 200.0), true)
+	check("drives_on_to_the_finish", await wait_for(arrived, 300.0), true)
 	check("wheels_stay_on_the_road", ends.four_wheels, true)
 	check("finish_is_on_the_exit", _segment(), "loi_ra")
 	print("[DRIVE] tới đích sau %.0f giây, %.0f m tính cả phần trước khi lưu, tuyến dài %.0f m" % [_main.seconds, _trips.distance, _main.path.finish - _main.path.start])
@@ -149,6 +153,12 @@ func _put_at(s: float) -> void:
 	_main.car.reset(Transform3D(Basis.looking_at((ahead - here) * Vector3(1, 0, 1)), here))
 	_main.place.x = from
 	_main._track()
+	# Đèn vừa xanh, để xe lăn thẳng vào nút.
+	for l: Dictionary in _main.signals.on_route(path):
+		if l.s > from:
+			while _main.signals.light_for(l.segment, l.lane, l.turn).light != "green":
+				_main.signals.time += 1.0
+			break
 
 
 func _traffic() -> void:

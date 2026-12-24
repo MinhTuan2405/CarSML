@@ -125,18 +125,18 @@ fn lanes_that_do_not_connect() {
         &["nút \"nhap\"", "làn không nối"],
     );
     let r = broken(
-        r#""junction": {"corner_radius": 9, "crosswalks": true}"#,
-        r#""junction": {"links": [{"from": ["pho_dong", 5], "to": ["pho_vong", 1]}]}"#,
+        r#""corner_radius": 9, "crosswalks": true,"#,
+        r#""links": [{"from": ["pho_dong", 5], "to": ["pho_vong", 1]}],"#,
     );
     expect(
         &r,
-        line_of(r#""id": "nga_ba""#),
+        line_of(r#""corner_radius": 9"#) + 1,
         &["nút \"nga_ba\"", "không có làn 5"],
     );
     // Liên kết ghi tay mà bỏ sót làn: báo từng làn cụt.
     let r = broken(
-        r#""junction": {"corner_radius": 9, "crosswalks": true}"#,
-        r#""junction": {"links": [{"from": ["pho_dong", 1], "to": ["pho_vong", 1]}]}"#,
+        r#""corner_radius": 9, "crosswalks": true,"#,
+        r#""links": [{"from": ["pho_dong", 1], "to": ["pho_vong", 1]}],"#,
     );
     expect(
         &r,

@@ -1,9 +1,6 @@
 extends "res://dev/net_pilot.gd"
-## Tài xế máy cho cả tuyến đang chơi: ra khỏi ô đỗ, dừng hẳn ở mọi vạch dừng trên tuyến rồi đi tiếp, còn lại như net_pilot.gd.
+## Tài xế máy cho cả tuyến đang chơi: ra khỏi ô đỗ, theo đèn ở nút có đèn, dừng hẳn ở vạch dừng không có đèn rồi đi tiếp, còn lại như net_pilot.gd.
 
-## Từ gốc xe tới mũi xe, và khoảng muốn chừa tới vạch, m.
-const NOSE := 4.963 / 2
-const GAP := 0.9
 const WAIT := 1.0
 const PARKING_KMH := 9.0
 ## Lệch khỏi làn quá mức này thì coi như chưa ra tới đường.
@@ -11,7 +8,7 @@ const JOINED := 0.4
 ## Bắt đầu ôm cua khi còn cách tim làn chừng này: bán kính quay của xe ở góc lái lớn.
 const TURN_IN := 6.2
 
-## Lý trình các vạch dừng trên tuyến, và khoảng từ mũi xe tới vạch ở mỗi lần đã dừng.
+## Lý trình các vạch dừng không có đèn, và khoảng từ mũi xe tới vạch ở mỗi lần đã dừng.
 var stops: Array[float] = []
 var gaps: Array[float] = []
 var joined := true
@@ -20,12 +17,14 @@ var _next := 0
 var _stood := 0.0
 
 
-func _init(path: RoadPath, from := -1.0) -> void:
-	super(path, from)
+func _init(path: RoadPath, from := -1.0, signals: Node3D = null) -> void:
+	super(path, from, signals)
 	aim = 2.6
 	hold = 0.35
 	braking = 1.4
-	stops = stop_stations(path)
+	for s in stop_stations(path):
+		if not _lights.any(func(l: Dictionary) -> bool: return absf(l.s - s) < 1.0):
+			stops.append(s)
 	joined = path.data.start_pose == null or from >= 0.0
 	var at := maxf(from, path.start)
 	while _next < stops.size() and stops[_next] < at + NOSE:

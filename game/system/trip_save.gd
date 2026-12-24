@@ -87,6 +87,7 @@ func resume() -> bool:
 		broken = true
 		return false
 	_world.resume_at(saved.seconds, saved.station, saved.segments)
+	_world.signals.time = saved.signal_seconds
 	distance = saved.distance_m
 	_drive()
 	return true
@@ -111,6 +112,7 @@ func save(wait := true) -> void:
 		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.navigator.station_to_save(_world.place.x),
 		"segments": _world.navigator.segments,
 		"vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance,
+		"signal_seconds": _world.signals.time,
 	}
 	var error: String = _world.car.save_trip(_core, about, wait)
 	last_usec = Time.get_ticks_usec() - start

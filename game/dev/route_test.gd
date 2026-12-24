@@ -1,6 +1,6 @@
 extends "res://dev/net_test.gd"
 ## Test tuyến đang chơi (data/roads/ha_noi_hai_phong_01.json) với đủ cảnh hai bên, chạy qua `--drive-test <bài>`:
-## hnhp_drive  Tài xế máy đi từ ô đỗ tới đích: ra khỏi bãi, đúng làn, dừng ở mọi vạch dừng, giữ tốc độ, không vấp, không rời đường.
+## hnhp_drive  Tài xế máy đi từ ô đỗ tới đích: ra khỏi bãi, đúng làn, không vượt đèn đỏ, dừng ở vạch không đèn, giữ tốc độ, không vấp, không rời đường.
 ## hnhp_scene  Không vật nào nằm trong phần xe chạy hay che vạch dừng, chỗ cột đèn; nhà cạnh nhau không lặp; đích và vùng ánh sáng đúng.
 ## hnhp_seams  Dò mặt va chạm dọc mọi làn, mọi đường rẽ và cả tuyến.   Lưu chuyến trên tuyến này: route_trip_test.gd.
 
@@ -8,7 +8,9 @@ const RoutePilot := preload("res://dev/route_pilot.gd")
 const HousePlan := preload("res://world/town/house_plan.gd")
 
 const HNHP := "ha_noi_hai_phong_01"
+## Nút giao trên tuyến; trừ LIT, nút không có đèn.
 const START_NODES := ["nga_tu_1", "nga_ba", "nga_tu_2", "nga_tu_3", "nga_ba_cao_toc", "nga_ba_cuoi"]
+const LIT := 5
 ## Được phép quá giới hạn chừng này lúc đang chỉnh ga, km/h.
 const OVER := 3.0
 ## Hộp dò vật cản trong mỗi làn: rộng, cao, dài; đáy cách mặt đường chừng này.
@@ -50,10 +52,15 @@ func _whole_route() -> void:
 		return
 	var path: RoadPath = main.path
 	var car: Node3D = main.car
-	var pilot := RoutePilot.new(path)
+	var pilot := RoutePilot.new(path, -1.0, main.signals)
 	car.driver = pilot
 	check("starts_in_a_stall", [path.data.start_pose != null, absf(main.place.y) > path.walk_at(path.start, 1.0)], [true, true])
-	check("one_stop_line_per_junction", pilot.stops.size(), START_NODES.size())
+	var lights: Array = main.signals.on_route(path)
+	check("one_stop_line_per_junction", [lights.size(), pilot.stops.size()], [LIT, START_NODES.size() - LIT])
+	var ran_red := []
+	var passed := []
+	var waited := 0
+	var was: float = path.start
 	await frames(60)
 	var worst := {"ground": 0.0, "lane": 0.0, "jolt": 0.0, "bump": 0.0, "over": 0.0}
 	var at := worst.duplicate()
@@ -77,6 +84,15 @@ func _whole_route() -> void:
 		if minf(v, speed) > 1.0:
 			_worst(worst, at, "jolt", absf(v - speed) * 60.0, s)
 		speed = v
+		var nose: float = s + RoutePilot.NOSE
+		for l: Dictionary in lights:
+			var light: Dictionary = main.signals.light_for(l.segment, l.lane, l.turn)
+			if was < l.s and nose >= l.s:
+				passed.append("%s: %s, còn %.1f s" % [l.segment, light.light, light.left])
+				if light.light == "red":
+					ran_red.append(l.segment)
+			waited += int(light.light == "red" and v < 0.2 and l.s - nose > 0.0 and l.s - nose < 2.5)
+		was = nose
 		var climb := (car.position.y - y) * 60.0
 		y = car.position.y
 		_worst(worst, at, "bump", absf(climb - rise) * 60.0, s)
@@ -98,7 +114,10 @@ func _whole_route() -> void:
 			print("[DRIVE] t=%5.1fs s=%4.0f x=%5.2f y=%5.2f %5.1f km/h (giới hạn %d)" % [ticks / 60.0, s, main.place.y, car.position.y, v * 3.6, path.speed_limit(s)])
 			next_mark = s + 250.0
 	print("[DRIVE] %.0f s mô phỏng, %.0f m, vào làn ở s=%.0f, nhanh nhất %.0f km/h, xấu nhất %s tại lý trình %s" % [ticks / 60.0, path.finish - path.start, joined_at, top, worst, at])
-	print("[DRIVE] khoảng từ mũi xe tới các vạch dừng: ", pilot.gaps)
+	print("[DRIVE] khoảng từ mũi xe tới vạch dừng không đèn: %s; qua đèn: %s; đứng chờ đèn đỏ %.1f s" % [pilot.gaps, passed, waited / 60.0])
+	check("passes_every_light", passed.size(), LIT)
+	check("never_crosses_on_red", ran_red, [])
+	check("waits_at_red", waited > 60, true)
 	check("reaches_finish", main.has_arrived, true)
 	check("arrival_is_told", main.hud._banner.text.begins_with("Đã đến"), true)
 	check("remaining_distance_only_shrinks", backwards, 0)
@@ -109,7 +128,7 @@ func _whole_route() -> void:
 	check("keeps_the_planned_lane", worst.lane < 0.6, true)
 	check("keeps_the_speed_limits", worst.over < OVER, true)
 	check("reaches_expressway_speed", top > 90.0, true)
-	check("stops_at_every_line", [pilot.gaps.size(), pilot.gaps.all(func(g: float) -> bool: return g > 0.0 and g < 2.5)], [START_NODES.size(), true])
+	check("stops_at_every_line", [pilot.gaps.size(), pilot.gaps.all(func(g: float) -> bool: return g > 0.0 and g < 2.5)], [START_NODES.size() - LIT, true])
 	check("no_invisible_obstacle", worst.jolt < MAX_JOLT, true)
 	check("no_bump_on_seams", worst.bump < MAX_BUMP, true)
 	main.queue_free()
@@ -156,8 +175,9 @@ func _check_data(path: RoadPath) -> void:
 	for spot: Dictionary in path.net.call("spots"):
 		signs[spot.kind] = signs.get(spot.kind, 0) + 1
 	print("[DRIVE] chỗ đặt biển, đèn: ", signs)
-	check("signal_spots_at_every_stop_line", signs.get("signal", 0) >= path.net.call("stop_lines").size(), true)
-	check("sign_spots_declared", ["speed", "direction", "exit", "merge"].filter(func(k: String) -> bool: return not signs.has(k)), [])
+	var dark: Array = path.net.call("stop_lines").filter(func(l: Dictionary) -> bool: return l.node != "nga_ba_cao_toc" and not path.net.call("spots").any(
+		func(s: Dictionary) -> bool: return s.kind == "signal" and s.segment == l.segment and absf(s.s - l.s) < 15.0))
+	check("signal_spots_at_every_lit_stop_line", dark, [])
 
 
 ## Hai nhà cạnh nhau trong cùng dãy không được giống nhau.

@@ -1,5 +1,5 @@
 extends Node
-## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges|camera|body|manual|lights|seat|chase|shifter|roads|town|gps|route]
+## Chụp ảnh trong game: godot --path game -- --shot <thư mục> [close|drive|gauges|camera|body|manual|lights|seat|chase|shifter|roads|signs|town|gps|route]
 ##   (không ghi gì)  4 góc mẫu ở điểm đầu, in FPS từng góc; kèm ảnh cận ba gương
 ##   close           cận cảnh từng phần của xe
 ##   drive           tài xế máy lái hết tuyến, chụp ở vài mốc; chạy cùng --fixed-fps để nhanh và lặp lại được
@@ -11,6 +11,7 @@ extends Node
 ##   seat            ba tư thế ghế, gương trước và sau khi chỉnh, màn hình chỉnh; nằm ở seat_shots.gd, chạy cùng --fixed-fps 60
 ##   chase           camera sau xe cạnh cột, dưới giá long môn, sát hộ lan, lúc đổi góc; nằm ở chase_shots.gd, chạy cùng --fixed-fps 60
 ##   roads           mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao; nằm ở roads_shots.gd, chạy cùng --fixed-fps 60
+##   signs           biển báo và đèn tín hiệu; nằm ở signs_shots.gd, chạy cùng --fixed-fps 60
 ##   gps             màn hình GPS từ ghế lái và cận cảnh ở từng trạng thái, HUD sau xe; nằm ở gps_shots.gd, chạy cùng --fixed-fps 60
 ##   town            ngã tư đô thị mẫu; nằm ở town_shots.gd
 ##   route           tuyến đang chơi, từ bãi đỗ tới đích; nằm ở route_shots.gd, chạy cùng --fixed-fps 60
@@ -76,7 +77,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
-	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "town", "gps", "route"]:
+	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "signs", "town", "gps", "route"]:
 		set_process(false)
 		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
 		return

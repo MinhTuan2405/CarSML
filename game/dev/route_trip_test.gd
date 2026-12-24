@@ -34,14 +34,15 @@ func _reopen(what: String) -> void:
 
 func _in_town() -> void:
 	_trips.begin()
-	_main.car.driver = RoutePilot.new(_main.path)
+	_main.car.driver = RoutePilot.new(_main.path, -1.0, _main.signals)
 	var target: float = _main.path.starts[_main.path.segments.find("pho_2")] + 60.0
-	check("drives_into_town", await wait_for(func() -> bool: return _main.place.x > target, 120.0), true)
+	check("drives_into_town", await wait_for(func() -> bool: return _main.place.x > target, 180.0), true)
 	_main.car.driver = Steady.new()
 	await frames(5)
 	_trips.save()
 	var then := _picture()
 	var place := _here()
+	var lights: float = _main.signals.time
 	check("saved_while_moving", then.speed > 5.0, true)
 	await seconds(1)
 	var later := _picture()
@@ -49,14 +50,15 @@ func _in_town() -> void:
 	_main.car.driver = Steady.new()
 	_compare("reopened", _picture(), then)
 	check("same_place_in_town", [_segment(), _here().distance_to(place) < 0.01], ["pho_2", true])
+	check("signals_keep_their_time", absf(_main.signals.time - lights) < 0.05, true)
 	check("town_light_after_reopening", _main.scenery.town_amount(_main.place.x), 1.0)
 	check("remaining_distance_kept", absf((_main.path.finish - _main.place.x) - (_main.path.finish - place.x)) < 0.1, true)
 	await seconds(1)
 	_compare("one_second_later", _picture(), later)
-	var pilot := RoutePilot.new(_main.path, _main.place.x)
+	var pilot := RoutePilot.new(_main.path, _main.place.x, _main.signals)
 	_main.car.driver = pilot
 	target = _main.path.starts[_main.path.segments.find("dai_lo_1")] + 30.0
-	check("drives_on_past_the_next_stop_line", [await wait_for(func() -> bool: return _main.place.x > target, 90.0), pilot.gaps.size()], [true, 1])
+	check("drives_on_past_the_next_light", await wait_for(func() -> bool: return _main.place.x > target, 150.0), true)
 
 
 ## Chưa ra tới đường: chuyến ngắn hơn mức tối thiểu thì không lưu, nhích vài mét trong bãi thì lưu và mở lại vẫn ở trong bãi.
@@ -65,7 +67,7 @@ func _in_the_stall() -> void:
 	_trips.begin()
 	_trips.save()
 	check("nothing_to_save_in_the_stall", _files(), [])
-	var pilot := RoutePilot.new(_main.path)
+	var pilot := RoutePilot.new(_main.path, -1.0, _main.signals)
 	_main.car.driver = pilot
 	check("leaves_the_stall", await wait_for(func() -> bool: return _trips.distance > 5.5, 20.0), true)
 	_trips.save()

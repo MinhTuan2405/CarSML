@@ -12,7 +12,8 @@ extends Node
 ## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
 ## net_merge, net_straight, net_left, net_seams, net_view  Mạng đường có nút giao: net_test.gd.
 ## net_trip, net_traffic  Lưu giữa tuyến trên mạng rồi đi tiếp; xếp xe giao thông quanh chỗ mở lại: net_trip_test.gd.
-## hnhp_drive, hnhp_scene, hnhp_seams, hnhp_trip  Tuyến đang chơi Hà Nội - Hải Phòng: route_test.gd, route_trip_test.gd.
+## hnhp_drive, hnhp_scene, hnhp_seams, hnhp_trip, hnhp_guide, hnhp_signs  Tuyến đang chơi Hà Nội - Hải Phòng: route_test.gd, route_*_test.gd.
+## signs  Biển báo, đèn tín hiệu: đủ tấm, đúng hướng, không khuất: signs_test.gd.
 ## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
 ## trip  Lưu giữa tuyến, dựng lại cảnh từ file, chạy tiếp tới đích; số sàn; file hỏng: trip_test.gd.
 
@@ -31,11 +32,11 @@ const OTHER_TESTS := {
 	"net_merge": "res://dev/net_test.gd", "net_straight": "res://dev/net_test.gd", "net_left": "res://dev/net_test.gd",
 	"net_seams": "res://dev/net_test.gd", "net_view": "res://dev/net_test.gd",
 	"net_trip": "res://dev/net_trip_test.gd", "net_traffic": "res://dev/net_trip_test.gd",
-	"trip": "res://dev/trip_test.gd",
+	"trip": "res://dev/trip_test.gd", "signs": "res://dev/signs_test.gd",
 	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
 	"guide_no_way": "res://dev/guide_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
-	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd",
+	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2

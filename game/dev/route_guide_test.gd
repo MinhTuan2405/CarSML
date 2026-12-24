@@ -31,14 +31,14 @@ func _wrong_turn() -> void:
 	var found: Dictionary = _main.path.net.call("route_through", PackedStringArray(WRONG), 1)
 	check("wrong_way_is_drivable", found.error, "")
 	found.merge({"start": _main.path.start, "finish": INF, "limits": [-INF, INF]})
-	_main.car.driver = RoutePilot.new(_main.path.detour(found))
+	_main.car.driver = RoutePilot.new(_main.path.detour(found), -1.0, _main.signals)
 	var nav: RefCounted = _main.navigator
-	check("notices_and_finds_a_way", await wait_for(func() -> bool: return nav.reroutes > 0, 200.0), true)
+	check("notices_and_finds_a_way", await wait_for(func() -> bool: return nav.reroutes > 0, 350.0), true)
 	if nav.reroutes == 0:
 		return
 	print("[DRIVE] tính lại %.1f ms ở luồng phụ, luồng chính bận %d µs, tại %s, đường mới %s" % [nav.last_ms, nav.last_usec, _main.car.position, nav.segments])
 	check("new_way", Array(nav.segments).slice(0, NEW_WAY.size()), NEW_WAY)
-	_main.car.driver = RoutePilot.new(_main.path, _main.place.x)
+	_main.car.driver = RoutePilot.new(_main.path, _main.place.x, _main.signals)
 	var worst := {"wheels": 4, "scene": 0.0}
 	var step := func() -> bool:
 		worst.wheels = mini(worst.wheels, _main.car.state.wheels_on_ground)
@@ -46,7 +46,7 @@ func _wrong_turn() -> void:
 		if _main.place.x > _main.path.starts[3] + 100.0:
 			worst.scene = maxf(worst.scene, absf(_main._scene_place.y - _main.place.y))
 		return _main.has_arrived
-	check("arrives", await wait_for(step, 500.0), true)
+	check("arrives", await wait_for(step, 800.0), true)
 	print("[DRIVE] tới sau %.0f s, %s" % [_main.seconds, worst])
 	check("recalculates_once", nav.reroutes, 1)
 	check("wheels_stay_on_the_road", worst.wheels, 4)

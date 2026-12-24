@@ -1,6 +1,7 @@
 extends RefCounted
 ## Tài xế máy cho mạng đường: đi theo làn mà lõi chọn (`path.drive_x`), giữ giới hạn tốc độ, tự chậm lại trước chỗ cong.
-## Chỉ dùng các đầu vào mà người chơi có, như autopilot.gd. Không biết đèn, biển, nhường đường: đó là việc của v0.4.
+## Chỉ dùng các đầu vào mà người chơi có, như autopilot.gd. Đưa `signals` vào thì dừng ở vạch khi đèn đỏ.
+## Không biết biển, nhường đường: đó là việc của v0.4.
 
 const RoadPath := preload("res://world/road_path.gd")
 
@@ -18,16 +19,29 @@ var top_kmh := 100.0
 var aim := 4.0
 var braking := BRAKING
 ## Lực đạp phanh ở mét cuối trước chỗ dừng.
-var hold := 0.6
+var hold := 0.3
+
+## Mũi xe dừng trước vạch chừng này, m; mũi xe cách gốc xe NOSE.
+const GAP := 0.8
+const NOSE := 2.5
+## Đèn vàng mà phải phanh gấp hơn mức này mới kịp dừng thì đi luôn, m/s².
+const HARD := 3.5
 
 var _path: RoadPath
+var _signals: Node3D
+var _lights: Array[Dictionary] = []
+## Lý trình của vạch dừng đang phải chờ, INF là không chờ.
+var _wait_at := INF
 var _s := -1.0
 
 
 ## `from` là lý trình lúc bắt đầu lái, khi không phải ở điểm đầu.
-func _init(path: RoadPath, from := -1.0) -> void:
+func _init(path: RoadPath, from := -1.0, signals: Node3D = null) -> void:
 	_path = path
 	_s = from
+	_signals = signals
+	if signals:
+		_lights = signals.on_route(path)
 
 
 func drive(car: Node3D, _delta: float) -> Dictionary:
@@ -44,11 +58,25 @@ func drive(car: Node3D, _delta: float) -> Dictionary:
 	var goal: Vector3 = car.global_transform.affine_inverse() * _path.at(_s + ahead, _path.drive_x(_s + ahead))
 	c.steer = clampf(atan(2.0 * WHEELBASE * goal.x / Vector2(goal.x, goal.z).length_squared()) / MAX_STEER, -1, 1)
 	var want := _wanted_speed()
-	if stop_at < INF:
-		want = minf(want, sqrt(maxf(0.0, (stop_at - _s) * 2.0 * 2.5)))
+	_watch_light(v)
+	var stop := minf(stop_at, _wait_at)
+	if stop < INF:
+		want = minf(want, sqrt(maxf(0.0, (stop - _s) * 2.0 * 2.5)))
 	c.throttle = clampf((want - v) * 0.35 + 0.12, 0, 1) if want > 0.3 else 0.0
 	c.brake = clampf((v - want - 0.4) * 0.3, 0, 1) if want > 0.3 else hold
 	return c
+
+
+func _watch_light(v: float) -> void:
+	_wait_at = INF
+	for l: Dictionary in _lights:
+		var left: float = l.s - NOSE - _s
+		if left < 0.0:
+			continue
+		var light: Dictionary = _signals.light_for(l.segment, l.lane, l.turn)
+		if light.light != "green" and (light.light == "red" or v * v / 2.0 / maxf(left, 0.1) < HARD):
+			_wait_at = l.s - NOSE - GAP
+		return
 
 
 func _wanted_speed() -> float:

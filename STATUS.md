@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-05, V03-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-07.
 
 ## Đã kiểm chứng
 
@@ -40,6 +40,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi phím trong Input Map có tác dụng và có trong bảng F1 | `--drive-test controls`: gửi phím giả cho từng phím, đọc chữ trên bảng | PASS |
 | Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
 | Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
+| Biển báo (V03-04): 43 mã, 24 mã đối chiếu đủ với QCVN 41:2024/BGTVT; mọi chỗ khai biển có đủ tấm, quay về xe tới, cách mép đường ít nhất 0,5 m, đủ độ cao, người lái nhìn thấy | `cargo test -p carsml-core --test signs`; `--drive-test signs`. Ca âm: biển quay ngược, biển lấn đường | PASS; hai ca âm FAIL đúng |
+| Đèn tín hiệu: dò cả chu kỳ không có hai hướng cắt nhau cùng xanh; mở lại chuyến đã lưu thì đèn đúng pha | `cargo test -p carsml-core signals`, `--test signs`; `--drive-test net_trip` | PASS |
+| Tài xế máy dừng ở vạch khi đèn đỏ, đi khi xanh, qua ba lượt nút có đèn (ngã tư, ngã ba, ngã tư) | `--drive-test net_straight`, `net_left`, `net_merge`. Ca âm: tài xế không nhìn đèn | PASS: chờ đỏ khoảng 43 giây, không lần nào vượt; ca âm vượt đỏ hai lần, FAIL đúng |
+| Cây ven đường không mọc trên đường khác của mạng, cả ba tuyến của `thu_nut_giao`; cảnh cao tốc mẫu không đổi | `--drive-test signs` (`no_tree_on_any_road`); so ảnh `tools/shoot.sh` trước và sau | PASS; trước khi sửa thì FAIL với 128 cây trên tuyến `di_thang` |
+| Hình biển và đèn: bảng từng nhóm, ghế lái 30 m và 80 m, ba màu đèn, giá long môn, ban đêm | `tools/shoot.sh signs`, đã mở ảnh xem | Đạt: chữ biển chỉ hướng và biển cao tốc đọc được ở 30 m |
 | Góc phố đô thị mẫu: cùng seed ra cùng lưới, khác seed ra dãy khác; 75 dãy ở ba khu không có hai nhà sát nhau cùng kiểu hay cùng màu tường, cửa hàng nào cũng có chữ trên biển, mọi nhà chắn được xe; số mặt lưới dưới ngưỡng | `--drive-test town`, Godot headless | PASS |
 | Lái qua ngã tư mẫu ở 40 km/h; leo vỉa hè tông vào dãy nhà ở 35 km/h | `--drive-test town_drive`, Godot headless | PASS: không rơi, không lệch làn; mũi xe dừng ở mặt nhà |
 | Hình ngã tư mẫu: ghế lái, dọc phố, trái, phải, dãy nhà, cột điện, vỉa hè | `tools/shoot.sh town`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt; khác biệt còn lại ghi ở mục hạn chế |
@@ -300,6 +305,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
+- Biển báo (V03-04): 19 trong 43 mã còn điều chưa đối chiếu (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu biển suy từ
+  bản Công báo in xám. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.
+- Đèn tín hiệu: xe giao thông chưa biết dừng đèn đỏ. Chưa có chế độ nháy vàng, đèn cho người đi bộ.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
 - Tuyến Hà Nội - Hải Phòng (V03-03): **chưa có xe trong phố** (v0.4), xe giao thông chỉ chạy trên cao tốc. Đèn tín hiệu và biển mới có chỗ đặt trong dữ liệu, chưa có hình
@@ -309,5 +317,5 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - GPS (V03-05): chưa có giọng nói vì chưa có file tiếng. Đi khỏi tuyến trong file thì hai bên đường trống và không có xe giao thông, vì cảnh và giao thông dựng theo tuyến đó. Tay cầm
   không còn nút trống cho bốn trong năm phím GPS, phải gán tay. Hai mạng thử cũng hiện trong màn hình chọn tuyến, ghi rõ là mạng thử.
 - Xe giao thông trên tuyến có đường một chiều: xe ngược chiều biến mất ở chỗ hết làn và hiện lại ở chỗ có làn kế tiếp, người chơi đứng gần thì thấy.
-- Khu phố (V03-01): chưa có xe và người chạy trên phố; ở cảnh ngã tư mẫu đèn tín hiệu mới có hình, màn hình giữa xe để trống.
+- Khu phố (V03-01): chưa có xe và người chạy trên phố; ở cảnh ngã tư mẫu đèn tín hiệu đứng yên một màu, màn hình giữa xe để trống.
   Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.

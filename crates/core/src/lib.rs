@@ -4,6 +4,8 @@ pub mod gpu;
 pub mod lights;
 pub mod road;
 pub mod save;
+pub mod signals;
+pub mod signs;
 pub mod units;
 pub mod update;
 pub mod vehicle;

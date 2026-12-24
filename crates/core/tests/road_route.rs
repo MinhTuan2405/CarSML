@@ -147,16 +147,23 @@ fn a_wrong_stall_or_two_starts_are_errors() {
 }
 
 #[test]
-fn every_signalled_arm_has_a_light_and_every_stretch_a_speed_sign() {
+fn every_town_junction_is_lit_and_every_limit_has_a_sign() {
     let net = load(FILE);
     let spots = net.spots();
-    for line in net.stop_lines() {
-        assert!(spots.iter().any(|p| p.kind == "signal"
-            && p.segment == line.segment
-            && (p.s - line.s).abs() < 0.1));
-    }
+    let dark: Vec<&str> = net
+        .stop_lines()
+        .iter()
+        .filter(|line| {
+            !spots.iter().any(|p| {
+                p.kind == "signal" && p.segment == line.segment && (p.s - line.s).abs() < 15.0
+            })
+        })
+        .map(|line| net.nodes[line.node].id.as_str())
+        .collect();
+    // Chỉ ngã ba lên cao tốc ở ngoại thành là không có đèn.
+    assert_eq!(dark, ["nga_ba_cao_toc"; 2]);
     let info = first(&net);
-    // Từ chỗ xe vào đường, mỗi lần giới hạn đổi phải có biển trong 80 m.
+    // Từ chỗ xe vào đường, mỗi lần giới hạn đổi phải có biển P.127 trong 80 m; biển bắt đầu cao tốc IE.452 cũng ghi số.
     let route = net.route(&info.steps, info.start_lane).unwrap();
     let mut last = 0.0;
     for s in info.start as usize..info.finish as usize {
@@ -166,21 +173,19 @@ fn every_signalled_arm_has_a_light_and_every_stretch_a_speed_sign() {
             let found = (s..s + 80).any(|u| {
                 let at = route.stretch(&net, u as f64);
                 spots.iter().any(|p| {
-                    p.kind == "speed" && p.segment == at.step.segment && (p.s - at.s).abs() < 1.0
+                    p.segment == at.step.segment
+                        && (p.s - at.s).abs() < 1.0
+                        && p.signs.iter().any(|b| {
+                            ["P.127", "IE.452"].contains(&b.code.as_str()) && b.value == Some(limit)
+                        })
                 })
             });
             assert!(found, "không có biển {limit} sau lý trình {s}");
         }
     }
-    for kind in [
-        "direction",
-        "direction_expressway",
-        "merge",
-        "exit_ahead",
-        "exit",
-        "parking",
-    ] {
-        assert!(spots.iter().any(|p| p.kind == kind), "thiếu {kind}");
+    for code in ["I.414c", "I.414d", "IE.452", "IE.454", "IE.474"] {
+        let found = spots.iter().any(|p| p.signs.iter().any(|b| b.code == code));
+        assert!(found, "thiếu biển {code}");
     }
 }
 

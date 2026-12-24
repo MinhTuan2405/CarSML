@@ -15,7 +15,8 @@ extends Node3D
 ##   lead_from, lead_to       dãy nhà dài hơn đoạn bó vỉa chừng này mét ở mỗi đầu (chỗ bó vỉa đã cong vào ngã tư)
 ##   trees, poles, lamps, bikes   có trồng cây, dựng cột điện, đèn đường, đỗ xe máy không
 ##   first_number   số nhà đầu tiên, mỗi nhà tăng 2
-##   keep_clear     [[điểm, bán kính]...]: chỗ dành cho cột đèn, biển báo; cây lùi ra ngoài bán kính, cột điện và đồ vỉa hè tránh gốc
+##   keep_clear     [[điểm, bán kính]...]: chỗ dành cho cột đèn, biển báo; cây lùi ra ngoài bán kính, cột điện và đồ vỉa hè tránh gốc;
+##                  thêm `true` ở cuối là cột đèn nhắc lại bên kia nút: cột điện đứng xa nút hơn nó
 ##   view_end       quá tầm này (m) thì nhà thôi vẽ, dây và biển tắt sớm hơn; 0 là luôn vẽ
 ## Dựng xong thì đọc: `poles` (điểm mắc dây của từng cột, theo chiều từ `from` tới `to`; nối tiếp sang đoạn khác bằng
 ## poles.gd `link`), `houses` (kế hoạch từng nhà), `solids` (các hình va chạm).
@@ -84,6 +85,8 @@ var _ready_made := false
 var _taken: Array[float] = []
 ## `keep_clear` quy ra [vị trí dọc dãy, bán kính].
 var _reserved: Array[Vector2] = []
+## Vị trí dọc dãy của các cột đèn nhắc lại: cột điện phải đứng xa nút hơn chúng, không thì che đèn.
+var _lights: Array[float] = []
 
 
 static func create(from: Vector3, to: Vector3, side: int, seed_value: int, zone := "trung_tam", options := {}) -> Node3D:
@@ -230,6 +233,8 @@ func _reserve() -> void:
 		if best.y < _o.sidewalk:
 			_reserved.append(Vector2(best.x, spot[1]))
 			_taken.append(best.x)
+			if spot.size() > 2:
+				_lights.append(best.x)
 
 
 func _chunk_at(s: float) -> Dictionary:
@@ -413,14 +418,21 @@ static func add_curb(k: Kit, frames: Array[Transform3D], depth: float) -> void:
 
 
 func _poles() -> void:
-	var count := maxi(1, roundi((_length - 6.0) / POLE_SPACING))
+	var first := 3.2
+	var last := _length - 3.8
+	for s in _lights:
+		if s < _length / 2:
+			first = maxf(first, s + 1.3)
+		else:
+			last = minf(last, s - 1.3)
+	var count := maxi(1, roundi((last - first + 1.0) / POLE_SPACING))
 	var kits: Array[Kit] = []
 	for i in count + 1:
-		var s := clampf(3.2 + (_length - 7.0) * i / count, 2.0, _length - 2.0)
-		for shift: float in [1.6, -1.6, 3.2, -3.2]:
-			if _reserved.all(func(r: Vector2) -> bool: return absf(r.x - s) > 1.3):
-				break
-			s = clampf(3.2 + (_length - 7.0) * i / count + shift, 1.0, _length - 1.0)
+		var s := clampf(first + (last - first) * i / count, 2.0, _length - 2.0)
+		# Chỗ đã chừa cho biển báo thì cột lùi sang chỗ trống kế tiếp.
+		var step := 1.0 if i <= count / 2 else -1.0
+		while s > 3.0 and s < _length - 3.0 and (_taken.any(func(t: float) -> bool: return absf(t - s) < 0.8) or _reserved.any(func(r: Vector2) -> bool: return absf(r.x - s) < 1.3)):
+			s += step
 		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
 		var c := _chunk_at(s)
 		poles.append(Poles.add_pole(c.base, c.detail, c.pictures, _wires, at, _rng, _o.lamps))

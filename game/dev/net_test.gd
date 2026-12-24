@@ -43,7 +43,12 @@ func _drive(route: String) -> void:
 		return
 	var path: RoadPath = main.path
 	var car: Node3D = main.car
-	car.driver = NetPilot.new(path)
+	car.driver = NetPilot.new(path, -1.0, main.signals)
+	var lights: Array = main.signals.on_route(path)
+	var ran_red := []
+	var passed := []
+	var waited := 0
+	var was: float = path.start + NetPilot.NOSE
 	await frames(60)
 	var worst := {"off": 0, "ground": 0.0, "lane": 0.0, "jolt": 0.0, "bump": 0.0, "wheels": 4}
 	var at := {"ground": 0.0, "lane": 0.0, "jolt": 0.0, "bump": 0.0, "off": -1.0}
@@ -53,13 +58,25 @@ func _drive(route: String) -> void:
 	var visited := []
 	var next_mark := 0.0
 	var ticks := 0
-	while not main.has_arrived and ticks < 240 * 60 and car.position.y > -10.0:
+	while not main.has_arrived and ticks < 400 * 60 and car.position.y > -10.0:
 		await frames(1)
 		ticks += 1
 		var place: Vector2 = main.place
 		var v: float = car.state.speed
-		_worst(worst, at, "jolt", absf(v - speed) * 60.0, place.x)
+		# Lúc bánh dừng hẳn ở vạch, vận tốc còn lại mất trong một nhịp; đó không phải là vấp.
+		if v > 0.5:
+			_worst(worst, at, "jolt", absf(v - speed) * 60.0, place.x)
 		speed = v
+		# Mũi xe chạm vạch dừng lúc đèn đỏ là vượt đèn đỏ.
+		var nose: float = place.x + NetPilot.NOSE
+		for l: Dictionary in lights:
+			var light: Dictionary = main.signals.light_for(l.segment, l.lane, l.turn)
+			if was < l.s and nose >= l.s:
+				passed.append("%s %s: %s, còn %.1f s" % [l.segment, l.turn, light.light, light.left])
+				if light.light == "red":
+					ran_red.append(l.segment)
+			waited += int(light.light == "red" and v < 0.2 and l.s - nose > 0.0 and l.s - nose < 2.0)
+		was = nose
 		# Tốc độ lên xuống của thân xe, trừ độ dốc của đường.
 		var climb := (car.position.y - y) * 60.0
 		y = car.position.y
@@ -80,6 +97,11 @@ func _drive(route: String) -> void:
 			next_mark = place.x + 100.0
 	print("[DRIVE] %.1f s mô phỏng, xấu nhất %s tại lý trình %s" % [ticks / 60.0, worst, at])
 	print("[DRIVE] đi qua: ", " > ".join(visited))
+	print("[DRIVE] qua vạch dừng: %s; đứng chờ đèn đỏ %.1f s" % [passed, waited / 60.0])
+	check("passes_every_light", passed.size(), lights.size())
+	check("never_crosses_on_red", ran_red, [])
+	if route == "di_thang":
+		check("three_lit_junctions_and_waits_at_red", lights.size() == 3 and waited > 60, true)
 	check("reaches_finish", main.has_arrived, true)
 	check("stays_on_road", worst.off, 0)
 	check("four_wheels_on_ground", worst.wheels, 4)

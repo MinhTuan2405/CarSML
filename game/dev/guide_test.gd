@@ -51,7 +51,7 @@ func _ready() -> void:
 
 
 func _right() -> void:
-	_main.car.driver = NetPilot.new(_main.path)
+	_main.car.driver = NetPilot.new(_main.path, -1.0, _main.signals)
 	var kinds: Array = _main.path.net.call("guide_moves").map(func(m: Dictionary) -> String: return m.kind)
 	check("moves", kinds, ["right", "ramp", "merge", "exit", "straight", "arrive"])
 	await _follow(300.0)
@@ -88,7 +88,7 @@ func _wrong(mode: String) -> void:
 	print("[DRIVE] tính lại: %.2f ms ở luồng phụ, luồng chính bận %d µs, tại %s" % [_nav.last_ms, _nav.last_usec, _main.car.position])
 	check("new_way", Array(_nav.segments), NEW_WAY[mode])
 	check("main_scene_uses_it", [_main.path == _nav.path, _main.has_arrived], [true, false])
-	_main.car.driver = NetPilot.new(_main.path, _main.place.x)
+	_main.car.driver = NetPilot.new(_main.path, _main.place.x, _main.signals)
 	while _main.gps.content().mode == "busy":
 		kept += 1
 		await frames(1)
@@ -160,4 +160,4 @@ func _wrong_pilot(ways: Array) -> NetPilot:
 	var found: Dictionary = _main.path.net.call("route_through", PackedStringArray(ways), 1)
 	check("wrong_way_is_drivable", found.error, "")
 	found.merge({"start": _main.path.start, "finish": INF, "limits": [-INF, INF]})
-	return NetPilot.new(_main.path.detour(found))
+	return NetPilot.new(_main.path.detour(found), -1.0, _main.signals)

@@ -11,6 +11,8 @@ const Surroundings := preload("res://world/environment.gd")
 const Road := preload("res://world/road.gd")
 const Roadside := preload("res://world/roadside.gd")
 const RouteScenery := preload("res://world/route_scenery.gd")
+const Signs := preload("res://world/signs/signs.gd")
+const Signals := preload("res://world/signs/signals.gd")
 const Traffic := preload("res://traffic/traffic.gd")
 const PlayerCar := preload("res://player/player_car.gd")
 const CarCamera := preload("res://player/car_camera.gd")
@@ -43,6 +45,9 @@ var surroundings := Surroundings.new()
 var traffic: Traffic
 ## Phố và ngoại thành hai bên đường; null khi tuyến không có.
 var scenery: RouteScenery
+var signs: Signs
+## Đèn tín hiệu; `signals.time` là đồng hồ đèn, lưu cùng chuyến đi.
+var signals: Signals
 var car := PlayerCar.new()
 var camera := CarCamera.new()
 var mirrors := Mirrors.new()
@@ -84,9 +89,13 @@ func _ready() -> void:
 
 func _build() -> String:
 	traffic = Traffic.new(path)
+	signs = Signs.new(path.net)
+	signs.lit_by(car, surroundings.sun)
+	signals = Signals.new(path.net)
 	if RouteScenery.wanted(path):
-		scenery = RouteScenery.new(path)
-	for n: Node in [surroundings, Road.new(path), scenery, Roadside.new(path), traffic, car]:
+		scenery = RouteScenery.new(path, signs)
+	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột.
+	for n: Node in [surroundings, Road.new(path), signs, signals, scenery, Roadside.new(path), traffic, car]:
 		if n:
 			add_child(n)
 	var problem := car.setup(start_transform())

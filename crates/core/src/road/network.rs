@@ -2,17 +2,21 @@
 
 use super::curve::{Curve, direction};
 use super::data::{
-    Border, Bridge, CenterLine, Class, LaneLine, MedianKind, SlotSide, Surface, Zone,
+    Border, Bridge, CenterLine, Class, LaneLine, MedianKind, SignData, SlotSide, Surface, Zone,
 };
 use super::lanes::Link;
 use super::place::Grid;
 use super::route::RouteInfo;
 use super::shape::{LEFT, RIGHT, SideAt, SideShape};
+use super::signs::direction_of;
+use crate::signals::Plan;
 use crate::vehicle::Vec3;
 use std::f64::consts::PI;
 
 /// Khoảng cách từ mép nhựa cao tốc tới mép nhựa đường dẫn ở mũi tách, m.
 pub const NOSE_GAP: f64 = 0.6;
+/// Biển tốc độ khai trong file cách chỗ đổi giới hạn dưới mức này (m) thì không tự sinh thêm biển.
+const NEAR_SPEED_SIGN: f64 = 20.0;
 
 #[derive(Clone, Debug)]
 pub struct Network {
@@ -72,6 +76,8 @@ pub struct Node {
     pub kind: NodeKind,
     /// Các đoạn gặp nhau ở nút; ở nút giao thì xếp theo chiều kim đồng hồ.
     pub arms: Vec<Arm>,
+    /// Chu kỳ đèn; không có là nút không có đèn.
+    pub signals: Option<Plan>,
 }
 
 #[derive(Clone, Debug)]
@@ -197,6 +203,10 @@ pub struct Slot {
     pub s: f64,
     pub side: SlotSide,
     pub offset: f64,
+    pub direction: Option<i32>,
+    pub signs: Vec<SignData>,
+    pub size: Option<String>,
+    pub mount: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -234,6 +244,11 @@ pub struct Spot {
     pub x: f64,
     pub at: Vec3,
     pub heading: f64,
+    /// Các biển treo ở đây, từ trên xuống.
+    pub signs: Vec<SignData>,
+    /// Cỡ biển: khóa của `z_mm` trong thư viện biển.
+    pub size: String,
+    pub mount: Option<String>,
 }
 
 /// Góc giữa hai nhánh liền nhau của một nút giao, để cảnh khu phố dựng vỉa hè.
@@ -272,6 +287,16 @@ impl Segment {
 
     pub fn lanes(&self, direction: i32) -> usize {
         self.sides[side_of(direction)].lanes()
+    }
+
+    /// Đã khai biển tốc độ cho chiều này ở gần lý trình `s`.
+    fn has_speed_sign(&self, direction: i32, s: f64) -> bool {
+        let speed = |sign: &SignData| ["P.127", "DP.134", "IE.452"].contains(&sign.code.as_str());
+        self.slots.iter().any(|slot| {
+            (slot.s - s).abs() < NEAR_SPEED_SIGN
+                && direction_of(self, slot) == direction
+                && slot.signs.iter().any(speed)
+        })
     }
 
     pub fn one_way(&self) -> bool {
@@ -451,25 +476,50 @@ impl Network {
         out
     }
 
-    /// Chỗ dành cho đèn và biển: các `slots` trong file, cột đèn ở mỗi vạch dừng và biển tốc độ ở chỗ đổi giới hạn.
+    /// Chỗ dành cho đèn và biển: các `slots` trong file, cột đèn ở mỗi vạch dừng của nút có đèn, và biển tốc độ cho từng chiều ở
+    /// chỗ đổi giới hạn (trừ khi gần đó đã khai biển tốc độ).
     pub fn spots(&self) -> Vec<Spot> {
         let mut out = Vec::new();
         for (i, seg) in self.segments.iter().enumerate() {
             for slot in &seg.slots {
-                let (direction, x) = match slot.side {
-                    SlotSide::Right => (1, seg.side_at(slot.s, RIGHT).border + slot.offset),
-                    SlotSide::Left => (-1, -seg.side_at(slot.s, LEFT).border - slot.offset),
-                    SlotSide::Median => (1, 0.0),
+                let x = match slot.side {
+                    SlotSide::Right => seg.side_at(slot.s, RIGHT).border + slot.offset,
+                    SlotSide::Left => -seg.side_at(slot.s, LEFT).border - slot.offset,
+                    SlotSide::Median => 0.0,
                 };
-                out.push(self.spot(&slot.id, &slot.kind, i, direction, slot.s, x));
+                let direction = direction_of(seg, slot);
+                let mut spot = self.spot(&slot.id, &slot.kind, i, direction, slot.s, x);
+                spot.signs.clone_from(&slot.signs);
+                spot.mount.clone_from(&slot.mount);
+                if let Some(size) = &slot.size {
+                    spot.size.clone_from(size);
+                }
+                out.push(spot);
             }
             for w in seg.speeds.windows(2) {
                 let s = w[1].0;
-                let x = seg.side_at(s, RIGHT).border + 0.8;
-                out.push(self.spot(&format!("{}.speed.{s:.0}", seg.id), "speed", i, 1, s, x));
+                for (direction, limit) in [(1, w[1].1), (-1, w[0].1)] {
+                    if seg.lanes(direction) == 0 || seg.has_speed_sign(direction, s) {
+                        continue;
+                    }
+                    let side = side_of(direction);
+                    let x = sign_of(side) * (seg.side_at(s, side).border + 0.8);
+                    let back = if direction > 0 { "" } else { ".nguoc" };
+                    let id = format!("{}.speed.{s:.0}{back}", seg.id);
+                    let mut spot = self.spot(&id, "speed", i, direction, s, x);
+                    spot.signs.push(SignData {
+                        code: "P.127".into(),
+                        value: Some(limit),
+                        ..SignData::default()
+                    });
+                    out.push(spot);
+                }
             }
         }
         for line in self.stop_lines() {
+            if self.nodes[line.node].signals.is_none() || self.signal_slot(&line).is_some() {
+                continue;
+            }
             let seg = &self.segments[line.segment];
             let side = side_of(line.direction);
             let x = sign_of(side) * (seg.side_at(line.s, side).border + 0.8);
@@ -496,6 +546,14 @@ impl Network {
             x,
             at: seg.curve.at(s, x) + Vec3::UP * lift,
             heading: seg.curve.heading(s) + turn,
+            signs: Vec::new(),
+            size: match seg.class {
+                Class::Expressway => "cao_toc",
+                Class::Ramp => "thong_thuong",
+                Class::Street => "do_thi",
+            }
+            .into(),
+            mount: None,
         }
     }
 

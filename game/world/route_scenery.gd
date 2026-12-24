@@ -60,10 +60,13 @@ var _solids: Array[Array] = []
 var _chains: Array[Dictionary] = []
 var _amount := -1.0
 var _keep_clear: Array = []
+var _signs: Node3D
 
 
-func _init(road_path: RoadPath) -> void:
+## `signs` phải nằm trong cây cảnh trước cảnh này: dãy phố chừa tầm nhìn tới các biển đã dựng.
+func _init(road_path: RoadPath, signs: Node3D) -> void:
 	path = road_path
+	_signs = signs
 
 
 ## Tuyến này có phố hay ngoại thành không; không thì khỏi tạo node.
@@ -121,6 +124,8 @@ func _read() -> void:
 		_on_route[name.trim_prefix("-")] = true
 	for spot: Dictionary in path.net.call("spots"):
 		_keep_clear.append([spot.transform.origin, SIGNAL_ROOM if spot.kind == "signal" else SIGN_ROOM])
+	for head: Dictionary in path.net.call("signal_heads"):
+		_keep_clear.append([head.repeater.origin, SIGNAL_ROOM, true])
 	_corner_list = path.net.call("corners")
 	for c: Dictionary in _corner_list:
 		# Nhìn từ nút ra, góc nằm bên phải nhánh `along` và bên trái nhánh `across`.
@@ -316,6 +321,7 @@ func _add(label: String, line: PackedVector3Array, side: int, zone: String, opti
 	options.keep_clear = _keep_clear
 	var strip := Strip.along(line, side, SEED + strips.size() * 101, zone, options)
 	strip.name = "Strip_" + label
+	_signs.keep_clear(strip)
 	strips.append(strip)
 	_occupy(line, side, options.sidewalk + ROW_DEPTH, options.get("lead_from", 0.0), options.get("lead_to", 0.0))
 	return strip
