@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3] [--low-beam | --high-beam]
+# Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3] [--low-beam | --high-beam] [--small-window]
 # Cần GPU, xvfb và game/models/. Kết quả từng lần: .scratch/benchmark/<giờ>-<lần>.json, kèm tình trạng máy lúc đo.
 # Máy không có màn hình nên khung hình đi qua Xvfb, tốn thêm khoảng 5 ms mỗi khung so với màn hình thật (đo bằng cảnh rỗng).
 source "$(dirname "$0")/lib.sh"
