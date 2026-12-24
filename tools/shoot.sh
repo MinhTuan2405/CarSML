@@ -13,7 +13,7 @@
 #   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
 #   manual      : đồng hồ và câu nhắc của xe số sàn
 #   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao
-#   signs       : bảng tổng hợp biển báo, biển nhìn từ ghế lái ở 30 m và 80 m, đèn tín hiệu ba màu, giá long môn, ban đêm.
+#   signs       : bảng tổng hợp biển báo, biển nhìn từ ghế lái ở 30 m và 80 m, đèn tín hiệu ba màu, giá long môn, ban đêm, vài biển của tuyến đang chơi.
 #                 SIGNS_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   gps         : màn hình GPS từ ghế lái và cận cảnh: đi thẳng, trước chỗ rẽ, đang tìm đường, tới đích...; HUD khi nhìn từ sau xe
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
@@ -89,6 +89,7 @@ case $mode in
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}
+      lai_{nhap_lan_30,loi_ra_gan_60,bai_do_20,gieng_da_can_canh,nhap_lan_can_canh,bai_do_can_canh}
       den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
     [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
   gps)

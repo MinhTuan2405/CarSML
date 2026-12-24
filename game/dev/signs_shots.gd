@@ -8,6 +8,8 @@ const SignKit := preload("res://world/signs/sign_kit.gd")
 const Face := preload("res://world/signs/face.gd")
 
 const FILE := "thu_nut_giao"
+const PLAYED := "ha_noi_hai_phong_01"
+const NONE := "-"
 ## Biển mẫu cho các mã cần chữ hoặc số.
 const SAMPLES := {
 	"P.127": [{"value": 40}, {"value": 60}, {"value": 80}, {"value": 100}], "DP.134": [{"value": 50}],
@@ -15,7 +17,7 @@ const SAMPLES := {
 	"I.414d": [{"groups": [{"arrow": "up", "lines": ["LẠNG SƠN 96 km"]}, {"arrow": "left", "lines": ["BẮC NINH 20 km"]}, {"arrow": "right", "lines": ["HẢI DƯƠNG 51 km", "HẢI PHÒNG 96 km"]}]}],
 	"I.449": [{"text": ["AH14"]}], "TEN_PHO": [{"text": ["PHỐ NAM"]}],
 	"IE.452": [{"number": "CT.00", "text": ["CAO TỐC THỬ", "EXPRESSWAY"], "value": 100}],
-	"IE.454": [{"text": ["PHỐ NAM", "PHỐ TÂY", "PHỐ ĐÔNG"], "km": 1}], "IE.464b": [{"text": ["PHỐ NAM", "PHỐ ĐÔNG"]}],
+	"IE.454": [{"text": ["PHỐ NAM", "PHỐ TÂY", "PHỐ ĐÔNG"], "km": 1}], "IE.464a": [{"text": ["PHỐ NAM"]}], "IE.467b": [{"text": ["400"]}], "IE.464b": [{"text": ["PHỐ NAM", "PHỐ ĐÔNG"]}],
 	"S.501": [{"extra_text": "800 m"}], "S.502": [{"extra_text": "200 m"}], "S.509b": [{"extra_text": "LỐI RA"}],
 }
 const BOARDS := ["cam", "hieu_lenh", "nguy_hiem", "chi_dan", "cao_toc", "phu"]
@@ -34,6 +36,11 @@ const LIGHTS := [
 	["den_xanh", "qua_cao_toc", 0, 1.0, 5.0], ["den_vang", "qua_cao_toc", 0, 1.0, 22.8], ["den_do", "qua_cao_toc", 0, 1.0, 40.0],
 	["den_do_50m", "qua_cao_toc", 0, 50.0, 40.0], ["den_mui_ten", "re_trai", 0, 14.0, 58.0], ["den_nga_ba", "re_trai", 1, 12.0, 5.0],
 ]
+## Trên tuyến đang chơi, cùng cách ghi; cách biển dưới 10 m là cận cảnh, máy ảnh đứng thẳng trước biển.
+const ON_ROUTE := [
+	["nhap_lan_30", "", "nhap_lan", 30.0], ["loi_ra_gan_60", "", "loi_ra_gan", 60.0], ["bai_do_20", "", "bao_bai_dich", 20.0],
+	["gieng_da_can_canh", "", "huong_cao_toc_2", 3.2], ["nhap_lan_can_canh", "", "nhap_lan", 6.5], ["bai_do_can_canh", "", "bao_bai_dich", 2.0],
+]
 const NIGHT := [
 	["dem_toc_do_30", "di_thang", "pho_vong_40", 30.0], ["dem_toc_do_80", "qua_cao_toc", "duong_dan.speed.330", 80.0],
 	["dem_chi_huong_30", "qua_cao_toc", "pho_nam_chi_huong", 30.0], ["dem_long_mon_80", "qua_cao_toc", "ct_3_loi_ra_1km", 80.0], ["dem_pha_long_mon_80", "qua_cao_toc", "ct_3_loi_ra_1km", 80.0],
@@ -42,7 +49,8 @@ const NIGHT_LIGHT := ["dem_den_do", "qua_cao_toc", 0, 20.0, 40.0]
 
 var _dir: String
 var _main: Node3D
-var _route := ""
+var _route := NONE
+var _file := FILE
 ## Chỉ chụp các ảnh này; rỗng là chụp hết (biến môi trường SIGNS_VIEWS, tên cách nhau bằng dấu phẩy).
 var _only := OS.get_environment("SIGNS_VIEWS").split(",", false)
 
@@ -62,10 +70,16 @@ func _ready() -> void:
 	for t: Array in LIGHTS:
 		if _wanted(t[0]):
 			await _light(t)
-	if _main:
-		_main.free()
-		_main = null
-	_route = ""
+	_leave()
+	_file = PLAYED
+	for t: Array in ON_ROUTE:
+		if _wanted("lai_" + t[0]):
+			if t[3] < 10.0:
+				await _close(t)
+			else:
+				await _seat(t)
+	_leave()
+	_file = FILE
 	for t: Array in NIGHT:
 		if _wanted(t[0]):
 			await _seat(t, true)
@@ -142,7 +156,7 @@ func _open(route: String, night: bool) -> void:
 		_main.free()
 	_route = route
 	_main = Main.instantiate()
-	_main.road = FILE
+	_main.road = _file
 	_main.route = route
 	add_child(_main)
 	if _main.error != "":
@@ -151,6 +165,29 @@ func _open(route: String, night: bool) -> void:
 		_main.surroundings.set_night(true)
 		for i in 2:
 			_main.car.lights.press("headlamps")
+
+
+func _leave() -> void:
+	if _main:
+		_main.free()
+		_main = null
+	_route = NONE
+
+
+## Đứng ngay trước tấm biển, để đọc từng chữ.
+func _close(t: Array) -> void:
+	_open(t[1], false)
+	var plate: Dictionary = _main.signs.plates.filter(func(p: Dictionary) -> bool: return p.slot == t[2])[0]
+	await _put(_main.path.locate(plate.transform.origin).x - 20.0)
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.fov = 50.0
+	camera.global_transform = plate.transform.translated_local(Vector3(0, 0, t[3]))
+	camera.make_current()
+	await seconds(0.2)
+	await _save("lai_" + t[0])
+	camera.free()
+	_main.camera.make_current()
 
 
 func _put(s: float) -> void:

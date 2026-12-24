@@ -10,7 +10,6 @@ func _init() -> void:
 	file = "ha_noi_hai_phong_01"
 	# Mỗi nhánh vào nút có đèn một cụm: ba ngã tư, hai ngã ba.
 	heads = 18
-	reserved = ["nhap_lan", "loi_ra_gan", "bao_bai_dich"]
 
 
 func _ready() -> void:
@@ -36,7 +35,10 @@ func _ready() -> void:
 	await _settle()
 	_plates()
 	_lamps()
-	check("reserved_spots_are_declared", reserved.filter(func(id: String) -> bool: return not _path.net.call("spots").any(func(s: Dictionary) -> bool: return s.id == id and s.signs.is_empty())), [])
+	var codes := {}
+	for p: Dictionary in _signs.plates:
+		codes[p.slot] = codes.get(p.slot, []) + [p.code]
+	check("merge_exit_and_parking_are_told", [codes.get("nhap_lan"), codes.get("loi_ra_gan"), codes.get("bao_bai_dich")], [["IE.467b"], ["IE.464a"], ["S.502", "I.408"]])
 	await _see("route")
 	_trees_off_the_roads()
 	finish()

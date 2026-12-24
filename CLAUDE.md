@@ -30,7 +30,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `godot --path game -- --town-sample` | Lái thử ở ngã tư đô thị mẫu bằng bàn phím |
 | `godot --path game -- --road <mã file> [--route <mã tuyến>]` | Mở mạng đường khác tuyến mặc định, thí dụ `cao_toc_mau`. Tuyến mặc định là hằng `ROAD` trong `main.gd` |
 | `tools/town/*.py` | Dựng ảnh của khu phố vào `game/world/town/tex/` (đã có trong git, chỉ chạy khi sửa): `fetch_sources.py` tải nguồn, rồi `make_surfaces.py`, `make_signs.py`, `bake_leaves.py` (Blender) |
-| `uv run tools/signs/draw_atlas.py [--sheet ảnh.png]` | Vẽ lại tấm ảnh biển báo từ `data/signs/signs.json` (đã có trong git, chỉ chạy khi sửa hình hay thêm mã) |
+| `uv run tools/signs/draw_atlas.py [--sheet ảnh.png]` | Vẽ lại tấm ảnh biển báo từ `data/signs/signs.json` (đã có trong git, chỉ chạy khi sửa hình hay thêm mã). `--check`: chữ không chạm mép ô, ảnh khớp mã |
 | `scripts/test-shoot.sh` | Thử phần báo lỗi của ba script chụp ảnh và thu âm bằng Godot giả (nằm trong `build-all.sh`) |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
@@ -73,13 +73,13 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `world/road_path.gd` | Một tuyến đi nhìn như một con đường. Muốn đặt gì theo đường thì hỏi file này bằng (lý trình `s`, lệch ngang `x`); mặt cắt đổi theo `s` thì dùng `lane_x`, `edge_at`. `net` là cả mạng (`CarSmlRoads`) |
 | `world/stream.gd` | **Tải cảnh theo đoạn** (`main.stream`): mỗi phần khai một `Piece` bằng `add`, lưới tính ở luồng phụ, luồng chính gắn theo ngân sách. Thêm vật dọc đường thì khai `Piece`, đừng dựng cả tuyến. `settle(chỗ)` trước khi đặt xe tới chỗ xa, `load_everything()` cho test cần cả mạng |
 | `world/lod.gd` | Tầm vẽ theo mức đồ họa: gọi `Lod.give(node, tầm, loại)` thay cho gán `visibility_range_*`; biển, đèn dùng `FIXED` |
-| `world/solids.gd` | Hình va chạm tĩnh gom vào một thân |
+| `world/solids.gd` | Hình va chạm tĩnh gom vào một thân; vật ven đường thì gọi `roadside`, phần trên cao đánh dấu `HIGH` để chỉ camera tránh |
 | `world/route_scenery.gd` | Khu phố, góc phố, nền đất, dây điện dọc tuyến, sinh từ `zone` của mạng đường; `follow` đổi ánh sáng theo chỗ xe đang ở. Vào cảnh sau `signs` |
 | `world/suburb.gd` | Ngoại thành: nhà lẻ, xưởng, quán nước, ruộng, chuối, tre |
 | `world/road.gd` | Đưa lưới đường của lõi vào cảnh: vật liệu, cột hộ lan, thân va chạm `Ground` và `Barriers` |
-| `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi. Thêm cột hay biển gần đường thì gọi `_solid_part`, `_block_pole` để camera tránh |
+| `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi. Thêm cột hay biển gần đường thì gọi `_solid_part`, `_block_pole` để xe va vào và camera tránh |
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
-| `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy; lớp va chạm `SOLID` (xe va vào) và `CAMERA_ONLY` (chỉ camera sau xe tránh) |
+| `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy; lớp va chạm `SOLID` (xe va vào) và `CAMERA_ONLY` (camera sau xe dò trước; cột và thân cây ở cả hai lớp) |
 | `world/town/strip.gd` | **Khu phố**: một dải ven đường (hai điểm hoặc đường cong, bên, seed, khu) thành dãy nhà, vỉa hè, cột điện, cây, xe máy; cách gọi ở đầu file |
 | `world/town/junction.gd` | Góc vỉa hè bo tròn, vạch đi bộ, vạch dừng, cột đèn tín hiệu, biển tên phố |
 | `world/town/` còn lại | `house_plan.gd` chọn kiểu nhà từ seed, `house.gd`, `shopfront.gd` dựng nhà, `props.gd` đồ đạc, `motorbike.gd`, `trees.gd`, `poles.gd`, `kit.gd` gom mặt lưới, `materials.gd` và shader, `atmosphere.gd` ánh sáng trong phố |
@@ -131,6 +131,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
 | `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng. `dev/guide_test.gd` (`guide_*`): đi đúng, rẽ sai, lỡ lối ra, ngõ cụt theo GPS, trên `thu_chi_duong` |
 | `dev/stream_test.gd`, `dev/route_bench.gd`, `dev/quality_shots.gd` | Test tải theo đoạn (`stream_*`: 230 km/h, mọi làn, dựng lại, lưu chuyến, đổi mức, thoát giữa chừng); đo cả tuyến và lúc mở cảnh; ảnh ba mức |
+| `dev/pole_test.gd` | Test đâm xe vào từng loại cột, cây ven đường (`poles`, `poles_ct`). Thêm loại cột mới thì thêm vào `KINDS` |
 | `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
 | `dev/route_test.gd`, `dev/route_trip_test.gd`, `dev/route_guide_test.gd`, `dev/route_signs_test.gd`, `dev/route_pilot.gd`, `dev/route_shots.gd` | Tuyến đang chơi: test `hnhp_*` (lái hết tuyến, cảnh, mối nối, lưu chuyến, rẽ sai rồi theo GPS, biển và đèn nhìn thấy được), tài xế theo đèn, chụp ảnh. Test cũ thì ghim vào `cao_toc_mau` |
 | `dev/traffic_test.gd`, `dev/traffic_sense.gd`, `dev/traffic_shots.gd` | Xe do máy lái: test `hnhp_traffic` (lái hết tuyến giữa dòng xe), `hnhp_queue` (dừng đèn đỏ), `hnhp_hit` (bị húc); mắt nhìn xe khác của tài xế máy (`NetPilot`, `RoutePilot` nhận `traffic`); chụp ảnh |

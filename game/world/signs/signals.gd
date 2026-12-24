@@ -8,7 +8,6 @@ const Mat := preload("res://world/materials.gd")
 const Junction := preload("res://world/town/junction.gd")
 const Kit := preload("res://world/town/kit.gd")
 const TownMaterials := preload("res://world/town/materials.gd")
-const Layers := preload("res://world/layers.gd")
 const Lod := preload("res://world/lod.gd")
 const Solids := preload("res://world/solids.gd")
 const Stream := preload("res://world/stream.gd")
@@ -130,7 +129,7 @@ func _steps(node: String, made: Built) -> Array:
 			body.mesh = mesh
 			Lod.give(body, RANGE, Lod.FIXED)
 			root.add_child(body)
-			Solids.body(root, made.solids, Layers.CAMERA_ONLY, "CameraBlocks"),
+			Solids.roadside(root, made.solids),
 		func(root: Node3D) -> void:
 			var group: Dictionary = _groups[node]
 			group.lamps = _fill(root, "lamp", made.places)

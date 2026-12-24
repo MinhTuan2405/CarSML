@@ -126,9 +126,7 @@ Chỗ trên tuyến ghi bằng một số (lý trình dọc tuyến) hoặc `["�
 `about`: `end_name`, `minutes` (thời gian ước tính), `road_types`, `directions` (chiều đi được), `weather`,
 `traffic_note`, `map_version`, `data_source`, `validation_status`. Chiều dài lấy từ hình học: `length`, và quãng phải lái là `finish - start`.
 
-Chỗ `sign` không ghi `signs` là chỗ để dành: không lỗi, không dựng gì, nhưng cây và cột vẫn tránh ra. Tuyến đang chơi để dành ba chỗ vì thư viện
-chưa có biển hợp: nhập làn, bãi đỗ xe, và khoảng cách tới lối ra dưới 1 km.
-
+Chỗ `sign` không ghi `signs` là chỗ để dành: không lỗi, không dựng gì, nhưng cây và cột vẫn tránh ra.
 ## Điều được kiểm
 
 File sai thì không dựng gì cả, và mỗi lỗi nêu dòng, tên và lý do. Các ngưỡng là số ước để bắt lỗi nhập liệu, **không phải tiêu chuẩn thiết kế đường**.

@@ -330,7 +330,9 @@ func _furnish(h: Dictionary, c: Dictionary, rng: RandomNumberGenerator) -> void:
 	if rng.randf() < 0.16:
 		var s := _free_spot(from, to, rng)
 		if s >= 0.0:
-			c.detail.stamp(Props.get_kit("bin"), ground.call(s, -0.6, rng.randf_range(-0.2, 0.2)))
+			var at: Transform3D = ground.call(s, -0.6, rng.randf_range(-0.2, 0.2))
+			c.detail.stamp(Props.get_kit("bin"), at)
+			c.solids.append(Solids.box(at, Vector3(0, 0.52, 0), Props.BIN))
 	if h.shop == "" or h.shop == "ca_phe":
 		for i in rng.randi_range(0, 3):
 			var at: Transform3D = ground.call(from + 0.3 + (0.45 * i if rng.randf() < 0.7 else (to - from - 0.6)), -walk + 0.35)

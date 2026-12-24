@@ -266,12 +266,24 @@ func _check_sight(path: RoadPath, space: PhysicsDirectSpaceState3D) -> void:
 	query.collision_mask = SOLID
 	for spot: Dictionary in path.net.call("spots"):
 		query.transform = Transform3D(Basis(), spot.transform.origin + Vector3.UP * 1.7)
-		for hit: Dictionary in space.intersect_shape(query, 2):
+		for hit: Dictionary in space.intersect_shape(query, 4):
+			# Cột của chính chỗ này thì phải đứng ở đây.
+			var owner_name := String(hit.collider.get_parent().name)
+			if owner_name in [String(spot.id).validate_node_name(), "Signals_%s" % _node_of(path, spot)]:
+				continue
 			taken.append("%s (%s) vướng %s" % [spot.id, spot.kind, hit.collider.get_parent().name])
 	for problem: String in hidden.slice(0, 10) + taken.slice(0, 10):
 		print("[DRIVE] ", problem)
 	check("stop_lines_and_signals_in_sight", hidden.size(), 0)
 	check("sign_and_signal_spots_are_free", taken.size(), 0)
+
+
+## Nút giao mà cột đèn ở `spot` phục vụ, rỗng khi chỗ này không phải cột đèn.
+static func _node_of(path: RoadPath, spot: Dictionary) -> String:
+	for line: Dictionary in path.net.call("stop_lines"):
+		if spot.kind == "signal" and line.segment == spot.segment and line.lane_sign == spot.lane_sign and absf(line.s - spot.s) < 15.0:
+			return line.node
+	return ""
 
 
 ## Ánh sáng phố đổi dần chứ không nhảy.

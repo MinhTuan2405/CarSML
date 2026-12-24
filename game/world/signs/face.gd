@@ -1,7 +1,7 @@
 extends RefCounted
 ## Vẽ mặt một biển vào `SignKit`, gốc ở tâm biển. Biển hình cố định lấy ô ảnh; biển có chữ xếp chữ theo `layout` của thư viện:
 ## directions (I.414), name (tên đường, tên phố), expressway_start (IE.452), exit_distance (IE.454), exit_direction (IE.464b),
-## exit_here (IE.474), text và length (biển phụ). Số đo cm của nhóm cao tốc theo phụ lục P của QCVN 41:2024/BGTVT.
+## exit_lane (IE.464a), exit_here (IE.474), merge (IE.467b, số mét ở `text`), text và length (biển phụ). Số đo cm của nhóm cao tốc theo phụ lục P của QCVN 41:2024/BGTVT.
 
 const Library := preload("res://world/signs/library.gd")
 const SignKit := preload("res://world/signs/sign_kit.gd")
@@ -23,6 +23,8 @@ static func size_of(item: Dictionary, size: String) -> Vector2:
 			return Vector2(maxf(top, 0.2 + 1.5 + 0.4 + _widest(item.text.slice(1), 0.4) + 0.4), 1.4 + _exit_low(item))
 		"exit_direction":
 			return Vector2(0.4 + _widest(item.text, 0.4) + 1.35, 0.4 + 0.8 * item.text.size())
+		"exit_lane":
+			return Vector2(0.8 + _widest(item.text, 0.4), 1.2 + 1.0)
 		"name":
 			# Tên dài thì biển dài thêm.
 			return Vector2(maxf(fixed.x, SignKit.text_width(item.text[0], fixed.y * 0.38) + fixed.y * 0.5), fixed.y)
@@ -66,6 +68,13 @@ static func draw(kit: SignKit, item: Dictionary, size: String, min_kmh := 0.0) -
 			_exit_distance(kit, item, whole, ink, ground)
 		"exit_direction":
 			_exit_direction(kit, item, whole, ink, ground)
+		"exit_lane":
+			_section(kit, 0, whole.y / 2 - 0.6, whole.x, 1.2, ink, ground)
+			_section(kit, 0, -whole.y / 2 + 0.5, whole.x, 1.0, ink, ground)
+			kit.text(item.text[0], 0, whole.y / 2 - 0.8, 0.4, LIFT * 3, ink, ground, 0.5)
+			kit.mark("up_right", 0, -whole.y / 2 + 0.5, 0.75, LIFT * 3, ink, ground)
+		"merge":
+			_merge(kit, item, whole, ink, ground)
 		"exit_here":
 			_section(kit, 0, 0.5, whole.x, 1.8, ink, ground)
 			_section(kit, 0, -0.9, whole.x, 1.0, ink, ground)
@@ -226,6 +235,24 @@ static func _exit_distance(kit: SignKit, item: Dictionary, size: Vector2, ink: C
 	for i in lines.size():
 		var base := middle + 0.4 * lines.size() - 0.6 - 0.8 * i
 		kit.text(lines[i], x + 0.75 + 0.4, base, 0.4, LIFT * 3, ink, ground)
+
+
+## IE.467b, từ trên xuống: lề 33, hình 200, lề 33, chữ 33, cách 25, chữ 25, lề 33; ngăn dưới 100 với số cao 40.
+static func _merge(kit: SignKit, item: Dictionary, size: Vector2, ink: Color, ground: Color) -> void:
+	var top := size.y / 2
+	_section(kit, 0, top - 1.91, size.x, 3.82, ink, ground)
+	_section(kit, 0, 0.5 - top, size.x, 1.0, ink, ground)
+	var frame := kit.frame
+	kit.frame = frame * Transform3D(Basis(), Vector3(0, top - 1.33, 0.022))
+	kit.plate(_outline("rect", Vector2(2.0, 2.0), 1.0), Library.tile("faces", item.code), 0.01)
+	kit.frame = frame
+	kit.text("NHẬP LÀN", 0, top - 2.99, 0.33, LIFT * 3, ink, ground, 0.5, 2.2)
+	kit.text("MERGE LANE", 0, top - 3.49, 0.25, LIFT * 3, ink, ground, 0.5, 2.2)
+	# Chữ m thấp hơn số.
+	var wide := SignKit.text_width(item.text[0], 0.4)
+	var all := wide + 0.15 + SignKit.text_width("m", 0.36)
+	kit.text(item.text[0], -all / 2, 0.3 - top, 0.4, LIFT * 3, ink, ground)
+	kit.text("m", all / 2, 0.3 - top, 0.36, LIFT * 3, ink, ground, 1.0)
 
 
 static func _exit_direction(kit: SignKit, item: Dictionary, size: Vector2, ink: Color, ground: Color) -> void:
