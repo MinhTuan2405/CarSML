@@ -42,6 +42,7 @@ var field_level := 0.0
 var segments := PackedStringArray()
 var starts := PackedFloat64Array()
 
+var _alone := true
 var _points := PackedVector3Array()
 var _headings := PackedFloat64Array()
 var _drive := PackedFloat64Array()
@@ -118,6 +119,7 @@ func _measure(found: Dictionary) -> void:
 	_lanes = found.lanes
 	length = (_points.size() - 1) * STEP
 	uniform = found.uniform
+	_alone = uniform and net.call("segments").size() == 1
 	_take_section(start, 1.0)
 	# Làn vượt quá số làn ở chỗ đó trùng với làn ngoài cùng.
 	lanes = 1
@@ -230,9 +232,9 @@ func has_barrier(s: float) -> bool:
 	return _flags(s) & 4 != 0
 
 
-## Vị trí `x` ở `s` cách mọi mặt đường ít nhất `margin` mét. Đường không có nút thì mọi thứ đặt theo mặt cắt đã đúng chỗ.
+## Điểm `p` cách mọi mặt đường ít nhất `margin` mét. Mạng chỉ có một đoạn, mặt cắt không đổi, thì mọi thứ đặt theo mặt cắt đã đúng chỗ.
 func is_clear(p: Vector3, margin: float) -> bool:
-	return uniform or net.call("is_clear", p, margin)
+	return _alone or net.call("is_clear", p, margin)
 
 
 ## Đưa mặt cắt tại chỗ xe đang ở vào các biến `rail`, `edge`...

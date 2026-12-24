@@ -43,6 +43,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Biển báo (V03-04): 43 mã, 24 mã đối chiếu đủ với QCVN 41:2024/BGTVT; mọi chỗ khai biển có đủ tấm, quay về xe tới, cách mép đường ít nhất 0,5 m, đủ độ cao, người lái nhìn thấy | `cargo test -p carsml-core --test signs`; `--drive-test signs`. Ca âm: biển quay ngược, biển lấn đường | PASS; hai ca âm FAIL đúng |
 | Đèn tín hiệu: dò cả chu kỳ không có hai hướng cắt nhau cùng xanh; mở lại chuyến đã lưu thì đèn đúng pha | `cargo test -p carsml-core signals`, `--test signs`; `--drive-test net_trip` | PASS |
 | Tài xế máy dừng ở vạch khi đèn đỏ, đi khi xanh, qua ba lượt nút có đèn (ngã tư, ngã ba, ngã tư) | `--drive-test net_straight`, `net_left`, `net_merge`. Ca âm: tài xế không nhìn đèn | PASS: chờ đỏ khoảng 43 giây, không lần nào vượt; ca âm vượt đỏ hai lần, FAIL đúng |
+| Cây ven đường không mọc trên đường khác của mạng, cả ba tuyến của `thu_nut_giao`; cảnh cao tốc mẫu không đổi | `--drive-test signs` (`no_tree_on_any_road`); so ảnh `tools/shoot.sh` trước và sau | PASS; trước khi sửa thì FAIL với 128 cây trên tuyến `di_thang` |
 | Hình biển và đèn: bảng từng nhóm, ghế lái 30 m và 80 m, ba màu đèn, giá long môn, ban đêm | `tools/shoot.sh signs`, đã mở ảnh xem | Đạt: chữ biển chỉ hướng và biển cao tốc đọc được ở 30 m |
 | Góc phố đô thị mẫu: cùng seed ra cùng lưới, khác seed ra dãy khác; 75 dãy ở ba khu không có hai nhà sát nhau cùng kiểu hay cùng màu tường, cửa hàng nào cũng có chữ trên biển, mọi nhà chắn được xe; số mặt lưới dưới ngưỡng | `--drive-test town`, Godot headless | PASS |
 | Lái qua ngã tư mẫu ở 40 km/h; leo vỉa hè tông vào dãy nhà ở 35 km/h | `--drive-test town_drive`, Godot headless | PASS: không rơi, không lệch làn; mũi xe dừng ở mặt nhà |
@@ -300,7 +301,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Biển báo (V03-04): 19 trong 43 mã còn điều chưa đối chiếu (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu biển suy từ
   bản Công báo in xám. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.
 - Đèn tín hiệu: xe giao thông chưa biết dừng đèn đỏ. Chưa có chế độ nháy vàng, đèn cho người đi bộ.
-- Tuyến có mặt cắt không đổi (`di_thang` của mạng thử) mọc cây trên đường cắt ngang ở nút giao, vì `is_clear` trong `road_path.gd` bỏ qua kiểm tra.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
 - GPS (V03-05): chưa có giọng nói vì chưa có file tiếng. Đi khỏi tuyến trong file thì hai bên đường trống và không có xe giao thông, vì cảnh và giao thông dựng theo tuyến đó. Tay cầm

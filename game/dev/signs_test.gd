@@ -71,7 +71,29 @@ func _ready() -> void:
 	_lamps()
 	await _see("open_road")
 	await _town()
+	_trees_off_the_roads()
 	finish()
+
+
+## Tuyến nào cũng không được mọc cây trên đường khác của mạng, kể cả tuyến có mặt cắt không đổi mà đi qua nút giao.
+func _trees_off_the_roads() -> void:
+	var on_road := {}
+	var grown := {}
+	for id: String in _path.net.call("route_ids"):
+		var path := RoadPath.new()
+		check("loads_" + id, path.load_file(FILE, id), "")
+		var side := Grove.new(path)
+		add_child(side)
+		grown[id] = side.trees.size()
+		on_road[id] = side.trees.filter(func(t: Array) -> bool: return not path.net.call("is_clear", t[0].origin, 3.0)).size()
+		side.queue_free()
+	print("[DRIVE] cây theo tuyến %s, trong đó trên đường %s" % [grown, on_road])
+	check("every_route_has_trees", grown.values().min() > 100, true)
+	check("no_tree_on_any_road", on_road.values().max(), 0)
+	# Đường không có nút thì đặt theo mặt cắt, không hỏi cả mạng: cảnh hai bên cao tốc mẫu giữ nguyên.
+	var alone := RoadPath.new()
+	check("loads_the_expressway", alone.load_file("cao_toc_mau"), "")
+	check("a_road_alone_is_not_filtered", alone.is_clear(alone.at(500.0, 0.0), 3.0), true)
 
 
 func _settle() -> void:
