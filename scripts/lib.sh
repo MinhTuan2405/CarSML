@@ -24,7 +24,10 @@ die() { printf 'LỖI: %s\n' "$*" >&2; exit 1; }
 build_linux_lib() {
   (cd "$ROOT" && cargo build --locked -p carsml-godot)
   mkdir -p "$ROOT/game/bin"
-  cp "${CARGO_TARGET_DIR:-$ROOT/target}/debug/libcarsml_godot.so" "$ROOT/game/bin/"
+  # Chép ra file tạm rồi đổi tên: ghi đè thẳng lên .so mà một Godot khác đang mở thì tiến trình đó sập.
+  local so=$ROOT/game/bin/libcarsml_godot.so
+  cp "${CARGO_TARGET_DIR:-$ROOT/target}/debug/libcarsml_godot.so" "$so.new"
+  mv -f "$so.new" "$so"
 }
 
 # Clone mới chưa có .godot/, phải import trước khi chạy hoặc xuất bản.
