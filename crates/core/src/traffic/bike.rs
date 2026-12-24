@@ -1333,7 +1333,13 @@ impl Traffic {
         }
         let car = &self.cars[i];
         let (half, w) = (self.half(i), self.half_width(i) + 0.35);
-        let band = (from.min(0.0) - w, from.max(0.0) + w);
+        // Phía đang rời đi thì chỉ cần chừa phần đuôi xe văng ra: xe máy sát sườn bên ấy không cản mình dời sang bên kia.
+        let left_behind = self.half_width(i) + 0.1 - super::sim::SIDE_ROOM;
+        let band = if from > 0.0 {
+            (-w, from + left_behind)
+        } else {
+            (from - left_behind, w)
+        };
         let things = self.view(i, path, u, 40.0, 40.0);
         things
             .iter()
