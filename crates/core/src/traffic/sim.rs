@@ -432,7 +432,11 @@ impl Traffic {
                 if distance <= 0.0 || slot.who == Who::Car(i) || !counts(path, slot) {
                     continue;
                 }
-                if slot.lo - SIDE_ROOM < hi && slot.hi + SIDE_ROOM > lo {
+                // Ở khúc cong, đầu xe dài văng ra phía ngoài: tính ở chỗ của vật kia, là chỗ mình sẽ đi ngang qua.
+                let swing = self.swing(i, path, slot.u);
+                if slot.lo - SIDE_ROOM < hi - swing.min(0.0)
+                    && slot.hi + SIDE_ROOM > lo - swing.max(0.0)
+                {
                     take(&mut best, slot, distance);
                     if slot.who != Who::Player {
                         break;
@@ -466,6 +470,21 @@ impl Traffic {
             (lo, hi) = (-half_width, half_width);
         }
         best
+    }
+
+    /// Đầu xe `i` văng khỏi tim làn bao nhiêu mét khi qua chỗ `u`: dương là sang trái, lúc cua phải. Trục sau bị kéo theo nên thân xe
+    /// quay chậm hơn làn.
+    fn swing(&self, i: usize, path: PathId, u: f64) -> f64 {
+        let path = &self.map.paths[path];
+        if matches!(path.kind, PathKind::Link(_)) {
+            return 0.0;
+        }
+        let half = self.half(i);
+        let wheelbase = self.spec.vehicles[self.cars[i].kind].wheelbase;
+        // Đầu đã ra đoạn thẳng thì thân vẫn còn chéo, nên lấy chỗ cong nhất dọc cả thân xe.
+        let along = (0..=4).map(|k| path.curve.curvature(u - half * 0.5 * f64::from(k)));
+        let most = along.fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
+        most * half * (half + wheelbase) / 2.0
     }
 
     pub(super) fn junction_of(&self, link: PathId) -> usize {
@@ -802,5 +821,59 @@ fn turn_signal(map: &Map, car: &Car) -> i32 {
         (Class::Ramp, Class::Expressway) if left < 80.0 => -1,
         (Class::Expressway, Class::Ramp) if left < 150.0 => 1,
         _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::road::curve::direction;
+
+    /// Kéo xe buýt dọc một làn cong: góc trước phía ngoài không văng quá phần `swing` đã tính.
+    #[test]
+    fn a_long_vehicle_swings_out_no_more_than_expected() {
+        let read = |path: &str| {
+            std::fs::read_to_string(format!("{}/../../data/{path}", env!("CARGO_MANIFEST_DIR")))
+                .unwrap()
+        };
+        let net = Arc::new(Network::from_json(&read("roads/thu_nut_giao.json")).unwrap());
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        let mut t = Traffic::new(net, spec, 1);
+        t.set_target(40);
+        t.populate(None);
+        // Seed này không xếp xe buýt nào, nên đổi một xe thành xe buýt; phép thử chỉ cần kích thước của nó.
+        let bus = 0;
+        t.cars[bus].kind = t.spec.find("citybus").unwrap();
+        let (half, w) = (t.half(bus), t.half_width(bus));
+        let wheelbase = t.spec.vehicles[t.cars[bus].kind].wheelbase;
+        let (mut most, mut seen) = (0.0_f64, 0);
+        for (p, path) in t.map.paths.iter().enumerate() {
+            let curve = &path.curve;
+            if matches!(path.kind, PathKind::Link(_)) || path.length() < 60.0 {
+                continue;
+            }
+            let mut trail = Trail::new(curve.point(half), curve.heading(half), wheelbase);
+            let mut u = half;
+            while u < path.length() - half {
+                trail.pull(curve.point(u));
+                let nose = trail.at + direction(trail.heading) * half;
+                let (station, _) = curve.project(nose, u, path.length());
+                let swing = t.swing(bus, p, station);
+                let corner = nose - right_of(trail.heading) * (w * swing.signum());
+                let out = (corner - curve.point(station)).dot(right_of(curve.heading(station)));
+                let beyond = -out * swing.signum() - w;
+                assert!(
+                    beyond < swing.abs() + 0.12,
+                    "làn {p} u={u:.0}: văng {beyond:.2} m, tính {swing:.2}"
+                );
+                most = most.max(beyond);
+                seen += 1;
+                u += 0.5;
+            }
+        }
+        assert!(
+            seen > 1000 && most > 0.3,
+            "{seen} chỗ, văng nhiều nhất {most:.2} m"
+        );
     }
 }
