@@ -1,6 +1,7 @@
 //! Cầu nối GDExtension. Chỉ chuyển dữ liệu giữa lõi và Godot, không chứa logic mô phỏng.
 
 mod car_sim;
+mod gpu;
 
 use godot::prelude::*;
 
