@@ -14,6 +14,8 @@ const CarAudioScript := preload("res://audio/car_audio.gd")
 const Lights := preload("res://player/lights.gd")
 const Wipers := preload("res://player/wipers.gd")
 const ControlAudio := preload("res://audio/control_audio.gd")
+const GearboxAudioScript := preload("res://audio/gearbox_audio.gd")
+const Shifter := preload("res://player/shifter.gd")
 
 const VEHICLE := "sedan_d"
 const MODEL := "res://models/player_sedan.glb"
@@ -38,6 +40,9 @@ var audio: CarAudioScript
 var lights: Lights
 var wipers: Wipers
 var control_audio: ControlAudio
+## Tiếng cần số và cần số trong cabin; cũng chỉ xe người chơi có.
+var gearbox_audio: GearboxAudioScript
+var shifter: Shifter
 
 var _sim: Object
 var _moving_parts: Array[Dictionary] = []
@@ -73,6 +78,9 @@ func setup(start: Transform3D, with_model := true) -> String:
 			wipers = Wipers.new(model)
 		control_audio = ControlAudio.new()
 		add_child(control_audio)
+		gearbox_audio = GearboxAudioScript.new()
+		add_child(gearbox_audio)
+		shifter = Shifter.new(model)
 	reset(start)
 	return ""
 
@@ -89,6 +97,9 @@ func set_seen_from_inside(inside: bool) -> void:
 func reset(start: Transform3D) -> void:
 	_sim.call("reset", start)
 	_sync()
+	if shifter:
+		shifter.snap(state)
+		gearbox_audio.snap(state)
 
 
 ## Đổi sang file thông số khác của cùng chiếc xe: xe đứng lại tại chỗ, đầy bình. Trả nội dung lỗi, rỗng là được.
@@ -126,8 +137,11 @@ func _process(delta: float) -> void:
 	_sim.call("advance", delta)
 	_sync()
 	if audio:
-		audio.set_engine_running(state.engine in ["cranking", "running"])
+		# Máy nổ sẵn lúc đặt xe xuống thì không có tiếng đề.
+		audio.set_engine_running(state.engine in ["cranking", "running"], state.engine == "cranking")
 		audio.update(state, throttle, brake, delta)
+		gearbox_audio.update(state, delta)
+		shifter.follow(state, delta)
 	if lights:
 		# Phanh đỗ điện tử của xe số sàn cũng sáng đèn báo phanh tay.
 		lights.advance(delta, state, c.merged({"handbrake": 1.0}, true) if state.parking_brake else c)
