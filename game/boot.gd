@@ -9,7 +9,8 @@ extends Node
 ##   --update-test <http://127.0.0.1:cổng | live>    mở game bình thường rồi tự bấm Cập nhật, xem dev/update_driver.gd
 ##   --shot <thư mục> [close|drive]  chụp ảnh   --menu-shot <thư mục>  chụp các menu
 ##   --gpu-test <bài>   chọn card, giới hạn FPS, lớp F3
-##   --benchmark [file.json]  đo FPS trong cabin
+##   --benchmark [file.json]  đo FPS trong cabin; thêm --town để đo ở góc phố mẫu
+##   --town-sample      lái thử ở ngã tư đô thị mẫu, xem dev/town_sample.gd
 ## Các bài thử chạy không vsync, không giới hạn FPS.
 
 const SmokeTest := preload("res://smoke_test.gd")
@@ -24,6 +25,7 @@ const MODES := {
 	"--shot": "res://dev/shots.gd",
 	"--benchmark": "res://dev/benchmark.gd",
 	"--gpu-test": "res://dev/gpu_test.gd",
+	"--town-sample": "res://dev/town_sample.gd",
 }
 
 

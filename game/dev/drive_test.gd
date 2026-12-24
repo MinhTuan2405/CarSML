@@ -24,6 +24,7 @@ const OTHER_TESTS := {
 	"chase": "res://dev/chase_test.gd", "chase_blocks": "res://dev/chase_test.gd",
 	"gamepad": "res://dev/gamepad_test.gd", "gamepad_parts": "res://dev/gamepad_test.gd",
 	"hill": "res://dev/hill_test.gd", "shifter": "res://dev/shifter_test.gd",
+	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2
