@@ -6,6 +6,8 @@ extends Node3D
 ## không đổi số. Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
 
 const Layers := preload("res://world/layers.gd")
+const Dashboard := preload("res://player/dashboard.gd")
+const CarAudioScript := preload("res://audio/car_audio.gd")
 
 const VEHICLE := "sedan_d"
 const MODEL := "res://models/volvo.glb"
@@ -19,6 +21,9 @@ var state: Dictionary
 var model: Node3D
 var shadow_model: Node3D
 var mirror_model: Node3D
+## Đồng hồ và tiếng xe: chỉ xe người chơi có, xe tạo với `with_model = false` thì cả hai là null.
+var dashboard: Dashboard
+var audio: CarAudioScript
 
 var _sim: Object
 var _moving_parts: Array[Dictionary] = []
@@ -35,6 +40,12 @@ func setup(start: Transform3D, with_model := true) -> String:
 	_sim.call("set_world", get_world_3d().direct_space_state, Layers.SOLID, [] as Array[RID])
 	if with_model:
 		_load_models()
+		dashboard = Dashboard.new()
+		add_child(dashboard)
+		dashboard.setup(model)
+		audio = CarAudioScript.new()
+		add_child(audio)
+		audio.set_engine_running(true)
 	reset(start)
 	return ""
 
@@ -56,18 +67,26 @@ func reset(start: Transform3D) -> void:
 func _process(delta: float) -> void:
 	if _sim == null:
 		return
+	var throttle := 0.0
+	var brake := 0.0
 	if driver:
 		var c: Dictionary = driver.call("drive", self, delta)
+		throttle = c.throttle
+		brake = c.brake
 		_sim.call("set_input", c.throttle, c.brake, c.steer, c.handbrake)
 		if c.gear != "":
 			_sim.call("request_gear", c.gear)
 	_sim.call("advance", delta)
 	_sync()
+	if audio:
+		audio.update(state, throttle, brake, delta)
 
 
 func _sync() -> void:
 	transform = _sim.call("get_transform")
 	state = _sim.call("get_state")
+	if dashboard:
+		dashboard.show_state(state)
 	for part in _moving_parts:
 		var node: Node3D = part.node
 		var turn: Basis

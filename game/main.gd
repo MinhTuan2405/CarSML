@@ -92,8 +92,6 @@ func restart() -> void:
 func _process(delta: float) -> void:
 	_track()
 	gps.show_position(place.x, delta)
-	var left := path.finish - place.x
-	hud.show_drive(car.state, left, Gps.distance_text(left))
 	if not has_arrived:
 		_seconds += delta if absf(car.state.speed_kmh) > 0.1 or _seconds > 0.0 else 0.0
 		if place.x >= path.finish:
