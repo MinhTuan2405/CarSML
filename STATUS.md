@@ -87,9 +87,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 | Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
-| Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | @BUILD@ |
-| Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | @REC@ |
-| `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | @SHOOT@ |
+| Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | PASS lúc tải máy trên 80: dòng rò 34 -> 0, Jolt 0. 34 cảnh báo còn lại đều do ca âm, có `[MONG ĐỢI]` |
+| Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
+| `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | PASS; `body` 5/5 lần đủ ảnh ở tải 40-93, lần lâu nhất 162 giây kể cả chờ khóa GPU; cả 11 chế độ đủ ảnh |
 | Lớp F3 và câu báo không che logo, nút của menu chính | `--menu-test layout` ở sáu cỡ cửa sổ; ảnh `menu_chinh_f3` ở ba cỡ, đã mở xem | PASS |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
