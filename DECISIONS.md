@@ -484,3 +484,16 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   có cờ này, nên cargo dựng lại khi đổi qua lại với script.
 - `scripts/test-package.sh` quét mọi file trong gói, chỉ tìm dữ liệu của máy đang dựng (HOME, CARGO_HOME, RUSTUP_HOME, gốc repo, tên tài khoản), lấy lúc chạy.
   `/home/runner` trong `CarSML.exe` là của máy dựng export template Godot, không tính. Phần nén bên trong PCK không quét được theo cách này.
+
+## 2026-12-24: Bộ dựng phố Việt Nam (V03-01)
+
+- **Mọi nhà, cột, cây, xe máy sinh bằng mã từ tham số và seed**, không dùng model tải về: không có bộ nhà ống Việt Nam nào vừa đủ biến thể vừa rõ giấy phép, và tuyến 5-8 km
+  cần nhiều nhà khác nhau hơn số model có thể chứa trong gói.
+- **Một vật liệu, một `Texture2DArray` 16 lớp cho mọi thứ đục.** Mỗi khối phố dài 27 m gộp thành một lưới `base`, một lưới `detail` ẩn sau 75 m, một lưới biển hiệu, một lưới lá.
+  Màu, loại bề mặt, độ bóng nằm trong đỉnh. Nhờ vậy cả ngã tư khoảng 600 lệnh vẽ tính cả bóng đổ và gương. Ai thêm vật liệu riêng cho từng nhà thì test `town` báo FAIL.
+- **LOD cộng thêm, không thay lưới**: khối xa chỉ mất phần chi tiết nên không thấy nhà đổi hình. Cây, xe máy là `MultiMesh` có bản gần và bản xa.
+- **Dây điện nở ra cho đủ một điểm ảnh trong shader**, vì dây 1 cm ở xa mảnh hơn điểm ảnh và đứt nét. Phản chiếu của dây và lá để gần 0: nhìn sượt thì chúng trắng xóa.
+- **Nhà chọn kiểu ngay khi gọi `create`**, lưới tính sau và chạy được ở luồng phụ. `seen` dùng chung giữa các dãy nên thứ tự gọi phải cố định thì kết quả mới lặp lại được.
+- **Bó vỉa cao 15 cm có mặt vát 10 cm trong hình va chạm**, để bánh xe leo được khi chạy chậm. Nhà là hộp va chạm; cây, cột là trụ; hàng xe máy là một hộp.
+- **Không khí trong phố chỉnh từ ngoài** (`atmosphere.gd` ghi vào `Environment` đang chạy, có mức 0-1) để cao tốc giữ nguyên và V03-03 chuyển dần khi vào phố.
+- Test headless không đếm được lệnh vẽ, nên chặn số mặt lưới của cảnh (ngưỡng 900, hiện khoảng 700); số lệnh vẽ thật do `tools/shoot.sh town` và `scripts/benchmark.sh ... --town` in.

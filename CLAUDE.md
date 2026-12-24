@@ -22,9 +22,11 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
-| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
+| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|town]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
 | `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu. Kết quả không phụ thuộc tải máy |
+| `godot --path game -- --town-sample` | Lái thử ở ngã tư đô thị mẫu bằng bàn phím |
+| `tools/town/*.py` | Dựng ảnh của khu phố vào `game/world/town/tex/` (đã có trong git, chỉ chạy khi sửa): `fetch_sources.py` tải nguồn, rồi `make_surfaces.py`, `make_signs.py`, `bake_leaves.py` (Blender) |
 | `scripts/test-shoot.sh` | Thử phần báo lỗi của ba script chụp ảnh và thu âm bằng Godot giả (nằm trong `build-all.sh`) |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
@@ -61,6 +63,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi. Thêm cột hay biển gần đường thì gọi `_solid_part`, `_block_pole` để camera tránh |
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
 | `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy; lớp va chạm `SOLID` (xe va vào) và `CAMERA_ONLY` (chỉ camera sau xe tránh) |
+| `world/town/strip.gd` | **Khu phố**: một dải ven đường (hai điểm hoặc đường cong, bên, seed, khu) thành dãy nhà, vỉa hè, cột điện, cây, xe máy; cách gọi ở đầu file |
+| `world/town/junction.gd` | Góc vỉa hè bo tròn, vạch đi bộ, vạch dừng, cột đèn tín hiệu, biển tên phố |
+| `world/town/` còn lại | `house_plan.gd` chọn kiểu nhà từ seed, `house.gd`, `shopfront.gd` dựng nhà, `props.gd` đồ đạc, `motorbike.gd`, `trees.gd`, `poles.gd`, `kit.gd` gom mặt lưới, `materials.gd` và shader, `atmosphere.gd` ánh sáng trong phố |
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
 | `player/keyboard.gd` | Bàn phím và tay cầm: làm mượt phím (cần, cò analog thì đi thẳng), giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
 | `input/bindings.gd` | Gán phím, nút: đổi chỗ khi trùng, về mặc định, lưu ở `user://controls.json`. Input Map là nơi giữ kết quả; mặc định là `[input]` của `project.godot` |
@@ -96,7 +101,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
-| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 

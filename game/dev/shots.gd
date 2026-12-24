@@ -10,6 +10,7 @@ extends Node
 ##   lights          từng đèn lúc trời tối và ban ngày, gạt mưa, đèn báo; nằm ở light_shots.gd, chạy cùng --fixed-fps 60
 ##   seat            ba tư thế ghế, gương trước và sau khi chỉnh, màn hình chỉnh; nằm ở seat_shots.gd, chạy cùng --fixed-fps 60
 ##   chase           camera sau xe cạnh cột, dưới giá long môn, sát hộ lan, lúc đổi góc; nằm ở chase_shots.gd, chạy cùng --fixed-fps 60
+##   town            ngã tư đô thị mẫu; nằm ở town_shots.gd
 ##   shifter         cần số ở từng số, số sàn và tự động; nằm ở shifter_shots.gd, chạy cùng --fixed-fps 60
 
 const Main := preload("res://main.tscn")
@@ -72,7 +73,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
-	if args[-1] in ["camera", "body", "manual", "chase", "shifter"]:
+	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "town"]:
 		set_process(false)
 		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
 		return

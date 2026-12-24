@@ -1,0 +1,513 @@
+extends Node3D
+## Một bên phố: vỉa hè, dãy nhà, cây, cột điện và dây, xe máy đỗ. Mọi thứ sinh từ tham số và seed, cùng tham số thì ra y hệt.
+##
+## Cách dùng (đường chạy từ `from` tới `to`, hai điểm nằm trên mép bó vỉa, y là mặt đường):
+##   const TownStrip := preload("res://world/town/strip.gd")
+##   var right := TownStrip.create(from, to, TownStrip.RIGHT, 42, "trung_tam")
+##   add_child(right)
+##
+## Đường cong: `TownStrip.along(points, side, seed, zone, options)` với các điểm của mép bó vỉa, cách nhau 5-15 m.
+## Khu (`zone`): "trung_tam" nhiều cửa hàng, "dan_cu" nhà ở, "ven_do" thưa và thấp; bảng `ZONES` trong house_plan.gd.
+## `options`, mục nào không ghi thì lấy trong DEFAULTS:
+##   sidewalk       bề rộng vỉa hè, m
+##   seen           Dictionary dùng chung giữa các dãy cùng một chỗ, để nhà và biển không lặp trong tầm mắt
+##   corner_from, corner_to   đầu đó có nhà góc hai mặt tiền
+##   lead_from, lead_to       dãy nhà dài hơn đoạn bó vỉa chừng này mét ở mỗi đầu (chỗ bó vỉa đã cong vào ngã tư)
+##   trees, poles, lamps, bikes   có trồng cây, dựng cột điện, đèn đường, đỗ xe máy không
+##   first_number   số nhà đầu tiên, mỗi nhà tăng 2
+## Dựng xong thì đọc: `poles` (điểm mắc dây của từng cột, theo chiều từ `from` tới `to`; nối tiếp sang đoạn khác bằng
+## poles.gd `link`), `houses` (kế hoạch từng nhà), `solids` (các hình va chạm).
+##
+## Muốn không khựng khi vừa chạy vừa dựng: gọi `prepare()` trong WorkerThreadPool (gọi `TownStrip.warm_up()` ở luồng chính trước đó),
+## xong mới `add_child`. Không gọi thì `_ready` tự làm.
+
+const Kit := preload("res://world/town/kit.gd")
+const Props := preload("res://world/town/props.gd")
+const House := preload("res://world/town/house.gd")
+const HousePlan := preload("res://world/town/house_plan.gd")
+const Poles := preload("res://world/town/poles.gd")
+const Trees := preload("res://world/town/trees.gd")
+const Motorbike := preload("res://world/town/motorbike.gd")
+const Materials := preload("res://world/town/materials.gd")
+const Layers := preload("res://world/layers.gd")
+const S := Kit.Surface
+const F := Kit.Finish
+
+const LEFT := -1
+const RIGHT := 1
+const DEFAULTS := {
+	"sidewalk": 4.0, "seen": {}, "corner_from": false, "corner_to": false, "lead_from": 0.0, "lead_to": 0.0,
+	"trees": true, "poles": true, "lamps": true, "bikes": true, "first_number": 1,
+}
+
+const CURB := 0.15
+const CURB_WIDTH := 0.22
+## Nhà góc: rộng, sâu. Dãy bên kia góc phải chừa đúng bề sâu này.
+const CORNER_WIDTH := 5.4
+const CORNER_DEPTH := 11.0
+## Một khối lưới dài chừng này; ngắn thì bỏ được nhiều thứ khuất, dài thì ít lệnh vẽ.
+const CHUNK := 27.0
+const TREE_SPACING := 8.6
+const POLE_SPACING := 29.0
+## Khoảng cách từ mép bó vỉa vào tới hàng cây, cột.
+const POLE_LINE := 0.62
+const TREE_LINE := 1.0
+## Tầm nhìn: chi tiết nhỏ, xe máy bản đẹp, cây bản đẹp, dây.
+const DETAIL_END := 75.0
+const BIKE_NEAR := 24.0
+const BIKE_END := 130.0
+const TREE_NEAR := 42.0
+const TREE_END := 700.0
+
+var houses: Array[Dictionary] = []
+var poles: Array[Dictionary] = []
+## [hình, vị trí] của mọi vật chắn xe.
+var solids: Array[Array] = []
+
+var _points := PackedVector3Array()
+var _marks := PackedFloat32Array()
+var _length := 0.0
+var _side := RIGHT
+var _seed := 0
+var _zone := "trung_tam"
+var _o := {}
+var _rng := RandomNumberGenerator.new()
+var _chunks: Array[Dictionary] = []
+var _wires := Kit.new()
+var _ready_made := false
+## Chỗ đã có cây, cột dọc theo vỉa hè: xe máy tránh ra.
+var _taken: Array[float] = []
+
+
+static func create(from: Vector3, to: Vector3, side: int, seed_value: int, zone := "trung_tam", options := {}) -> Node3D:
+	return along(PackedVector3Array([from, to]), side, seed_value, zone, options)
+
+
+static func along(points: PackedVector3Array, side: int, seed_value: int, zone := "trung_tam", options := {}) -> Node3D:
+	assert(HousePlan.ZONES.has(zone), "Không có khu " + zone)
+	var strip: Node3D = new()
+	strip._set_up(points.duplicate(), side, seed_value, zone, options)
+	return strip
+
+
+## Nạp sẵn ảnh, đồ vật dùng chung. Chỉ cần khi gọi `prepare` từ luồng phụ.
+static func warm_up() -> void:
+	Props.warm_up()
+	Materials.signs("board")
+	for material in [Materials.surface(), Materials.sign_board(), Materials.foliage(), Materials.wire()]:
+		assert(material != null)
+	for kind in Trees.KINDS:
+		Trees.get_meshes(kind)
+	for kind in 2:
+		for fine: bool in [true, false]:
+			Motorbike.get_kit(kind, fine)
+
+
+func _set_up(points: PackedVector3Array, side: int, seed_value: int, zone: String, options: Dictionary) -> void:
+	_o = DEFAULTS.merged(options, true)
+	if not options.has("seen"):
+		_o.seen = {}
+	_side = side
+	_seed = seed_value
+	_zone = zone
+	# Trong dãy, `s` luôn tăng từ trái sang phải khi đứng giữa đường nhìn vào nhà. Bên phải đường thì chiều đó ngược chiều chạy.
+	if side == RIGHT:
+		points.reverse()
+		for pair: Array in [["corner_from", "corner_to"], ["lead_from", "lead_to"]]:
+			var was: Variant = _o[pair[0]]
+			_o[pair[0]] = _o[pair[1]]
+			_o[pair[1]] = was
+	_points = points
+	_marks = PackedFloat32Array([0.0])
+	for i in range(1, points.size()):
+		_marks.append(_marks[i - 1] + points[i - 1].distance_to(points[i]))
+	_length = _marks[-1]
+	# Chọn nhà ngay ở luồng gọi: `seen` dùng chung nên thứ tự tạo các dãy quyết định kết quả, không phải luồng nào chạy trước.
+	_rng.seed = seed_value
+	_plan_houses()
+
+
+## Khung tại `s` mét dọc dãy: gốc ở mép bó vỉa trên mặt đường, x dọc phố, z ra giữa đường.
+func frame(s: float) -> Transform3D:
+	var i := 0
+	while i < _points.size() - 2 and s > _marks[i + 1]:
+		i += 1
+	var ahead := (_points[i + 1] - _points[i]).normalized()
+	var out := ahead.cross(Vector3.UP).normalized()
+	return Transform3D(Basis(ahead, out.cross(ahead), out), _points[i] + ahead * (s - _marks[i]))
+
+
+## Tính toàn bộ lưới và vị trí. Không đụng cây cảnh nên chạy được ở luồng phụ.
+func prepare() -> void:
+	if _ready_made:
+		return
+	_ready_made = true
+	_split()
+	_sidewalk()
+	if _o.poles:
+		_poles()
+	if _o.trees:
+		_trees()
+	for h in houses:
+		_build_house(h)
+
+
+func _ready() -> void:
+	prepare()
+	for c in _chunks:
+		_show(c)
+	if not _wires.is_empty():
+		var wires := _mesh(_wires, Materials.wire(), "Wires")
+		wires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = Layers.SOLID
+	body.collision_mask = 0
+	for s in solids:
+		var id := body.create_shape_owner(body)
+		body.shape_owner_set_transform(id, s[1])
+		body.shape_owner_add_shape(id, s[0])
+	add_child(body)
+
+
+func _plan_houses() -> void:
+	var from: float = -_o.lead_from
+	var to: float = _length + _o.lead_to
+	var number: int = _o.first_number
+	if _o.corner_from:
+		var h := HousePlan.corner(CORNER_WIDTH, CORNER_DEPTH, _rng, _zone, _o.seen)
+		h.corner = "left"
+		h.at = from
+		houses.append(h)
+		from += CORNER_WIDTH
+	if _o.corner_to:
+		to -= CORNER_WIDTH
+	for h in HousePlan.row(to - from, _rng, _zone, _o.seen):
+		h.at += from
+		h.corner = ""
+		houses.append(h)
+	if _o.corner_to:
+		var h := HousePlan.corner(CORNER_WIDTH, CORNER_DEPTH, _rng, _zone, _o.seen)
+		h.corner = "right"
+		h.at = to
+		houses.append(h)
+	for h in houses:
+		h.number = number
+		number += 2
+
+
+func _split() -> void:
+	var count := maxi(1, roundi(_length / CHUNK))
+	for i in count:
+		_chunks.append({"from": _length * i / count, "to": _length * (i + 1) / count,
+			"base": Kit.new(), "detail": Kit.new(), "pictures": Kit.new(), "leaves": Kit.new(), "bikes": [[], []], "paints": [[], []], "trees": {}})
+
+
+func _chunk_at(s: float) -> Dictionary:
+	return _chunks[clampi(int(s / _length * _chunks.size()), 0, _chunks.size() - 1)]
+
+
+func _build_house(h: Dictionary) -> void:
+	var middle: float = h.at + h.width / 2
+	var c := _chunk_at(middle)
+	var at := frame(middle).translated_local(Vector3(-h.width / 2, CURB, -_o.sidewalk - h.setback))
+	var numbers := Materials.signs("number")
+	var made := House.new(h, h.corner, numbers[(int(h.number) - 1) % numbers.size()])
+	c.base.stamp(made.base, at)
+	c.detail.stamp(made.detail, at)
+	c.pictures.stamp(made.pictures, at)
+	c.leaves.stamp(made.leaves, at)
+	var tall: float = h.ground_height + (h.floors - 1) * h.floor_height
+	_solid_box(at, Vector3(h.width / 2, tall / 2, -h.depth / 2), Vector3(h.width, tall, h.depth))
+	_furnish(h, c)
+
+
+func _solid_box(at: Transform3D, center: Vector3, size: Vector3) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	solids.append([shape, at.translated_local(center)])
+
+
+func _solid_pole(at: Transform3D, radius: float, height: float) -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	solids.append([shape, at.translated_local(Vector3.UP * height / 2)])
+
+
+## Đồ trên vỉa hè trước một nhà: bàn ghế của quán, xe máy, thùng rác, chậu cây.
+func _furnish(h: Dictionary, c: Dictionary) -> void:
+	var from := maxf(h.at, 1.5)
+	var to := minf(h.at + h.width, _length - 1.5)
+	if to - from < 2.0:
+		return
+	var walk: float = _o.sidewalk
+	var ground := func(s: float, z: float, turn := 0.0) -> Transform3D: return frame(s) * Transform3D(Basis(Vector3.UP, turn), Vector3(0, CURB, z))
+	var outdoor: Dictionary = h.get("outdoor", {})
+	var bikes_from := from + 0.4
+	if outdoor.has("color") and _rng.randf() < 0.85:
+		# Bàn ghế thấp chiếm một nửa mặt tiền.
+		var half := from + (to - from) * 0.55
+		var s := from + 0.75
+		while s < half:
+			var at: Transform3D = ground.call(s, -walk + 1.35)
+			c.detail.stamp(Props.get_kit("table"), at)
+			for i in 4:
+				var a := TAU * i / 4 + _rng.randf_range(-0.35, 0.35)
+				c.detail.stamp(Props.get_kit(outdoor.kind, outdoor.color), at * Transform3D(Basis(Vector3.UP, -a - PI / 2), Vector3(cos(a) * 0.62, 0, sin(a) * 0.52)))
+			s += 1.7
+		bikes_from = half + 0.4
+	if _o.bikes:
+		var rule: float = HousePlan.ZONES[_zone].bikes
+		var chance := rule * (2.6 if h.shop != "" and h.ground != "cuon" else 1.0)
+		if _rng.randf() < chance:
+			_park(bikes_from, to - 0.3, c)
+	if _rng.randf() < 0.16:
+		var s := _free_spot(from, to)
+		if s >= 0.0:
+			c.detail.stamp(Props.get_kit("bin"), ground.call(s, -0.6, _rng.randf_range(-0.2, 0.2)))
+	if h.shop == "" or h.shop == "ca_phe":
+		for i in _rng.randi_range(0, 3):
+			var at: Transform3D = ground.call(from + 0.3 + (0.45 * i if _rng.randf() < 0.7 else (to - from - 0.6)), -walk + 0.35)
+			var size := _rng.randf_range(0.7, 1.2)
+			c.detail.stamp(Props.get_kit("pot", _rng.randi() % 5), at.scaled_local(Vector3.ONE * 1.5))
+			Props.plant(c.leaves, at.origin + Vector3.UP * 0.35, size, _rng.randi() % 2, _rng.randf() * TAU, Color.WHITE.darkened(_rng.randf() * 0.3))
+
+
+func _free_spot(from: float, to: float) -> float:
+	for attempt in 6:
+		var s := _rng.randf_range(from, to)
+		if _taken.all(func(t: float) -> bool: return absf(t - s) > 0.9):
+			return s
+	return -1.0
+
+
+## Một hàng xe máy đỗ chéo, đuôi quay ra đường.
+func _park(from: float, to: float, c: Dictionary) -> void:
+	var slant := _rng.randf_range(-0.35, 0.35)
+	var z: float = -_o.sidewalk + 1.75
+	var s := from + 0.2
+	var first := s
+	var last := -1.0
+	while s < to:
+		# Đuôi xe gần hàng cây; chỗ nào có gốc cây, cột thì bỏ.
+		if _taken.all(func(t: float) -> bool: return absf(t - s) > 0.62) and _rng.randf() < 0.88:
+			var kind := 1 if _rng.randf() < 0.55 else 0
+			var tilt := Basis(Vector3.UP, slant + _rng.randf_range(-0.12, 0.12)) * Basis(Vector3.BACK, 0.13)
+			c.bikes[kind].append(frame(s) * Transform3D(tilt, Vector3(0, CURB, z + _rng.randf_range(-0.12, 0.12))))
+			c.paints[kind].append(Motorbike.PAINTS[_rng.randi() % Motorbike.PAINTS.size()])
+			last = s
+		s += _rng.randf_range(0.62, 0.8)
+	if last > 0.0:
+		_solid_box(frame((first + last) / 2), Vector3(0, CURB + 0.5, z), Vector3(last - first + 0.5, 1.0, Motorbike.LENGTH - 0.2))
+
+
+func _sidewalk() -> void:
+	for c in _chunks:
+		var from: float = c.from
+		var to: float = c.to
+		add_curb(c.base, _slice(from, to), _o.sidewalk + 0.3)
+		var s := from
+		while s < to - 0.1:
+			var stop := minf(to, _next_mark(s))
+			var a := frame(s + 0.001)
+			var long := stop - s
+			var shape := ConvexPolygonShape3D.new()
+			# Mặt bó vỉa vát nghiêng: bánh trèo lên được khi chạy chậm, không vấp như gặp tường.
+			var profile := [Vector2(0.0, 0.0), Vector2(-0.1, CURB), Vector2(-_o.sidewalk - 0.3, CURB), Vector2(-_o.sidewalk - 0.3, -0.4), Vector2(0.0, -0.4)]
+			var corners := PackedVector3Array()
+			for p: Vector2 in profile:
+				corners.append(Vector3(0, p.y, p.x))
+				corners.append(Vector3(long, p.y, p.x))
+			shape.points = corners
+			solids.append([shape, a])
+			s = stop
+	var s := _rng.randf_range(4.0, 9.0)
+	while s < _length - 2.0:
+		var c := _chunk_at(s)
+		c.detail.stamp(Props.get_kit("drain"), frame(s).translated_local(Vector3(0, 0.004, 0.2)))
+		if _rng.randf() < 0.5:
+			c.detail.stamp(Props.get_kit("manhole"), frame(s + 2.0).translated_local(Vector3(0, CURB, -_o.sidewalk + 0.75)))
+		s += _rng.randf_range(16.0, 22.0)
+
+
+func _next_mark(s: float) -> float:
+	for m in _marks:
+		if m > s + 0.01:
+			return m
+	return _length
+
+
+## Các khung dọc mép bó vỉa giữa hai điểm, đủ dày để theo đường cong.
+func _slice(from: float, to: float) -> Array[Transform3D]:
+	var out: Array[Transform3D] = [frame(from)]
+	for m in _marks:
+		if m > from + 0.01 and m < to - 0.01:
+			# Ở chỗ gãy khúc lấy hướng trung bình của hai đoạn.
+			var a := frame(m - 0.01)
+			var b := frame(m + 0.01)
+			var ahead := (a.basis.x + b.basis.x).normalized()
+			var side := ahead.cross(Vector3.UP).normalized()
+			out.append(Transform3D(Basis(ahead, side.cross(ahead), side), a.origin))
+	out.append(frame(to))
+	return out
+
+
+## Bó vỉa, rãnh nước và mặt vỉa hè sâu `depth`, dọc theo các khung `frames`. junction.gd cũng dùng cho góc phố.
+static func add_curb(k: Kit, frames: Array[Transform3D], depth: float) -> void:
+	const STONE := Color(0.8, 0.78, 0.73)
+	k.ao = 0.85
+	for i in frames.size() - 1:
+		var a := frames[i]
+		var b := frames[i + 1]
+		var long := a.origin.distance_to(b.origin)
+		var stones := maxi(1, roundi(long / 0.8))
+		for n in stones:
+			var l := a.interpolate_with(b, float(n) / stones)
+			var r := a.interpolate_with(b, float(n + 1) / stones)
+			# Mỗi viên đá một sắc, hở mạch vữa ở đầu viên.
+			var tone := STONE.darkened(0.1 * fposmod(sin((l.origin.x + l.origin.z * 1.7) * 12.9) * 43.7, 1.0))
+			var gap := 0.012 / maxf(0.1, long / stones)
+			var r2 := l.interpolate_with(r, 1.0 - gap)
+			k.quad(l * Vector3(0, 0, 0), r2 * Vector3(0, 0, 0), r2 * Vector3(0, CURB - 0.03, -0.03), l * Vector3(0, CURB - 0.03, -0.03), S.KERB, tone)
+			k.quad(l * Vector3(0, CURB - 0.03, -0.03), r2 * Vector3(0, CURB - 0.03, -0.03), r2 * Vector3(0, CURB, -0.07), l * Vector3(0, CURB, -0.07), S.KERB, tone)
+			k.quad(l * Vector3(0, CURB, -0.07), r2 * Vector3(0, CURB, -0.07), r2 * Vector3(0, CURB, -CURB_WIDTH), l * Vector3(0, CURB, -CURB_WIDTH), S.KERB, tone)
+			k.quad(r2 * Vector3(0, 0, -0.02), r * Vector3(0, 0, -0.02), r * Vector3(0, CURB - 0.012, -0.06), r2 * Vector3(0, CURB - 0.012, -0.06), S.KERB, tone.darkened(0.55))
+			k.quad(r2 * Vector3(0, CURB - 0.012, -0.06), r * Vector3(0, CURB - 0.012, -0.06), r * Vector3(0, CURB - 0.012, -CURB_WIDTH), r2 * Vector3(0, CURB - 0.012, -CURB_WIDTH), S.KERB, tone.darkened(0.55))
+		# Rãnh nước bê tông sát bó vỉa.
+		k.quad(a * Vector3(0, 0.006, 0.3), b * Vector3(0, 0.006, 0.3), b * Vector3(0, 0.004, 0), a * Vector3(0, 0.004, 0), S.KERB, STONE.darkened(0.32))
+		if depth <= CURB_WIDTH:
+			continue
+		var inner := [a * Vector3(0, CURB - 0.004, -CURB_WIDTH), b * Vector3(0, CURB - 0.004, -CURB_WIDTH), b * Vector3(0, CURB - 0.004, -depth), a * Vector3(0, CURB - 0.004, -depth)]
+		k.quad(inner[0], inner[1], inner[2], inner[3], S.PAVING, Color.WHITE)
+	k.ao = 1.0
+
+
+func _poles() -> void:
+	var count := maxi(1, roundi((_length - 6.0) / POLE_SPACING))
+	for i in count + 1:
+		var s := clampf(3.2 + (_length - 7.0) * i / count, 2.0, _length - 2.0)
+		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
+		var c := _chunk_at(s)
+		poles.append(Poles.add_pole(c.base, c.detail, c.pictures, _wires, at, _rng, _o.lamps))
+		_taken.append(s)
+		_solid_pole(at, Poles.FOOT, Poles.HEIGHT)
+	for i in poles.size() - 1:
+		Poles.link(_wires, poles[i], poles[i + 1], _rng)
+	# Dây vào nhà: mỗi nhà hai sợi từ cột gần nhất.
+	for h in houses:
+		var s := clampf(h.at + h.width / 2, 0.0, _length)
+		var nearest := 0
+		var place := frame(s).origin
+		for i in poles.size():
+			if poles[i].telecom[0].distance_to(place) < poles[nearest].telecom[0].distance_to(place):
+				nearest = i
+		var wall := frame(h.at + h.width / 2).translated_local(Vector3(0, CURB, -_o.sidewalk - h.setback + 0.03))
+		for n in 2:
+			var end := wall * Vector3(_rng.randf_range(-0.4, 0.4) * h.width, minf(h.ground_height + _rng.randf_range(0.2, 1.6), 5.6), 0.0)
+			var from: Vector3 = poles[nearest].telecom[_rng.randi() % Poles.TELECOM]
+			Poles.add_span(_wires, from, end, _rng.randf_range(0.2, 0.7), 0.007, 0.05, n)
+	if _side == RIGHT:
+		poles.reverse()
+
+
+func _trees() -> void:
+	var s := _rng.randf_range(5.0, 7.5)
+	while s < _length - 4.0:
+		var blocked := _taken.any(func(t: float) -> bool: return absf(t - s) < 2.0)
+		if blocked:
+			s += 1.2
+			continue
+		var c := _chunk_at(s)
+		var at := frame(s).translated_local(Vector3(0, CURB, -TREE_LINE))
+		_tree_pit(c.base, at)
+		var scale := _rng.randf_range(1.12, 1.4)
+		# Tán ngả ra đường, không đâm vào nhà.
+		var turn := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6))
+		var kind: int = (int(s / CHUNK) + _seed + (_rng.randi() % 2)) % Trees.KINDS
+		c.trees.get_or_add(kind, []).append(at * Transform3D(turn.scaled(Vector3(scale, scale * _rng.randf_range(0.95, 1.1), scale)), Vector3.ZERO))
+		_solid_pole(at, Trees.TRUNK_RADIUS * scale, 3.0)
+		_taken.append(s)
+		s += TREE_SPACING + _rng.randf_range(-1.2, 1.6)
+
+
+## Bồn cây: khung đá quanh gốc, đất và lá khô.
+func _tree_pit(k: Kit, at: Transform3D) -> void:
+	var pit := Kit.new()
+	var r := 0.62
+	for side in 4:
+		pit.frame = Transform3D(Basis(Vector3.UP, side * PI / 2), Vector3.ZERO)
+		pit.box(Vector3(-r, 0, r - 0.11), Vector3(r, 0.1, r), S.KERB, Color(0.74, 0.72, 0.67), F.MATTE, Kit.BOTTOM)
+	pit.frame = Transform3D.IDENTITY
+	pit.quad(Vector3(-r + 0.1, 0.05, r - 0.1), Vector3(r - 0.1, 0.05, r - 0.1), Vector3(r - 0.1, 0.05, -r + 0.1), Vector3(-r + 0.1, 0.05, -r + 0.1), S.BARK, Color(0.5, 0.4, 0.3))
+	k.stamp(pit, at)
+
+
+func _mesh(kit: Kit, material: Material, node_name: String) -> MeshInstance3D:
+	var i := MeshInstance3D.new()
+	i.name = node_name
+	i.mesh = kit.commit(material)
+	add_child(i)
+	return i
+
+
+func _show(c: Dictionary) -> void:
+	_mesh(c.base, Materials.surface(), "Base")
+	if not c.pictures.is_empty():
+		_mesh(c.pictures, Materials.sign_board(), "Signs").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for pair: Array in [["detail", Materials.surface()], ["leaves", Materials.foliage()]]:
+		if not c[pair[0]].is_empty():
+			var node := _mesh(c[pair[0]], pair[1], pair[0].capitalize())
+			node.layers = Layers.DETAIL
+			node.visibility_range_end = DETAIL_END
+	for kind in 2:
+		if c.bikes[kind].is_empty():
+			continue
+		for fine: bool in [true, false]:
+			var mesh := Motorbike.get_kit(kind, fine).commit(Materials.surface())
+			var node := scatter(self, mesh, c.bikes[kind], c.paints[kind])
+			node.name = "Bikes"
+			if fine:
+				node.visibility_range_end = BIKE_NEAR
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.layers = Layers.DETAIL
+			else:
+				node.visibility_range_begin = BIKE_NEAR
+				node.visibility_range_end = BIKE_END
+		var shade := scatter(self, Motorbike.get_kit(kind, false).commit(Materials.surface()), c.bikes[kind], c.paints[kind])
+		shade.visibility_range_end = BIKE_NEAR
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for kind: int in c.trees:
+		var meshes := Trees.get_meshes(kind)
+		var near := scatter(self, meshes[0], c.trees[kind])
+		near.name = "Trees"
+		near.visibility_range_end = TREE_NEAR
+		near.layers = Layers.DETAIL
+		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := scatter(self, meshes[1], c.trees[kind])
+		shade.visibility_range_end = TREE_NEAR
+		shade.layers = Layers.DETAIL
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var mirror := scatter(self, meshes[1], c.trees[kind])
+		mirror.visibility_range_end = TREE_NEAR
+		mirror.layers = Layers.MIRROR_ONLY
+		var far := scatter(self, meshes[1], c.trees[kind])
+		far.visibility_range_begin = TREE_NEAR
+		far.visibility_range_end = TREE_END
+
+
+## Nhiều bản của một lưới; `colors` là màu riêng từng bản, vào `INSTANCE_CUSTOM`.
+static func scatter(parent: Node, mesh: Mesh, places: Array, colors := []) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = not colors.is_empty()
+	many.mesh = mesh
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, places[i])
+		if many.use_custom_data:
+			many.set_instance_custom_data(i, colors[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	parent.add_child(node)
+	return node
