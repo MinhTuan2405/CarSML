@@ -1,9 +1,26 @@
 # Nguồn asset đang dùng trong mẫu
 
-Model tải từ kho Objaverse (bản gốc trên Sketchfab), đã chỉnh sửa: bỏ logo, giảm lưới, tách bộ phận.
+Model tải từ kho Objaverse (bản gốc trên Sketchfab), đã chỉnh sửa như ghi ở cuối trang. File model không nằm trong git;
+dựng lại bằng `tools/build_models.sh`.
 
 - [Volvo S90 Recharge (Free)](https://sketchfab.com/3d-models/volvo-s90-recharge-free-9462b07c10244fd4a28d86846dc9e3a9) của lazercar, CC BY 4.0
 - [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) của Comrade1280, CC BY 4.0
 - [Generic civil service vehicles pack](https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465) của Comrade1280, CC BY 4.0
 - Ảnh bề mặt clean_asphalt, aerial_grass_rock và trời kloofendal_48d_partly_cloudy_puresky: Poly Haven, CC0
 - Phông Be Vietnam Pro: SIL OFL 1.1
+
+## Phần đã chỉnh sửa
+
+Xe người chơi, từ "Volvo S90 Recharge (Free)" của lazercar (`tools/prep_volvo.py`):
+
+- Gỡ logo và chữ hiệu ở đầu xe, đuôi xe, mâm, vô lăng, đèn trước, kèm miếng nhựa đỡ logo ở lưới tản nhiệt.
+- Dựng lại ba nan giữa lưới tản nhiệt và mặt da giữa vô lăng ở chỗ gỡ logo.
+- Xóa chữ, logo, cờ trong ảnh bề mặt: đèn trước, đèn sau, ghế trước, loa cửa, táp-lô,
+  cần số, cùm phanh, hông lốp, đồng hồ, màn hình giữa.
+- Làm phẳng ảnh pháp tuyến bị nhiễu ở trần và trụ A.
+- Giảm lưới ở phần khuất hoặc nhìn từ xa (gầm, phanh, sàn, ghế sau, cửa sau, trong cụm đèn, mâm, lốp). Vỏ xe, cửa trước,
+  táp-lô, vô lăng, ghế trước, trần và trụ, gương, lưới tản nhiệt giữ lưới gốc.
+- Đổi kích thước về dài 4,96 m, đặt gốc giữa xe trên mặt đất, gộp thành các node Body, Wheel*, Steering, MirrorGlass, Screen,
+  RearMirror, Speedo.
+
+Xe giao thông, từ hai bộ của Comrade1280 (`tools/prep_traffic.py`): tách từng xe thành file riêng, đặt lại gốc và hướng.
