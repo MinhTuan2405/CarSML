@@ -47,10 +47,10 @@ def fetch(folder, name):
         if found != sha:
             raise SystemExit(f"LỖI: {name} có sha256 {found}, chờ {sha or '(chưa ghi)'}; file nằm ở {part}")
         part.replace(archive)
-    # Giải nén: MPFB vào mpfb/, các gói chung vào assets/ (cây thư mục clothes, hair, skins... mà MPFB đọc).
-    target = folder / ("mpfb" if name.startswith("mpfb") else "assets")
+    # Các gói giải nén chung vào assets/ (cây thư mục clothes, hair, skins...); MPFB thì Blender tự cài từ file .zip.
+    target = folder / "assets"
     done = folder / f".{name}.done"
-    if not done.is_file() or done.read_text() != sha:
+    if not name.startswith("mpfb") and (not done.is_file() or done.read_text() != sha):
         with zipfile.ZipFile(archive) as pack:
             pack.extractall(target)
         done.write_text(sha)
