@@ -1,11 +1,13 @@
 extends Node3D
-# Mẫu hình ảnh: Volvo S90 trên cao tốc, cabin nhìn từ ghế lái. Chạy: godot -- --shot <thư mục>
+# Mẫu hình ảnh: Volvo S90 trên cao tốc, cabin nhìn từ ghế lái. Chạy: godot -- --shot <thư mục> [close]
+# "close": chụp cận cảnh từng phần của xe thay cho 4 góc mẫu.
 const LEN := 900.0
 var cam := Camera3D.new()
 var car: Node3D
 var steer: Node3D
 var views := []
 var shot_dir := ""
+var close := false
 var frame := 0
 var vi := 0
 var acc := 0.0
@@ -157,15 +159,37 @@ func _ready() -> void:
 	mirror(Vector3(-0.905, 1.045, -0.535), Vector2(0.18, 0.115), 0.28, 0.0, -0.1, 26, Vector2i(512, 328)); mirror(Vector3(0.905, 1.045, -0.535), Vector2(0.18, 0.115), -0.5, 0.0, 0.1, 26, Vector2i(512, 328)); mirror(Vector3(0.0, 1.249, -0.385), Vector2(0.2, 0.05), -0.32, 0.12, 0.0, 14, Vector2i(768, 192)); gps()
 	var eye := car.position + Vector3(-0.383, 1.14, 0.03)
 	views = [["cabin", eye, Vector3(-0.17, -0.1, 0), 64.0], ["cabin2", eye, Vector3(-0.14, 0.32, 0), 58.0], ["ngoai", car.position + Vector3(-3.4, 1.3, -5.4), null, 42.0], ["sau", car.position + Vector3(-1.2, 2.2, 7.5), null, 50.0]]
+	close = a.size() > 2 and a[2] == "close"
+	if close: views = closeups(); fine_quality()
 	view(0)
+# Góc cận cảnh: tên, vị trí máy ảnh và điểm nhìn tính từ gốc xe (mũi xe về -Z, ghế lái ở -X), góc mở ống kính.
+func closeups() -> Array:
+	var r := []
+	for q in [["cua_ngoai", Vector3(-2.5, 1.25, -0.95), Vector3(-0.9, 0.78, -0.25), 42.0], ["tam_cua", Vector3(-0.2, 1.05, 0.1), Vector3(-0.85, 0.7, -0.38), 62.0],
+			["dau_xe", Vector3(-0.45, 0.85, -3.7), Vector3(0, 0.6, -2.4), 34.0], ["luoi_tan_nhiet", Vector3(-0.12, 0.72, -3.0), Vector3(0, 0.64, -2.42), 40.0],
+			["duoi_xe", Vector3(-0.7, 1.15, 4.0), Vector3(0, 0.7, 2.3), 42.0], ["nap_cop", Vector3(0.1, 1.0, 3.1), Vector3(0.1, 0.82, 2.35), 45.0],
+			["vo_lang", Vector3(-0.383, 1.02, -0.05), Vector3(-0.383, 0.81, -0.6), 50.0], ["tap_lo", Vector3(-0.05, 1.12, 0.0), Vector3(0.05, 0.82, -0.8), 62.0],
+			["tru_a", Vector3(-0.383, 1.14, 0.03), Vector3(-0.72, 1.12, -0.75), 50.0], ["mam_banh", Vector3(-1.95, 0.5, -1.85), Vector3(-0.88, 0.36, -1.58), 40.0],
+			["guong", Vector3(-1.55, 1.2, -1.25), Vector3(-0.93, 1.03, -0.58), 34.0], ["nut_kinh", Vector3(-0.5, 0.98, -0.2), Vector3(-0.74, 0.7, -0.42), 40.0], ["ghe", Vector3(0.05, 1.2, -0.75), Vector3(-0.3, 0.75, 0.2), 65.0]]:
+		r.append([q[0], car.position + q[1], car.position + q[2], q[3]])
+	return r
+# Bóng đổ và SSAO mặc định tính thô nên mép bị răng cưa, SSR rắc chấm sáng lên cạnh nhỏ. Cận cảnh nâng hoặc tắt chúng để soi đúng lưới xe.
+func fine_quality() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_8X
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_ULTRA, false, 0.5, 4, 50, 300)
+	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_ULTRA, false, 0.5, 4, 50, 300)
+	for n in get_children():
+		if n is DirectionalLight3D: n.directional_shadow_max_distance = 16
+		elif n is WorldEnvironment: n.environment.ssr_enabled = false
 func view(i: int) -> void:
 	var v = views[i]; cam.fov = v[3]; cam.position = v[1]
 	if v[2] == null: cam.look_at(car.position + Vector3(0, 0.75, 0)) 
+	elif close: cam.look_at(v[2])
 	else: cam.rotation = v[2]
 func _process(dt: float) -> void:
 	frame += 1; if frame > 30: acc += dt; cnt += 1
-	if frame < 100: return
-	print("@@FPS ", views[vi][0], " ", snappedf(cnt / acc, 0.1), " draw ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
+	if frame < (15 if close else 100): return
+	if not close: print("@@FPS ", views[vi][0], " ", snappedf(cnt / acc, 0.1), " draw ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " vram MB ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 	if shot_dir != "": get_viewport().get_texture().get_image().save_png("%s/%s.png" % [shot_dir, views[vi][0]])
 	vi += 1; frame = 0; acc = 0.0; cnt = 0
 	if vi >= views.size(): get_tree().quit()
