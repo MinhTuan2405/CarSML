@@ -18,6 +18,12 @@ dựng lại bằng `tools/build_models.sh`.
 - Biển báo (`game/world/signs/tex/atlas.png`): tự vẽ bằng mã trong `tools/signs/draw_atlas.py`, theo mô tả và kích thước của QCVN 41:2024/BGTVT; không chép file hình nào.
   Chữ vẽ bằng Be Vietnam Pro. Cột, giá long môn, đèn tín hiệu: tự dựng bằng mã trong `game/world/signs/`
 - Nhà, cột điện, cây, xe máy, đồ đạc của khu phố: tự dựng bằng mã trong `game/world/town/`; cụm lá (`leaves.webp`) tự dựng bằng `tools/town/bake_leaves.py`
+- Người đi bộ và người đi xe máy (`game/models/nguoi_*.glb`, `lai_*.glb`): dựng bằng MPFB 2.0.18 trong Blender từ các gói asset chính thức của
+  [MakeHuman Community](https://static.makehumancommunity.org/assets/assetpacks.html), mọi món đang dùng đều CC0. Lưới người, da, mắt, lông mày, bộ xương, tóc và đồ còn lại: MakeHuman team;
+  áo polo: Namuhekam; quần ống rộng, quần vải, giày búp bê, giày vải: MRT (toigo); mũ vải: AEthelraed_Unraed. Tên từng món của từng người ở `sources` trong `data/people/models.json`;
+  script dựng từ chối món không phải CC0. MPFB là phần mềm GPL, chỉ dùng làm công cụ, không có trong game
+- Dáng đi, đứng, ngồi xe, mũ bảo hiểm, nón lá, khẩu trang, ba lô, hoa trên áo: tự dựng bằng mã trong `tools/people/`
+- Xe máy có người lái (`game/models/xe_*.glb`): tự dựng bằng mã trong `tools/people/bikes.py`, không theo mẫu của hãng nào, không logo
 - Âm thanh xe trong `game/audio/`: tự tổng hợp (generated locally), xem bảng dưới
 
 ## Âm thanh
