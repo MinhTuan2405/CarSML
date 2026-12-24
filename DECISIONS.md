@@ -254,3 +254,5 @@ rồi dựng lại:
 - Giấy phép: `scripts/package/licenses.py` sinh `LICENSES-THIRD-PARTY.txt`. Crate lấy từ `cargo tree` cho Windows (bỏ dev, build, proc-macro), văn bản lấy
   từ mã nguồn trong `CARGO_HOME`, thiếu là dừng. Riêng gdext không kèm file giấy phép nên dùng bản MPL-2.0 lưu trong `scripts/package/licenses/`. Ở đó còn
   `LICENSE.txt`, `COPYRIGHT.txt` của Godot 4.8-stable và giấy phép MinGW-w64 runtime của image build. Đổi bản Godot hay image thì chép lại các file này.
+- Phông: dòng bản quyền đọc từ bảng `name` của `game/tex/font.ttf`, kèm nguyên văn `OFL-1.1.txt` (bản đi theo toolchain Rust). Đổi hay thêm phông thì
+  `licenses.py` dừng cho tới khi được cập nhật.

@@ -53,6 +53,8 @@ PY
   [[ -n $direct ]] || die "Danh sách crate trực tiếp rỗng"
   grep -q 'Godot Engine contributors' "$licenses" || die "File giấy phép thiếu Godot"
   grep -q 'gdext' "$licenses" || die "File giấy phép thiếu gdext"
+  grep -q '^Copyright 2021 The Be Vietnam Pro Project Authors' "$licenses" || die "File giấy phép thiếu dòng bản quyền của phông"
+  grep -q '^SIL OPEN FONT LICENSE' "$licenses" || die "File giấy phép thiếu nguyên văn OFL 1.1"
   for m in $direct; do
     grep -qE "^$m [0-9]" "$licenses" || die "File giấy phép thiếu crate $m"
   done

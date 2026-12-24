@@ -7,7 +7,8 @@ dựng lại bằng `tools/build_models.sh`.
 - [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) của Comrade1280, CC BY 4.0
 - [Generic civil service vehicles pack](https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465) của Comrade1280, CC BY 4.0
 - Ảnh bề mặt clean_asphalt, aerial_grass_rock và trời kloofendal_48d_partly_cloudy_puresky: Poly Haven, CC0
-- Phông Be Vietnam Pro: SIL OFL 1.1
+- Phông Be Vietnam Pro (`game/tex/font.ttf`): Copyright 2021 The Be Vietnam Pro Project Authors, nguồn https://github.com/bettergui/BeVietnamPro,
+  giấy phép SIL OFL 1.1 (https://scripts.sil.org/OFL); nguyên văn trong `LICENSES-THIRD-PARTY.txt` của bản phát hành.
 - Âm thanh xe trong `game/audio/`: tự tổng hợp (generated locally), xem bảng dưới
 
 ## Âm thanh

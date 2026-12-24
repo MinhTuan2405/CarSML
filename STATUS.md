@@ -142,7 +142,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
-- `CREDITS.md` ghi phông Be Vietnam Pro (OFL 1.1) nhưng chưa ghi đường dẫn nguồn; dòng bản quyền lấy từ file phông đã có trong `LICENSES-THIRD-PARTY.txt`.
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.

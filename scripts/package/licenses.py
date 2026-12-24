@@ -5,6 +5,7 @@ Dùng: python3 -I licenses.py <thư mục gốc dự án> <file ra>
 import html.parser
 import json
 import pathlib
+import struct
 import subprocess
 import sys
 
@@ -65,6 +66,37 @@ def crate_sections():
     return sections
 
 
+def font_names(path):
+    """Các chuỗi tiếng Anh trong bảng `name` của file TrueType, theo mã nameID."""
+    data = path.read_bytes()
+    tables = {}
+    for i in range(struct.unpack_from(">H", data, 4)[0]):
+        tag, _, offset, _ = struct.unpack_from(">4sIII", data, 12 + 16 * i)
+        tables[tag] = offset
+    start = tables[b"name"]
+    _, count, strings = struct.unpack_from(">HHH", data, start)
+    names = {}
+    for i in range(count):
+        platform, _, language, name_id, length, offset = struct.unpack_from(">6H", data, start + 6 + 12 * i)
+        if platform == 3 and language == 0x409:
+            begin = start + strings + offset
+            names[name_id] = data[begin:begin + length].decode("utf-16-be")
+    return names
+
+
+def font_section():
+    """OFL đòi dòng bản quyền và nguyên văn giấy phép đi kèm phông; dòng bản quyền đọc từ chính file phông."""
+    fonts = sorted(f for f in (ROOT / "game").rglob("*") if f.suffix.lower() in (".ttf", ".otf", ".woff", ".woff2"))
+    if fonts != [ROOT / "game/tex/font.ttf"]:
+        sys.exit("LỖI: phông trong game/ đã đổi, cập nhật font_section() trong licenses.py: " + ", ".join(map(str, fonts)))
+    names = font_names(fonts[0])
+    # 0: bản quyền, 1: tên họ phông, 13: mô tả giấy phép, 14: địa chỉ giấy phép.
+    if 0 not in names or "SIL Open Font License, Version 1.1" not in names.get(13, ""):
+        sys.exit("LỖI: font.ttf không ghi dòng bản quyền hoặc không phải OFL 1.1")
+    head = f"{names[1]} (game/tex/font.ttf, đóng trong CarSML.pck)\n{names[0]}"
+    return section("Phông chữ: " + head, f"{names[13]}\n{names.get(14, '')}".strip(), read(TEXTS / "OFL-1.1.txt"))
+
+
 class Text(html.parser.HTMLParser):
     """Bỏ thẻ HTML, giữ nguyên chữ."""
 
@@ -88,10 +120,6 @@ def rust_std():
     return section(f"Thư viện chuẩn Rust ({run('rustc', '--version').strip()})", text.strip())
 
 
-font_note = """Phông Be Vietnam Pro (game/tex/font.ttf, đóng trong CarSML.pck)
-Copyright 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro)
-Giấy phép: SIL Open Font License, Version 1.1; nguyên văn ở mục "License: OFL-1.1" trong bản kê của Godot bên dưới."""
-
 crates = crate_sections()
 document = "\n\n\n".join([
     "CarSML: giấy phép của phần mềm bên thứ ba\n\n"
@@ -99,7 +127,7 @@ document = "\n\n\n".join([
     section("Godot Engine 4.8-stable (MIT)\nMã nguồn: https://github.com/godotengine/godot",
             "This game uses Godot Engine, available under the following license:", read(TEXTS / "godot-LICENSE.txt"),
             "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."),
-    section("Phông chữ", font_note),
+    font_section(),
     section("gdext (godot-rust, MPL-2.0) và các thư viện Rust trong carsml_godot.dll",
             f"gdext dùng nguyên bản; mã nguồn: {GDEXT}"),
     *crates,
