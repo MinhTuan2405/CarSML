@@ -45,7 +45,7 @@ func _check_streams() -> void:
 
 
 func _check_buses() -> void:
-	for bus: StringName in [&"Engine", &"Tires", &"Wind"]:
+	for bus: StringName in [&"Engine", &"Tires", &"Wind", &"Gearbox"]:
 		_check("bus %s" % bus, AudioServer.get_bus_send(AudioServer.get_bus_index(bus)) == &"SFX")
 	var count := AudioServer.bus_count
 	CarAudioScript.new().free()
