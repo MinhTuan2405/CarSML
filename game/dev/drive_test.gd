@@ -32,8 +32,10 @@ const OTHER_TESTS := {
 	"net_seams": "res://dev/net_test.gd", "net_view": "res://dev/net_test.gd",
 	"net_trip": "res://dev/net_trip_test.gd", "net_traffic": "res://dev/net_trip_test.gd",
 	"trip": "res://dev/trip_test.gd",
+	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
+	"guide_no_way": "res://dev/guide_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
-	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd",
+	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2

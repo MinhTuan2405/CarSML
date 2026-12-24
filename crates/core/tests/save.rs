@@ -30,6 +30,7 @@ fn trip(car: &VehicleSim, vehicle: &str) -> Trip {
         route: "Cao tốc mẫu".into(),
         route_id: "cao_toc_mau".into(),
         station: Some(812.5),
+        segments: Vec::new(),
         vehicle: vehicle.into(),
         seconds: 20.0,
         distance_m: car.state().distance,

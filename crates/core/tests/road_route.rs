@@ -77,7 +77,8 @@ fn route_card_is_complete() {
     let info = first(&net);
     let about = info.about.as_ref().unwrap();
     for text in [
-        &about.start_name,
+        &info.start_name,
+        &info.status,
         &about.end_name,
         &about.traffic_note,
         &about.map_version,

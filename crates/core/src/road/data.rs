@@ -407,6 +407,11 @@ pub struct Route {
     pub name: String,
     #[serde(default)]
     pub destination: String,
+    #[serde(default)]
+    pub start_name: String,
+    pub difficulty: Option<Difficulty>,
+    #[serde(default)]
+    pub status: String,
     /// Dãy đoạn; dấu trừ ở đầu tên là đi ngược chiều `from` → `to`.
     pub segments: Vec<String>,
     /// Bỏ trống khi có `start_stall`.
@@ -428,6 +433,9 @@ pub struct Route {
     pub traffic: Vec<TrafficCar>,
     /// Tuyến khác trong file mà xe giao thông chạy dọc theo; bỏ trống là chính tuyến này.
     pub traffic_route: Option<String>,
+    /// Đường của xe giao thông hay của bài thử: không hiện ở màn hình chọn tuyến.
+    #[serde(default)]
+    pub internal: bool,
     pub about: Option<About>,
 }
 
@@ -435,12 +443,10 @@ pub struct Route {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct About {
-    pub start_name: String,
     pub end_name: String,
     /// Thời gian ước tính, phút.
     pub minutes: f64,
     pub road_types: Vec<String>,
-    pub difficulty: Difficulty,
     pub directions: Vec<String>,
     pub weather: Vec<String>,
     pub traffic_note: String,
@@ -452,9 +458,9 @@ pub struct About {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Difficulty {
-    De,
-    TrungBinh,
-    Kho,
+    Easy,
+    Medium,
+    Hard,
 }
 
 fn first_lane() -> usize {

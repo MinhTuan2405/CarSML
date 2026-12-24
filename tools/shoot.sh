@@ -13,6 +13,7 @@
 #   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
 #   manual      : đồng hồ và câu nhắc của xe số sàn
 #   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao
+#   gps         : màn hình GPS từ ghế lái và cận cảnh: đi thẳng, trước chỗ rẽ, đang tìm đường, tới đích...; HUD khi nhìn từ sau xe
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 #   route       : tuyến đang chơi: sơ đồ, rồi từng chỗ một ảnh từ ghế lái và một ảnh từ trên cao. ROUTE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh,
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
@@ -25,7 +26,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | town | route) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | town | gps | route) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -68,6 +69,9 @@ case $mode in
       IFS=';' read -ra free <<<"$ROUTE_CAMERA"
       for i in "${!free[@]}"; do want+=("tu_do_$i"); done
     fi ;;
+  gps)
+    want=({di_thang,truoc_cho_re,truoc_loi_ra,dang_tim,duong_moi,da_den}{,_can_canh} {khong_duong,ngoai_duong,ca_tuyen,huong_bac,chi_ban_do}_can_canh
+      hud_{truoc_cho_re,dang_tim,da_den}) ;;
   town)
     fixed=()
     want=(1_ghe_lai 1b_ghe_lai_vach_dung 2_doc_pho 3_ghe_lai_trai 4_ghe_lai_phai 5_ngang_tam_nguoi 6_day_nha 7_cot_dien 8_via_he_xe_may

@@ -2,7 +2,7 @@
 //! Kèm tìm đường ngắn nhất và chọn làn để đi hết tuyến.
 
 use super::curve::{Curve, STEP, right_of};
-use super::data::{self, At, Border, MedianKind, TrafficCar};
+use super::data::{self, At, Border, Difficulty, MedianKind, TrafficCar};
 use super::lanes::{LaneId, SOLID_BEFORE_STOP};
 use super::network::{Network, side_of};
 use super::place::Place;
@@ -128,6 +128,19 @@ impl Network {
         goal: &Place,
         goal_direction: i32,
     ) -> Option<Vec<Step>> {
+        self.search(from, direction, goal, goal_direction, &[], &[])
+    }
+
+    /// Như `shortest`. `only` khác rỗng: đoạn kế tiếp phải là một trong số đó. `banned`: các bước không được đi.
+    pub(super) fn search(
+        &self,
+        from: &Place,
+        direction: i32,
+        goal: &Place,
+        goal_direction: i32,
+        only: &[Step],
+        banned: &[Step],
+    ) -> Option<Vec<Step>> {
         let start = Step {
             segment: from.segment,
             direction,
@@ -201,7 +214,11 @@ impl Network {
                 continue;
             }
             for &to in next.get(&step).into_iter().flatten() {
-                if step == start && best[&step].1.is_none() && forced.is_some_and(|f| f != to) {
+                let first = step == start && best[&step].1.is_none();
+                if first && forced.is_some_and(|f| f != to)
+                    || first && !only.is_empty() && !only.contains(&to)
+                    || banned.contains(&to)
+                {
                     continue;
                 }
                 if reaches(to) {
@@ -496,6 +513,45 @@ impl Route {
         })
     }
 
+    /// Mọi lý trình mà tuyến đi qua chỗ `s` của đoạn theo đúng chiều của `step`. Phần của đoạn nằm trong nút thì tính vào mép nút.
+    pub fn stations<'a>(
+        &'a self,
+        net: &'a Network,
+        step: Step,
+        s: f64,
+    ) -> impl Iterator<Item = f64> + 'a {
+        self.legs.iter().enumerate().filter_map(move |(i, leg)| {
+            let Leg::Segment {
+                step: n, from, to, ..
+            } = leg
+            else {
+                return None;
+            };
+            (self.steps[*n] == step)
+                .then(|| self.starts[i] + self.segment_s(net, *n, s).clamp(*from, *to) - from)
+        })
+    }
+
+    /// Các nút giao trên tuyến: (nút, lý trình vào, lý trình ra).
+    pub fn junctions(&self) -> impl Iterator<Item = (usize, f64, f64)> + '_ {
+        self.legs
+            .iter()
+            .enumerate()
+            .filter_map(|(i, leg)| match leg {
+                Leg::Junction { node, .. } => Some((*node, self.starts[i], self.starts[i + 1])),
+                Leg::Segment { .. } => None,
+            })
+    }
+
+    /// Lý trình bắt đầu bước thứ `step`.
+    pub fn step_start(&self, step: usize) -> f64 {
+        let leg = self
+            .legs
+            .iter()
+            .position(|l| matches!(l, Leg::Segment { step: i, .. } if *i == step));
+        self.starts[leg.unwrap_or(0)]
+    }
+
     /// Giá trị tại `s`; trong nút giao thì đi đều từ giá trị ở mép vào tới mép ra.
     fn across<T>(&self, s: f64, on: impl Fn(usize, f64) -> T, mix: impl Fn(T, T, f64) -> T) -> T {
         let (i, t) = self.leg(s);
@@ -710,12 +766,67 @@ fn plan_lanes(
     Ok(out)
 }
 
+/// Mọi thứ của tuyến theo từng mét, để phần vẽ tra cứu nhanh.
+#[derive(Clone, Debug, Default)]
+pub struct RouteTable {
+    /// Giới hạn tốc độ, km/h.
+    pub speeds: Vec<f64>,
+    /// Mỗi mét mười số: phải rồi trái, mỗi bên `median, inner_line, outer_line, border, edge`.
+    pub sides: Vec<f64>,
+    /// Hai số mỗi mét: mép vỉa hè phải, trái.
+    pub walks: Vec<f64>,
+    /// 1 hộ lan phải, 2 hộ lan trái, 4 dải phân cách có hộ lan.
+    pub rails: Vec<u8>,
+    /// (số làn, tim làn); dương là cùng chiều tuyến.
+    pub lanes: Vec<(i32, Vec<f64>)>,
+    /// Lý trình bắt đầu mỗi bước.
+    pub starts: Vec<f64>,
+}
+
+impl Route {
+    pub fn table(&self, net: &Network) -> RouteTable {
+        let n = self.line.points.len();
+        let mut out = RouteTable::default();
+        for i in 0..n {
+            let s = i as f64;
+            let [right, left] = self.sides(net, s);
+            for v in [right, left] {
+                out.sides
+                    .extend([v.median, v.inner_line, v.outer_line, v.border, v.edge]);
+                out.walks.push(v.walk);
+            }
+            out.rails
+                .push(u8::from(right.rail) + 2 * u8::from(left.rail) + 4 * u8::from(right.barrier));
+            out.speeds.push(self.speed_kmh(net, s));
+            while out.starts.len() <= self.stretch(net, s).index {
+                out.starts.push(s);
+            }
+        }
+        let most = self.steps.iter().map(|s| {
+            let seg = &net.segments[s.segment];
+            seg.lanes(1).max(seg.lanes(-1)) as i32
+        });
+        for lane in 1..=most.max().unwrap_or(1) {
+            for lane in [lane, -lane] {
+                let line = (0..n).map(|i| self.lane_x(net, i as f64, lane));
+                out.lanes.push((lane, line.collect()));
+            }
+        }
+        out
+    }
+}
+
 /// Tuyến ghi trong file, mọi chỗ đã đổi ra lý trình dọc tuyến.
 #[derive(Clone, Debug, Serialize)]
 pub struct RouteInfo {
     pub id: String,
     pub name: String,
     pub destination: String,
+    /// Tên điểm đầu; file không ghi thì là tên đường ở đó.
+    pub start_name: String,
+    pub difficulty: Option<Difficulty>,
+    /// Dữ liệu đáng tin tới đâu, viết cho người chơi đọc. Rỗng là không ghi.
+    pub status: String,
     pub grip: f64,
     pub start: f64,
     pub start_lane: usize,
@@ -732,6 +843,7 @@ pub struct RouteInfo {
     pub start_pose: Option<Pose>,
     /// Khu hai bên đường dọc tuyến, nối nhau từ 0 tới hết tuyến.
     pub zones: Vec<Stage>,
+    pub internal: bool,
     pub about: Option<data::About>,
     #[serde(skip)]
     pub steps: Vec<Step>,
@@ -864,6 +976,15 @@ impl RouteInfo {
             id: data.id.clone(),
             name: data.name.clone(),
             destination: data.destination.clone(),
+            start_name: if data.start_name.is_empty() {
+                net.segments[route.stretch(net, start).step.segment]
+                    .name
+                    .clone()
+            } else {
+                data.start_name.clone()
+            },
+            difficulty: data.difficulty,
+            status: data.status.clone(),
             grip: net.grip,
             start,
             start_lane: data.start_lane,
@@ -889,6 +1010,7 @@ impl RouteInfo {
             traffic_route: data.traffic_route.clone(),
             start_pose,
             zones: route.zones(net),
+            internal: data.internal,
             about: data.about.clone(),
             steps,
         })

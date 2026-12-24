@@ -82,6 +82,33 @@ func use_route(route := "") -> String:
 	limit_min = data.limits[0]
 	limit_max = data.limits[1]
 	field_level = net.call("field_level")
+	_measure(found)
+	return ""
+
+
+## Đường khác của cùng mạng tới cùng đích: bảng của `guide_start` hoặc `rerouted`. File này giữ nguyên, để cảnh và xe giao thông dựng
+## theo nó không bị xáo.
+func detour(found: Dictionary) -> RefCounted:
+	var other: RefCounted = get_script().new()
+	other._take_detour(self, found)
+	return other
+
+
+func _take_detour(from: RefCounted, found: Dictionary) -> void:
+	net = from.net
+	data = from.data.duplicate()
+	data.merge({"start": found.start, "finish": found.finish, "limits": found.limits}, true)
+	start = found.start
+	finish = found.finish
+	limit_min = found.limits[0]
+	limit_max = found.limits[1]
+	field_level = from.field_level
+	start_lane = from.start_lane
+	_measure(found)
+	start_lane = mini(start_lane, lanes)
+
+
+func _measure(found: Dictionary) -> void:
 	segments = found.segments
 	starts = found.starts
 	_points = found.points
@@ -93,14 +120,13 @@ func use_route(route := "") -> String:
 	_rails = found.rails
 	_lanes = found.lanes
 	length = (_points.size() - 1) * STEP
-	uniform = _is_uniform()
+	uniform = found.uniform
 	_take_section(start, 1.0)
 	# Làn vượt quá số làn ở chỗ đó trùng với làn ngoài cùng.
 	lanes = 1
 	while _lanes.has(lanes + 1) and absf(_sample(_lanes[lanes + 1], start) - _sample(_lanes[lanes], start)) > 0.1:
 		lanes += 1
 	lane_width = (outer_line - inner_line) / lanes
-	return ""
 
 
 ## Bản đã xuất đọc thư mục data cạnh file exe, khi phát triển thì đọc ở gốc repo (giống CarSim).
@@ -246,15 +272,6 @@ func _take_section(s: float, side: float) -> void:
 	median_face = median if has_barrier(s) else -INF
 
 
-func _is_uniform() -> bool:
-	var row := _sides.slice(0, SIDE_VALUES)
-	for i in range(0, _sides.size(), SIDE_VALUES):
-		for j in SIDE_VALUES:
-			if absf(_sides[i + j] - row[j]) > 1e-6:
-				return false
-	return true
-
-
 func _flags(s: float) -> int:
 	return _rails[clampi(roundi(s / STEP), 0, _rails.size() - 1)]
 
@@ -294,3 +311,8 @@ func locate(p: Vector3, hint := -1.0) -> Vector2:
 
 func _flat_distance(i: int, p: Vector3) -> float:
 	return Vector2(_points[i].x - p.x, _points[i].z - p.z).length_squared()
+
+
+## Hướng của tuyến tại s, rad: 0 là -Z, dương là quay phải.
+func heading(s: float) -> float:
+	return _sample(_headings, s)

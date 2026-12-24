@@ -30,43 +30,40 @@ impl CarSmlTrip {
     }
 
     /// Đọc chuyến đang lưu; bản chính hỏng thì lấy bản dự phòng. `road` là file đường và `route_id` là mã tuyến mà cảnh chơi đang
-    /// mở: chuyến ở chỗ khác, hay dùng xe không còn trong `data/`, coi như không dùng được. Trả `problems` (lý do các file bị bỏ), và khi có chuyến thì thêm
-    /// `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `saved_at` (giây Unix), `moving` (lúc lưu xe đang chạy).
+    /// mở: chuyến ở chỗ khác, hay dùng xe không còn trong `data/`, coi như không dùng được. `road` rỗng: chưa mở cảnh nào, nhận chuyến ở mọi file đường còn có tuyến đó. Trả `problems` (lý do các file bị bỏ), và khi có chuyến thì thêm
+    /// `road`, `route_id`, `segments` (các đoạn đang đi khi khác tuyến trong file), `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `saved_at` (giây Unix), `moving` (lúc lưu xe đang chạy).
     #[func]
     fn look(&mut self, road: GString, route_id: GString) -> VarDictionary {
+        self.found = None;
+        let Some(store) = &mut self.store else {
+            return VarDictionary::new();
+        };
         let (road, route_id) = (road.to_string(), route_id.to_string());
-        self.find(|trip| usable(trip, &road, &route_id))
-    }
-
-    /// Như `look` khi chưa mở cảnh nào: nhận chuyến ở mọi mạng đường còn đủ file và tuyến. Trả thêm `road`, `route_id` để mở đúng
-    /// cảnh cho nó.
-    #[func]
-    fn look_anywhere(&mut self) -> VarDictionary {
-        let mut out = self.find(|trip| {
-            if !trip
-                .road
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
-            {
-                return Err(format!("mã đường không hợp lệ: '{}'", trip.road));
-            }
-            let path = data_dir().join(format!("roads/{}.json", trip.road));
-            let text = std::fs::read_to_string(&path).map_err(|e| format!("{path:?}: {e}"))?;
-            let net = Network::from_json(&text)
-                .map_err(|problems| format!("{path:?} có {} lỗi", problems.len()))?;
-            if !trip.route_id.is_empty() && !net.routes.iter().any(|r| r.id == trip.route_id) {
-                return Err(format!("không còn tuyến '{}'", trip.route_id));
-            }
-            usable(trip, &trip.road, &trip.route_id)
-        });
-        if let Some(trip) = &self.found {
-            out.set("road", trip.road.as_str());
-            out.set("route_id", trip.route_id.as_str());
+        let (trip, problems) = match store.load(|trip| usable(trip, &road, &route_id)) {
+            Loaded::Nothing => (None, vec![]),
+            Loaded::Trip { trip, problems } => (Some(*trip), problems),
+            Loaded::Broken(problems) => (None, problems),
+        };
+        let problems: PackedStringArray = problems.iter().map(GString::from).collect();
+        let mut out = vdict! { "problems" => &problems };
+        if let Some(t) = &trip {
+            out.set("route", t.route.as_str());
+            out.set("station", t.station.unwrap_or(-1.0));
+            out.set("road", t.road.as_str());
+            out.set("route_id", t.route_id.as_str());
+            let segments: PackedStringArray = t.segments.iter().map(GString::from).collect();
+            out.set("segments", &segments);
+            out.set("vehicle", t.vehicle.as_str());
+            out.set("distance_m", t.distance_m);
+            out.set("seconds", t.seconds);
+            out.set("saved_at", t.saved_at as i64);
+            out.set("moving", t.car.state().velocity.length() > STANDING);
         }
+        self.found = trip;
         out
     }
 
-    /// Lưu trạng thái của `car` và `lights`. `about` cần `road`, `route`, `route_id`, `station`, `vehicle`, `seconds`, `distance_m`. `wait`: ghi xong mới
+    /// Lưu trạng thái của `car` và `lights`. `about` cần `road`, `route`, `route_id`, `station`, `segments`, `vehicle`, `seconds`, `distance_m`. `wait`: ghi xong mới
     /// về, dùng khi sắp thoát; không thì ghi ở luồng khác và lỗi của lần ghi đó báo ở lần gọi sau.
     #[func]
     fn save(
@@ -104,6 +101,12 @@ impl CarSmlTrip {
             station: about
                 .get("station")
                 .and_then(|v| v.try_to_relaxed::<f64>().ok()),
+            segments: about
+                .get("segments")
+                .and_then(|v| v.try_to::<PackedStringArray>().ok())
+                .map_or_else(Vec::new, |list| {
+                    list.as_slice().iter().map(ToString::to_string).collect()
+                }),
             vehicle: text("vehicle"),
             seconds: number("seconds"),
             distance_m: number("distance_m"),
@@ -158,46 +161,28 @@ impl CarSmlTrip {
     }
 }
 
-impl CarSmlTrip {
-    fn find(&mut self, usable: impl Fn(&Trip) -> Result<(), String>) -> VarDictionary {
-        self.found = None;
-        let Some(store) = &mut self.store else {
-            return VarDictionary::new();
-        };
-        let (trip, problems) = match store.load(usable) {
-            Loaded::Nothing => (None, vec![]),
-            Loaded::Trip { trip, problems } => (Some(*trip), problems),
-            Loaded::Broken(problems) => (None, problems),
-        };
-        let problems: PackedStringArray = problems.iter().map(GString::from).collect();
-        let mut out = vdict! { "problems" => &problems };
-        if let Some(t) = &trip {
-            out.set("route", t.route.as_str());
-            out.set("station", t.station.unwrap_or(-1.0));
-            out.set("vehicle", t.vehicle.as_str());
-            out.set("distance_m", t.distance_m);
-            out.set("seconds", t.seconds);
-            out.set("saved_at", t.saved_at as i64);
-            out.set("moving", t.car.state().velocity.length() > STANDING);
-        }
-        self.found = trip;
-        out
-    }
-}
-
 fn answer(result: Result<(), SaveError>) -> GString {
     result.map_or_else(|e| GString::from(&e.to_string()), |()| GString::new())
 }
 
 fn usable(trip: &Trip, road: &str, route_id: &str) -> Result<(), String> {
-    if trip.road != road {
+    let any = road.is_empty();
+    if !any && trip.road != road {
         return Err(format!("file đường '{}' không phải '{road}'", trip.road));
     }
-    if !trip.route_id.is_empty() && trip.route_id != route_id {
+    if !any && !trip.route_id.is_empty() && trip.route_id != route_id {
         return Err(format!("tuyến '{}' không phải '{route_id}'", trip.route_id));
     }
-    if !data_dir().join(format!("roads/{road}.json")).is_file() {
+    let road = &trip.road;
+    let Ok(text) = std::fs::read_to_string(data_dir().join(format!("roads/{road}.json"))) else {
         return Err(format!("không còn file đường '{road}'"));
+    };
+    if any {
+        // Cảnh sắp mở theo chuyến này, nên file đường phải dựng được và còn tuyến đó.
+        let net = Network::from_json(&text).map_err(|_| format!("file đường '{road}' có lỗi"))?;
+        if !trip.route_id.is_empty() && net.routes.iter().all(|r| r.id != trip.route_id) {
+            return Err(format!("không còn tuyến '{}'", trip.route_id));
+        }
     }
     VehicleSim::new(read_vehicle(&trip.vehicle)?).restore(&trip.car)
 }

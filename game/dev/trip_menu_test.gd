@@ -22,6 +22,7 @@ func _init(test: Node, shell: Node) -> void:
 func leave() -> void:
 	_check("no_trip_no_button", [_texts(), _shell.main_menu._trip_line.visible], [["Bắt đầu lái", "Cài đặt", "Hướng dẫn phím", "Thoát"], false])
 	await _click("start")
+	await _click("begin")
 	_check("no_question_without_a_trip", _shell.state, Shell.State.DRIVING)
 	await _drive(8.0)
 	_shell.pause()
@@ -48,16 +49,24 @@ func leave() -> void:
 	_shell.pause()
 	_shell.act("main_menu")
 	await _click("start")
+	_check("new_trip_opens_routes_first", _shell.screens[-1] is Shell.RouteMenu, true)
+	await _click("begin")
 	_check("new_trip_asks", [_shell.state, _shell.screens[-1] is Shell.ConfirmBox], [Shell.State.MENU, true])
 	_check("safe_answer_has_focus", _button("back").has_focus(), true)
 	await _test._press_escape()
+	_check("escape_goes_back_to_routes", _shell.screens[-1] is Shell.RouteMenu, true)
+	await _test._press_escape()
 	_check("escape_keeps_trip", [_shell.screens.size(), _button("continue").visible, FileAccess.file_exists(FILE)], [1, true, true])
 	await _click("start")
+	await _click("begin")
 	await _test._press(KEY_ENTER)
-	_check("enter_goes_back", [_shell.screens.size(), FileAccess.file_exists(FILE)], [1, true])
-	# Tay cầm: xuống một nút, A mở hộp hỏi, lên nút trên, A đồng ý.
+	_check("enter_goes_back", [_shell.screens.size(), FileAccess.file_exists(FILE)], [2, true])
+	await _click("back")
+	# Tay cầm: xuống một nút, A mở màn hình chọn tuyến, A bắt đầu, lên nút trên của hộp hỏi, A đồng ý.
 	_button("continue").grab_focus()
 	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	_check("pad_opens_routes", _shell.screens[-1] is Shell.RouteMenu, true)
 	await _pad(JOY_BUTTON_A)
 	_check("pad_opens_question", _shell.screens[-1] is Shell.ConfirmBox, true)
 	await _pad(JOY_BUTTON_DPAD_UP)
@@ -128,6 +137,7 @@ func back() -> void:
 	_shell = _test._shell
 	_check("broken_is_told", [_texts()[0], _shell.main_menu._notice.visible, _shell.main_menu._notice.text.begins_with("Không đọc được chuyến đi")], ["Bắt đầu lái", true, true])
 	await _click("start")
+	await _click("begin")
 	await _drive(1.0)
 	_check("new_trip_drives", [_shell.state, _shell.trips.state], [Shell.State.DRIVING, _shell.trips.State.DRIVING])
 	_check("broken_files_kept", Array(DirAccess.get_files_at("user://saves")).filter(func(f: String) -> bool: return "broken" in f).size(), 3)
@@ -229,14 +239,21 @@ func roads(then: Dictionary) -> void:
 	_shell.act("main_menu")
 	_check("still_on_the_old_road", [_shell.world.road, _button("continue").visible], [OLD_ROAD, true])
 
-	# Chuyến mới: hỏi lại, đồng ý thì dựng tuyến mặc định rồi vào lái luôn.
+	# Chuyến mới ở tuyến mặc định: chọn tuyến, hỏi lại, đồng ý thì dựng tuyến đó rồi vào lái luôn.
 	await _click("start")
+	var menu: Node = _shell.screens[-1]
+	for i in menu.cards.size():
+		if menu.cards[i].road == _shell.world.ROAD:
+			var card: Button = menu.find_child("route_%d" % i, true, false)
+			card.button_pressed = true
+			card.pressed.emit()
+	await _click("begin")
 	await _click("new_trip")
 	for i in 600:
-		if _shell.state == Shell.State.DRIVING:
+		if _shell.state == Shell.State.DRIVING and not _shell._cover:
 			break
 		await _test._frames(1)
-	_check("new_trip_opens_the_home_road", [_shell.world.road, _shell.world.error, _shell.state], [Shell.HomeRoad.ROAD, "", Shell.State.DRIVING])
+	_check("new_trip_opens_the_home_road", [_shell.world.road, _shell.world.error, _shell.state], [_shell.world.ROAD, "", Shell.State.DRIVING])
 	_check("old_trip_is_gone", [FileAccess.file_exists(FILE), _shell.trips.distance], [false, 0.0])
 	_check("player_camera_is_back", _shell.get_viewport().get_camera_3d(), _shell.world.camera)
 	var world: Node3D = _shell.world
@@ -254,6 +271,6 @@ func roads(then: Dictionary) -> void:
 	_test.get_tree().paused = false
 	await _test._open_shell()
 	_shell = _test._shell
-	_check("home_trip_opens_the_home_road", [_shell.world.road, _button("continue").visible], [Shell.HomeRoad.ROAD, true])
+	_check("home_trip_opens_the_home_road", [_shell.world.road, _button("continue").visible], [_shell.world.ROAD, true])
 	await _click("continue")
 	_same("home_road", then)

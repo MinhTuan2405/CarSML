@@ -92,17 +92,24 @@ Một tuyến là dãy đoạn, nhìn như một con đường duy nhất có l�
 | Khóa | Ý nghĩa |
 |---|---|
 | `id`, `name`, `destination` | Tên tuyến, chữ trên màn hình dẫn đường |
+| `start_name` | Tên điểm đầu ở màn hình chọn tuyến; không ghi thì lấy tên đường ở đó |
+| `difficulty` | `easy`, `medium`, `hard`; không ghi thì hiện "Chưa ghi" |
+| `status` | Dữ liệu đáng tin tới đâu, viết cho người chơi đọc; không ghi thì hiện "Qua bộ kiểm tự động, chưa đối chiếu thực địa" |
 | `segments` | Tên các đoạn theo thứ tự; `"-tên"` là đi ngược |
 | `start`, `start_lane`, `finish` | Điểm đầu, làn lúc đầu, điểm cuối |
 | `start_stall` | `["bãi đỗ", ô]` thay cho `start`: xe đứng sẵn trong ô đỗ đó (đếm từ 0), mũi quay ra lối đi. Chọn ô nằm ngang cổng |
 | `traffic_route` | Tên tuyến khác trong cùng file mà xe giao thông chạy dọc theo, thí dụ cả cao tốc trong khi người chơi chỉ đi một phần. Không ghi thì xe chạy trên chính tuyến này |
-| `about` | Hồ sơ tuyến, xem dưới. Tuyến không có `about` là tuyến nội bộ (test, đường của xe giao thông), không đưa ra cho người chơi chọn |
+| `internal` | `true`: đường của xe giao thông hay của bài thử, không hiện ở màn hình chọn tuyến |
+| `about` | Hồ sơ tuyến, xem dưới; không bắt buộc |
 | `limits` | Ra khỏi khoảng này thì trò chơi đưa xe về điểm đầu; mặc định cả tuyến |
 | `first_km`, `gantries`, `boards`, `traffic` | Số cột kilomet đầu, giá long môn, biển, xe giao thông |
 
+Mọi tuyến không có `internal` của mọi file ở đây tự hiện trong màn hình chọn tuyến. Chiều dài, thời gian (chạy đúng giới hạn tốc độ), loại đường và các đường khác
+tới cùng đích do lõi tính, không ghi trong file. GPS lấy tên đường từ `name` của đoạn, và chỉ dẫn đường theo liên kết làn có thật.
+
 Chỗ trên tuyến ghi bằng một số (lý trình dọc tuyến) hoặc `["đoạn", s]`.
 
-`about`: `start_name`, `end_name`, `minutes` (thời gian ước tính), `road_types`, `difficulty` (`de`, `trung_binh`, `kho`), `directions` (chiều đi được), `weather`,
+`about`: `end_name`, `minutes` (thời gian ước tính), `road_types`, `directions` (chiều đi được), `weather`,
 `traffic_note`, `map_version`, `data_source`, `validation_status`. Chiều dài lấy từ hình học: `length`, và quãng phải lái là `finish - start`.
 
 ### Loại chỗ đặt biển (`slots.kind`)

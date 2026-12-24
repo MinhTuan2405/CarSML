@@ -536,6 +536,22 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Hộp số của chuyến thắng cài đặt**: tiếp tục chuyến số sàn thì cài đặt đổi theo. Các hỗ trợ lái thì theo cài đặt hiện tại.
 - **Xe giao thông không lưu**, xếp lại quanh người chơi. Xe đi sau vào ở tốc độ đã nhường, vì người chơi có thể đang đứng giữa đường.
 
+## 2026-12-24: GPS và chọn tuyến (V03-05)
+
+- **Đích cố định, đường thì đổi.** Đi sai thì tìm đường từ đoạn và chiều đang chạy tới đích của tuyến trong file. Chỉ đi theo liên kết làn nên không có lệnh quay đầu giữa
+  đường, ngược chiều hay lùi. Đã qua chỗ được đổi làn trước vạch dừng thì ưu tiên hướng đi được từ làn đang đứng.
+- **Lệch là đi quá 12 m trên đường khác**, để chệch làn ở mũi tách hay góc nút không bị tính. Ra lề hay bãi đỗ cách tuyến dưới 30 m thì vẫn là đang theo tuyến.
+- **Tìm đường ở luồng phụ.** Đo trong game (bản dev, đường 2,2 tới 3 km): 2,2 tới 2,9 ms, gần hết là dựng bảng theo từng mét, nên vượt mốc 2 ms; luồng chính bận khoảng
+  0,3 ms để đổi đường. Câu "Đang tìm đường lại" giữ 1,5 giây cho kịp đọc.
+- **Đường mới là một `RoadPath` khác trên cùng mạng**, cảnh và giao thông giữ tuyến trong file: không phải dựng lại cảnh giữa lúc lái. Đổi lại, đoạn ngoài tuyến không có cây, cọc
+  và xe giao thông.
+- **Không còn đường đúng luật thì nói thẳng** "Không có đường hợp lệ từ đây" và thử lại 2 giây một lần. Xe lạc tới đầu cụt của mạng thì được đưa về điểm đầu, vì qua đó là hết mặt đường.
+- **File lưu thêm `segments`**, các đoạn đang đi khi khác tuyến trong file; không bắt buộc nên không tăng version. Lúc lạc đường thì không lưu lý trình, mở lại dò theo vị trí.
+- **Mở game là mở đúng mạng của chuyến đang lưu**: `trips.peek()` đọc file lưu trước khi dựng cảnh, không so với cảnh, chỉ đòi file đường và tuyến còn đó.
+- **GPS không hiện giới hạn tốc độ** vì số trong dữ liệu chưa đối chiếu. Thời gian còn lại có dùng các số đó, nên màn hình chọn tuyến ghi là ước tính.
+- **Mục của §12 chưa có dữ liệu thật thì không có nút**: phí đường bộ, trạm dừng, thời tiết, khung giờ, tránh thu phí.
+- Tay cầm hết nút trống, nên chỉ "Xem cả tuyến" có gán sẵn (cần phải xuống); bốn phím GPS còn lại gán được trong màn hình Điều khiển.
+
 ## 2026-12-24: Chuyến đi và giao thông trên mạng đường (V03-02)
 
 - **File lưu ghi thêm mã tuyến và lý trình.** Vị trí xe vẫn là tọa độ thế giới. Lý trình chỉ để biết đang ở lượt nào khi tuyến qua một nút giao nhiều lần; nó không khớp chỗ xe
@@ -551,6 +567,9 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Bó vỉa trong phố do cảnh dựng** (`border: town`), lõi chỉ chừa chỗ, để góc phố bo tròn liền với vỉa hè. Đoạn có bãi đỗ thì lõi dựng, vì phải hạ bó vỉa ở cổng.
 - **Phố ngang tắt ở 300 m, phố trên tuyến ở 650 m** (`visibility_range`): phố ngang khuất sau dãy nhà nên không mất gì, mà bớt lệnh vẽ. Cây và cột tránh các chỗ dữ liệu đã
   dành cho đèn, biển (`keep_clear`), để V03-04 đặt vào không bị tán lá che.
-- **Chuyến đang lưu quyết định mạng nào được mở** (`TripSave.peek` đọc trước khi dựng cảnh). Chuyến cũ ở cao tốc mẫu vẫn tiếp tục được; bấm "Chuyến mới" thì dựng lại tuyến mặc
-  định (`home_road.gd`). Các test cũ được ghim vào `cao_toc_mau` để số đo so được với trước.
+- **Tuyến mặc định là hằng `ROAD` trong `main.gd`**, mở qua `open_route` của V03-05; chuyến cũ ở cao tốc mẫu vẫn tiếp tục được. Các test cũ được ghim vào `cao_toc_mau` để số đo so được với trước.
 - **Xe giao thông chạy trên tuyến riêng** (`traffic_route`), dọc cả cao tốc, nên không lạc vào phố khi phố chưa có giao thông (v0.4).
+- **Phố Bờ Đê nối hai phố ngang phía nam đại lộ**, để rẽ nhầm ở ngã tư thứ hai thì GPS còn đường đưa về tuyến. Các phố ngang khác là phố cụt: rẽ vào thì GPS báo không có
+  đường, đi hết phố thì xe được đưa về điểm đầu.
+- **Cảnh và xe giao thông theo vị trí trên tuyến trong file** (`_scene_place` ở `main.gd`), không theo đường GPS tính lại, vì chúng chỉ dựng một lần theo tuyến đó.
+- **`internal`** đánh dấu tuyến chỉ dành cho xe giao thông, để màn hình chọn tuyến không hiện nó.

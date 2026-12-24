@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-05, V03-07.
 
 ## Đã kiểm chứng
 
@@ -117,6 +117,10 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Chuyến lưu ở cao tốc mẫu vẫn tiếp tục được khi game đã mở tuyến mới; "Chuyến mới" thì về tuyến mới | `--menu-test trip_roads` | PASS |
 | Hình dọc tuyến: 20 chỗ, mỗi chỗ một ảnh ghế lái và một ảnh trên cao | `tools/shoot.sh route`, đã mở từng ảnh xem | Đạt; chỗ còn yếu ghi ở mục hạn chế |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
+| Chỉ đường trong lõi (V03-05) | `cargo test -p carsml-core --test road_guidance` | PASS: chỉ dẫn, đếm ngược tới 0 trên mọi tuyến, rẽ sai, lỡ lối ra, ngõ cụt, ngược chiều; mọi làn mỗi 20 m của hai mạng thử đều ra đường không quay đầu hoặc báo không có |
+| Tài xế máy cố tình đi sai rồi theo GPS tới đích (V03-05) | `--drive-test guide_wrong_turn`, `guide_missed_exit`, `guide_right`, `guide_no_way` | PASS: hai ca sai đều tính lại đúng một lần và tới Phố Đích; đi đúng thì không tính lại lần nào |
+| Chọn tuyến, đổi mạng, tiếp tục chuyến ở mạng khác mạng mặc định (V03-05) | `--menu-test routes`, `trip`, `trip_back` | PASS: đúng tuyến, đúng đường đã tính lại, đúng lý trình; mọi nút đều có tác dụng |
+| Chi phí màn hình GPS (V03-05) | Cùng cảnh, cùng đoạn đường, 1080p, xen kẽ bản cũ và mới ba lượt 8 giây, tải máy 40-49 | Script mỗi khung hình 0,010 lên 0,032 ms (trung bình), cỡ 11 lần vẽ mỗi giây; CPU luồng chính 14,7 và 14,9 ms, chênh nhỏ hơn dao động giữa các lượt. Thời gian GPU của khung nhìn này chưa đo được (Godot trả 0) |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
@@ -254,6 +258,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
 - Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
+- GPS với người thật ngồi lái: chữ có đủ to trên màn hình 15 inch không, báo làn có đủ sớm không.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - Tiếng hộp số (vào số, rít, máy chết): chưa ai nghe bằng tai. Mới đo lúc máy không tải, chưa đo có bị tiếng máy át ở vòng tua cao không.
 - FPS trên máy có màn hình thật.
@@ -300,7 +305,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
   (V03-04). Giới hạn tốc độ là số ước, chưa đối chiếu với luật. Hình học tự dựng, không phải bản sao đường có thật.
 - Cảnh của tuyến mới còn yếu: nền đất sau dãy nhà nhìn từ trên cao giống ván gỗ; tường hông nhà ngoại thành trơn; bụi chuối thô khi đứng sát; núi đá vôi ở xa không
   đúng với đồng bằng dọc hành lang này; chữ của `--road-view` chồng nhau khi xem cả tuyến.
-- Người chơi chưa chọn được tuyến (V03-05); `--road <mã file>` mở mạng khác khi phát triển.
+- GPS (V03-05): chưa có giọng nói vì chưa có file tiếng. Đi khỏi tuyến trong file thì hai bên đường trống và không có xe giao thông, vì cảnh và giao thông dựng theo tuyến đó. Tay cầm
+  không còn nút trống cho bốn trong năm phím GPS, phải gán tay. Hai mạng thử cũng hiện trong màn hình chọn tuyến, ghi rõ là mạng thử.
 - Xe giao thông trên tuyến có đường một chiều: xe ngược chiều biến mất ở chỗ hết làn và hiện lại ở chỗ có làn kế tiếp, người chơi đứng gần thì thấy.
 - Khu phố (V03-01): chưa có xe và người chạy trên phố; ở cảnh ngã tư mẫu đèn tín hiệu mới có hình, màn hình giữa xe để trống.
   Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.

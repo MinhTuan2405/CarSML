@@ -7,6 +7,7 @@ mod build;
 mod check;
 pub mod curve;
 pub mod data;
+pub mod guidance;
 mod lanes;
 mod lines;
 pub mod markings;
@@ -24,5 +25,5 @@ pub use network::{
     StopLine,
 };
 pub use place::Place;
-pub use route::{Route, RouteInfo, RouteSide, Sign, Step, Stretch};
+pub use route::{Route, RouteInfo, RouteSide, RouteTable, Sign, Step, Stretch};
 pub use shape::{LEFT, RIGHT, SideAt};

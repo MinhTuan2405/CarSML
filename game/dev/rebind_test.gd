@@ -198,7 +198,7 @@ func _check_drives_with_new_key() -> void:
 	await _bind_key("throttle", KEY_I)
 	shell.act("back")
 	shell.act("back")
-	shell.act("start")
+	shell.act("new_trip")
 	await t._frames(3)
 	var car: Node3D = shell.world.car
 	await _hold(KEY_W, 90)

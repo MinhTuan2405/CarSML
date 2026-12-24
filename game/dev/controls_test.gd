@@ -33,6 +33,8 @@ var _effects := {
 	"headlamps": _switch_works.bind("headlamps", "position"), "high_beam": _switch_works.bind("high", true), "hazard": _switch_works.bind("hazard", true),
 	"turn_left": _switch_works.bind("turn", "left"), "turn_right": _switch_works.bind("turn", "right"),
 	"wiper": _switch_works.bind("wiper_mode", "intermittent"), "wipe_once": _wipe_once_works,
+	"gps_zoom": _gps_works.bind("zoom"), "gps_turn": _gps_works.bind("north_up"), "gps_overview": _gps_works.bind("overview"),
+	"gps_guidance": _gps_works.bind("guidance"), "gps_power": _gps_works.bind("power"),
 	"flash": _hold_works.bind("high"), "horn": _hold_works.bind("horn"),
 }
 
@@ -104,6 +106,18 @@ func key(code: Key, pressed: bool) -> void:
 
 func _input_now() -> Dictionary:
 	return {"throttle": _main.keyboard._throttle, "brake": _main.keyboard._brake, "steer": _main.keyboard._steer}
+
+
+## Màn hình GPS đổi công tắc đó, và vẽ lại ngay.
+func _gps_works(code: Key, what: String) -> bool:
+	var gps: Node3D = _main.gps
+	var before: Variant = gps.get(what)
+	var drawn: int = gps.renders
+	await tap(code)
+	await frames(6)
+	var changed: bool = gps.get(what) != before and gps.renders > drawn
+	gps.set(what, before)
+	return changed
 
 
 ## Bàn đạp xuống từ từ, chạm sàn khi giữ, nhả thì về 0.

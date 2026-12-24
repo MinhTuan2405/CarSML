@@ -62,6 +62,16 @@ func _check_roads() -> void:
 	var way: PackedStringArray = roads.call("shortest", Vector3(1.75, -0.5, 200), 0.0, Vector3(1.75, -0.5, 100))
 	_check("roads_shortest", way, PackedStringArray(["pho_nam"]))
 	_check("roads_route_through", [roads.call("route_through", way, 1).error, roads.call("route_through", ["pho_nam", "ct_1"], 1).error != ""], ["", true])
+	var cards: Array = roads.call("route_cards")
+	_check("roads_route_cards", [cards.size(), cards[0].choices[0].meters > 500.0, cards[0].choices[0].seconds > 30.0, cards[0].choices[0].line.size() > 100], [3, true, true, true])
+	_check("roads_guide", [roads.call("guide_start", "re_trai", PackedStringArray()).error, roads.call("guide_start", "x", PackedStringArray()).error != ""], ["", true])
+	var guided: Dictionary = roads.call("guide_track", Vector3(1.75, -0.5, 200), 0.0, -1.0)
+	_check("roads_guide_track", [guided.status, guided.move.kind, roads.call("guide_moves").size() > 2], ["on_route", "left", true])
+	roads.call("reroute", Vector3(1.75, -0.5, 200), 0.0)
+	var found := {}
+	while found.is_empty():
+		found = roads.call("rerouted")
+	_check("roads_rerouted", [found.error, found.segments[0], found.points.size() > 100], ["", "pho_nam", true])
 	_check("roads_debug_lists", [roads.call("nodes").size(), roads.call("segments").size(), roads.call("stop_lines").size(), roads.call("stalls").size()], [11, 11, 6, 20])
 	_check("roads_lanes_links_spots", [roads.call("lanes").size() > 30, roads.call("links").size() > 20, roads.call("spots").size()], [true, true, 11])
 	_check("roads_clear", [roads.call("is_clear", Vector3(0, 0, 200), 0.0), roads.call("is_clear", Vector3(100, 0, 150), 5.0)], [false, true])
@@ -74,7 +84,8 @@ func _check_roads() -> void:
 	_check("roads_under_bridge", roads.call("is_under_bridge", Vector3(0, 0, 200), 5.0), false)
 	_check("roads_new_route", roads.call("load_file", "ha_noi_hai_phong_01"), [] as Array[Dictionary])
 	var card: Dictionary = JSON.parse_string(roads.call("route", "ha_noi_hai_phong_01").info)
-	_check("roads_route_card", [card.about.difficulty, card.start_pose.at.size(), card.zones.size() > 5, card.traffic_route], ["trung_binh", 3, true, "doc_cao_toc"])
+	_check("roads_route_card", [card.about.road_types.size(), card.start_pose.at.size(), card.zones.size() > 5, card.traffic_route], [4, 3, true, "doc_cao_toc"])
+	_check("roads_internal_route_is_hidden", roads.call("route_cards").map(func(c: Dictionary) -> String: return c.id), ["ha_noi_hai_phong_01"])
 
 
 func _check_updater() -> void:
@@ -211,8 +222,6 @@ func _check_trip(car: Object) -> void:
 	_check("trip_save_in_background", [trip.call("save", car, lights, about, false), trip.call("flush")], ["", ""])
 	var seen: Dictionary = trip.call("look", "cao_toc_mau", "mau")
 	_check("trip_look", [seen.route, seen.station, seen.vehicle, seen.distance_m, seen.seconds, seen.moving, seen.problems.size()], ["Thử", 12.5, "sedan_d", 20.5, 3.0, true, 0])
-	var anywhere: Dictionary = trip.call("look_anywhere")
-	_check("trip_look_anywhere", [anywhere.get("road"), anywhere.get("route_id"), anywhere.get("station")], ["cao_toc_mau", "mau", 12.5])
 	var then: Dictionary = car.call("get_state")
 	var at: Transform3D = car.call("get_transform")
 	car.call("reset", Transform3D(Basis(), Vector3(0, 0, 250)))

@@ -143,8 +143,9 @@ func _check_data(path: RoadPath) -> void:
 	var total := path.finish - path.start
 	check("route_is_5_to_8_km", total > 5000.0 and total < 8000.0, true)
 	var about: Dictionary = path.data.about
-	var missing := ["start_name", "end_name", "minutes", "road_types", "difficulty", "directions", "weather", "traffic_note", "map_version", "data_source", "validation_status"].filter(
+	var missing := ["end_name", "minutes", "road_types", "directions", "weather", "traffic_note", "map_version", "data_source", "validation_status"].filter(
 		func(k: String) -> bool: return not about.has(k) or str(about[k]).is_empty())
+	missing.append_array(["name", "start_name", "destination", "difficulty", "status"].filter(func(k: String) -> bool: return str(path.data.get(k, "")) in ["", "<null>"]))
 	check("section_14_fields_are_filled", missing, [])
 	var kinds := {}
 	for n: Dictionary in path.net.call("nodes"):

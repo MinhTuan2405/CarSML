@@ -22,8 +22,9 @@ const Relaunch := preload("res://system/relaunch.gd")
 const Updater := preload("res://update/updater.gd")
 const TripSave := preload("res://system/trip_save.gd")
 const ConfirmBox := preload("res://ui/confirm_box.gd")
+const RouteMenu := preload("res://ui/route_menu.gd")
+const LoadingCover := preload("res://ui/loading_cover.gd")
 const Layers := preload("res://world/layers.gd")
-const HomeRoad := preload("res://world/home_road.gd")
 
 ## Máy ảnh của nền menu, so với gốc xe. Nhìn lệch sang trái xe để xe nằm ở phần màn hình không bị cột nút che.
 const BACKDROP_EYE := Vector3(-3.4, 1.35, -5.4)
@@ -51,13 +52,19 @@ var key_guide: KeyGuide
 var seat := Seat.new()
 
 ## Chuyến đang chạy: tự lưu, và nạp lại khi bấm "Tiếp tục chuyến đi".
-var trips := TripSave.new(HomeRoad.saves())
+var trips := TripSave.new()
 
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
 var _drive_camera: Camera3D
 var _was_inside := true
 var _seconds := 0.0
+## Tuyến chọn ở màn hình chọn tuyến, `RouteMenu.picked()`.
+var _picked := {}
+## Giữ model trong bộ nhớ, để dựng cảnh của tuyến khác không phải nạp lại.
+var _models: Array[Resource] = []
+## Tấm che khi đang dựng cảnh khác; có nó thì mọi nút đều chờ.
+var _cover: Control
 
 
 func _ready() -> void:
@@ -98,24 +105,48 @@ func _load_world() -> void:
 			if file.ends_with(".glb"):
 				files.append(MODELS.path_join(file))
 				ResourceLoader.load_threaded_request(files[-1])
-	# Giữ tham chiếu tới khi cảnh dựng xong, kẻo vừa nạp đã bị bỏ.
-	var kept := []
 	for file in files:
 		while ResourceLoader.load_threaded_get_status(file) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
-		kept.append(ResourceLoader.load_threaded_get(file))
+		_models.append(ResourceLoader.load_threaded_get(file))
 	await get_tree().process_frame
-	# Chuyến đang lưu quyết định mạng đường phải mở; không có thì mở tuyến của chuyến mới.
-	var trip := trips.peek()
-	await _open_world(trip.get("road", HomeRoad.road()), trip.get("route_id", HomeRoad.route()))
+	# Có chuyến đang lưu thì mở đúng mạng và tuyến của nó, không phải tuyến mặc định.
+	trips.peek()
+	# Khi phát triển, `--road` mở mạng khác trước; chuyến đang lưu vẫn nằm ở nút Tiếp tục.
+	var trip: Dictionary = {} if OS.get_cmdline_user_args().has("--road") else trips.saved
+	await open_route(trip.get("road", ""), trip.get("route_id", ""))
+	main_menu.set_trip(trips.saved, trips.broken)
+	main_menu.set_world_ready(world.error)
+	if screens[-1] is SettingsMenu:
+		# Mở cài đặt lúc cảnh đang tải thì chưa biết bộ lái hỗ trợ gì, giờ dựng lại cho đủ hàng.
+		_back()
+		_open_settings()
 
 
-## Dựng cảnh lái cho một tuyến rồi để nó đứng yên sau menu.
-func _open_world(road: String, route: String) -> void:
+## Nơi duy nhất dựng cảnh lái: mạng `road` (rỗng là mạng mặc định của main.gd), tuyến `route` (rỗng là tuyến đầu của mạng), đi qua các
+## đoạn `way` (rỗng là đúng tuyến trong file). Đang mở đúng tuyến đó thì giữ cảnh, về ngay. Xong thì cảnh đứng yên làm nền menu.
+func open_route(road := "", route := "", way := PackedStringArray()) -> void:
+	if world and world.error == "" and world.road == road and route in ["", world.path.data.id]:
+		world.set_way(way)
+		return
+	if world:
+		_cover = LoadingCover.new()
+		_ui.add_child(_cover)
+		# Vẽ tấm che trước khi luồng chính bận dựng cảnh.
+		for i in 2:
+			await get_tree().process_frame
+		if _backdrop.is_inside_tree():
+			remove_child(_backdrop)
+			# Godot giữ cờ này khi gỡ camera ra; còn nó thì lúc gắn lại camera nền giành chỗ trước camera lái của cảnh mới.
+			_backdrop.current = false
+		world.free()
+		get_tree().paused = false
 	world = load(MAIN_SCENE).instantiate()
-	world.road = road
-	world.route = route
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if road != "":
+		world.road = road
+	world.route = route
+	world.way = way
 	add_child(world)
 	move_child(world, 0)
 	if world.error == "":
@@ -133,42 +164,26 @@ func _open_world(road: String, route: String) -> void:
 		_show_backdrop()
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame
-		trips.setup(world)
-		main_menu.set_trip(trips.saved, trips.broken)
+		trips.setup(world, false)
 	world.hud.visible = false
 	_make_room(screens[-1] == main_menu)
 	get_tree().paused = true
-	main_menu.set_world_ready(world.error)
-	if screens[-1] is SettingsMenu:
-		# Mở cài đặt lúc cảnh đang tải thì chưa biết bộ lái hỗ trợ gì, giờ dựng lại cho đủ hàng.
-		_back()
-		_open_settings()
-
-
-## Chuyến mới sau khi vừa đi trên mạng đường khác: mở lại cảnh của tuyến mặc định.
-func _new_trip_elsewhere() -> void:
-	trips.abandon()
-	_close_all()
-	_open(main_menu)
-	main_menu.set_trip(trips.saved, trips.broken)
-	main_menu.set_loading()
-	# Kịp vẽ chữ "Đang tải" trước khi khựng lại để dựng cảnh.
-	for i in 2:
-		await get_tree().process_frame
-	_backdrop.clear_current(false)
-	remove_child(_backdrop)
-	world.free()
-	world = null
-	get_tree().paused = false
-	await _open_world(HomeRoad.road(), HomeRoad.route())
-	if world.error == "" and screens[-1] == main_menu:
-		act("new_trip")
+	if _cover:
+		_cover.queue_free()
+		_cover = null
 
 
 ## Việc của một nút trong menu.
 func act(action: String) -> void:
+	if _cover:
+		return
 	match action:
 		"start":
+			var menu := RouteMenu.new(world.road, world.path.data.id, world.navigator.segments)
+			menu.chosen.connect(act)
+			_open(menu)
+		"begin":
+			_picked = screens[-1].picked()
 			if trips.saved.is_empty():
 				act("new_trip")
 			else:
@@ -176,8 +191,11 @@ func act(action: String) -> void:
 				box.chosen.connect(act)
 				_open(box)
 		"new_trip":
-			if world.road != HomeRoad.road():
-				_new_trip_elsewhere()
+			if not _picked.is_empty():
+				await open_route(_picked.road, _picked.route, _picked.segments)
+				_picked = {}
+			if world.error != "":
+				_show_world_error()
 				return
 			world.restart()
 			trips.begin()
@@ -211,6 +229,10 @@ func act(action: String) -> void:
 ## Xe đang chạy lúc lưu thì mở lại ở trạng thái tạm dừng, để người chơi kịp đặt tay vào phím.
 func _continue_trip() -> void:
 	var moving: bool = trips.saved.moving
+	await open_route(trips.saved.road, trips.saved.route_id)
+	if world.error != "":
+		_show_world_error()
+		return
 	if not trips.resume():
 		world.restart()
 		main_menu.set_trip(trips.saved, trips.broken)
@@ -229,6 +251,13 @@ func _continue_trip() -> void:
 	world.car.set_process(true)
 	world.seconds = seconds
 	get_tree().paused = state != State.DRIVING
+
+
+func _show_world_error() -> void:
+	while screens.size() > 1:
+		_close(screens.pop_back())
+	_focus_top()
+	main_menu.set_world_ready(world.error)
 
 
 func pause(note := "") -> void:
@@ -304,7 +333,7 @@ func _move_backdrop() -> void:
 
 
 func _process(delta: float) -> void:
-	if state == State.MENU and _backdrop.is_inside_tree():
+	if state == State.MENU and _backdrop.is_inside_tree() and not _cover:
 		_seconds += delta
 		_move_backdrop()
 
@@ -314,6 +343,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not back and not event.is_action_pressed("pause"):
 		return
 	get_viewport().set_input_as_handled()
+	if _cover:
+		return
 	if state == State.DRIVING:
 		pause()
 	else:

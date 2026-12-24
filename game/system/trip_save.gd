@@ -38,31 +38,31 @@ func _init(folder := FOLDER) -> void:
 		_core.call("open", ProjectSettings.globalize_path(folder))
 
 
-## `world` là cảnh chơi (main.gd) đã dựng xong. Đọc luôn chuyến đang lưu.
-func setup(world: Node3D) -> void:
+## `world` là cảnh chơi (main.gd) đã dựng xong. Đọc luôn chuyến đang lưu; `read` tắt khi đã đọc bằng `peek`: chuyến đó có
+## thể ở mạng khác cảnh này, đọc theo cảnh thì nó bị coi là hỏng.
+func setup(world: Node3D, read := true) -> void:
 	_world = world
 	world.arrived.connect(_on_arrived)
 	world.restarted.connect(_on_restarted)
-	look()
+	if read:
+		look()
 
 
-## Chuyến đang lưu, chưa cần cảnh nào: trả `saved` có thêm `road`, `route_id` là mạng đường và tuyến phải mở cho nó.
-func peek() -> Dictionary:
-	_take(_core.call("look_anywhere"))
-	return saved
+## Trước khi mở cảnh: đọc chuyến đang lưu ở bất kỳ mạng nào vào `saved`, để mở đúng mạng và tuyến của nó.
+func peek() -> void:
+	_take(_core.call("look", "", ""))
 
 
-## Đọc lại chuyến đang lưu vào `saved` và `broken`. Chuyến không thuộc cảnh đang mở thì coi như hỏng.
+## Đọc lại chuyến đang lưu vào `saved` và `broken`.
 func look() -> void:
 	_take(_core.call("look", _world.road, _world.path.data.id))
 
 
-func _take(found: Dictionary) -> void:
-	saved = found
+func _take(seen: Dictionary) -> void:
+	saved = seen
 	for problem: String in saved.problems:
 		print("[TRIP] Bỏ qua ", problem)
-	# File hỏng đã bị cất đi ở lần đọc trước thì lần này không thấy nữa, nhưng vẫn phải báo.
-	broken = not saved.has("route") and (broken or not saved.problems.is_empty())
+	broken = not saved.has("route") and not saved.problems.is_empty()
 	if not saved.has("route"):
 		saved = {}
 
@@ -72,13 +72,6 @@ func begin() -> void:
 	_forget()
 	distance = 0.0
 	_drive()
-
-
-## Bỏ chuyến đang lưu mà chưa bắt đầu chuyến mới, vì còn phải mở mạng đường khác.
-func abandon() -> void:
-	_forget()
-	saved = {}
-	broken = false
 
 
 ## Đặt xe về đúng chuyến đang lưu. False: không đặt được, file đã cất đi và `broken` bật.
@@ -93,7 +86,7 @@ func resume() -> bool:
 		saved = {}
 		broken = true
 		return false
-	_world.resume_at(saved.seconds, saved.station)
+	_world.resume_at(saved.seconds, saved.station, saved.segments)
 	distance = saved.distance_m
 	_drive()
 	return true
@@ -115,7 +108,8 @@ func save(wait := true) -> void:
 		return
 	var start := Time.get_ticks_usec()
 	var about := {
-		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.place.x,
+		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.navigator.station_to_save(_world.place.x),
+		"segments": _world.navigator.segments,
 		"vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance,
 	}
 	var error: String = _world.car.save_trip(_core, about, wait)

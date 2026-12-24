@@ -55,6 +55,12 @@ static func _build() -> Theme:
 		"normal": _box(NAVY_LIGHT, LINE, 2, 6, 18, 8), "hover": _box(Color("20375a"), MUTED, 2, 6, 18, 8),
 		"pressed": _box(AMBER, AMBER, 2, 6, 18, 8), "disabled": _box(NAVY_LIGHT, LINE, 2, 6, 18, 8),
 	}, WHITE, INK)
+	# Một tuyến trong màn hình chọn tuyến: tuyến đang chọn viền vàng chứ không tô vàng, vì trong ô có hai dòng chữ.
+	t.set_type_variation("RouteButton", "Button")
+	_button(t, "RouteButton", {
+		"normal": _box(NAVY_LIGHT, LINE, 2, 9, 20, 10), "hover": _box(Color("20375a"), MUTED, 2, 9, 20, 10),
+		"pressed": _box(Color("2a2f33"), AMBER, 3, 9, 20, 10), "disabled": _box(Color(NAVY_LIGHT, 0.5), Color(LINE, 0.4), 2, 9, 20, 10),
+	}, WHITE, WHITE)
 	# Ô phím trong màn hình Điều khiển: hẹp, sáng vàng khi đang chờ phím mới.
 	t.set_type_variation("KeyButton", "Button")
 	_button(t, "KeyButton", {

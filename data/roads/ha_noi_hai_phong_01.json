@@ -141,6 +141,10 @@
     {"id": "ngang_3_bac", "name": "Phố Vườn Dâu", "from": "nga_tu_3", "to": "n3_bac", "section": "pho_hai_lan", "zone": "ven_do"},
     {"id": "ngang_3_nam", "name": "Phố Vườn Dâu", "from": "nga_tu_3", "to": "n3_nam", "section": "pho_hai_lan", "zone": "ven_do"},
     {
+      "id": "pho_vong_nam", "name": "Phố Bờ Đê", "from": "n2_nam", "to": "n3_nam", "section": "pho_hai_lan", "zone": "ven_do", "speed_kmh": 40,
+      "points": [{"at": [660, 430], "radius": 45, "spiral": 10}, {"at": [930, 430], "radius": 45, "spiral": 10}]
+    },
+    {
       "id": "dai_lo_3", "name": "Phố Lò Gốm", "from": "nga_tu_3", "to": "het_dai_lo", "section": "dai_lo", "zone": "ven_do", "taper": 60,
       "slots": [
         {"id": "toc_do_dai_lo_3", "kind": "speed", "s": 36, "side": "right"},
@@ -239,12 +243,13 @@
       "id": "ha_noi_hai_phong_01",
       "name": "Hà Nội - Hải Phòng, chặng 1",
       "destination": "Bãi đỗ cuối",
+      "start_name": "Bãi đỗ trong phố",
+      "difficulty": "medium",
+      "status": "Tự dựng theo đặc trưng hành lang, chưa đối chiếu đường thật",
       "about": {
-        "start_name": "Bãi đỗ trong phố, phía Hà Nội",
         "end_name": "Bãi đỗ sau lối ra, phía Hải Phòng",
         "minutes": 8,
         "road_types": ["Đường đô thị", "Đường ngoại thành", "Đường dẫn cao tốc", "Cao tốc"],
-        "difficulty": "trung_binh",
         "directions": ["Hà Nội - Hải Phòng"],
         "weather": ["Trời nắng"],
         "traffic_note": "Có xe chạy trên cao tốc. Trong phố chưa có xe; xe trong phố là việc của v0.4.",
@@ -287,7 +292,7 @@
       ]
     },
     {
-      "id": "doc_cao_toc", "name": "Xe chạy dọc cao tốc", "destination": "Hải Phòng",
+      "id": "doc_cao_toc", "internal": true, "name": "Xe chạy dọc cao tốc", "destination": "Hải Phòng",
       "segments": ["ct_0", "ct_1", "ct_2", "ct_3", "ct_4"],
       "start": ["ct_0", 700], "finish": ["ct_4", 1000]
     }
