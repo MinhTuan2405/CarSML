@@ -6,7 +6,7 @@ extends Node
 ##   --smoke-test       kiểm tra lõi Rust rồi thoát
 ##   --drive-test       tài xế máy lái hết tuyến (chạy headless được)
 ##   --menu-test        cài đặt, menu và cập nhật (headless)
-##   --update-test <http://127.0.0.1:cổng>    mở game bình thường rồi tự bấm Cập nhật, xem dev/update_driver.gd
+##   --update-test <http://127.0.0.1:cổng | live>    mở game bình thường rồi tự bấm Cập nhật, xem dev/update_driver.gd
 ##   --shot <thư mục> [close|drive]  chụp ảnh   --menu-shot <thư mục>  chụp các menu
 ##   --gpu-test <bài>   chọn card, giới hạn FPS, lớp F3
 ##   --benchmark [file.json]  đo FPS trong cabin
