@@ -16,11 +16,12 @@ pub struct SlipStiffness {
     pub lat: f64,
 }
 
-/// `v_long`, `v_lat` là vận tốc điểm chạm theo hướng bánh, `v_rim` là tốc độ mặt lốp, `load` là tải (N).
+/// `peak` là hệ số bám cực đại (xem `grip`), `v_long`, `v_lat` là vận tốc điểm chạm theo hướng bánh, `v_rim` là tốc độ
+/// mặt lốp, `load` là tải (N). Lực gộp dọc và ngang không vượt `peak * load`: vòng tròn ma sát.
 pub fn slip_stiffness(
     tire: &Tire,
     cornering: f64,
-    nominal_load: f64,
+    peak: f64,
     load: f64,
     v_long: f64,
     v_lat: f64,
@@ -30,10 +31,9 @@ pub fn slip_stiffness(
         return SlipStiffness::default();
     }
     let v_ref = v_long.hypot(LOW_SPEED);
-    let grip = grip(tire, nominal_load, load);
     let x = tire.longitudinal_stiffness * (v_rim - v_long) / v_ref;
     let y = cornering * v_lat / v_ref;
-    let demand = x.hypot(y) / grip;
+    let demand = x.hypot(y) / peak;
     // f(d)/d với f = sin(C·atan(d/C)): dốc 1 tại gốc, đỉnh 1, rồi giảm khi trượt nhiều.
     let ratio = if demand < 1e-6 {
         1.0
@@ -47,9 +47,11 @@ pub fn slip_stiffness(
     }
 }
 
-/// Hệ số bám cực đại ở mức tải này.
-pub fn grip(tire: &Tire, nominal_load: f64, load: f64) -> f64 {
-    tire.grip * (1.0 - tire.load_sensitivity * (load / nominal_load - 1.0)).clamp(0.5, 1.5)
+/// Hệ số bám cực đại ở mức tải này, trên mặt đường có độ bám `surface` so với nhựa khô.
+pub fn grip(tire: &Tire, nominal_load: f64, load: f64, surface: f64) -> f64 {
+    surface
+        * tire.grip
+        * (1.0 - tire.load_sensitivity * (load / nominal_load - 1.0)).clamp(0.5, 1.5)
 }
 
 #[cfg(test)]
@@ -66,11 +68,12 @@ mod tests {
             cornering_stiffness_front: 14.0,
             cornering_stiffness_rear: 14.0,
             rolling_resistance: 0.01,
+            rolling_resistance_speed: 0.0,
         }
     }
 
     fn force(v_long: f64, v_lat: f64, v_rim: f64) -> (f64, f64) {
-        let k = slip_stiffness(&tire(), 14.0, 4500.0, 4500.0, v_long, v_lat, v_rim);
+        let k = slip_stiffness(&tire(), 14.0, 1.0, 4500.0, v_long, v_lat, v_rim);
         (k.long * (v_rim - v_long), -k.lat * v_lat)
     }
 

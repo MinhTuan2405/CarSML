@@ -7,14 +7,6 @@ use carsml_core::units::{kmh_to_ms, ms_to_kmh};
 use carsml_core::vehicle::{Controls, Selector, TICK, VehicleSim};
 use common::*;
 
-fn assert_between(what: &str, value: f64, low: f64, high: f64) {
-    println!("{what}: {value:.2} (cho phép {low}-{high})");
-    assert!(
-        (low..=high).contains(&value),
-        "{what} = {value}, cần {low}-{high}"
-    );
-}
-
 fn time_to(kmh: f64) -> f64 {
     let mut car = ready(Selector::D);
     car.set_controls(pedals(1.0, 0.0));
@@ -58,9 +50,13 @@ fn brakes_from_100_in_a_realistic_distance() {
         41.0,
     );
 
-    let stopped = car.state().pose;
+    // Thân xe còn nhún lại sau khi dừng, nhưng xe không trôi; hết nhún thì đứng im tuyệt đối.
+    let stopped = car.state().pose.position;
+    run(&mut car, &flat(), 4.0);
+    let still = car.state().pose;
+    assert!((still.position - stopped).length() < 0.02);
     run(&mut car, &flat(), 5.0);
-    assert_eq!(car.state().pose, stopped, "đã dừng thì không được trôi");
+    assert_eq!(car.state().pose, still, "đã dừng thì không được trôi");
 }
 
 #[test]
@@ -336,9 +332,9 @@ fn falls_when_the_ground_ends_and_lands_again() {
     car.set_controls(pedals(0.6, 0.0));
     run_until(&mut car, &world, 10.0, |c| c.state().wheels_on_ground == 0);
     let t = run_until(&mut car, &world, 5.0, |c| c.state().wheels_on_ground == 4);
-    // Rơi tự do 5 m mất 1.01 s; mũi xe chúi xuống trước nên chạm sớm hơn.
-    assert_between("Thời gian rơi 5 m, s", t, 0.7, 1.05);
-    run(&mut car, &world, 0.5);
+    // Rơi tự do 5 m mất 1.01 s. Tính tới khi cả bốn bánh chạm: đuôi xe rời mép sau cùng, chạm sau cùng.
+    assert_between("Thời gian rơi 5 m, s", t, 0.8, 1.2);
+    run(&mut car, &world, 4.0);
     assert!((car.state().pose.position.y + 5.0).abs() < 0.01);
 }
 
@@ -374,6 +370,7 @@ fn survives_random_and_invalid_input() {
         brake: -5.0,
         steer: 9.0,
         handbrake: f64::INFINITY,
+        clutch: f64::NAN,
     });
     car.advance(f64::NAN, &flat());
     car.advance(-1.0, &flat());
@@ -388,6 +385,7 @@ fn survives_random_and_invalid_input() {
             brake: (random() - 0.7).max(0.0),
             steer: random() * 2.0 - 1.0,
             handbrake: (random() - 0.8).max(0.0) * 5.0,
+            clutch: 0.0,
         });
         car.select([Selector::P, Selector::R, Selector::N, Selector::D][(random() * 4.0) as usize]);
         run(&mut car, &flat(), 0.1);

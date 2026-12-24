@@ -11,6 +11,10 @@ const TEXT := {
 	"empty": "E",
 	"full": "F",
 	"decimal": ",",
+	"off": "Máy tắt",
+	"on": "Bật điện",
+	"cranking": "Đang đề",
+	"stalled": "Chết máy",
 }
 
 const SIZE := Vector2i(1024, 450)
@@ -28,6 +32,7 @@ const BRIGHTNESS := 1.3
 ## Bật đèn ngoài thì bảng dịu lại, để ban đêm không chói mắt.
 const BRIGHTNESS_NIGHT := 0.8
 const GEARS := ["P", "R", "N", "D"]
+const MANUAL_GEARS := ["R", "N", "1", "2", "3", "4", "5", "6"]
 
 ## Từ ghế lái, vành vô lăng che phần trên y 125 và hai góc; dưới y 425 bị mép bảng che. Mọi thứ phải nằm trong khoảng còn lại.
 const RPM_DIAL := Vector2(320, 274)
@@ -86,6 +91,9 @@ var _gear_text := "P"
 var _fuel := 0.0
 var _fuel_capacity := 1.0
 var _trip_text := ""
+var _manual := false
+## Trạng thái máy khi chưa nổ, hiện thay quãng đường; rỗng là máy đang nổ.
+var _engine_text := ""
 ## Đèn báo nào đang sáng, đúng các khóa trong LAMPS.
 var _lamps := {}
 var _brightness := BRIGHTNESS
@@ -120,17 +128,19 @@ func setup(model: Node3D) -> void:
 
 func show_state(state: Dictionary) -> void:
 	var speed := absf(state.speed_kmh)
-	var before := [_speed_angle, _rpm_angle, _speed_number, _gear_text, _trip_text, snappedf(_fuel, 0.05)]
+	var before := [_speed_angle, _rpm_angle, _speed_number, _gear_text, _trip_text, _engine_text, snappedf(_fuel, 0.05)]
 	_speed_angle = _angle(speed / SPEED_MAX)
 	_rpm_angle = _angle(state.rpm / RPM_MAX)
 	if absf(speed - _speed_number) > DIGIT_HYSTERESIS:
 		_speed_number = roundi(speed)
 	_selector = state.selector
-	_gear_text = "D%d" % state.gear if _selector == "D" and state.gear > 0 else _selector
+	_manual = state.manual
+	_engine_text = TEXT.get(state.engine, "")
+	_gear_text = ("" if _manual else _selector) + str(state.gear) if state.gear > 0 else _selector
 	_fuel = state.fuel_l
 	_fuel_capacity = maxf(state.fuel_capacity_l, 0.001)
 	_trip_text = TEXT.trip % ("%.1f" % (state.distance_m / 1000.0)).replace(".", TEXT.decimal)
-	if _viewport and before != [_speed_angle, _rpm_angle, _speed_number, _gear_text, _trip_text, snappedf(_fuel, 0.05)]:
+	if _viewport and before != [_speed_angle, _rpm_angle, _speed_number, _gear_text, _trip_text, _engine_text, snappedf(_fuel, 0.05)]:
 		_needles.queue_redraw()
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -160,6 +170,7 @@ func reading() -> Dictionary:
 		"gear_text": _gear_text,
 		"fuel_l": _fuel_share() * _fuel_capacity,
 		"trip_text": _trip_text,
+		"engine_text": _engine_text,
 		"lamps": _lamps.duplicate(),
 		"brightness": _brightness,
 	}
@@ -241,14 +252,18 @@ func _draw_values() -> void:
 	_draw_needle(SPEED_DIAL, _speed_angle)
 	_text(c, SPEED_DIAL, str(_speed_number), 64, WHITE)
 	_text(c, RPM_DIAL, _gear_text, 64, WHITE)
-	for i in GEARS.size():
-		_text(c, SELECTOR_ROW + Vector2((i - 1.5) * 29, 0), GEARS[i], 28, AMBER if GEARS[i] == _selector else DIM)
+	var row := MANUAL_GEARS if _manual else GEARS
+	# Ở S, M thì ô D đổi thành chữ đó; hàng số sàn dài hơn nên chữ nhỏ và khít hơn.
+	var now := _gear_text if _manual else _selector
+	for i in row.size():
+		var mark: String = now if row[i] == "D" and now in ["S", "M"] else row[i]
+		_text(c, SELECTOR_ROW + Vector2((i - (row.size() - 1) / 2.0) * (20 if _manual else 29), 0), mark, 24 if _manual else 28, AMBER if mark == now else DIM)
 	var low := _fuel_share() < LOW_FUEL
 	c.draw_rect(FUEL_BAR, Color(DIM, 0.35))
 	c.draw_rect(Rect2(FUEL_BAR.position, Vector2(FUEL_BAR.size.x * _fuel_share(), FUEL_BAR.size.y)), AMBER if low else WHITE)
 	_text(c, FUEL_BAR.position + Vector2(-16, 6), TEXT.empty, 24, AMBER if low else DIM)
 	_text(c, FUEL_BAR.position + Vector2(FUEL_BAR.size.x + 16, 6), TEXT.full, 24, DIM)
-	_text(c, Vector2(512, 374), _trip_text, 26, WHITE)
+	_text(c, Vector2(512, 374), _trip_text if _engine_text == "" else _engine_text, 26, WHITE if _engine_text == "" else AMBER)
 	_draw_lamps(c)
 
 

@@ -1,7 +1,13 @@
-//! Chuyển động của xe: gom lực, tích phân ở nhịp cố định, xử lý mặt đường và va chạm.
+//! Chuyển động của xe: thân xe 6 bậc tự do tựa trên bốn hệ treo, gom lực rồi tích phân ở nhịp cố định.
 
-use super::driveline::{Driveline, RPM, Selector};
-use super::spec::{Axle, VehicleSpec};
+mod collide;
+mod wheels;
+
+use super::body::{Inertia, RigidBody, Rotation};
+use super::driveline::{Driveline, DriverAids, Refusal, Selector, Situation};
+use super::engine::EngineState;
+use super::spec::{Axle, Gearbox, VehicleSpec};
+use super::suspension::{damper_force, spring_force};
 use super::tire::{SlipStiffness, grip, slip_stiffness};
 use super::world::{BodyBox, Contact, Vec3, World};
 use std::f64::consts::PI;
@@ -10,32 +16,38 @@ use std::f64::consts::PI;
 pub const TICK: f64 = 1.0 / 60.0;
 /// Số tick tối đa mỗi lần gọi. Khung hình dài hơn 0.25 s thì phần thừa bị bỏ, game chậm lại thay vì treo.
 pub const MAX_TICKS_PER_CALL: u32 = 15;
-/// Lốp, phanh và truyền động chạy 480 Hz.
+/// Thân xe, treo, lốp, phanh và truyền động chạy 480 Hz.
 const SUBSTEPS: u32 = 8;
 const DT: f64 = TICK / SUBSTEPS as f64;
 
 const GRAVITY: f64 = 9.81;
 const AIR_DENSITY: f64 = 1.2;
-/// Hằng số thời gian của chân ga, chân phanh và chuyển tải, s.
+/// Hằng số thời gian của chân ga và chân phanh, s.
 const THROTTLE_LAG: f64 = 0.12;
 const BRAKE_LAG: f64 = 0.08;
-const LOAD_LAG: f64 = 0.08;
-/// Phần chuyển tải ngang do cầu trước chịu.
-const FRONT_ROLL_SHARE: f64 = 0.58;
-/// Độ trượt ABS và kiểm soát lực kéo giữ quanh đó, sát dưới đỉnh lực dọc.
-const ABS_SLIP: f64 = 0.11;
-const TRACTION_SLIP: f64 = 0.09;
-/// Dưới tốc độ này ABS không can thiệp để xe dừng hẳn được, m/s.
-const ABS_MIN_SPEED: f64 = 2.0;
-/// Bánh còn chạm đất khi mặt đường thấp hơn vị trí cũ không quá mức này, và cao hơn không quá mức kia, m.
-const WHEEL_DROOP: f64 = 0.12;
+/// Mặt đường cao hơn đáy bánh không quá mức này thì bánh leo lên được, m.
 const WHEEL_CLIMB: f64 = 0.35;
-/// Xe nghiêng tối đa bấy nhiêu khi có bánh hẫng khỏi mép đường (chênh cao / quãng ngang).
-const MAX_GRADE: f64 = 0.6;
-/// Lún dưới mức này coi như chỉ chạm, m.
-const CONTACT_SLOP: f64 = 0.001;
-/// Bề mặt có pháp tuyến dốc hơn mức này là mặt đường, không phải vật cản.
-const GROUND_NORMAL_Y: f64 = 0.7;
+/// Lúc đặt xe xuống thì dò mặt đường rộng chừng này quanh đáy bánh, đủ cho dốc 100%, m.
+const SEAT_RANGE: f64 = 1.6;
+/// Dò xuống quá hành trình hồi thêm chừng này, m.
+const PROBE_MARGIN: f64 = 0.05;
+/// Mặt đường nhô lên đột ngột quá mức này là gờ: bánh lăn lên dần chứ không nhảy một phát, m.
+const STEP: f64 = 0.0005;
+/// Lực treo không tính thêm khi nén quá cao su chặn chừng này, m. Khi đó gầm xe đã chạm đất.
+const MAX_SQUASH: f64 = 0.10;
+/// Mặt dốc hơn mức này (pháp tuyến so với hướng lên của xe) thì bánh không tựa vào được.
+const STEEPEST: f64 = 0.3;
+/// Đề-pa ngang dốc: dốc từ mức này mới giữ phanh hộ, giữ tối đa chừng này giây với chừng này phần lực phanh; chân phanh đạp từ
+/// mức `HILL_BRAKE` là đang tự giữ.
+const HILL_SLOPE: f64 = 0.02;
+const HILL_TIME: f64 = 3.0;
+const HILL_HOLD: f64 = 0.6;
+const HILL_BRAKE: f64 = 0.1;
+/// Xe coi như đứng yên khi chậm hơn mức này, m/s và rad/s.
+const STANDSTILL: f64 = 0.05;
+/// Thân xe hết nhún: vận tốc (m/s, rad/s) và gia tốc còn lại dưới mức này thì dừng hẳn.
+const SETTLED_SPEED: f64 = 2e-4;
+const SETTLED_ACCELERATION: f64 = 0.02;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Controls {
@@ -47,36 +59,31 @@ pub struct Controls {
     pub steer: f64,
     /// 0..1
     pub handbrake: f64,
+    /// 0..1, 1 là đạp hết côn. Hộp số tự động bỏ qua.
+    pub clutch: f64,
 }
 
-/// Vị trí xe. Gốc là điểm trên mặt đường, dưới giữa chiều dài thân xe.
+/// Vị trí thân xe. Gốc là điểm nằm trên mặt đường, dưới giữa chiều dài xe, khi xe đứng yên; nó gắn với thân xe nên nhún
+/// và nghiêng theo thân.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pose {
     pub position: Vec3,
-    /// rad, dương là quay trái. Không bị cuộn về ±π.
+    pub rotation: Rotation,
+    /// Hướng đầu xe trên mặt phẳng ngang, rad, dương là quay trái. Không bị cuộn về ±π.
     pub yaw: f64,
-    /// Độ dốc mặt đường theo hướng đầu xe và theo hướng bên trái (chênh cao / quãng ngang).
-    pub grade_forward: f64,
-    pub grade_left: f64,
 }
 
 impl Pose {
     /// Ba trục đơn vị: phải, lên, sau.
     pub fn axes(&self) -> [Vec3; 3] {
-        let (f, l) = horizontal_axes(self.yaw);
-        let forward = Vec3::new(f.x, self.grade_forward, f.z).normalized();
-        let left = Vec3::new(l.x, self.grade_left, l.z).normalized();
-        let up = forward.cross(left).normalized();
-        [forward.cross(up), up, forward * -1.0]
+        self.rotation.axes()
     }
 
     fn lerp(&self, to: &Self, t: f64) -> Self {
-        let mix = |a: f64, b: f64| a + (b - a) * t;
         Self {
             position: self.position + (to.position - self.position) * t,
-            yaw: mix(self.yaw, to.yaw),
-            grade_forward: mix(self.grade_forward, to.grade_forward),
-            grade_left: mix(self.grade_left, to.grade_left),
+            rotation: self.rotation.lerp(to.rotation, t),
+            yaw: self.yaw + (to.yaw - self.yaw) * t,
         }
     }
 }
@@ -87,14 +94,32 @@ pub struct VehicleState {
     pub pose: Pose,
     /// Vận tốc trọng tâm trong thế giới, m/s.
     pub velocity: Vec3,
-    /// Tốc độ theo hướng đầu xe, m/s, âm khi lùi.
+    /// Tốc độ theo hướng đầu xe dọc mặt đường, m/s, âm khi lùi.
     pub speed: f64,
     /// rad/s, dương là quay trái.
     pub yaw_rate: f64,
+    /// Góc thân xe so với mặt đường, rad: `pitch` dương là ngóc mũi, `roll` dương là nghiêng sang phải.
+    pub pitch: f64,
+    pub roll: f64,
+    pub engine: EngineState,
     pub engine_rpm: f64,
+    /// Tải máy: phần khí hút vào so với mở hết ga ở cùng vòng tua, 0..1.
+    pub engine_load: f64,
+    /// Mô-men trên trục khuỷu, N·m, âm khi máy hãm xe.
+    pub engine_torque: f64,
     pub selector: Selector,
     /// -1 lùi, 0 không gài, 1.. số tiến.
     pub gear: i32,
+    /// Côn đang bám bao nhiêu, 0 là cắt hẳn, 1 là dính hẳn; luôn 1 ở hộp số tự động.
+    pub clutch_grip: f64,
+    /// Vòng tua của trục vào hộp số, tính từ bánh; bằng vòng tua máy khi côn dính hẳn.
+    pub input_rpm: f64,
+    /// Vì sao lần gạt số hay bấm nút khởi động gần nhất bị từ chối.
+    pub refusal: Option<Refusal>,
+    /// Phanh đỗ tự kéo sẵn lúc đặt xe số sàn xuống, nhả khi đạp phanh hoặc vào số.
+    pub parking_brake: bool,
+    /// Đang giữ phanh hộ khi đề-pa ngang dốc.
+    pub hill_hold: bool,
     /// Góc bánh quanh trục Y của xe, rad, dương là trái. Bánh sau luôn 0.
     pub wheel_steer: [f64; 4],
     /// Góc vô lăng, rad, dương là trái.
@@ -105,6 +130,13 @@ pub struct VehicleState {
     pub wheel_angle: [f64; 4],
     /// Vận tốc trượt của mặt lốp trên đường, m/s.
     pub wheel_slip: [f64; 4],
+    /// Độ nén treo so với lúc đứng yên, m, dương là bánh đi lên vào hốc.
+    pub wheel_travel: [f64; 4],
+    /// Tải trên từng bánh, N.
+    pub wheel_load: [f64; 4],
+    /// Hệ thống đang can thiệp trong tick vừa rồi.
+    pub abs_active: bool,
+    pub traction_control_active: bool,
     pub fuel_l: f64,
     pub fuel_used_l: f64,
     /// Quãng đường đã đi, m.
@@ -120,24 +152,41 @@ struct Wheel {
     front: bool,
     driven: bool,
     cornering: f64,
-    /// Độ cao đáy bánh sau tick này.
-    height: f64,
-    grounded: bool,
+    /// Tải khi xe đứng yên trên đường bằng, N.
+    rest: f64,
+    /// Mặt đường dưới bánh, coi như phẳng trong một nhịp.
+    ground: Option<(Vec3, Vec3)>,
+    /// Độ bám của mặt đường so với nhựa khô.
+    surface: f64,
+    /// Bánh còn thấp hơn mặt đường mới chừng này (âm) khi đang lăn lên gờ, m.
+    lift: f64,
+    travel: f64,
+    touching: bool,
+    /// Lực ngang của lốp ở bước con trước, N, dương là sang trái.
+    side_force: f64,
     abs: f64,
 }
 
-/// Kết quả giải tốc độ một bánh trong một bước con.
+/// Điểm chạm của một bánh trong một bước con.
 #[derive(Clone, Copy, Default)]
-struct Spin {
-    speed: f64,
-    held: bool,
+struct Patch {
+    /// Cánh tay đòn từ trọng tâm.
+    arm: Vec3,
+    normal: Vec3,
+    /// Hướng lăn và hướng trái của bánh trên mặt đường.
+    ahead: Vec3,
+    left: Vec3,
+    load: f64,
 }
 
 pub struct VehicleSim {
     spec: VehicleSpec,
+    inertia: Inertia,
     controls: Controls,
     state: VehicleState,
+    body: RigidBody,
     previous: Pose,
+    previous_travel: [f64; 4],
     accumulator: f64,
     driveline: Driveline,
     wheels: [Wheel; 4],
@@ -146,33 +195,60 @@ pub struct VehicleSim {
     /// Góc bánh quy về giữa cầu, rad, dương là trái.
     steer: f64,
     traction: f64,
-    /// Lực lốp đã lọc theo trục xe, N, dùng cho chuyển tải.
-    load_force: (f64, f64),
+    /// Tổng lực dọc của lốp ở bước con trước, N, dương là đẩy xe tới.
+    drive_force: f64,
+    /// Hướng lên vuông góc mặt đường dưới xe.
+    road_up: Vec3,
+    /// Vừa đặt xe xuống, chưa áp thân xe theo mặt đường.
+    just_placed: bool,
+    /// Mô-men truyền động đang đưa ra hai bánh chủ động, N·m.
+    wheel_torque: f64,
+    parked: bool,
+    /// Số giây còn giữ phanh hộ trên dốc.
+    hill_hold: f64,
     contacts: Vec<Contact>,
 }
 
 impl VehicleSim {
     pub fn new(spec: VehicleSpec) -> Self {
+        Self::with_aids(spec, DriverAids::default())
+    }
+
+    /// Không có `auto_start` thì xe đặt xuống với máy tắt.
+    pub fn with_aids(spec: VehicleSpec, aids: DriverAids) -> Self {
+        let manual = matches!(spec.transmission.gearbox, Gearbox::Manual(_));
         let b = &spec.body;
         let t = &spec.tire;
         let to_front = b.wheelbase * (1.0 - b.front_weight_share);
-        let wheel = |front: bool, side: f64| Wheel {
-            x: if front {
-                to_front
+        let wheel = |front: bool, side: f64| {
+            let share = if front {
+                b.front_weight_share
             } else {
-                to_front - b.wheelbase
-            },
-            y: side * 0.5 * if front { b.track_front } else { b.track_rear },
-            front,
-            driven: front == (spec.transmission.driven_axle == Axle::Front),
-            cornering: if front {
-                t.cornering_stiffness_front
-            } else {
-                t.cornering_stiffness_rear
-            },
-            height: 0.0,
-            grounded: true,
-            abs: 1.0,
+                1.0 - b.front_weight_share
+            };
+            Wheel {
+                x: if front {
+                    to_front
+                } else {
+                    to_front - b.wheelbase
+                },
+                y: side * 0.5 * if front { b.track_front } else { b.track_rear },
+                front,
+                driven: front == (spec.transmission.driven_axle == Axle::Front),
+                cornering: if front {
+                    t.cornering_stiffness_front
+                } else {
+                    t.cornering_stiffness_rear
+                },
+                rest: 0.5 * share * b.mass * GRAVITY,
+                ground: None,
+                surface: 1.0,
+                lift: 0.0,
+                travel: 0.0,
+                touching: true,
+                side_force: 0.0,
+                abs: 1.0,
+            }
         };
         let wheels = [
             wheel(true, 1.0),
@@ -180,28 +256,53 @@ impl VehicleSim {
             wheel(false, 1.0),
             wheel(false, -1.0),
         ];
-        let driveline = Driveline::new(&spec);
+        let driveline = Driveline::new(&spec, aids);
         let mut sim = Self {
+            inertia: Inertia {
+                mass: b.mass,
+                about: Vec3::new(b.pitch_inertia, b.yaw_inertia, b.roll_inertia),
+            },
             controls: Controls::default(),
             state: VehicleState {
                 pose: Pose::default(),
                 velocity: Vec3::ZERO,
                 speed: 0.0,
                 yaw_rate: 0.0,
-                engine_rpm: spec.engine.idle_rpm,
-                selector: Selector::P,
+                pitch: 0.0,
+                roll: 0.0,
+                engine: driveline.motor.state,
+                engine_rpm: driveline.motor.rpm(),
+                engine_load: 0.0,
+                engine_torque: 0.0,
+                selector: driveline.selector,
                 gear: 0,
+                clutch_grip: 1.0,
+                input_rpm: 0.0,
+                refusal: None,
+                parking_brake: manual,
+                hill_hold: false,
                 wheel_steer: [0.0; 4],
                 steering_wheel: 0.0,
                 wheel_speed: [0.0; 4],
                 wheel_angle: [0.0; 4],
                 wheel_slip: [0.0; 4],
+                wheel_travel: [0.0; 4],
+                wheel_load: [0, 1, 2, 3].map(|i: usize| wheels[i].rest),
+                abs_active: false,
+                traction_control_active: false,
                 fuel_l: spec.fuel.capacity_l,
                 fuel_used_l: 0.0,
                 distance: 0.0,
                 wheels_on_ground: 4,
             },
+            body: RigidBody {
+                center: Vec3::ZERO,
+                rotation: Rotation::default(),
+                velocity: Vec3::ZERO,
+                spin: Vec3::ZERO,
+            },
             previous: Pose::default(),
+            previous_travel: [0.0; 4],
             accumulator: 0.0,
             driveline,
             wheels,
@@ -209,30 +310,34 @@ impl VehicleSim {
             brake: 0.0,
             steer: 0.0,
             traction: 1.0,
-            load_force: (0.0, 0.0),
+            drive_force: 0.0,
+            road_up: Vec3::UP,
+            just_placed: true,
+            wheel_torque: 0.0,
+            parked: manual,
+            hill_hold: 0.0,
             contacts: Vec::new(),
             spec,
         };
-        sim.place(Vec3::ZERO, 0.0);
+        sim.place(Vec3::ZERO, Rotation::default(), 0.0);
         sim
     }
 
-    /// Đặt xe đứng yên ở điểm xuất phát, số P, đầy bình. Chỉ dùng khi bắt đầu hoặc chơi lại.
+    /// Đặt xe đứng yên ở điểm xuất phát, số P (số sàn: số mo, kéo phanh đỗ), đầy bình. Chỉ dùng khi bắt đầu hoặc chơi lại.
     pub fn reset(&mut self, position: Vec3, yaw: f64) {
-        *self = Self::new(self.spec.clone());
-        self.place(position, yaw);
+        *self = Self::with_aids(self.spec.clone(), self.driveline.aids);
+        self.place(position, Rotation::from_yaw(yaw), yaw);
     }
 
-    fn place(&mut self, position: Vec3, yaw: f64) {
+    fn place(&mut self, position: Vec3, rotation: Rotation, yaw: f64) {
         self.state.pose = Pose {
             position,
+            rotation,
             yaw,
-            ..Pose::default()
         };
         self.previous = self.state.pose;
-        for w in &mut self.wheels {
-            w.height = position.y;
-        }
+        self.body.rotation = rotation;
+        self.body.center = position - self.origin_from_center();
     }
 
     pub fn spec(&self) -> &VehicleSpec {
@@ -251,17 +356,62 @@ impl VehicleSim {
             brake: fix(c.brake, 0.0),
             steer: fix(c.steer, -1.0),
             handbrake: fix(c.handbrake, 0.0),
+            clutch: fix(c.clutch, 0.0),
         };
     }
 
-    /// Gạt cần số. Trả `false` khi bị khóa: chưa đạp phanh, hoặc xe đang chạy quá nhanh.
+    /// Bật tắt hỗ trợ, áp ngay. `auto_start` chỉ có tác dụng với lần đặt xe và lần chết máy sau đó.
+    pub fn set_aids(&mut self, aids: DriverAids) {
+        self.driveline.aids = aids;
+    }
+
+    pub fn aids(&self) -> DriverAids {
+        self.driveline.aids
+    }
+
+    /// Gạt cần số. Trả `false` khi bị khóa, lý do nằm ở `state().refusal`: chưa đạp phanh hay côn, hoặc xe đang chạy quá nhanh.
     pub fn select(&mut self, to: Selector) -> bool {
-        let ok = self
-            .driveline
-            .select(to, self.state.speed, self.controls.brake);
+        let now = self.situation();
+        let result = self.driveline.select(&self.spec, to, now);
+        self.answer(result)
+    }
+
+    /// Lên (1) hoặc xuống (-1) một số. Ở hộp số tự động thì chuyển sang tự chọn số (M).
+    pub fn shift(&mut self, by: i32) -> bool {
+        let now = self.situation();
+        let result = self.driveline.shift(&self.spec, by.signum(), now);
+        self.answer(result)
+    }
+
+    /// Vào thẳng một số: -1 lùi, 0 mo, 1.. số tiến.
+    pub fn shift_to(&mut self, gear: i32) -> bool {
+        let now = self.situation();
+        let result = self.driveline.shift_to(&self.spec, gear, now);
+        self.answer(result)
+    }
+
+    /// Nhấn nút khởi động: xem `Driveline::press_start`.
+    pub fn press_start(&mut self) -> bool {
+        let now = self.situation();
+        let result = self.driveline.press_start(&self.spec, now);
+        self.answer(result)
+    }
+
+    fn situation(&self) -> Situation {
+        Situation {
+            speed: self.state.speed,
+            brake: self.controls.brake,
+            clutch: self.controls.clutch,
+            wheel_radius: self.spec.tire.radius,
+        }
+    }
+
+    fn answer(&mut self, result: Result<(), Refusal>) -> bool {
+        self.state.refusal = result.err();
         self.state.selector = self.driveline.selector;
         self.state.gear = self.driveline.gear;
-        ok
+        self.state.engine = self.driveline.motor.state;
+        result.is_ok()
     }
 
     pub fn set_fuel(&mut self, liters: f64) {
@@ -293,8 +443,18 @@ impl VehicleSim {
 
     /// Vị trí để vẽ, nội suy giữa hai nhịp gần nhất cho mượt ở mọi FPS. Trễ tối đa một nhịp.
     pub fn render_pose(&self) -> Pose {
-        let t = (self.accumulator / TICK).clamp(0.0, 1.0);
-        self.previous.lerp(&self.state.pose, t)
+        self.previous.lerp(&self.state.pose, self.between_ticks())
+    }
+
+    /// Độ nén treo để vẽ, nội suy cùng nhịp với `render_pose` để bánh không rung so với mặt đường.
+    pub fn render_travel(&self) -> [f64; 4] {
+        let t = self.between_ticks();
+        let (a, b) = (self.previous_travel, self.state.wheel_travel);
+        [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t)
+    }
+
+    fn between_ticks(&self) -> f64 {
+        (self.accumulator / TICK).clamp(0.0, 1.0)
     }
 
     /// Hộp va chạm của thân xe ở vị trí hiện tại.
@@ -314,111 +474,238 @@ impl VehicleSim {
     }
 
     fn tick(&mut self, world: &impl World) {
+        if self.just_placed {
+            self.just_placed = false;
+            self.sit_on_ground(world);
+        }
         self.previous = self.state.pose;
-        self.follow_ground(world);
+        self.previous_travel = self.state.wheel_travel;
+        self.probe_ground(world);
 
         let speed = self.forward_speed();
         self.throttle += (self.controls.throttle - self.throttle) * lag(TICK, THROTTLE_LAG);
-        self.brake += (self.controls.brake - self.brake) * lag(TICK, BRAKE_LAG);
+        let brake = self.controls.brake.max(self.hold_on_hill(speed));
+        self.brake += (brake - self.brake) * lag(TICK, BRAKE_LAG);
+        self.parked &= self.controls.brake < 0.1 && self.driveline.gear == 0;
         self.update_steering(speed);
         self.driveline.update_gear(
-            &self.spec.transmission,
-            self.spec.tire.radius,
-            speed,
+            &self.spec,
+            Situation {
+                speed,
+                ..self.situation()
+            },
             self.throttle,
+            self.state.fuel_l > 0.0,
             TICK,
         );
-        self.driveline.fuel_burned_l = 0.0;
+        self.driveline.motor.fuel_burned_l = 0.0;
+        self.state.abs_active = false;
+        self.state.traction_control_active = false;
+        let start = self.body.center;
         for _ in 0..SUBSTEPS {
             self.substep();
         }
-        let burned = self.driveline.fuel_burned_l.min(self.state.fuel_l);
+        let burned = self.driveline.motor.fuel_burned_l.min(self.state.fuel_l);
         self.state.fuel_l -= burned;
         self.state.fuel_used_l += burned;
 
+        self.sync_pose();
         self.resolve_collisions(world);
 
-        let moved = self.state.pose.position - self.previous.position;
+        let moved = self.body.center - start;
         self.state.distance += moved.x.hypot(moved.z);
-        self.state.speed = self.forward_speed();
-        self.state.engine_rpm = self.driveline.engine_speed * RPM;
-        self.state.gear = self.driveline.gear;
-        self.state.steering_wheel = self.steer * self.spec.steering.ratio;
-        for (angle, speed) in self
-            .state
-            .wheel_angle
-            .iter_mut()
-            .zip(self.state.wheel_speed)
-        {
+        self.update_state();
+    }
+
+    fn update_state(&mut self) {
+        let [right, _, back] = self.state.pose.axes();
+        let speed = self.forward_speed();
+        let s = &mut self.state;
+        s.velocity = self.body.velocity;
+        s.speed = speed;
+        s.yaw_rate = self.body.spin.y;
+        s.pitch = (-back.dot(self.road_up)).clamp(-1.0, 1.0).asin();
+        s.roll = (-right.dot(self.road_up)).clamp(-1.0, 1.0).asin();
+        let motor = &self.driveline.motor;
+        s.engine = motor.state;
+        s.engine_rpm = motor.rpm();
+        s.engine_load = motor.load;
+        s.engine_torque = motor.torque;
+        s.gear = self.driveline.gear;
+        s.selector = self.driveline.selector;
+        s.clutch_grip = match self.spec.transmission.gearbox {
+            Gearbox::Manual(_) => self.driveline.manual.grip,
+            Gearbox::Automatic(_) => 1.0,
+        };
+        s.parking_brake = self.parked;
+        s.hill_hold = self.hill_hold > 0.0 && self.controls.brake < HILL_BRAKE;
+        s.steering_wheel = self.steer * self.spec.steering.ratio;
+        s.wheel_travel = [0, 1, 2, 3].map(|i| self.wheels[i].travel);
+        s.wheels_on_ground = self.wheels.iter().filter(|w| w.touching).count();
+        for (angle, speed) in s.wheel_angle.iter_mut().zip(s.wheel_speed) {
             *angle = (*angle + speed * TICK).rem_euclid(2.0 * PI);
         }
     }
 
-    /// Từ trọng tâm tới gốc tọa độ xe (giữa thân), dương là gốc nằm phía trước.
-    fn origin_ahead_of_com(&self) -> f64 {
+    /// Hỗ trợ đề-pa ngang dốc: xe đứng trên dốc với số ngược chiều trôi thì giữ phanh thêm một lúc sau khi nhả chân, thôi giữ
+    /// khi máy đã kéo đủ hoặc hết giờ. Trả mức phanh giữ hộ.
+    fn hold_on_hill(&mut self, speed: f64) -> f64 {
+        let direction = f64::from(self.driveline.gear.signum());
+        let [_, _, back] = self.body.rotation.axes();
+        // Lực cần để không tụt, theo chiều số đang gài.
+        let ahead = along_plane(back * -1.0, self.road_up);
+        let weight = self.spec.body.mass * GRAVITY * ahead.dot(Vec3::UP) * direction;
+        let pull = self.wheel_torque * direction / self.spec.tire.radius;
+        let steep = weight > HILL_SLOPE * self.spec.body.mass * GRAVITY;
+        if !self.driveline.aids.hill_start || !steep || speed.abs() > 0.3 {
+            self.hill_hold = 0.0;
+        } else if self.controls.brake >= HILL_BRAKE {
+            self.hill_hold = HILL_TIME;
+        } else if pull > weight {
+            self.hill_hold = 0.0;
+        } else {
+            self.hill_hold = (self.hill_hold - TICK).max(0.0);
+        }
+        if self.hill_hold > 0.0 { HILL_HOLD } else { 0.0 }
+    }
+
+    /// Từ trọng tâm tới gốc tọa độ xe.
+    fn origin_from_center(&self) -> Vec3 {
         let b = &self.spec.body;
-        self.wheels[0].x + b.front_overhang - 0.5 * b.length
+        let ahead = self.wheels[0].x + b.front_overhang - 0.5 * b.length;
+        self.body
+            .rotation
+            .apply(Vec3::new(0.0, -b.com_height, -ahead))
     }
 
+    /// Cập nhật `pose` theo thân xe.
+    fn sync_pose(&mut self) {
+        let [_, _, back] = self.body.rotation.axes();
+        let position = self.body.center + self.origin_from_center();
+        let p = &mut self.state.pose;
+        p.position = position;
+        p.rotation = self.body.rotation;
+        // Đầu xe chĩa thẳng lên hoặc xuống thì không có hướng ngang, giữ hướng cũ.
+        if back.x.hypot(back.z) > 1e-3 {
+            let turned = back.x.atan2(back.z) - p.yaw;
+            p.yaw += turned - 2.0 * PI * (turned / (2.0 * PI)).round();
+        }
+    }
+
+    /// Vận tốc dọc mặt đường theo hướng đầu xe.
     fn forward_speed(&self) -> f64 {
-        let (f, _) = horizontal_axes(self.state.pose.yaw);
-        self.state.velocity.dot(f)
+        let [_, _, back] = self.body.rotation.axes();
+        let ahead = along_plane(back * -1.0, self.road_up);
+        let length = ahead.length();
+        if length < 1e-3 {
+            return 0.0;
+        }
+        self.body.velocity.dot(ahead) / length
     }
 
-    /// Cho xe bám theo mặt đường dưới bốn bánh, hoặc rơi tự do khi không còn bánh nào chạm đất.
-    /// Chưa có lò xo: hệ thống treo là việc của v0.2.
-    fn follow_ground(&mut self, world: &impl World) {
-        let ahead = self.origin_ahead_of_com();
-        let pose = self.state.pose;
-        let (f, l) = horizontal_axes(pose.yaw);
-        let speed = self.state.velocity.x.hypot(self.state.velocity.z);
-        // Đủ nhanh để bám dốc 30%, nhưng lên gờ thì nâng dần chứ không nhảy một phát.
-        let max_step = (1.5 + 0.3 * speed) * TICK;
+    /// Điểm đáy bánh so với trọng tâm khi treo ở vị trí đứng yên.
+    fn wheel_arm(&self, i: usize, [right, up, back]: [Vec3; 3]) -> Vec3 {
+        let w = &self.wheels[i];
+        back * -w.x + right * -w.y - up * self.spec.body.com_height
+    }
 
-        let falling = self.state.wheels_on_ground == 0;
-        for w in &mut self.wheels {
-            let (x, y) = (w.x - ahead, w.y);
-            let here = pose.position + f * x + l * y;
-            let plane = pose.position.y + pose.grade_forward * x + pose.grade_left * y;
-            // Độ cao bánh nếu thân xe cứ bay theo quán tính trong tick này.
-            let free = plane + (self.state.velocity.y - GRAVITY * TICK) * TICK;
-            let droop = if falling { 0.0 } else { WHEEL_DROOP };
-            let bottom = free.min(plane) - droop;
-            let hit = world.ground_height(here.x, here.z, plane + WHEEL_CLIMB, bottom);
-            w.grounded = hit.is_some();
-            w.height = match hit {
-                Some(h) => plane + (h - plane).clamp(-max_step.max(plane - free), max_step),
-                // Bánh hẫng thì góc xe đó hạ xuống dần.
-                None => plane - max_step,
+    /// Lúc vừa đặt xe: nghiêng và nâng thân xe theo mặt đường dưới bốn bánh, để xe đặt trên dốc không bị rơi hay nảy.
+    fn sit_on_ground(&mut self, world: &impl World) {
+        let axes = self.body.rotation.axes();
+        let mut heights = [0.0; 4];
+        for (i, height) in heights.iter_mut().enumerate() {
+            let p = self.body.center + self.wheel_arm(i, axes);
+            match world.ground(p.x, p.z, p.y + SEAT_RANGE, p.y - SEAT_RANGE) {
+                Some(g) => *height = g.height - p.y,
+                None => return,
+            }
+        }
+        let b = &self.spec.body;
+        let [fl, fr, rl, rr] = heights;
+        let forward = (fl + fr - rl - rr) / (2.0 * b.wheelbase);
+        let left = (fl + rl - fr - rr) / (b.track_front + b.track_rear);
+        let ahead = axes[2] * -1.0 + Vec3::UP * forward;
+        let side = axes[0] * -1.0 + Vec3::UP * left;
+        let up = ahead.cross(side).normalized();
+        let turn = Vec3::UP.cross(up);
+        let sin = turn.length();
+        let tilt = if sin > 1e-12 {
+            Rotation::from_vector(turn * (sin.min(1.0).asin() / sin))
+        } else {
+            Rotation::default()
+        };
+        // Mặt phẳng qua bốn bánh, tính tại gốc xe.
+        let middle = self.wheels[0].x + b.front_overhang - 0.5 * b.length;
+        let average = |a: f64, c: f64| 0.5 * (a + c);
+        let front = average(fl, fr);
+        let rear = average(rl, rr);
+        let rise = rear + (front - rear) * (middle - self.wheels[2].x) / b.wheelbase;
+        let mut pose = self.state.pose;
+        pose.position.y += rise;
+        pose.rotation = tilt.after(pose.rotation);
+        self.place(pose.position, pose.rotation, pose.yaw);
+    }
+
+    /// Hỏi mặt đường dưới từng bánh, mỗi nhịp một lần.
+    fn probe_ground(&mut self, world: &impl World) {
+        let axes = self.body.rotation.axes();
+        let lean = axes[1].y.max(STEEPEST);
+        let falling = (-self.body.velocity.y).max(0.0) * TICK;
+        for i in 0..4 {
+            let p = self.body.center + self.wheel_arm(i, axes);
+            let droop = self.axle(i).droop_travel + PROBE_MARGIN;
+            let hit = world.ground(
+                p.x,
+                p.z,
+                p.y + WHEEL_CLIMB,
+                p.y - droop / lean - 2.0 * falling,
+            );
+            let w = &mut self.wheels[i];
+            let Some(hit) = hit else {
+                w.ground = None;
+                w.lift = 0.0;
+                continue;
+            };
+            let normal = if hit.normal.y > STEEPEST {
+                hit.normal
+            } else {
+                Vec3::UP
+            };
+            // Mặt đường đáng lẽ ở đâu nếu cứ phẳng như nhịp trước; chưa có nhịp trước thì so với đáy bánh.
+            let expected = match w.ground {
+                Some((q, n)) => q.y - (n.x * (p.x - q.x) + n.z * (p.z - q.z)) / n.y,
+                None => p.y,
+            };
+            let jump = hit.height - expected;
+            if jump > STEP {
+                w.lift -= jump;
+            }
+            w.ground = Some((Vec3::new(p.x, hit.height, p.z), normal));
+            w.surface = if hit.grip.is_finite() {
+                hit.grip.clamp(0.01, 2.0)
+            } else {
+                1.0
             };
         }
-        let on_ground = self.wheels.iter().filter(|w| w.grounded).count();
-        self.state.wheels_on_ground = on_ground;
-
-        if on_ground == 0 {
-            self.state.velocity.y -= GRAVITY * TICK;
-            self.state.pose.position.y += self.state.velocity.y * TICK;
-            return;
-        }
-        let h = [0, 1, 2, 3].map(|i| self.wheels[i].height);
-        let b = &self.spec.body;
-        let track = 0.5 * (b.track_front + b.track_rear);
-        let limit = |grade: f64| grade.clamp(-MAX_GRADE, MAX_GRADE);
-        let grade_forward = limit((h[0] + h[1] - h[2] - h[3]) / (2.0 * b.wheelbase));
-        let grade_left = limit((h[0] + h[2] - h[1] - h[3]) / (2.0 * track));
-        // Thân xe tựa lên các bánh đang chạm đất.
-        let y = self
+        let up = self
             .wheels
             .iter()
-            .filter(|w| w.grounded)
-            .map(|w| w.height - grade_forward * (w.x - ahead) - grade_left * w.y)
-            .sum::<f64>()
-            / on_ground as f64;
-        let p = &mut self.state.pose;
-        self.state.velocity.y = (y - p.position.y) / TICK;
-        p.position.y = y;
-        p.grade_forward = grade_forward;
-        p.grade_left = grade_left;
+            .filter_map(|w| w.ground.map(|g| g.1))
+            .fold(Vec3::ZERO, |a, n| a + n);
+        self.road_up = if up.length() > 0.0 {
+            up.normalized()
+        } else {
+            Vec3::UP
+        };
+    }
+
+    fn axle(&self, i: usize) -> &super::spec::AxleSuspension {
+        let s = &self.spec.suspension;
+        if self.wheels[i].front {
+            &s.front
+        } else {
+            &s.rear
+        }
     }
 
     /// Bánh xoay dần tới góc yêu cầu. Khi trả lái, xe chạy càng nhanh bánh tự về giữa càng nhanh.
@@ -444,361 +731,198 @@ impl VehicleSim {
         }
     }
 
-    /// Tải trên từng bánh, gồm chuyển tải khi tăng tốc, phanh và vào cua.
-    fn wheel_loads(&self) -> [f64; 4] {
-        let b = &self.spec.body;
-        let up = self.state.pose.axes()[1].y;
-        let weight = b.mass * GRAVITY * up;
-        let (fx, fy) = self.load_force;
-        let to_rear = fx * b.com_height / b.wheelbase;
-        [0, 1, 2, 3].map(|i| {
-            let w = &self.wheels[i];
-            if !w.grounded {
-                return 0.0;
-            }
-            let (axle, share) = if w.front {
-                (weight * b.front_weight_share - to_rear, FRONT_ROLL_SHARE)
-            } else {
-                (
-                    weight * (1.0 - b.front_weight_share) + to_rear,
-                    1.0 - FRONT_ROLL_SHARE,
-                )
+    /// Độ nén treo, tải và điểm chạm của bốn bánh.
+    fn press_wheels(&mut self) -> [Patch; 4] {
+        let axes = self.body.rotation.axes();
+        let [right, up, back] = axes;
+        let climb = 1.5 + 0.3 * self.body.velocity.length();
+        let mut patches = [Patch::default(); 4];
+        let mut squeeze = [0.0; 4];
+        for i in 0..4 {
+            let arm = self.wheel_arm(i, axes);
+            let droop = self.axle(i).droop_travel;
+            let point = self.body.center + arm;
+            let velocity = self.body.point_velocity(arm);
+            let steer = self.state.wheel_steer[i];
+            let w = &mut self.wheels[i];
+            w.touching = false;
+            let was = w.travel;
+            w.travel = -droop;
+            let Some((q, normal)) = w.ground else {
+                // Bánh hẫng thòng xuống dần, chỉ để vẽ.
+                w.travel = (was - 1.5 * DT).max(-droop);
+                continue;
             };
-            // Lực lốp hướng trái (rẽ trái) thì tải dồn sang phải.
-            let to_right = share * fy * b.com_height / (2.0 * w.y.abs());
-            (0.5 * axle - w.y.signum() * to_right).max(0.0)
-        })
+            let facing = up.dot(normal);
+            if facing < STEEPEST {
+                continue;
+            }
+            let mut rate = -velocity.dot(normal) / facing;
+            if w.lift < 0.0 {
+                let step = (climb * DT).min(-w.lift);
+                w.lift += step;
+                rate += step / DT;
+            }
+            let travel = (q - point).dot(normal) / facing + w.lift;
+            if travel <= -droop {
+                w.travel = (was - 1.5 * DT).max(-droop);
+                continue;
+            }
+            w.touching = true;
+            w.travel = travel;
+            squeeze[i] = rate;
+            let heading = back * -steer.cos() + right * -steer.sin();
+            let ahead = along_plane(heading, normal).normalized();
+            patches[i] = Patch {
+                arm: arm + up * travel,
+                normal,
+                ahead,
+                left: normal.cross(ahead),
+                load: 0.0,
+            };
+        }
+        let b = &self.spec.body;
+        let pitching =
+            self.spec.suspension.anti_pitch * self.drive_force * b.com_height / (2.0 * b.wheelbase);
+        for i in 0..4 {
+            let w = &self.wheels[i];
+            if !w.touching {
+                continue;
+            }
+            let s = self.axle(i);
+            let travel = w.travel.min(s.bump_travel + MAX_SQUASH);
+            let spring = spring_force(s, w.rest, travel);
+            let bar = s.anti_roll_rate * (w.travel - self.wheels[i ^ 1].travel);
+            // Phần chuyển tải đi thẳng qua cần treo: lốp đẩy sang trái (cua trái) thì dồn tải sang bánh phải, lốp hãm xe thì
+            // dồn tải ra cầu trước. Bánh gần hẫng thì cần treo cũng hết lực.
+            let share = (spring / w.rest).min(1.0);
+            let sideways = -w.side_force * s.roll_center / w.y;
+            let fore = if w.front { -pitching } else { pitching };
+            let load = spring + damper_force(s, squeeze[i]) + bar + sideways + share * fore;
+            patches[i].load = load.max(0.0);
+        }
+        patches
     }
 
     fn substep(&mut self) {
-        let spec = &self.spec;
-        let (b, t) = (&spec.body, &spec.tire);
-        let nominal_load = 0.25 * b.mass * GRAVITY;
-        let (f, l) = horizontal_axes(self.state.pose.yaw);
-        let velocity = self.state.velocity;
-        let (u, v, r) = (velocity.dot(f), velocity.dot(l), self.state.yaw_rate);
-        let loads = self.wheel_loads();
+        let patches = self.press_wheels();
+        let loads = patches.map(|p| p.load);
+        self.state.wheel_load = loads;
 
         // Trượt của từng bánh.
+        let nominal_load = 0.25 * self.spec.body.mass * GRAVITY;
         let mut along = [0.0; 4];
         let mut across = [0.0; 4];
         let mut stiffness = [SlipStiffness::default(); 4];
+        let mut peak = [0.0; 4];
+        let t = &self.spec.tire;
         for (i, w) in self.wheels.iter().enumerate() {
-            let (sin, cos) = self.state.wheel_steer[i].sin_cos();
-            let (vx, vy) = (u - r * w.y, v + r * w.x);
-            along[i] = vx * cos + vy * sin;
-            across[i] = vy * cos - vx * sin;
+            let p = &patches[i];
+            self.state.wheel_slip[i] = 0.0;
+            if !w.touching {
+                continue;
+            }
+            let v = self.body.point_velocity(p.arm);
+            along[i] = v.dot(p.ahead);
+            across[i] = v.dot(p.left);
             let rim = self.state.wheel_speed[i] * t.radius;
-            stiffness[i] = slip_stiffness(
-                t,
-                w.cornering,
-                nominal_load,
-                loads[i],
-                along[i],
-                across[i],
-                rim,
-            );
-            self.state.wheel_slip[i] = if w.grounded {
-                (rim - along[i]).hypot(across[i])
-            } else {
-                0.0
-            };
+            peak[i] = grip(t, nominal_load, p.load, w.surface);
+            stiffness[i] =
+                slip_stiffness(t, w.cornering, peak[i], p.load, along[i], across[i], rim);
+            self.state.wheel_slip[i] = (rim - along[i]).hypot(across[i]);
         }
 
         let resistance = self.brake_torques(&loads, &along);
         let throttle = self.limit_throttle(&along);
         let spins = self.spin_wheels(throttle, &along, &stiffness, &resistance);
 
-        // Lực lốp theo trục xe.
-        let spec = &self.spec;
-        let (b, t) = (&spec.body, &spec.tire);
-        let (mut fx, mut fy, mut mz) = (0.0, 0.0, 0.0);
-        let (mut free_fx, mut free_fy) = (0.0, 0.0);
+        // Gom lực lên thân xe.
+        let b = &self.spec.body;
+        let radius = self.spec.tire.radius;
+        let velocity = self.body.velocity;
+        let mut force = Vec3::UP * (-b.mass * GRAVITY)
+            + velocity
+                * (-0.5 * AIR_DENSITY * b.drag_coefficient * b.frontal_area * velocity.length());
+        let mut torque = Vec3::ZERO;
+        // Lực của các bánh đang bị giữ: khi xe đứng hẳn thì ma sát nghỉ thay cho chúng.
+        let mut sliding = Vec3::ZERO;
+        let mut sliding_torque = Vec3::ZERO;
         let mut holding = 0.0;
-        for (i, w) in self.wheels.iter().enumerate() {
-            let long = stiffness[i].long * (spins[i].speed * t.radius - along[i]);
-            let lat = -stiffness[i].lat * across[i];
-            let (sin, cos) = self.state.wheel_steer[i].sin_cos();
-            let (x, y) = (long * cos - lat * sin, long * sin + lat * cos);
-            fx += x;
-            fy += y;
-            mz += w.x * y - w.y * x;
-            if spins[i].held {
-                let tire_limit = loads[i] * grip(t, nominal_load, loads[i]);
-                holding += tire_limit.min(resistance[i] / t.radius);
-            } else {
-                free_fx += x;
-                free_fy += y;
-            }
+        let mut depth = 0.0;
+        let mut touching = 0.0;
+        for i in 0..4 {
             self.state.wheel_speed[i] = spins[i].speed;
+            self.wheels[i].side_force = 0.0;
+            if !self.wheels[i].touching {
+                continue;
+            }
+            let p = &patches[i];
+            let long = stiffness[i].long * (spins[i].speed * radius - along[i]);
+            let lat = -stiffness[i].lat * across[i];
+            self.wheels[i].side_force = lat;
+            let press = p.normal * p.load;
+            force = force + press;
+            torque = torque + p.arm.cross(press);
+            let rub = p.ahead * long + p.left * lat;
+            if spins[i].held {
+                holding += (p.load * peak[i]).min(resistance[i] / radius);
+                sliding = sliding + rub;
+                sliding_torque = sliding_torque + p.arm.cross(rub);
+            } else {
+                force = force + rub;
+                torque = torque + p.arm.cross(rub);
+            }
+            depth -= p.arm.dot(self.road_up);
+            touching += 1.0;
         }
-        let k = lag(DT, LOAD_LAG);
-        self.load_force.0 += (fx - self.load_force.0) * k;
-        self.load_force.1 += (fy - self.load_force.1) * k;
-
-        // Trọng lực kéo xuống dốc, chỉ khi còn tựa trên đường.
-        let pose = &self.state.pose;
-        let slope = if self.state.wheels_on_ground > 0 {
-            let up = pose.axes()[1];
-            Vec3::new(up.x, 0.0, up.z) * (b.mass * GRAVITY * up.y)
-        } else {
-            Vec3::ZERO
-        };
-        let air = velocity
-            * (-0.5 * AIR_DENSITY * b.drag_coefficient * b.frontal_area * velocity.length());
 
         // Bánh bị giữ bằng phanh hay cản lăn mà đủ sức cản lại thì xe đứng hẳn, không bò theo độ trượt nhỏ của mô hình lốp.
-        let pull = f * free_fx + l * free_fy + slope;
-        let at_rest = u.hypot(v) < 0.05 && r.abs() < 0.05;
-        if at_rest && holding > 0.0 && pull.length() < 0.9 * holding {
-            self.state.velocity.x = 0.0;
-            self.state.velocity.z = 0.0;
-            self.state.yaw_rate = 0.0;
-            return;
-        }
-
-        let force = f * fx + l * fy + slope + air;
-        let s = &mut self.state;
-        s.velocity.x += force.x / b.mass * DT;
-        s.velocity.z += force.z / b.mass * DT;
-        s.yaw_rate += mz / b.yaw_inertia * DT;
-
-        // Trọng tâm đi theo vận tốc, gốc xe quay quanh trọng tâm.
-        let ahead = self.origin_ahead_of_com();
-        let s = &mut self.state;
-        let yaw = s.pose.yaw + s.yaw_rate * DT;
-        let (f2, _) = horizontal_axes(yaw);
-        let shift = (f2 - f) * ahead;
-        s.pose.position.x += s.velocity.x * DT + shift.x;
-        s.pose.position.z += s.velocity.z * DT + shift.z;
-        s.pose.yaw = yaw;
-    }
-
-    /// Mô-men cản quay tối đa của phanh, phanh tay, chốt P và cản lăn trên từng bánh.
-    fn brake_torques(&mut self, loads: &[f64; 4], along: &[f64; 4]) -> [f64; 4] {
-        let (b, t) = (&self.spec.brakes, &self.spec.tire);
-        let mut out = [0.0; 4];
-        for (i, w) in self.wheels.iter_mut().enumerate() {
-            let speed = along[i].abs();
-            let slip = 1.0 - self.state.wheel_speed[i] * t.radius * along[i].signum() / speed;
-            if !b.abs || self.brake < 0.01 || speed < ABS_MIN_SPEED {
-                w.abs = 1.0;
-            } else {
-                // Nhả nhanh khi trượt quá, ép lại từ từ.
-                let rate = ((ABS_SLIP - slip) * 200.0).clamp(-25.0, 6.0);
-                w.abs = (w.abs + rate * DT).clamp(0.05, 1.0);
-            }
-            let max = if w.front {
-                b.max_torque_front
-            } else {
-                b.max_torque_rear
-            };
-            out[i] = self.brake * max * w.abs + t.rolling_resistance * loads[i] * t.radius;
-            if !w.front {
-                out[i] += self.controls.handbrake * b.handbrake_torque;
-            }
-            if w.driven && self.driveline.selector == Selector::P {
-                out[i] = f64::INFINITY;
-            }
-        }
-        out
-    }
-
-    /// Kiểm soát lực kéo: giảm ga khi bánh chủ động trượt quá mức.
-    fn limit_throttle(&mut self, along: &[f64; 4]) -> f64 {
-        if !self.spec.assist.traction_control {
-            return self.throttle;
-        }
-        let radius = self.spec.tire.radius;
-        let excess = (0..4)
-            .filter(|&i| self.wheels[i].driven)
-            .map(|i| {
-                let slip = (self.state.wheel_speed[i] * radius).abs() - along[i].abs();
-                slip - (0.4 + TRACTION_SLIP * along[i].abs())
-            })
-            .fold(f64::MIN, f64::max);
-        // Phần tỉ lệ dập dao động do quán tính động cơ, phần tích phân tìm mức ga vừa đủ bám.
-        self.traction = (self.traction - (8.0 * excess).clamp(-3.0, 6.0) * DT).clamp(0.0, 1.0);
-        self.throttle * (self.traction - 0.35 * excess.max(0.0)).max(0.0)
-    }
-
-    /// Tốc độ mới của bốn bánh và động cơ. Lốp và biến mô rất cứng so với quán tính bánh nên giải ẩn.
-    fn spin_wheels(
-        &mut self,
-        throttle: f64,
-        along: &[f64; 4],
-        stiffness: &[SlipStiffness; 4],
-        resistance: &[f64; 4],
-    ) -> [Spin; 4] {
-        let (inertia, radius) = (self.spec.tire.wheel_inertia, self.spec.tire.radius);
-        let old = self.state.wheel_speed;
-        // Bánh không phanh: diag·ω' = rhs.
-        let diag = [0, 1, 2, 3].map(|i| inertia + DT * stiffness[i].long * radius * radius);
-        let rhs =
-            [0, 1, 2, 3].map(|i| inertia * old[i] + DT * stiffness[i].long * radius * along[i]);
-        let mut spins = [Spin::default(); 4];
-
-        let driven: [usize; 2] = if self.wheels[0].driven {
-            [0, 1]
+        // Thân xe vẫn nhún, chúi, lắc cho tới khi lò xo tắt.
+        let up = self.road_up;
+        let pull = along_plane(force, up);
+        let still = along_plane(velocity, up).length() < STANDSTILL
+            && self.body.spin.dot(up).abs() < STANDSTILL;
+        let held = still && holding > 0.0 && pull.length() < 0.9 * holding;
+        if held {
+            force = force - pull;
+            torque = torque + (up * (-depth / touching)).cross(pull * -1.0);
         } else {
-            [2, 3]
-        };
-        for i in 0..4 {
-            if !driven.contains(&i) {
-                spins[i] = brake_wheel(rhs[i], diag[i], DT * resistance[i]);
-            }
+            force = force + sliding;
+            torque = torque + sliding_torque;
         }
-
-        let g = &self.spec.transmission;
-        let ratio = self.driveline.ratio(g);
-        let turbine = 0.5 * ratio * (old[driven[0]] + old[driven[1]]);
-        let c = self.driveline.coupling(&self.spec, turbine);
-        // Tổn hao luôn làm giảm công suất: chia khi bánh kéo ngược động cơ.
-        let efficiency = if c.turbine * turbine >= 0.0 {
-            g.efficiency
+        let [_, _, back] = self.body.rotation.axes();
+        self.drive_force = if held {
+            pull.dot(back)
         } else {
-            1.0 / g.efficiency
+            (0..4)
+                .filter(|&i| self.wheels[i].touching)
+                .map(|i| stiffness[i].long * (spins[i].speed * radius - along[i]))
+                .sum()
         };
-        let has_fuel = self.state.fuel_l > 0.0;
-        let engine_torque = self
-            .driveline
-            .engine_torque(&self.spec.engine, throttle, has_fuel, DT);
-        let engine = self.driveline.engine_speed;
-        let engine_inertia = self.spec.engine.inertia;
-        let to_wheel = 0.5 * ratio * efficiency;
 
-        // Khử tốc độ động cơ: ω_e' = (e0 + e1·ω_t') / ed, với ω_t' = ratio/2·(ω_a' + ω_b').
-        let ed = engine_inertia + DT * c.pump_by_engine;
-        let e0 = ed * engine + DT * (engine_torque - c.pump) - DT * c.pump_by_turbine * turbine;
-        let e1 = DT * c.pump_by_turbine;
-        // Mô-men ra mỗi bánh = w0 - w1·(ω_a' + ω_b').
-        let w0 = to_wheel
-            * (c.turbine
-                + c.turbine_by_engine * (e0 / ed - engine)
-                + c.turbine_by_turbine * turbine);
-        let w1 = to_wheel * 0.5 * ratio * (c.turbine_by_turbine - c.turbine_by_engine * e1 / ed);
-        let k = DT * w1.max(0.0);
-
-        // Hai bánh ràng buộc qua vi sai; lặp để cả hai cùng thỏa phanh. Hệ trội chéo nên hội tụ nhanh.
-        let [a, b] = driven;
-        spins[a].speed = old[a];
-        spins[b].speed = old[b];
-        for _ in 0..DIFFERENTIAL_ITERATIONS {
-            for (i, other) in [(a, b), (b, a)] {
-                let push = rhs[i] + DT * w0 - k * spins[other].speed;
-                spins[i] = brake_wheel(push, diag[i] + k, DT * resistance[i]);
+        let mut push = force * (1.0 / b.mass);
+        let mut turn = self.body.angular_acceleration(&self.inertia, torque);
+        if held {
+            push = up * push.dot(up);
+            turn = along_plane(turn, up);
+            self.body.velocity = up * velocity.dot(up);
+            self.body.spin = along_plane(self.body.spin, up);
+            let moving = self.body.velocity.length().max(self.body.spin.length());
+            if moving < SETTLED_SPEED && push.length().max(turn.length()) < SETTLED_ACCELERATION {
+                self.body.velocity = Vec3::ZERO;
+                self.body.spin = Vec3::ZERO;
+                return;
             }
         }
-        let turbine = 0.5 * ratio * (spins[a].speed + spins[b].speed);
-        self.driveline.engine_speed = ((e0 + e1 * turbine) / ed).max(0.0);
-        spins
-    }
-
-    /// Bật ra khỏi vật cản bằng xung lực, rồi đẩy phần còn lún ra để cuối tick xe không nằm trong vật cản.
-    fn resolve_collisions(&mut self, world: &impl World) {
-        let mut contacts = std::mem::take(&mut self.contacts);
-        for _ in 0..4 {
-            contacts.clear();
-            world.contacts(&self.body_box(), &mut contacts);
-            // Chuyển động là phẳng nên chỉ giữ phần nằm ngang; mặt đường đã xử lý ở `follow_ground`.
-            contacts.retain_mut(|c| {
-                let flat = c.normal.x.hypot(c.normal.z);
-                if c.normal.y.abs() > GROUND_NORMAL_Y || flat < 1e-6 || c.depth <= CONTACT_SLOP {
-                    return false;
-                }
-                c.normal = Vec3::new(c.normal.x / flat, 0.0, c.normal.z / flat);
-                c.depth /= flat;
-                true
-            });
-            if contacts.is_empty() {
-                break;
-            }
-            self.apply_impulses(&contacts);
-            self.push_out(&contacts);
-        }
-        self.contacts = contacts;
-    }
-
-    fn apply_impulses(&mut self, contacts: &[Contact]) {
-        let b = &self.spec.body;
-        let c = &self.spec.collision;
-        let (f, _) = horizontal_axes(self.state.pose.yaw);
-        let com = self.state.pose.position - f * self.origin_ahead_of_com();
-        let s = &mut self.state;
-        // Vận tốc bật lại tính một lần từ trước va chạm.
-        let point_velocity =
-            |s: &VehicleState, r: Vec3| s.velocity + Vec3::new(r.z, 0.0, -r.x) * s.yaw_rate;
-        let arms: Vec<Vec3> = contacts.iter().map(|k| k.point - com).collect();
-        let bounce: Vec<f64> = contacts
-            .iter()
-            .zip(&arms)
-            .map(|(k, r)| -c.restitution * point_velocity(s, *r).dot(k.normal).min(0.0))
-            .collect();
-        let mut pushed = vec![(0.0_f64, 0.0_f64); contacts.len()];
-        for _ in 0..10 {
-            for (i, k) in contacts.iter().enumerate() {
-                let r = arms[i];
-                let push = |s: &mut VehicleState, dir: Vec3, impulse: f64| {
-                    s.velocity = s.velocity + dir * (impulse / b.mass);
-                    s.yaw_rate += turn(r, dir) * impulse / b.yaw_inertia;
-                };
-                let mass_along =
-                    |dir: Vec3| 1.0 / (1.0 / b.mass + turn(r, dir).powi(2) / b.yaw_inertia);
-                let n = k.normal;
-                let approach = point_velocity(s, r).dot(n);
-                let total = (pushed[i].0 + (bounce[i] - approach) * mass_along(n)).max(0.0);
-                push(s, n, total - pushed[i].0);
-                pushed[i].0 = total;
-
-                let side = Vec3::new(n.z, 0.0, -n.x);
-                let limit = c.friction * total;
-                let slide = point_velocity(s, r).dot(side);
-                let total = (pushed[i].1 - slide * mass_along(side)).clamp(-limit, limit);
-                push(s, side, total - pushed[i].1);
-                pushed[i].1 = total;
-            }
-        }
-    }
-
-    fn push_out(&mut self, contacts: &[Contact]) {
-        let mut moved = Vec3::ZERO;
-        for c in contacts {
-            // Bỏ phần đã được đẩy bởi điểm chạm khác cùng hướng.
-            let left = c.depth - moved.dot(c.normal);
-            if left > 0.0 {
-                moved = moved + c.normal * left;
-            }
-        }
-        self.state.pose.position = self.state.pose.position + moved;
+        self.body.velocity = self.body.velocity + push * DT;
+        self.body.spin = self.body.spin + turn * DT;
+        self.body.drift(DT);
     }
 }
 
-const DIFFERENTIAL_ITERATIONS: usize = 12;
-
-/// Giải `diag·ω = rhs ∓ hold` với ma sát khô: đủ lớn thì giữ bánh đứng yên, không bao giờ làm bánh quay ngược.
-fn brake_wheel(rhs: f64, diag: f64, hold: f64) -> Spin {
-    if rhs.abs() <= hold {
-        Spin {
-            speed: 0.0,
-            held: true,
-        }
-    } else {
-        Spin {
-            speed: (rhs - hold * rhs.signum()) / diag,
-            held: false,
-        }
-    }
-}
-
-/// Mô-men quanh trục Y của lực đơn vị `dir` đặt tại `r`.
-fn turn(r: Vec3, dir: Vec3) -> f64 {
-    r.z * dir.x - r.x * dir.z
-}
-
-/// Hướng đầu xe và hướng trái trên mặt phẳng ngang.
-fn horizontal_axes(yaw: f64) -> (Vec3, Vec3) {
-    let (sin, cos) = yaw.sin_cos();
-    (Vec3::new(-sin, 0.0, -cos), Vec3::new(-cos, 0.0, sin))
+/// Bỏ phần của `v` vuông góc với mặt phẳng có pháp tuyến `normal`.
+fn along_plane(v: Vec3, normal: Vec3) -> Vec3 {
+    v - normal * v.dot(normal)
 }
 
 /// Hệ số lọc bậc một cho bước `dt`, đúng với mọi `dt`.

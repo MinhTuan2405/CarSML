@@ -8,10 +8,13 @@ const Texts := preload("res://ui/texts.gd")
 const GpuInfo := preload("res://system/gpu_info.gd")
 const Updater := preload("res://update/updater.gd")
 
-const LABEL_WIDTH := 420
-const CONTROL_WIDTH := 560
+const LABEL_WIDTH := 310
+const CONTROL_WIDTH := 500
+## Các hỗ trợ mà kiểu lái "Người mới" bật; "Thực tế" tắt hết, kể cả tự sang số.
+const BEGINNER := ["gear_assist", "aid_start", "aid_hill", "aid_clutch", "aid_stall"]
 
 var _updater: Updater
+## Cột đang được thêm hàng.
 var _column := VBoxContainer.new()
 var _first: Control
 var _check := Button.new()
@@ -34,9 +37,16 @@ func _init(updater: Updater, driver: Object) -> void:
 	add_child(center)
 	var panel := Look.panel(Color(Look.NAVY, 0.97), 40)
 	center.add_child(panel)
-	_column.add_theme_constant_override("separation", 8)
-	panel.add_child(_column)
-	_column.add_child(Look.label(Texts.t("settings"), 42))
+	var page := VBoxContainer.new()
+	panel.add_child(page)
+	page.add_child(Look.label(Texts.t("settings"), 42))
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 56)
+	page.add_child(columns)
+	var right := VBoxContainer.new()
+	for c: VBoxContainer in [_column, right]:
+		c.add_theme_constant_override("separation", 8)
+		columns.add_child(c)
 
 	_section("section_graphics", Texts.t("safe_mode_locks") if Settings.is_locked("graphics") else "")
 	_choices("graphics", {"low": "low", "medium": "medium", "high": "high"})
@@ -52,6 +62,7 @@ func _init(updater: Updater, driver: Object) -> void:
 	_section("section_audio")
 	_slider("volume_master", 0.05)
 	_slider("volume_car", 0.05)
+	_column = right
 	var steer := driver != null and "steer_sensitivity" in driver
 	var gears := driver != null and "gear_assist" in driver
 	if steer or gears:
@@ -59,7 +70,11 @@ func _init(updater: Updater, driver: Object) -> void:
 	if steer:
 		_slider("steer_sensitivity", 0.1)
 	if gears:
+		_choices("gearbox", {"auto": "gearbox_auto", "manual": "gearbox_manual"})
+		_presets()
 		_switch("gear_assist")
+		_toggles("aids_common", ["aid_start", "aid_hill"])
+		_toggles("aids_manual", ["aid_clutch", "aid_stall", "aid_shift"])
 	_section("section_update")
 	_switch("check_updates")
 	_check.text = Texts.t("check_now")
@@ -86,8 +101,8 @@ func _init(updater: Updater, driver: Object) -> void:
 			button.pressed.connect(Settings.reset)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
-	_column.add_child(gap)
-	_column.add_child(foot)
+	page.add_child(gap)
+	page.add_child(foot)
 
 	Settings.changed.connect(_on_setting_changed)
 	updater.changed.connect(_show_check)
@@ -106,6 +121,8 @@ func focus_first() -> void:
 func _on_setting_changed(key: String) -> void:
 	if _show.has(key):
 		_show[key].call()
+	if _show.has("aids") and (key in BEGINNER or key == "aid_shift"):
+		_show.aids.call()
 
 
 func _show_check() -> void:
@@ -148,6 +165,55 @@ func _row(left: Control, right: Control) -> void:
 	row.add_child(left)
 	row.add_child(right)
 	_column.add_child(row)
+
+
+## Hai nút đặt sẵn cả loạt hỗ trợ. Nút sáng khi các hỗ trợ đang đúng như nó đặt; chỉnh lẻ thì cả hai cùng tắt.
+func _presets() -> void:
+	var line := HBoxContainer.new()
+	line.custom_minimum_size.x = CONTROL_WIDTH
+	line.add_theme_constant_override("separation", 10)
+	var buttons := {}
+	var group := ButtonGroup.new()
+	for beginner: bool in [true, false]:
+		var b := _toggle_button("aids_beginner" if beginner else "aids_real")
+		b.button_group = group
+		b.pressed.connect(func() -> void:
+			for key: String in BEGINNER + ["aid_shift"]:
+				Settings.set_value(key, beginner and key in BEGINNER)
+			_show.aids.call())
+		line.add_child(b)
+		buttons[beginner] = b
+	_show.aids = func() -> void:
+		var on := BEGINNER.filter(func(key: String) -> bool: return Settings.value(key))
+		buttons[true].set_pressed_no_signal(on.size() == BEGINNER.size())
+		buttons[false].set_pressed_no_signal(on.is_empty() and not Settings.value("aid_shift"))
+	_show.aids.call()
+	_row(Look.label(Texts.t("aids"), 25), line)
+
+
+## Hàng nút bật tắt riêng từng cái, mỗi nút một cài đặt.
+func _toggles(title: String, keys: Array) -> void:
+	var line := HBoxContainer.new()
+	line.custom_minimum_size.x = CONTROL_WIDTH
+	line.add_theme_constant_override("separation", 10)
+	for key: String in keys:
+		var b := _toggle_button(key)
+		b.toggled.connect(func(on: bool) -> void: Settings.set_value(key, on))
+		_show[key] = func() -> void: b.set_pressed_no_signal(Settings.value(key))
+		_show[key].call()
+		line.add_child(b)
+	_row(Look.label(Texts.t(title), 25), line)
+
+
+func _toggle_button(key: String) -> Button:
+	var b := Button.new()
+	b.name = key
+	b.theme_type_variation = "ChoiceButton"
+	b.toggle_mode = true
+	b.text = Texts.t(key)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", 20)
+	return b
 
 
 func _switch(key: String) -> void:

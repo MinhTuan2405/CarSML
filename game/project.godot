@@ -58,6 +58,22 @@ lever_down={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":70)]
 }
+clutch={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194326)]
+}
+shift_up={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":69)]
+}
+shift_down={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":81)]
+}
+engine_start={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":88)]
+}
 look_left={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":44), Object(InputEventKey,"device":-1,"physical_keycode":4194442)]
