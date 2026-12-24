@@ -644,3 +644,14 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Nhập làn dùng IE.467b** ở 400 m trước chỗ nhập. **Báo trước lối ra dùng IE.464a** trên giá long môn, tâm biển ở giữa làn ngoài cùng: IE.454 chỉ dành cho số km chẵn (Điều 47.5) nên không
   dùng được ở 240 m. **Bãi đỗ dùng I.408 kèm S.502** vì biển đứng trước cổng bãi 60 m.
 - IE.464a trong quy chuẩn có ô số hiệu đường; đường ra trong game không có số hiệu nên bỏ ô đó và ghi vào `unverified`, không đặt số giả.
+
+## 2026-12-25: Đèn của xe giao thông (V04-06)
+
+- **Luật đèn nằm ở cầu nối** (`crates/godot/src/traffic_lamps.rs`), có test bằng số. Phanh khi chậm lại quá 0,8 m/s², nhả khi dưới 0,3 và giữ thêm 0,6 giây; đứng yên thì vẫn sáng. Trễ 0,4 giây
+  để lại 16 trong 757 lần đổi trạng thái ngắn dưới 0,25 giây, trễ 0,6 còn 7 trong 725. Nhịp xi nhan chạy bằng chính `CarLights` của xe người chơi.
+- **Kính đèn tách theo ô màu của tấm ảnh đèn**: cả bảy model có sẵn mặt kính riêng, và không tam giác nào vắt qua hai ô màu, nên `tools/prep_traffic.py` chia được trọn vẹn thành `Lamp_*`, không
+  cần tấm phát sáng thay thế. Kính đỏ phía sau vừa là đèn hậu vừa là đèn phanh (`Lamp_Tail`, hai mức sáng).
+- **Lúc mở game các mặt `Lamp_*` được gộp lại thành một lưới**, mã đèn ghi ở UV2: để riêng từng vật liệu thì mỗi xe thêm 5 đến 8 lệnh vẽ. Đèn nào sáng là `instance uniform`, cả dòng xe dùng chung vật liệu.
+- **Quầng sáng là bốn ô vuông trong một lưới**, chỉ vẽ ban đêm, không nhỏ hơn 1,1 % khoảng cách để đèn xe ở xa vẫn là một điểm sáng. Gương không có hiệu ứng glow nên quầng này cũng là thứ làm đèn xe sau nổi lên trong gương.
+- **Nhiều nhất bốn xe gần nhất trong 90 m có nguồn sáng thật**, một nguồn mỗi xe, không bóng đổ, sáng dần và tắt dần trong 0,4 giây khi đổi xe.
+- Đèn phanh và xi nhan phát sáng ở mức 4,5 và 5, thấp hơn xe người chơi (9 tới 14): cao hơn thì AgX làm màu đỏ, vàng bạc thành trắng.

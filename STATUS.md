@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-06, V04-07.
 
 ## Đã kiểm chứng
 
@@ -26,6 +26,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Tài xế máy lái hết tuyến giữa dòng xe không cạ vào vật ven đường | `--drive-test hnhp_traffic` | PASS: chỗ sát nhất còn hở trên 1 m |
 | Người chơi đạp hết ga húc vào đuôi xe đang đứng | `--drive-test hnhp_hit` | PASS: không xuyên qua, xe kia đứng lại một lúc rồi đi tiếp |
 | Hình xe do máy lái: chờ đèn đỏ, ngược chiều, đổi làn, nhập làn, ngã tư từ trên cao, cận cảnh bánh | `tools/shoot.sh traffic`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
+| Đèn xe do máy lái (V04-06): đèn phanh sáng trong một nhịp lõi, tắt sau 0,55 giây (trễ 0,6 trừ sai số một nhịp), đứng chờ vẫn sáng; xi nhan đúng bên từ trước khi dịch ngang, 90 lần/phút; trời tối thì mọi xe bật đèn gần và đèn hậu, nhiều nhất 4 xe rọi mặt đường | `--drive-test hnhp_lamps`; ngưỡng và trễ: `cargo test -p carsml-godot` | PASS |
+| Hình đèn của bảy loại xe, trước và sau; đèn phanh ở đèn đỏ, xi nhan trên cao tốc, đêm trong phố, trên cao tốc, trong ba gương | `tools/shoot.sh traffic`, đã mở ảnh xem | Đạt |
 | Xếp lại xe (`Traffic.restart`) ở mọi 25 m trên ba tuyến của mạng thử, rồi chạy tiếp 60 giây | `--drive-test net_traffic`, xe do bài thử thêm vào | PASS: xe nào cũng ở trên làn đúng chiều hoặc trong nút, không đè nhau hay đè người chơi |
 | Tiếp tục và Chuyến mới trong menu bằng chuột, phím, tay cầm giả; về menu, Thoát, đóng cửa sổ; file hỏng | `--menu-test trip`, rồi `trip_back` ở tiến trình khác | PASS |
 | Bấm nút X của cửa sổ thật khi xe đang chạy | Game mở bình thường trên Xvfb có GPU, gửi `WM_DELETE_WINDOW` | Thoát mã 0 sau 0,9 giây, mở lại đúng quãng đường |
@@ -338,7 +340,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
-- Xe do máy lái (V04-01): chưa có đèn phanh, xi nhan trong hình (V04-06; lõi đã trả sẵn `signals`, `accelerations`). Mỗi loại xe chỉ có một màu. Xe vào và rời mạng ở các đầu cụt; đầu phố ngang chỉ cách ngã tư khoảng 100 m nên đứng gần có thể thấy xe hiện ra hay mất đi ở đó.
+- Xe do máy lái bật xi nhan chỉ 1,5 giây trước khi sang làn (hằng `WARN` trong `traffic/lanes.rs`): 155 trong 208 lần đổi làn dưới 2 giây; trước chỗ rẽ thì sớm ít nhất 4,1 giây. Xe chưa có đèn lùi, đèn pha, đèn khẩn cấp.
+- Xe do máy lái (V04-01): mỗi loại xe chỉ có một màu. Xe vào và rời mạng ở các đầu cụt; đầu phố ngang chỉ cách ngã tư khoảng 100 m nên đứng gần có thể thấy xe hiện ra hay mất đi ở đó.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet.
 - Xe vẫn đi xuyên qua cọc tiêu, cột kilomet, cây ở xa đường, bụi chuối, chậu cây và bàn ghế vỉa hè (V04-07 chỉ làm cột, thân cây gần đường, thùng rác).
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
