@@ -64,6 +64,7 @@ func _build() -> String:
 		return problem
 	car.driver = keyboard
 	camera.setup(car, keyboard, traffic)
+	hud.car = car
 	var cabin_light := OmniLight3D.new()
 	cabin_light.position = Vector3(0, 1.35, 0.1)
 	cabin_light.omni_range = 2.2
@@ -105,7 +106,6 @@ func restart() -> void:
 func _process(delta: float) -> void:
 	_track()
 	gps.show_position(place.x, delta)
-	hud.show_keys(car.state.manual)
 	if not has_arrived:
 		_seconds += delta if absf(car.state.speed_kmh) > 0.1 or _seconds > 0.0 else 0.0
 		if place.x >= path.finish:

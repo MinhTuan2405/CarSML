@@ -18,11 +18,19 @@ const AUTO_PAD := [[["lever_up", "lever_down"], "gạt cần số"]]
 const MANUAL := [[["clutch"], "côn"], [["shift_up", "shift_down"], "lên, xuống số"], [["engine_start"], "nổ máy"]]
 const LAST := [[["restart"], "về điểm đầu"], [["key_guide"], "xem mọi phím"]]
 
+## Xe đang lái, để dòng phím theo hộp số của nó.
+var car: Node3D
+
 var _shown := []
 
 
 func _ready() -> void:
 	show_keys(false)
+
+
+func _process(_delta: float) -> void:
+	if car and not car.state.is_empty():
+		show_keys(car.state.manual)
 
 
 ## Viết lại dòng phím khi đổi hộp số, đổi phím hay chuyển giữa bàn phím và tay cầm. Gọi mỗi khung hình được.

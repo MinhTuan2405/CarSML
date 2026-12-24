@@ -10,8 +10,8 @@ const KeyGuide := preload("res://ui/key_guide.gd")
 const Bindings := preload("res://input/bindings.gd")
 
 const COLUMNS := 3
-const TITLE_WIDTH := 212
-const KEYS_WIDTH := 164
+const TITLE_WIDTH := 200
+const KEYS_WIDTH := 176
 const PAD_WIDTH := 146
 const ROW_HEIGHT := 44
 const FONT := 18
