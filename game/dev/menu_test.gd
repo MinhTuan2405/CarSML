@@ -546,7 +546,7 @@ func _check_pause_is_real() -> void:
 	if _shell.state == Shell.State.PAUSED:
 		_shell.act("resume")
 	await _frames(5)
-	var clock := func() -> Vector3: return _shell.world.traffic._cars[0].body.position
+	var clock := func() -> Vector3: return _shell.world.traffic.cars().values()[0].position
 	var start: Vector3 = clock.call()
 	await _frames(20)
 	_check("driving_moves_traffic", clock.call() != start, true)

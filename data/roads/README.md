@@ -55,6 +55,7 @@ Một bên đường, từ tim ra mép: dải phân cách, `inner` (dải an to�
 | `id`, `at`, `y` | Tên, vị trí, cao độ (mặc định 0). Đoạn nối vào nút đi theo khi dời `at` |
 | `junction` | `{"corner_radius": 8, "crosswalks": true, "links": [...], "signals": {...}}`. Nút có từ ba đoạn trở lên tự là nút giao; ghi khóa này để chỉnh, hoặc để hai đoạn gặp nhau gãy góc |
 | `ramps` | `{"id đường dẫn": làn}`: đường dẫn nhập vào, hoặc tách ra từ, làn đó của cao tốc |
+| `traffic` | `{"flow": 0.6}`, chỉ ở đầu cụt: lượng xe do máy lái vào và ra ở đây so với các đầu khác, từ 0 (không có) tới 100; không ghi là 1. Xe chỉ vào và rời mạng ở các đầu cụt |
 
 Nút có hai đoạn thẳng hàng là chỗ nối liền: mặt cắt hai bên khác nhau thì vuốt dần (`taper`), làn dư mất dần trong đoạn có nhiều làn hơn.
 
@@ -68,6 +69,12 @@ Liên kết làn trong nút giao tự sinh: làn trong rẽ trái hoặc đi th�
 lần lượt: xanh, vàng, rồi mọi hướng đỏ `all_red` giây. `arms` là các đoạn vào nút được đi; `turns` (`straight`, `left`, `right`, `u_turn`) là pha riêng cho hướng rẽ đó, khi
 ấy các pha không ghi `turns` thôi cho rẽ hướng đó. Xe rẽ trái chung pha với xe đối diện thì phải nhường, nên không tính là xung đột. Nút không ghi `signals` thì không có
 cột đèn. Lõi báo lỗi khi hai làn cắt nhau cùng xanh, xanh dưới 15 giây, vàng ngoài 3-6 giây, hay có nhánh không bao giờ xanh.
+
+**Đường ưu tiên**: nút không đèn ghi `"priority": ["đoạn", "đoạn"]` trong `junction`: xe từ các đoạn khác phải nhường. Không ghi thì nhường xe đến từ bên phải. Rẽ trái
+luôn nhường xe đi ngược chiều. Nút có đèn mà ghi khóa này là lỗi.
+
+**Xe do máy lái**: `"traffic": {"cars": 90}` ở gốc file là số xe giữ trên cả mạng; loại xe và cách lái ở `data/traffic/vehicles.toml`. Mạng không ghi thì dùng danh sách
+`traffic` của tuyến: xếp đúng các xe đó lúc mở cảnh.
 
 ## `segments`: đoạn
 
@@ -104,11 +111,12 @@ Một tuyến là dãy đoạn, nhìn như một con đường duy nhất có l�
 | `segments` | Tên các đoạn theo thứ tự; `"-tên"` là đi ngược |
 | `start`, `start_lane`, `finish` | Điểm đầu, làn lúc đầu, điểm cuối |
 | `start_stall` | `["bãi đỗ", ô]` thay cho `start`: xe đứng sẵn trong ô đỗ đó (đếm từ 0), mũi quay ra lối đi. Chọn ô nằm ngang cổng |
-| `traffic_route` | Tên tuyến khác trong cùng file mà xe giao thông chạy dọc theo, thí dụ cả cao tốc trong khi người chơi chỉ đi một phần. Không ghi thì xe chạy trên chính tuyến này |
+| `traffic_route` | Không còn tác dụng: từ V04-01 xe do máy lái chạy khắp mạng, không theo một tuyến. File cũ có ghi thì vẫn đọc được |
 | `internal` | `true`: đường của xe giao thông hay của bài thử, không hiện ở màn hình chọn tuyến |
 | `about` | Hồ sơ tuyến, xem dưới; không bắt buộc |
 | `limits` | Ra khỏi khoảng này thì trò chơi đưa xe về điểm đầu; mặc định cả tuyến |
-| `first_km`, `gantries`, `boards`, `traffic` | Số cột kilomet đầu, giá long môn, biển, xe giao thông |
+| `first_km`, `gantries`, `boards` | Số cột kilomet đầu, giá long môn, biển |
+| `traffic` | Xe xếp sẵn lúc mở cảnh, cho mạng không ghi `traffic` ở gốc file; mạng có ghi thì bỏ qua danh sách này |
 
 Mọi tuyến không có `internal` của mọi file ở đây tự hiện trong màn hình chọn tuyến, trừ các mạng thử kể ở `TEST_ROADS` trong `game/ui/route_menu.gd` (xem chúng: thêm tham số `--test-roads`). Chiều dài, thời gian (chạy đúng giới hạn tốc độ), loại đường và các đường khác
 tới cùng đích do lõi tính, không ghi trong file. GPS lấy tên đường từ `name` của đoạn, và chỉ dẫn đường theo liên kết làn có thật.

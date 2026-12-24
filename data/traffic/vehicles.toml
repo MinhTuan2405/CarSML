@@ -1,0 +1,158 @@
+# Xe do máy lái: từng loại xe và từng kiểu tài xế. Bộ đọc: crates/core/src/traffic/spec.rs.
+#
+# Nhãn sau mỗi dòng:
+#   [model] đo từ model 3D đang dùng (game/models/), nên hộp va chạm khớp hình
+#   [ước]   ước lượng cho loại xe đó, chỉnh để dòng xe trông tự nhiên; không phải số của một xe có thật
+# Đơn vị SI: m, m/s², s; tốc độ có đuôi _kmh. Mật độ, giờ cao điểm là việc của V04-04.
+
+# `model` là tên file trong game/models/. `share` là tỉ lệ xuất hiện, so với tổng các loại.
+# `roads`: loại đường được đi (street phố, ramp đường dẫn, expressway cao tốc).
+# `top_kmh`: tốc độ mong muốn cao nhất, dù biển cho hơn. `accel`, `brake`, `hard_brake`: tăng tốc, phanh êm, phanh gấp nhất.
+# `headway`: giây giữ với xe trước. `height` chỉ để dựng hộp va chạm.
+
+[[vehicles]]
+model = "sedan"
+length = 4.36        # [model]
+width = 1.94         # [model]
+height = 1.34        # [model]
+wheelbase = 2.62     # [model]
+wheel_radius = 0.304 # [model]
+top_kmh = 120        # [ước]
+accel = 1.7          # [ước]
+brake = 2.0          # [ước]
+hard_brake = 7.5     # [ước]
+headway = 1.3        # [ước]
+share = 30           # [ước]
+roads = ["street", "ramp", "expressway"]
+
+[[vehicles]]
+model = "hatchback"
+length = 3.96        # [model]
+width = 1.74         # [model]
+height = 1.35        # [model]
+wheelbase = 2.40     # [model]
+wheel_radius = 0.300 # [model]
+top_kmh = 110        # [ước]
+accel = 1.6          # [ước]
+brake = 2.0          # [ước]
+hard_brake = 7.5     # [ước]
+headway = 1.3        # [ước]
+share = 22           # [ước]
+roads = ["street", "ramp", "expressway"]
+
+[[vehicles]]
+model = "suv"
+length = 4.62        # [model]
+width = 2.06         # [model]
+height = 1.73        # [model]
+wheelbase = 2.73     # [model]
+wheel_radius = 0.376 # [model]
+top_kmh = 120        # [ước]
+accel = 1.6          # [ước]
+brake = 2.0          # [ước]
+hard_brake = 7.5     # [ước]
+headway = 1.4        # [ước]
+share = 18           # [ước]
+roads = ["street", "ramp", "expressway"]
+
+[[vehicles]]
+model = "minivan"
+length = 4.6         # [model]
+width = 1.86         # [model]
+height = 1.76        # [model]
+wheelbase = 2.84     # [model]
+wheel_radius = 0.318 # [model]
+top_kmh = 110        # [ước]
+accel = 1.4          # [ước]
+brake = 1.9          # [ước]
+hard_brake = 7.0     # [ước]
+headway = 1.4        # [ước]
+share = 10           # [ước]
+roads = ["street", "ramp", "expressway"]
+
+[[vehicles]]
+model = "pickup"
+length = 5.18        # [model]
+width = 2.06         # [model]
+height = 1.7         # [model]
+wheelbase = 3.19     # [model]
+wheel_radius = 0.376 # [model]
+top_kmh = 100        # [ước]
+accel = 1.4          # [ước]
+brake = 1.9          # [ước]
+hard_brake = 7.0     # [ước]
+headway = 1.5        # [ước]
+share = 8            # [ước]
+roads = ["street", "ramp", "expressway"]
+
+# Xe tải nhỏ thùng kín.
+[[vehicles]]
+model = "postvan"
+length = 5.34        # [model]
+width = 2.18         # [model]
+height = 1.98        # [model]
+wheelbase = 3.24     # [model]
+wheel_radius = 0.374 # [model]
+top_kmh = 85         # [ước]
+accel = 1.1          # [ước]
+brake = 1.7          # [ước]
+hard_brake = 6.5     # [ước]
+headway = 1.7        # [ước]
+share = 8            # [ước]
+roads = ["street", "ramp", "expressway"]
+
+[[vehicles]]
+model = "citybus"
+length = 9.96        # [model]
+width = 2.54         # [model]
+height = 2.52        # [model]
+wheelbase = 6.04     # [model]
+wheel_radius = 0.434 # [model]
+top_kmh = 80         # [ước]
+accel = 0.9          # [ước]
+brake = 1.5          # [ước]
+hard_brake = 6.0     # [ước]
+headway = 1.9        # [ước]
+share = 6            # [ước]
+roads = ["street", "ramp", "expressway"]
+
+# Kiểu tài xế nhân lên các số của xe.
+# `speed`: phần của giới hạn tốc độ mà người này chạy, không bao giờ quá 1. `gap`: mét giữ với xe trước khi đứng.
+# `margin`: giây dư đòi hỏi trước khi cắt qua dòng xe được ưu tiên. `patience`: giây chờ ở nút giao rồi xin đi trước.
+# `politeness`: coi trọng xe phía sau tới đâu khi đổi làn (0 là chỉ nghĩ cho mình). `change_seconds`: đổi một làn mất bao lâu.
+
+[[drivers]]
+name = "careful"
+share = 25           # [ước]
+speed = 0.86         # [ước]
+accel = 0.8          # [ước]
+headway = 1.35       # [ước]
+gap = 2.6            # [ước]
+margin = 2.4         # [ước]
+patience = 14        # [ước]
+politeness = 0.6     # [ước]
+change_seconds = 5.0 # [ước]
+
+[[drivers]]
+name = "normal"
+share = 55           # [ước]
+speed = 0.94         # [ước]
+accel = 1.0          # [ước]
+headway = 1.0        # [ước]
+gap = 2.1            # [ước]
+margin = 1.6         # [ước]
+patience = 9         # [ước]
+politeness = 0.3     # [ước]
+change_seconds = 4.2 # [ước]
+
+[[drivers]]
+name = "impatient"
+share = 20           # [ước]
+speed = 1.0          # [ước]
+accel = 1.2          # [ước]
+headway = 0.8        # [ước]
+gap = 1.7            # [ước]
+margin = 1.0         # [ước]
+patience = 5         # [ước]
+politeness = 0.05    # [ước]
+change_seconds = 3.4 # [ước]

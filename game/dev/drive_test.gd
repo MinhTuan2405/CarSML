@@ -41,6 +41,7 @@ const OTHER_TESTS := {
 	"stream_levels": "res://dev/stream_test.gd", "stream_quit": "res://dev/stream_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
+	"hnhp_traffic": "res://dev/traffic_test.gd", "hnhp_queue": "res://dev/traffic_test.gd", "hnhp_hit": "res://dev/traffic_test.gd", "hnhp_posts": "res://dev/traffic_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2

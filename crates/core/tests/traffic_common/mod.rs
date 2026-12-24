@@ -1,0 +1,312 @@
+//! Bộ kiểm giao thông: nhìn từng nhịp từ bên ngoài, không dựa vào điều mà các xe tự nói về mình (trừ gốc của việc đứng chờ).
+#![allow(dead_code)]
+
+use carsml_core::road::Network;
+use carsml_core::road::curve::{flat_distance, wrap};
+use carsml_core::signals::Light;
+use carsml_core::traffic::map::{Map, PathKind};
+use carsml_core::traffic::{Body, Car, Event, Player, Spec, TICK, Traffic, Why};
+use carsml_core::vehicle::Vec3;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// Đứng một chỗ quá chừng này giây thì là kẹt, vì bất kỳ lý do gì: hơn ba chu kỳ đèn dài nhất của các mạng.
+pub const STUCK: f64 = 240.0;
+/// Không xe nào ở trên mạng lâu hơn mức này, giây.
+const LONGEST_TRIP: f64 = 1500.0;
+
+pub fn spec() -> Spec {
+    let path = format!(
+        "{}/../../data/traffic/vehicles.toml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    Spec::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+pub fn network(id: &str) -> Arc<Network> {
+    let path = format!("{}/../../data/roads/{id}.json", env!("CARGO_MANIFEST_DIR"));
+    parse(&std::fs::read_to_string(path).unwrap())
+}
+
+pub fn parse(text: &str) -> Arc<Network> {
+    Arc::new(
+        Network::from_json(text).unwrap_or_else(|p| {
+            panic!("{}", p.iter().map(|p| format!("{p}\n")).collect::<String>())
+        }),
+    )
+}
+
+struct Seen {
+    at: Vec3,
+    heading: f64,
+    v: f64,
+    path: usize,
+    front: f64,
+    since: f64,
+    /// Chỗ và lúc bắt đầu đứng yên.
+    rest: (Vec3, f64),
+    /// Vừa qua vạch lúc này, chưa vào đường rẽ.
+    crossed_line: Option<f64>,
+}
+
+#[derive(Default)]
+pub struct Audit {
+    seen: BTreeMap<u32, Seen>,
+    /// Tối đa vài chục lỗi đầu, đủ để tìm nguyên nhân.
+    pub problems: Vec<String>,
+    pub count: usize,
+    /// Mọi xe từng đứng lâu nhất bao lâu, và vì sao.
+    pub longest_wait: (f64, String),
+    pub hardest_brake: f64,
+    /// Các lần phanh gấp đầu tiên.
+    pub hard: Vec<String>,
+    pub most_cars: usize,
+    pub lane_changes: usize,
+    pub most_waiting: usize,
+}
+
+impl Audit {
+    pub fn blame(&mut self, what: String) {
+        self.count += 1;
+        if self.problems.len() < 30 {
+            self.problems.push(what);
+        }
+    }
+
+    /// Gọi sau mỗi nhịp.
+    pub fn look(&mut self, t: &mut Traffic) {
+        let time = t.time() + TICK;
+        for event in t.events() {
+            match event {
+                Event::Stuck { id, why, seconds } => {
+                    let place = t.car(id).map(|c| place(t, c)).unwrap_or_default();
+                    self.blame(format!(
+                        "{time:.1}s: xe {id} đứng {seconds:.0} s vì {why:?}, {place}"
+                    ));
+                }
+                Event::Hit { id, .. } => self.blame(format!("{time:.1}s: xe {id} chạm người chơi")),
+            }
+        }
+        self.overlaps(t, time);
+        let mut waiting = 0;
+        let mut now = BTreeMap::new();
+        for car in t.cars() {
+            waiting += usize::from(car.v < 0.1);
+            let seen = self.follow(t, car, time);
+            now.insert(car.id, seen);
+        }
+        self.seen = now;
+        self.most_cars = self.most_cars.max(t.cars().len());
+        self.most_waiting = self.most_waiting.max(waiting);
+    }
+
+    fn overlaps(&mut self, t: &Traffic, time: f64) {
+        let mut bodies: Vec<(u32, Body)> = t.cars().iter().map(|c| (c.id, t.body(c))).collect();
+        bodies.sort_by(|a, b| a.1.at.x.total_cmp(&b.1.at.x));
+        for (i, (id, body)) in bodies.iter().enumerate() {
+            for (other, there) in &bodies[i + 1..] {
+                if there.at.x - body.at.x > 12.0 {
+                    break;
+                }
+                if body.overlaps(there) {
+                    let at = |id: u32| place(t, t.car(id).unwrap());
+                    self.blame(format!(
+                        "{time:.2}s: xe {id} ({}) chồng lên xe {other} ({})",
+                        at(*id),
+                        at(*other)
+                    ));
+                }
+            }
+        }
+    }
+
+    fn follow(&mut self, t: &Traffic, car: &Car, time: f64) -> Seen {
+        let map = &t.map;
+        let path = &map.paths[car.path];
+        let front = car.u + t.spec.vehicles[car.kind].length / 2.0;
+        let at = t.body(car).at;
+        let heading = t.body(car).heading;
+        self.hardest_brake = self.hardest_brake.max(-car.a);
+        let Some(old) = self.seen.remove(&car.id) else {
+            return Seen {
+                at,
+                heading,
+                v: car.v,
+                path: car.path,
+                front,
+                since: time,
+                rest: (at, time),
+                crossed_line: None,
+            };
+        };
+        let moved = flat_distance(at, old.at);
+        if car.a < -4.5 && old.v > 2.0 && time > 1.0 && self.hard.len() < 40 {
+            self.hard.push(format!(
+                "{time:.2}s: xe {} a={:.1}, {}",
+                car.id,
+                car.a,
+                place(t, car)
+            ));
+        }
+        // Sang làn thì đi chéo, và trong cua hẹp tâm xe đi nhanh hơn tim đường một chút.
+        if moved > old.v.max(car.v) * TICK * 1.25 + 0.01 {
+            self.blame(format!(
+                "{time:.2}s: xe {} nhảy {moved:.2} m trong một nhịp ở {:.1} m/s, {}",
+                car.id,
+                car.v,
+                place(t, car)
+            ));
+        }
+        let turned = wrap(heading - old.heading).abs();
+        if turned > 0.3 * moved + 0.002 {
+            self.blame(format!(
+                "{time:.2}s: xe {} xoay {:.1} độ khi đi {moved:.2} m, {}",
+                car.id,
+                turned.to_degrees(),
+                place(t, car)
+            ));
+        }
+        let mut crossed_line = old.crossed_line;
+        if let Some((_, line)) = path.stop
+            && old.path == car.path
+            && old.front <= line
+            && front > line
+        {
+            crossed_line = Some(t.time());
+        }
+        if let (PathKind::Link(link), Some(when)) = (path.kind, crossed_line) {
+            crossed_line = None;
+            let link = &t.net.links[link];
+            if let Some(plan) = &t.net.nodes[link.node].signals {
+                let light = plan.state((link.from.segment, link.turn), when).light;
+                if light == Light::Red {
+                    self.blame(format!(
+                        "{when:.2}s: xe {} vượt đèn đỏ ở \"{}\"",
+                        car.id, t.net.nodes[link.node].id
+                    ));
+                }
+            }
+        }
+        if let (PathKind::Lane(a), PathKind::Lane(b)) = (map.paths[old.path].kind, path.kind)
+            && a.segment == b.segment
+            && a != b
+        {
+            self.lane_changes += 1;
+        }
+        let limit = path
+            .speed_at(car.u)
+            .max(path.speed_at((car.u - 40.0).max(0.0)));
+        let limit = if matches!(path.kind, PathKind::Lane(_)) {
+            limit
+        } else {
+            100.0
+        };
+        if car.v > limit * 1.02 + 0.3 && car.a > -0.3 {
+            self.blame(format!(
+                "{time:.1}s: xe {} chạy {:.1} m/s ở chỗ chỉ nên {limit:.1}, {}",
+                car.id,
+                car.v,
+                place(t, car)
+            ));
+        }
+        let rest = if flat_distance(at, old.rest.0) > 0.5 {
+            (at, time)
+        } else {
+            old.rest
+        };
+        let still = time - rest.1;
+        if still > self.longest_wait.0 {
+            self.longest_wait = (still, format!("{:?}, {}", t.root(car), place(t, car)));
+        }
+        if still > STUCK && still - TICK <= STUCK {
+            self.blame(format!(
+                "{time:.1}s: xe {} kẹt một chỗ {still:.0} s, {}",
+                car.id,
+                place(t, car)
+            ));
+        }
+        if time - old.since > LONGEST_TRIP && time - TICK - old.since <= LONGEST_TRIP {
+            self.blame(format!("{time:.1}s: xe {} đi mãi không tới", car.id));
+        }
+        Seen {
+            at,
+            heading,
+            v: car.v,
+            path: car.path,
+            front,
+            since: old.since,
+            rest,
+            crossed_line,
+        }
+    }
+
+    pub fn finish(self) {
+        if self.count > 0 {
+            panic!(
+                "{} lỗi, các lỗi đầu:\n{}",
+                self.count,
+                self.problems.join("\n")
+            );
+        }
+    }
+}
+
+pub fn place(t: &Traffic, car: &Car) -> String {
+    let path = &t.map.paths[car.path];
+    let name = match path.kind {
+        PathKind::Lane(l) => format!("{} làn {}", t.net.segments[l.segment].id, l.lane),
+        PathKind::Link(l) => {
+            let l = &t.net.links[l];
+            let id = |s: usize| &t.net.segments[s].id;
+            format!(
+                "{} -> {} {:?}",
+                id(l.from.segment),
+                id(l.to.segment),
+                l.turn
+            )
+        }
+    };
+    let kind = &t.spec.vehicles[car.kind].model;
+    format!(
+        "{kind} ở {name} u={:.1}/{:.0} v={:.1} {:?}",
+        car.u,
+        path.length(),
+        car.v,
+        car.why
+    )
+}
+
+/// Người chơi đứng hay chạy thẳng ở một chỗ trên mặt bằng.
+pub fn player(at: Vec3, heading: f64, v: f64) -> Player {
+    Player {
+        body: Body {
+            at,
+            heading,
+            half_length: 2.48,
+            half_width: 0.94,
+        },
+        velocity: carsml_core::road::curve::direction(heading) * v,
+    }
+}
+
+pub fn run(t: &mut Traffic, seconds: f64, audit: &mut Audit) {
+    let start = t.time();
+    for i in 1..=(seconds / TICK).round() as usize {
+        t.step(start + i as f64 * TICK, None);
+        audit.look(t);
+    }
+}
+
+pub fn stuck_reasons(events: &[Event]) -> Vec<Why> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Stuck { why, .. } => Some(*why),
+            Event::Hit { .. } => None,
+        })
+        .collect()
+}
+
+pub fn shared_map(net: &Arc<Network>) -> Arc<Map> {
+    Arc::new(Map::new(net, &spec()))
+}

@@ -29,6 +29,8 @@ pub struct Network {
     pub links: Vec<Link>,
     pub parkings: Vec<Parking>,
     pub routes: Vec<RouteInfo>,
+    /// Số xe do máy lái giữ trên mạng, nếu file có ghi.
+    pub cars: Option<usize>,
     pub(super) grid: Grid,
     /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
     pub(super) around: Vec<Around>,
@@ -78,6 +80,10 @@ pub struct Node {
     pub arms: Vec<Arm>,
     /// Chu kỳ đèn; không có là nút không có đèn.
     pub signals: Option<Plan>,
+    /// Các đoạn thuộc đường ưu tiên ở nút không đèn.
+    pub priority: Vec<usize>,
+    /// Lượng xe do máy lái vào ra ở đầu cụt này so với các đầu khác.
+    pub flow: f64,
 }
 
 #[derive(Clone, Debug)]

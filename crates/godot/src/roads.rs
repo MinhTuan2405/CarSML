@@ -22,7 +22,7 @@ const MORE_CHOICES: usize = 2;
 /// Gọi `load_file` trước; các hàm khác trả rỗng khi chưa có mạng nào.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct CarSmlRoads {
+pub(crate) struct CarSmlRoads {
     /// Dùng chung với luồng đang tìm đường lại.
     net: Option<Arc<Network>>,
     model: Option<mesh::Model>,
@@ -41,6 +41,10 @@ struct Found {
 
 #[godot_api]
 impl CarSmlRoads {
+    pub(crate) fn network(&self) -> Option<Arc<Network>> {
+        self.net.clone()
+    }
+
     /// Đọc `data/roads/<id>.json`. Trả danh sách lỗi `line`, `place`, `reason`, `text`, `at` ([x, z], có thể thiếu); rỗng là được.
     #[func]
     fn load_file(&mut self, id: GString) -> Array<VarDictionary> {

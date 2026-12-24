@@ -78,7 +78,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
-	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "signs", "town", "gps", "route", "quality"]:
+	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "signs", "town", "gps", "route", "quality", "traffic"]:
 		set_process(false)
 		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
 		return

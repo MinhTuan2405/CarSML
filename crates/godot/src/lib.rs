@@ -4,6 +4,7 @@ mod car_lights;
 mod car_sim;
 mod gpu;
 mod roads;
+mod traffic;
 mod trip;
 mod updater;
 

@@ -70,26 +70,23 @@ func _after_a_turn() -> void:
 
 	await _close()
 	await _open()
-	# Xe giao thông có mặt lúc mở lại, để `restart(from)` của nó chạy trên tuyến của mạng.
-	for t: Dictionary in CARS:
-		_main.traffic.add_car(t)
-	_main.traffic.restart()
+	# Xe giao thông có mặt lúc mở lại, để `resume` phải xếp xe quanh người chơi trên tuyến của mạng.
+	_main.path.data.traffic = CARS
 	check("trip_is_found", [_trips.saved.get("route"), _trips.broken], ["Phố Nam ra cao tốc rồi xuống lối ra", false])
 	check("resumes", _trips.resume(), true)
 	_main.car.driver = Steady.new()
 	_compare("reopened", _picture(), then)
 	check("same_place_on_the_route", _here().distance_to(place) < 0.01, true)
 	check("same_segment", _segment(), "pho_dong")
-	_check_traffic("resumed", _main.path, _main.traffic, _main.place, true)
+	_check_traffic("resumed", _main.path, _main.traffic, _main.car, true)
 	await seconds(1)
 	_compare("one_second_later", _picture(), later)
 	var now: PackedFloat64Array = _main.path.net.call("signal_states", _main.signals.time)
 	check("lights_in_the_same_phase", range(now.size()).all(func(i: int) -> bool: return absf(now[i] - lights[i]) < 0.05), true)
 
 	# Tài xế của mạng không biết nhường xe, nên phần còn lại chạy trên đường trống.
-	for c in _main.traffic._cars:
-		c.body.free()
-	_main.traffic._cars.clear()
+	_main.traffic.amount = 0
+	_main.traffic.restart()
 	_main.car.driver = _pilot()
 	var ends := {"four_wheels": true}
 	var arrived := func() -> bool:
@@ -171,74 +168,89 @@ func _traffic() -> void:
 		var traffic := Traffic.new(path)
 		add_child(traffic)
 		traffic.running = false
-		for t: Dictionary in CARS:
-			traffic.add_car(t)
+		path.data.traffic = CARS
 		traffic.player = player
 		var bad := 0
 		var tries := 0
+		var fewest := CARS.size()
 		var s := path.start + 1.0
 		while s < path.finish:
-			traffic.player_at = Vector2(s, path.drive_x(s))
 			player.global_transform = path.upright(s, path.drive_x(s))
-			traffic.restart(s)
+			traffic.restart()
 			tries += 1
-			bad += int(not _check_traffic("%s_%.0f" % [route, s], path, traffic, traffic.player_at, false))
+			fewest = mini(fewest, traffic.cars().size())
+			bad += int(not _check_traffic("%s_%.0f" % [route, s], path, traffic, player, false))
 			s += RESTART_STEP
-		print("[DRIVE] %s: xếp xe ở %d chỗ, %d chỗ sai" % [route, tries, bad])
-		check(route + "_restart_anywhere", bad, 0)
-		# Chạy tiếp từ giữa tuyến: xe chỉ đứng ở chỗ có làn của nó.
+		print("[DRIVE] %s: xếp xe ở %d chỗ, %d chỗ sai, ít nhất %d xe" % [route, tries, bad, fewest])
+		check(route + "_restart_anywhere", [bad, fewest > 0], [0, true])
+		# Chạy tiếp không có người chơi: xe chỉ đi trong làn hoặc trong nút.
 		traffic.player = null
-		traffic.restart(path.length / 2)
+		traffic.running = true
+		traffic.restart()
 		var off := {}
 		var touching := 0
 		for i in 60 * 60:
 			traffic._process(1.0 / 60)
-			for problem: String in _off_lane(path, traffic):
-				off[problem] = true
-			touching += int(not _overlaps(path, traffic).is_empty())
-		print("[DRIVE] %s: chạy 60 giây, xe ra khỏi làn: %s, số khung hình có xe đè nhau: %d" % [route, off.keys().slice(0, 5), touching])
+			if i % 6 == 0:
+				for problem: String in _off_lane(path, traffic):
+					off[problem] = true
+				touching += int(not _overlaps(traffic).is_empty())
+		print("[DRIVE] %s: chạy 60 giây, xe ra khỏi làn: %s, số lần dò thấy xe đè nhau: %d" % [route, off.keys().slice(0, 5), touching])
 		check(route + "_cars_stay_on_their_lanes", off.size(), 0)
+		check(route + "_cars_never_touch", touching, 0)
 		traffic.free()
 	player.free()
 	await frames(2)
 
 
 class FakePlayer extends Node3D:
-	var state := {"speed": 8.0}
+	var state := {"speed": 0.0}
 
 
 ## Mọi xe nằm trên làn đúng chiều của nó, không xe nào đè lên xe khác hay lên xe người chơi.
-func _check_traffic(what: String, path: RoadPath, traffic: Traffic, player_at: Vector2, tell: bool) -> bool:
-	var problems := _off_lane(path, traffic) + _overlaps(path, traffic, player_at)
+func _check_traffic(what: String, path: RoadPath, traffic: Traffic, player: Node3D, tell: bool) -> bool:
+	var problems := _off_lane(path, traffic) + _overlaps(traffic, player)
 	if tell or not problems.is_empty():
-		print("[DRIVE] %s: %d xe, %s" % [what, traffic._cars.size(), problems if problems else "không xe nào sai chỗ"])
+		print("[DRIVE] %s: %d xe, %s" % [what, traffic.cars().size(), problems if problems else "không xe nào sai chỗ"])
 	if tell:
-		check(what + "_traffic_in_place", problems.size(), 0)
+		check(what + "_traffic_in_place", [problems.size(), traffic.cars().size() > 0], [0, true])
 	return problems.is_empty()
 
 
 func _off_lane(path: RoadPath, traffic: Traffic) -> Array:
 	var problems := []
-	for c in traffic._cars:
-		var at: Transform3D = c.body.transform
+	for id: int in traffic.cars():
+		var at: Transform3D = traffic.cars()[id].transform
 		var forward := -at.basis.z
 		var here: Dictionary = path.net.call("locate", at.origin, atan2(forward.x, -forward.z))
 		if here.is_empty() or (here.junction == "" and here.lane == 0):
-			problems.append("xe %d m, làn %d ở lý trình %d không có làn" % [c.ahead, c.lane, c.s])
+			problems.append("xe %d ở %s không có làn" % [id, at.origin.round()])
 	return problems
 
 
-func _overlaps(path: RoadPath, traffic: Traffic, player_at := Vector2(-1, 0)) -> Array:
-	var problems := []
+func _overlaps(traffic: Traffic, player: Node3D = null) -> Array:
 	var boxes := []
-	if player_at.x >= 0.0:
-		boxes.append({"name": "người chơi", "s": player_at.x, "x": player_at.y, "length": 5.0, "width": 1.9})
-	for c in traffic._cars:
-		boxes.append({"name": "xe %d m, làn %d" % [c.ahead, c.lane], "s": c.s, "x": path.lane_x(c.s, c.lane), "length": c.length, "width": c.width})
+	if player:
+		boxes.append(["người chơi", player.global_transform, Vector3(1.88, 1.4, 4.96)])
+	for id: int in traffic.cars():
+		boxes.append(["xe %d" % id, traffic.cars()[id].transform, traffic.size_of(id)])
+	var problems := []
 	for i in boxes.size():
 		for j in i:
-			var a: Dictionary = boxes[i]
-			var b: Dictionary = boxes[j]
-			if absf(a.s - b.s) < (a.length + b.length) / 2 and absf(a.x - b.x) < (a.width + b.width) / 2:
-				problems.append("%s đè lên %s" % [a.name, b.name])
+			if _touch(boxes[i], boxes[j]):
+				problems.append("%s đè lên %s" % [boxes[i][0], boxes[j][0]])
 	return problems
+
+
+## Hai hộp nhìn từ trên xuống có chồng nhau không: không trục nào của hai hộp tách được chúng ra.
+static func _touch(a: Array, b: Array) -> bool:
+	var apart: Vector3 = b[1].origin - a[1].origin
+	if absf(apart.y) > 3.0 or apart.length() > 14.0:
+		return false
+	for axis: Vector3 in [a[1].basis.x, a[1].basis.z, b[1].basis.x, b[1].basis.z]:
+		var reach := 0.0
+		for box: Array in [a, b]:
+			reach += (absf(axis.dot(box[1].basis.x)) * box[2].x + absf(axis.dot(box[1].basis.z)) * box[2].z) / 2
+		if absf(apart.dot(axis)) >= reach:
+			return false
+	return true

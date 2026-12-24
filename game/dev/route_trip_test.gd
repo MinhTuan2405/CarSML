@@ -84,15 +84,15 @@ func _on_the_expressway() -> void:
 	_main.car.reset(Transform3D(Basis.looking_at((path.at(s + 2.0, path.drive_x(s + 2.0)) - here) * Vector3(1, 0, 1)), here))
 	_main.place.x = s
 	_main._track()
-	_main.traffic.restart(s)
-	_main.car.driver = RoutePilot.new(path, s)
+	_main.traffic.restart()
+	_main.car.driver = RoutePilot.new(path, s, null, _main.traffic)
 	await seconds(12)
 	_trips.save()
 	var place := _here()
 	await _reopen("expressway")
 	check("same_place_on_the_expressway", [_segment(), _here().distance_to(place) < 0.3], ["ct_2", true])
 	var near := 0
-	for c in _main.traffic._cars:
-		if c.body.visible and c.body.position.distance_to(_main.car.position) < 6.0:
-			near += 1
+	for body: Node3D in _main.traffic.cars().values():
+		near += int(body.position.distance_to(_main.car.position) < 6.0)
+	check("traffic_is_back", _main.traffic.cars().size() > 50, true)
 	check("no_car_on_top_of_the_player", near, 0)

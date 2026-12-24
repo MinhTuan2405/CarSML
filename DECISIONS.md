@@ -611,6 +611,30 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Điểm chạm lật chiều của Jolt bị bỏ** ở `car_sim.rs`: khi thân xe lún vào tường mỏng, Jolt có lúc trả hướng thoát ngược về phía tâm xe và đẩy xe xuyên qua. Lỗi có từ trước.
 - **Mạng thử ẩn bằng danh sách tên trong `route_menu.gd`**, không thêm khóa vào định dạng file đường. Chuyến đã lưu ở mạng đó vẫn tiếp tục được.
 
+## 2026-12-25: Ô tô, xe tải, xe buýt tự chạy (V04-01)
+
+- **Lõi quyết định mọi chuyển động, cảnh chỉ vẽ.** `crates/core/src/traffic` chạy nhịp cố định 20 lần một giây, tất định theo seed, nên 30 phút giao thông thử được trong vài
+  giây không cần Godot. Cảnh vẽ xe ở giữa hai nhịp, chậm hơn lõi nhiều nhất 0,05 giây.
+- **Xe chạy trên đường dựng sẵn của làn và của chỗ rẽ**, không có vật lý bánh xe. Người chơi là vật cản đang chạy đối với chúng; ngược lại xe do máy lái là vật cản tĩnh đối với
+  `CarSim`, nên vật lý xe người chơi không đổi. Bị chạm thì xe do máy lái dừng một lúc rồi đi tiếp.
+- **Giữ khoảng cách theo mô hình IDM**, thêm phần phanh theo xe trước đang phanh, để tới cuối hàng chờ không phải đạp gấp.
+- **Vào nút phải xin chỗ.** Xe chỉ vào khi các đường cắt nhau còn trống và có chỗ đứng ở đầu ra, nên nút không bị khóa cứng. Đường ưu tiên khai ở `priority` của nút.
+- **Xe chỉ xuất hiện và rời mạng ở đầu cụt**, không biến mất ở chỗ hết làn như trước. Số xe giữ trên mạng ghi ở `traffic.cars` của file đường (tuyến đang chơi: 90), lượng xe mỗi
+  đầu ở `flow`. Số 90 là ước lượng cho vừa mắt; mật độ theo giờ là việc của V04-04.
+- **Mở lại chuyến đã lưu thì rải xe mới quanh người chơi**, không lưu từng xe. Xe phản ứng theo người chơi nên không chạy lại được từ seed, còn lưu 90 xe làm file lớn gấp nhiều
+  lần mà người chơi khó nhận ra khác biệt. Định dạng file lưu vì thế không đổi. Đồng hồ đèn được đặt trước rồi mới rải xe, để xe ở nút khớp với đèn.
+- **Bánh xe quay bằng cách cắt lưới lúc mở cảnh.** Model là một khối liền; tam giác nằm trọn trong hình trụ của lốp được tách ra, khoảng 12 ms mỗi loại. Ở xa hơn 45 m thì dùng lại
+  model gốc, có sẵn các mức lưới thưa.
+- **Thân va chạm chỉ bật trong 150 m quanh người chơi**, và được tạo sẵn đủ số lúc mở cảnh, vì camera chỉ hỏi danh sách xe một lần.
+- **Bài lái hết tuyến cũ (`hnhp_drive`) chạy trên đường trống** (`traffic.amount = 0`) để số đo mặt đường không lẫn với việc nhường xe; `hnhp_traffic` là bài lái giữa dòng xe.
+- **Lõi không biết cột và cây trong cảnh**, nên bài `hnhp_posts` dò thay: nó hỏi lõi đường thân xe qua mọi chỗ rẽ (`turns`). Đặt vật mới sát đường mà bài này FAIL thì dời vật hoặc nới góc
+  cua, không cho xe né. Góc `nga_ba_cuoi` vì thế nới từ 9 lên 14 m: xe buýt từ lối ra cao tốc rẽ trái từng thò đầu qua bó vỉa, xuyên thùng rác.
+- **Xe dài tính cả phần đầu văng ra ngoài ở khúc cong** khi xét xe đang sang làn dở bên cạnh (`swing` trong `sim.rs`); trước đó xe buýt quệt xe đứng chéo, 2 trong 300 lượt 30 phút ở `thu_nut_giao`. Phép thử lách qua xe trước khi sang làn (`passes`)
+  cũng đi theo đường cong thật, không duỗi thẳng làn.
+- **Trên một làn, xe đi trước luôn có quyền vào nút sớm hơn xe đi sau** (`keep_grants_in_line`): xe trước mất quyền thì xe sau trả lại. Trước đó thứ tự có thể đảo và ba hướng chờ
+  nhau mãi, 1 trong 1350 lượt 30 phút.
+- **`scripts/test.sh` chạy nhiều nhất 24 bài Godot cùng lúc** (`TESTS_AT_ONCE`). Hơn 50 bài một lúc lên tới 35 GB, máy dùng chung hết RAM và nhân giết ngẫu nhiên một tiến trình.
+
 ## 2026-12-25: Cột, cây va chạm được; chữ và ba biển còn thiếu (V04-07)
 
 - **Cột và thân cây nằm ở cả hai lớp va chạm** (`SOLID | CAMERA_ONLY`): xe va vào, còn camera sau xe vẫn dò trước vật mảnh như cũ. Mặt biển và xà ngang trên cao tách sang một thân

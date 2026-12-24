@@ -5,7 +5,6 @@ extends "res://dev/test_steps.gd"
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
 const CrashDriver := preload("res://dev/crash_driver.gd")
-const Traffic := preload("res://traffic/traffic.gd")
 const Seat := preload("res://player/seat.gd")
 
 ## So với xe, mỗi khung hình 1/60 giây camera được dời, quay nhiều nhất chừng này, trừ khung hình đổi góc. Quay đầu từ trước ra sau nhanh nhất khoảng 11 độ.
@@ -139,11 +138,12 @@ func _problem() -> String:
 		return "sát hoặc dưới mặt đất"
 	var space := _car.get_world_3d().direct_space_state
 	# Xe khác: xét theo vị trí đang vẽ, vì thế giới vật lý trễ một nhịp.
-	for t: Dictionary in _main.traffic._cars:
-		if t.body.collision_layer == 0:
+	for id: int in _main.traffic.cars():
+		var body: Node3D = _main.traffic.cars()[id]
+		if body.collision_layer == 0:
 			continue
-		var size: Vector3 = Vector3(t.width, t.body.get_child(0).shape.size.y + Traffic.CLEARANCE, t.length)
-		var inside: Vector3 = t.body.global_transform.affine_inverse() * eye
+		var size: Vector3 = _main.traffic.size_of(id)
+		var inside: Vector3 = body.global_transform.affine_inverse() * eye
 		if absf(inside.x) < size.x / 2 + MARGIN and absf(inside.z) < size.z / 2 + MARGIN and inside.y < size.y + MARGIN:
 			return "trong xe khác"
 	_probe.transform = Transform3D(Basis(), eye)
@@ -285,20 +285,22 @@ func _check_switch_while_driving() -> void:
 func _check_traffic() -> void:
 	if not _camera.outside:
 		_press_c()
-	var bus: Dictionary
-	for t: Dictionary in _main.traffic._cars:
-		if t.length > 9.0 and t.lane == 2:
-			bus = t
+	var bus: Node3D
+	for id: int in _main.traffic.cars():
+		if _main.traffic.size_of(id).z > 9.0 and _main.traffic.core.call("car", id).lane == 2:
+			bus = _main.traffic.cars()[id]
+	var station := func() -> float: return _main.path.locate(bus.position).x
+	var half: float = bus.get_child(0).shape.size.z / 2
 	_car.driver = null
 	_car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
-	_car.reset(_main.path.upright(bus.s + 60.0, _main.path.lane_center(2)))
+	_car.reset(_main.path.upright(station.call() + 60.0, _main.path.lane_center(2)))
 	_main._track()
 	_camera.snap()
 	await frames(2)
 	_has_last = false
 	_move = Vector3.ZERO
 	await _watch(9.0, "xe buýt tới sau lưng")
-	var gap: float = _main.place.x - bus.s - bus.length / 2
+	var gap: float = _main.place.x - station.call() - half
 	print("[DRIVE] xe buýt dừng cách tâm xe %.1f m, camera lùi %.1f m" % [gap, _camera.position.z])
 	for code: Key in [KEY_COMMA, KEY_PERIOD, KEY_SLASH]:
 		key(code, true)
@@ -307,7 +309,7 @@ func _check_traffic() -> void:
 		await _watch(0.8, "thôi nhìn")
 	_report("bus_behind")
 	# Đứng ở làn trong, xe buýt và các xe khác chạy qua sát hông; camera nhìn trái thì ở phía làn xe buýt.
-	_car.reset(_main.path.upright(bus.s + 40.0, _main.path.lane_center(1) + 0.6))
+	_car.reset(_main.path.upright(station.call() + 40.0, _main.path.lane_center(1) + 0.6))
 	_main._track()
 	_camera.snap()
 	key(KEY_COMMA, true)

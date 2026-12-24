@@ -123,9 +123,9 @@ func _start_at(place: Array) -> void:
 	_main.car.reset(Transform3D(Basis.looking_at((ahead - here) * Vector3(1, 0, 1)), here))
 	_main.place.x = s
 	_main._track()
-	_main.traffic.restart(s)
+	_main.traffic.restart()
 	_main.camera.snap()
-	_main.car.driver = RoutePilot.new(path, s)
+	_main.car.driver = RoutePilot.new(path, s, _main.signals, _main.traffic)
 
 
 func _process(delta: float) -> void:

@@ -17,8 +17,8 @@ var _next := 0
 var _stood := 0.0
 
 
-func _init(path: RoadPath, from := -1.0, signals: Node3D = null) -> void:
-	super(path, from, signals)
+func _init(path: RoadPath, from := -1.0, signals: Node3D = null, traffic: Node3D = null) -> void:
+	super(path, from, signals, traffic)
 	aim = 2.6
 	hold = 0.35
 	braking = 1.4
@@ -57,10 +57,14 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 		joined = absf(here.y - lane) < JOINED
 		c.throttle = clampf((PARKING_KMH / 3.6 - v) * 0.35, 0, 0.4) if c.gear == "" else 0.0
 		c.brake = 1.0 if c.gear != "" else clampf((v * 3.6 - PARKING_KMH - 1.0) * 0.1, 0, 0.5)
+		# Còn trong bãi mà đường đang có xe tới thì đứng chờ.
+		if _sense and here.y - lane > TURN_IN and _sense.crosses(here.x, v, PARKING_KMH / 3.6):
+			c.throttle = 0.0
+			c.brake = 0.6
 		return c
 	if _next < stops.size() and absf(v) < 0.05 and stop_at - _s < 1.5:
 		_stood += delta
-		if _stood > WAIT:
+		if _stood > WAIT and not (_sense and _sense.crosses(_s, v)):
 			_stood = 0.0
 			gaps.append(stops[_next] - _path.locate(car.position, _s).x - NOSE)
 			_next += 1

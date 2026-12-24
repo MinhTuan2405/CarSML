@@ -42,6 +42,9 @@ func _open() -> Node3D:
 	main.road = HNHP
 	add_child(main)
 	check("scene_opens", main.error, "")
+	# Đường trống: bài này đo riêng mặt đường và cảnh. Lái giữa dòng xe là bài hnhp_traffic.
+	main.traffic.amount = 0
+	main.traffic.restart()
 	print("[DRIVE] dựng cả cảnh %.2f s, riêng phố và ngoại thành %.2f s" % [(Time.get_ticks_usec() - before) / 1e6, main.scenery.build_seconds if main.scenery else -1.0])
 	return main
 
@@ -147,9 +150,7 @@ func _scene() -> void:
 	main.car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
 	_check_data(path)
 	_check_houses(scenery)
-	for c in main.traffic._cars:
-		c.body.free()
-	main.traffic._cars.clear()
+	main.traffic.free()
 	# Dò khắp mạng nên cần mọi đoạn cùng có mặt.
 	main.stream.load_everything()
 	await get_tree().physics_frame
