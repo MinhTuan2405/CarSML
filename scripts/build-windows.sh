@@ -23,7 +23,7 @@ cargo fetch --locked
 # Mount đúng đường dẫn như ngoài máy để dùng lại toolchain và cache. Target riêng vì glibc trong container khác máy.
 docker run --rm --network none -w "$ROOT" \
   -v "$ROOT:$ROOT" -v "$target:$target" -v "$CARGO_HOME:$CARGO_HOME" -v "$RUSTUP_HOME:$RUSTUP_HOME:ro" \
-  -e CARGO_HOME -e RUSTUP_HOME -e CARGO_TARGET_DIR="$target" \
+  -e CARGO_HOME -e RUSTUP_HOME -e CARGO_ENCODED_RUSTFLAGS -e CARGO_TARGET_DIR="$target" \
   "$TOOLCHAIN_IMAGE" bash -euo pipefail -c '
     "$CARGO_HOME/bin/cargo" build --locked --offline --release --target "$1" -p carsml-godot
     dll=$CARGO_TARGET_DIR/$1/release/carsml_godot.dll
