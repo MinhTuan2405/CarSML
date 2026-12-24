@@ -829,13 +829,50 @@ mod tests {
     use super::*;
     use crate::road::curve::direction;
 
+    fn read(path: &str) -> String {
+        let root = env!("CARGO_MANIFEST_DIR");
+        std::fs::read_to_string(format!("{root}/../../data/{path}")).unwrap()
+    }
+
+    /// Xe trước mất quyền vào nút thì xe sau cùng làn không được giữ quyền cấp sớm hơn; ngược lại ba hướng có thể chờ nhau thành vòng.
+    #[test]
+    fn a_car_does_not_keep_an_older_grant_than_the_one_ahead() {
+        let net = Arc::new(Network::from_json(&read("roads/thu_chi_duong.json")).unwrap());
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        let mut t = Traffic::new(net, spec, 1);
+        t.set_target(120);
+        t.populate(None);
+        let mut tried = 0;
+        for tick in 1..=6000 {
+            t.step(f64::from(tick) * TICK, None);
+            t.fill_slots();
+            let map = t.map.clone();
+            for &lane in map.junctions.iter().flat_map(|j| &j.lanes) {
+                let line = map.paths[lane].stop.unwrap().1;
+                let holders = t.slots[lane].iter().rev().filter_map(|s| match s.who {
+                    Who::Car(i) if t.cars[i].path == lane && s.u + s.half < line => {
+                        t.cars[i].grant.map(|g| (i, g))
+                    }
+                    _ => None,
+                });
+                let holders: Vec<_> = holders.collect();
+                let [(front, had), (behind, _), ..] = holders[..] else {
+                    continue;
+                };
+                tried += 1;
+                t.cars[front].grant = None;
+                t.grant_junctions();
+                let order = |i: usize| t.cars[i].grant.map_or(u64::MAX, |g| g.order);
+                assert!(order(front) <= order(behind), "nhịp {tick}, làn {lane}");
+                t.cars[front].grant.get_or_insert(had);
+            }
+        }
+        assert!(tried > 20, "chỉ thử được {tried} lần");
+    }
+
     /// Kéo xe buýt dọc một làn cong: góc trước phía ngoài không văng quá phần `swing` đã tính.
     #[test]
     fn a_long_vehicle_swings_out_no_more_than_expected() {
-        let read = |path: &str| {
-            std::fs::read_to_string(format!("{}/../../data/{path}", env!("CARGO_MANIFEST_DIR")))
-                .unwrap()
-        };
         let net = Arc::new(Network::from_json(&read("roads/thu_nut_giao.json")).unwrap());
         let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
         let mut t = Traffic::new(net, spec, 1);

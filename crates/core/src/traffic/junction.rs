@@ -67,6 +67,9 @@ impl Traffic {
             if self.cars[i].grant.is_some() && !self.keeps_grant(&map, i) {
                 self.cars[i].grant = None;
             }
+        }
+        self.keep_grants_in_line(&map);
+        for i in 0..self.cars.len() {
             if let Some(grant) = self.cars[i].grant {
                 granted[grant.junction].push((grant, i));
             }
@@ -75,6 +78,26 @@ impl Traffic {
             let comers = self.comers(&map, junction);
             if !comers.is_empty() {
                 self.consider(&map, j, comers, &mut granted[j]);
+            }
+        }
+    }
+
+    /// Xe trước chưa có quyền, vì vừa mất hoặc vừa chen vào, thì các xe sau nó cùng làn trả quyền lại. Nếu không, xe trước được cấp quyền
+    /// sau xe đi sau, và xe ở hướng khác chờ xe sau trong khi xe trước lại chờ xe đó: ba bên đứng mãi.
+    fn keep_grants_in_line(&mut self, map: &Map) {
+        for &lane in map.junctions.iter().flat_map(|j| &j.lanes) {
+            let line = map.paths[lane].stop.unwrap().1;
+            let mut waiting = false;
+            for n in (0..self.slots[lane].len()).rev() {
+                let slot = self.slots[lane][n];
+                let Who::Car(i) = slot.who else { continue };
+                if self.cars[i].path != lane || slot.u + slot.half > line {
+                    continue;
+                }
+                if waiting {
+                    self.cars[i].grant = None;
+                }
+                waiting |= self.cars[i].grant.is_none();
             }
         }
     }
