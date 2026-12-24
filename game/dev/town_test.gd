@@ -81,6 +81,7 @@ func _rows() -> void:
 					boards.append(h.sign.text)
 			s.free()
 	print("[DRIVE] đã xem %d nhà" % count)
+	_curve()
 	check("adjacent_houses_same_style", twins, 0)
 	check("adjacent_houses_same_wall", same_wall, 0)
 	check("same_house_in_sight", repeats, 0)
@@ -92,6 +93,28 @@ func _rows() -> void:
 			var r: Rect2 = sign.rect
 			blank += int(str(sign.text).strip_edges() == "" or not r.has_area() or not Rect2(0, 0, 1, 1).encloses(r))
 	check("blank_pictures", blank, 0)
+
+
+## Dải cong: khung dọc dãy phải nằm trên đường gốc, nhà và cây ở phía ngoài đường, với cả hai bên.
+func _curve() -> void:
+	const RADIUS := 60.0
+	var wrong := 0
+	for side: int in [Strip.RIGHT, Strip.LEFT]:
+		var points := PackedVector3Array()
+		var edge := RADIUS - side * 5.0
+		for i in 11:
+			points.append(Vector3(RADIUS - cos(i * 0.1) * edge, 0, -sin(i * 0.1) * edge))
+		var s := Strip.along(points, side, 3, "ven_do")
+		s.prepare()
+		var center := Vector3(RADIUS, 0, 0)
+		for h: Dictionary in s.houses:
+			var at: Transform3D = s.frame(h.at + h.width / 2)
+			var body := center.distance_to(at * Vector3(0, 0, -s._o.sidewalk - 5.0))
+			# Bên phải của đường cua phải là phía tâm, bên trái là phía ngoài.
+			wrong += int(absf(center.distance_to(at.origin) - edge) > 0.2 or (body - edge) * side > 0.0)
+		wrong += int(s.houses.size() < 6 or s.poles.size() < 2)
+		s.free()
+	check("curve_misplaced_houses", wrong, 0)
 
 
 func _scene() -> void:

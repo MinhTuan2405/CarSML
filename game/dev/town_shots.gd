@@ -5,6 +5,10 @@ extends Node
 
 const TownSample := preload("res://dev/town_sample.gd")
 
+const Strip := preload("res://world/town/strip.gd")
+const Kit := preload("res://world/town/kit.gd")
+const Materials := preload("res://world/town/materials.gd")
+
 const EYE := Vector3(-0.383, 1.095, 0.03)
 const WARMUP := 45
 
@@ -22,6 +26,8 @@ const VIEWS := [
 	["9_tu_tren_cao", false, Vector3(1.6, 4.4, 27), Vector3(0.9, 0.9, -4), 48.0],
 	["10_cua_hang", false, Vector3(-4.6, 1.6, -22), Vector3(-10.5, 2.0, -27), 62.0],
 	["11_pho_ngang", false, Vector3(-9, 1.6, 1.8), Vector3(-40, 3.2, -1), 55.0],
+	["12_duong_cong", false, Vector3(601.5, 1.7, 2), Vector3(606, 2.6, -40), 62.0],
+	["13_duong_cong_tren_cao", false, Vector3(596, 16, 14), Vector3(612, 0, -45), 58.0],
 ]
 
 var _dir: String
@@ -40,6 +46,7 @@ func _ready() -> void:
 		return
 	print("@@dựng cảnh %.1f giây" % _town.build_seconds)
 	_town.hud.visible = false
+	add_child(_curve())
 	_town.car.driver = null
 	_town.car.reset(_town.stop_transform())
 	_town.car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
@@ -56,6 +63,30 @@ func _ready() -> void:
 		if only == "" or v[0] in only.split(","):
 			await _shoot(v)
 	get_tree().quit()
+
+
+## Một đoạn đường cong ở khu ven đô, đặt xa ngã tư: để xem `TownStrip.along` với nhiều điểm.
+func _curve() -> Node3D:
+	const RADIUS := 70.0
+	const HALF := 4.5
+	var root := Node3D.new()
+	root.position.x = 600.0
+	var road := Kit.new()
+	var seen := {}
+	for side: int in [Strip.RIGHT, Strip.LEFT]:
+		var points := PackedVector3Array()
+		for i in 13:
+			var a := i * 0.1
+			points.append(Vector3(RADIUS - cos(a) * (RADIUS - side * HALF), 0, -sin(a) * (RADIUS - side * HALF)))
+		root.add_child(Strip.along(points, side, 11 + side, "ven_do", {"sidewalk": 3.0, "seen": seen}))
+	for i in 24:
+		var p := func(step: int, x: float) -> Vector3: return Vector3(RADIUS - cos(step * 0.05) * (RADIUS - x), 0, -sin(step * 0.05) * (RADIUS - x))
+		road.quad(p.call(i, -HALF - 0.2), p.call(i, HALF + 0.2), p.call(i + 1, HALF + 0.2), p.call(i + 1, -HALF - 0.2), 0, Color.WHITE)
+	road.kinds.fill(Vector2.ZERO)
+	var node := MeshInstance3D.new()
+	node.mesh = road.commit(Materials.asphalt())
+	root.add_child(node)
+	return root
 
 
 func _shoot(v: Array) -> void:
