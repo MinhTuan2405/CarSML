@@ -5,9 +5,12 @@ const SHADOW_DISTANCE := 220.0
 ## Mép các tầng bóng, m. Tầng đầu chỉ ôm cabin nên một điểm bóng khoảng 2 mm; để tầng này dài 16 m như trước
 ## thì bóng trên tấm cửa, vô lăng, trụ A gợn sóng trông như móp.
 const SHADOW_SPLITS := [2.2, 14.0, 60.0]
+const FOG_DENSITY := 0.00055
+const FAR := 2500.0
 
 var environment := Environment.new()
 var sun := DirectionalLight3D.new()
+var _mirror: Environment
 
 
 func _ready() -> void:
@@ -35,18 +38,36 @@ func _ready() -> void:
 	sun.shadow_blur = 1.8
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = SHADOW_DISTANCE
-	sun.directional_shadow_split_1 = SHADOW_SPLITS[0] / SHADOW_DISTANCE
-	sun.directional_shadow_split_2 = SHADOW_SPLITS[1] / SHADOW_DISTANCE
-	sun.directional_shadow_split_3 = SHADOW_SPLITS[2] / SHADOW_DISTANCE
+	_reach(SHADOW_DISTANCE)
 	sun.directional_shadow_fade_start = 0.85
 	add_child(sun)
+
+
+## Áp một mức đồ họa, xem GRAPHICS trong ui/settings.gd. Không gọi thì là mức cao nhất.
+func apply_quality(g: Dictionary) -> void:
+	environment.ssao_enabled = g.ssao
+	environment.ssil_enabled = g.ssil
+	environment.glow_enabled = g.glow
+	_reach(g.shadow_distance)
+	# Tầm nhìn ngắn lại thì sương dày lên để núi xa mờ dần thay vì bị cắt ngang.
+	for e: Environment in [environment, _mirror]:
+		if e:
+			e.fog_density = FOG_DENSITY * FAR / g.view_distance
+
+
+## Bóng đổ tới tầm này. Mép các tầng giữ nguyên tính bằng mét, nên bóng trong cabin mịn như nhau ở mọi tầm.
+func _reach(distance: float) -> void:
+	sun.directional_shadow_max_distance = distance
+	sun.directional_shadow_split_1 = SHADOW_SPLITS[0] / distance
+	sun.directional_shadow_split_2 = SHADOW_SPLITS[1] / distance
+	sun.directional_shadow_split_3 = SHADOW_SPLITS[2] / distance
 
 
 ## Bản cho gương: cùng trời, màu và sương nhưng không có hiệu ứng màn hình.
 func mirror_environment() -> Environment:
 	var e := Environment.new()
 	_common(e, environment.sky)
+	_mirror = e
 	return e
 
 
@@ -60,6 +81,6 @@ func _common(e: Environment, sky: Sky) -> void:
 	e.adjustment_contrast = 1.12
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.68, 0.77, 0.86)
-	e.fog_density = 0.00055
+	e.fog_density = FOG_DENSITY
 	e.fog_sky_affect = 0.15
 	e.fog_aerial_perspective = 0.5
