@@ -121,9 +121,9 @@
         {"id": "huong_nga_ba", "kind": "direction", "s": 345, "side": "right"}
       ]
     },
-    {"id": "dai_lo_tay", "name": "Đại lộ Lò Gốm", "from": "nb_tay", "to": "nga_ba", "section": "dai_lo", "zone": "trung_tam"},
+    {"id": "dai_lo_tay", "name": "Phố Lò Gốm", "from": "nb_tay", "to": "nga_ba", "section": "dai_lo", "zone": "trung_tam"},
     {
-      "id": "dai_lo_1", "name": "Đại lộ Lò Gốm", "from": "nga_ba", "to": "nga_tu_2", "section": "dai_lo", "zone": "trung_tam",
+      "id": "dai_lo_1", "name": "Phố Lò Gốm", "from": "nga_ba", "to": "nga_tu_2", "section": "dai_lo", "zone": "trung_tam",
       "slots": [
         {"id": "toc_do_dai_lo_1", "kind": "speed", "s": 36, "side": "right"},
         {"id": "huong_nga_tu_2", "kind": "direction", "s": 185, "side": "right"}
@@ -132,7 +132,7 @@
     {"id": "ngang_2_bac", "name": "Phố Đồng Cau", "from": "nga_tu_2", "to": "n2_bac", "section": "pho_hai_lan", "zone": "dan_cu"},
     {"id": "ngang_2_nam", "name": "Phố Đồng Cau", "from": "nga_tu_2", "to": "n2_nam", "section": "pho_hai_lan", "zone": "dan_cu"},
     {
-      "id": "dai_lo_2", "name": "Đại lộ Lò Gốm", "from": "nga_tu_2", "to": "nga_tu_3", "section": "dai_lo", "zone": "dan_cu",
+      "id": "dai_lo_2", "name": "Phố Lò Gốm", "from": "nga_tu_2", "to": "nga_tu_3", "section": "dai_lo", "zone": "dan_cu",
       "slots": [
         {"id": "toc_do_dai_lo_2", "kind": "speed", "s": 36, "side": "right"},
         {"id": "huong_nga_tu_3", "kind": "direction", "s": 185, "side": "right"}
@@ -141,7 +141,7 @@
     {"id": "ngang_3_bac", "name": "Phố Vườn Dâu", "from": "nga_tu_3", "to": "n3_bac", "section": "pho_hai_lan", "zone": "ven_do"},
     {"id": "ngang_3_nam", "name": "Phố Vườn Dâu", "from": "nga_tu_3", "to": "n3_nam", "section": "pho_hai_lan", "zone": "ven_do"},
     {
-      "id": "dai_lo_3", "name": "Đại lộ Lò Gốm", "from": "nga_tu_3", "to": "het_dai_lo", "section": "dai_lo", "zone": "ven_do", "taper": 60,
+      "id": "dai_lo_3", "name": "Phố Lò Gốm", "from": "nga_tu_3", "to": "het_dai_lo", "section": "dai_lo", "zone": "ven_do", "taper": 60,
       "slots": [
         {"id": "toc_do_dai_lo_3", "kind": "speed", "s": 36, "side": "right"},
         {"id": "hep_duong", "kind": "road_narrows", "s": 130, "side": "right"}
@@ -238,7 +238,7 @@
     {
       "id": "ha_noi_hai_phong_01",
       "name": "Hà Nội - Hải Phòng, chặng 1",
-      "destination": "Bãi đỗ cuối tuyến",
+      "destination": "Bãi đỗ cuối",
       "about": {
         "start_name": "Bãi đỗ trong phố, phía Hà Nội",
         "end_name": "Bãi đỗ sau lối ra, phía Hải Phòng",
@@ -269,7 +269,7 @@
         {"at": ["ct_2", 790], "text": "Lối ra 2 km"},
         {"at": ["ct_2", 1790], "text": "Lối ra 1 km"}
       ],
-      "traffic_range": [["ct_1", 60], ["ct_3", 290]],
+      "traffic_route": "doc_cao_toc",
       "traffic": [
         {"model": "suv", "lane": 1, "ahead": 230, "kmh": 88},
         {"model": "citybus", "lane": 2, "ahead": 120, "kmh": 76},
@@ -285,6 +285,11 @@
         {"model": "suv", "lane": -2, "ahead": 1900, "kmh": 80},
         {"model": "hatchback", "lane": -1, "ahead": 2500, "kmh": 88}
       ]
+    },
+    {
+      "id": "doc_cao_toc", "name": "Xe chạy dọc cao tốc", "destination": "Hải Phòng",
+      "segments": ["ct_0", "ct_1", "ct_2", "ct_3", "ct_4"],
+      "start": ["ct_0", 700], "finish": ["ct_4", 1000]
     }
   ]
 }

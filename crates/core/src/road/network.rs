@@ -26,6 +26,43 @@ pub struct Network {
     pub parkings: Vec<Parking>,
     pub routes: Vec<RouteInfo>,
     pub(super) grid: Grid,
+    /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
+    pub(super) around: Vec<Around>,
+}
+
+/// Khung trên mặt bằng của một đoạn, đã nới thêm bề rộng mặt đường và mái taluy.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Around {
+    x: [f64; 2],
+    z: [f64; 2],
+}
+
+impl Around {
+    /// Rộng hơn nửa mặt đường lớn nhất, kể cả chỗ nới ra đón đường dẫn và vỉa hè, m.
+    const HALF_ROAD: f64 = 40.0;
+
+    pub fn new(curve: &Curve, field_level: f64) -> Self {
+        let range = |of: fn(&Vec3) -> f64| {
+            curve
+                .points
+                .iter()
+                .map(of)
+                .fold([f64::INFINITY, f64::NEG_INFINITY], |r, v| {
+                    [r[0].min(v), r[1].max(v)]
+                })
+        };
+        let reach = Self::HALF_ROAD + 2.0 * (range(|p| p.y)[1] - field_level).max(0.0);
+        let wider = |r: [f64; 2]| [r[0] - reach, r[1] + reach];
+        Self {
+            x: wider(range(|p| p.x)),
+            z: wider(range(|p| p.z)),
+        }
+    }
+
+    pub fn near(&self, p: Vec3, margin: f64) -> bool {
+        let inside = |r: [f64; 2], v: f64| v > r[0] - margin && v < r[1] + margin;
+        inside(self.x, p.x) && inside(self.z, p.z)
+    }
 }
 
 #[derive(Clone, Debug)]

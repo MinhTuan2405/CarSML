@@ -426,8 +426,8 @@ pub struct Route {
     pub boards: Vec<Board>,
     #[serde(default)]
     pub traffic: Vec<TrafficCar>,
-    /// Khoảng của tuyến có xe chạy; bỏ trống là cả tuyến.
-    pub traffic_range: Option<(At, At)>,
+    /// Tuyến khác trong file mà xe giao thông chạy dọc theo; bỏ trống là chính tuyến này.
+    pub traffic_route: Option<String>,
     pub about: Option<About>,
 }
 

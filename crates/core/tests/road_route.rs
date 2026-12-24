@@ -102,7 +102,7 @@ fn route_card_is_complete() {
         "about",
         "start_pose",
         "zones",
-        "traffic_range",
+        "traffic_route",
         "difficulty",
     ] {
         assert!(json.contains(&format!("\"{key}\"")), "thiếu {key}");
@@ -139,10 +139,10 @@ fn a_wrong_stall_or_two_starts_are_errors() {
     let r = bad(r#""start_stall": ["bai_dau", 7],"#, "");
     assert!(r.contains("start_stall"), "{r}");
     let r = bad(
-        r#""traffic_range": [["ct_1", 60]"#,
-        r#""traffic_range": [["ct_3", 291]"#,
+        r#""traffic_route": "doc_cao_toc""#,
+        r#""traffic_route": "cho_khac""#,
     );
-    assert!(r.contains("đầu phải đứng trước cuối"), "{r}");
+    assert!(r.contains("không có tuyến \"cho_khac\""), "{r}");
 }
 
 #[test]

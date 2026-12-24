@@ -195,6 +195,7 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
         parkings: Vec::new(),
         routes: Vec::new(),
         grid: Grid::default(),
+        around: Vec::new(),
     };
     add_parkings(file, &mut network, problems);
     problems.done()?;
@@ -202,7 +203,18 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
     check::lanes(file, &network, problems);
     problems.done()?;
     network.grid = Grid::new(&network);
+    let around = |seg: &Segment| Around::new(&seg.curve, network.field_level);
+    network.around = network.segments.iter().map(around).collect();
     for (i, route) in file.routes.iter().enumerate() {
+        if let Some(id) = &route.traffic_route
+            && !file.routes.iter().any(|r| r.id == *id)
+        {
+            problems.add(
+                &format!("routes/{i}/traffic_route"),
+                format!("tuyến \"{}\"", route.id),
+                format!("không có tuyến \"{id}\" cho xe giao thông"),
+            );
+        }
         match RouteInfo::new(&network, route) {
             Ok(info) => network.routes.push(info),
             Err((sub, reason)) => problems.add(

@@ -726,8 +726,8 @@ pub struct RouteInfo {
     pub gantries: Vec<Sign>,
     pub boards: Vec<Sign>,
     pub traffic: Vec<TrafficCar>,
-    /// Khoảng có xe giao thông chạy.
-    pub traffic_range: [f64; 2],
+    /// Tuyến mà xe giao thông chạy dọc theo; không có là chính tuyến này.
+    pub traffic_route: Option<String>,
     /// Chỗ xe đứng lúc đầu khi tuyến bắt đầu trong ô đỗ; không có thì xe đứng giữa làn ở `start`.
     pub start_pose: Option<Pose>,
     /// Khu hai bên đường dọc tuyến, nối nhau từ 0 tới hết tuyến.
@@ -845,16 +845,6 @@ impl RouteInfo {
                 ),
             ));
         }
-        let traffic_range = match &data.traffic_range {
-            Some((a, b)) => [
-                place(a, "traffic_range".into())?,
-                place(b, "traffic_range".into())?,
-            ],
-            None => [0.0, route.length()],
-        };
-        if traffic_range[0] >= traffic_range[1] {
-            return Err(("traffic_range".into(), "đầu phải đứng trước cuối".into()));
-        }
         if data.about.as_ref().is_some_and(|a| a.minutes <= 0.0) {
             return Err(("about".into(), "thời gian ước tính phải dương".into()));
         }
@@ -896,7 +886,7 @@ impl RouteInfo {
                     .collect(),
             )?,
             traffic: data.traffic.clone(),
-            traffic_range,
+            traffic_route: data.traffic_route.clone(),
             start_pose,
             zones: route.zones(net),
             about: data.about.clone(),
