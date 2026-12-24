@@ -21,5 +21,7 @@ static func apply(surroundings: Node3D, mirror: Environment, amount := 1.0) -> v
 			continue
 		for v: Array in VALUES:
 			e.set(v[0], lerpf(v[1], v[2], amount))
+		e.fog_density *= surroundings.fog_scale
 		e.fog_light_color = FOG[0].lerp(FOG[1], amount)
-	surroundings.sun.light_color = SUN[0].lerp(SUN[1], amount)
+	if not surroundings.is_night():
+		surroundings.sun.light_color = SUN[0].lerp(SUN[1], amount)

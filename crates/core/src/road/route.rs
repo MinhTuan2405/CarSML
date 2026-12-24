@@ -475,6 +475,25 @@ impl Route {
         }
     }
 
+    /// Khu dọc tuyến; hai bước liền nhau cùng khu thì gộp. Nút giao thuộc khu của đoạn đi tới nó.
+    pub fn zones(&self, net: &Network) -> Vec<Stage> {
+        let mut out: Vec<Stage> = Vec::new();
+        for (i, leg) in self.legs.iter().enumerate() {
+            let (Leg::Segment { step, .. } | Leg::Junction { step, .. }) = leg;
+            let zone = net.segments[self.steps[*step].segment].zone.name();
+            let to = self.starts[i + 1];
+            match out.last_mut() {
+                Some(last) if last.zone == zone => last.to = to,
+                _ => out.push(Stage {
+                    from: self.starts[i],
+                    to,
+                    zone,
+                }),
+            }
+        }
+        out
+    }
+
     pub fn speed_kmh(&self, net: &Network, s: f64) -> f64 {
         let at = self.stretch(net, s);
         net.segments[at.step.segment].speed_kmh(at.s)
@@ -818,8 +837,30 @@ pub struct RouteInfo {
     pub gantries: Vec<Sign>,
     pub boards: Vec<Sign>,
     pub traffic: Vec<TrafficCar>,
+    /// Tuyến mà xe giao thông chạy dọc theo; không có là chính tuyến này.
+    pub traffic_route: Option<String>,
+    /// Chỗ xe đứng lúc đầu khi tuyến bắt đầu trong ô đỗ; không có thì xe đứng giữa làn ở `start`.
+    pub start_pose: Option<Pose>,
+    /// Khu hai bên đường dọc tuyến, nối nhau từ 0 tới hết tuyến.
+    pub zones: Vec<Stage>,
+    pub internal: bool,
+    pub about: Option<data::About>,
     #[serde(skip)]
     pub steps: Vec<Step>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Pose {
+    pub at: [f64; 3],
+    /// Rad, 0 là -Z, dương là quay phải.
+    pub heading: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Stage {
+    pub from: f64,
+    pub to: f64,
+    pub zone: &'static str,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -827,6 +868,18 @@ pub struct Sign {
     pub at: f64,
     pub text: String,
     pub arrow: bool,
+}
+
+/// Chỗ trên tuyến ngang ô đỗ, và tư thế xe trong ô: đầu xe quay ra lối đi.
+fn stall_start(net: &Network, id: &str, index: usize) -> Option<(At, Pose)> {
+    let parking = net.parkings.iter().find(|p| p.id == id)?;
+    let (at, heading) = *net.stalls(parking).get(index)?;
+    let s = parking.s[0] + (index as f64 + 0.5) * parking.stall[0];
+    let pose = Pose {
+        at: [at.x, at.y, at.z],
+        heading,
+    };
+    Some((At::On(net.segments[parking.segment].id.clone(), s), pose))
 }
 
 impl RouteInfo {
@@ -865,7 +918,24 @@ impl RouteInfo {
                     )
                 }),
         };
-        let start = place(&data.start, "start".into())?;
+        let (start, start_pose) = match (&data.start, &data.start_stall) {
+            (Some(at), None) => (place(at, "start".into())?, None),
+            (None, Some((id, index))) => {
+                let (at, pose) = stall_start(net, id, *index).ok_or_else(|| {
+                    (
+                        "start_stall".to_string(),
+                        format!("không có ô {index} trong bãi đỗ \"{id}\""),
+                    )
+                })?;
+                (place(&at, "start_stall".into())?, Some(pose))
+            }
+            _ => {
+                return Err((
+                    "start".into(),
+                    "cần đúng một trong hai khóa start và start_stall".into(),
+                ));
+            }
+        };
         let finish = place(&data.finish, "finish".into())?;
         let limits = match &data.limits {
             Some((a, b)) => [place(a, "limits".into())?, place(b, "limits".into())?],
@@ -886,6 +956,9 @@ impl RouteInfo {
                     route.length()
                 ),
             ));
+        }
+        if data.about.as_ref().is_some_and(|a| a.minutes <= 0.0) {
+            return Err(("about".into(), "thời gian ước tính phải dương".into()));
         }
         let signs = |key: &str, list: Vec<(&At, &String, bool)>| {
             list.into_iter()
@@ -934,6 +1007,11 @@ impl RouteInfo {
                     .collect(),
             )?,
             traffic: data.traffic.clone(),
+            traffic_route: data.traffic_route.clone(),
+            start_pose,
+            zones: route.zones(net),
+            internal: data.internal,
+            about: data.about.clone(),
             steps,
         })
     }

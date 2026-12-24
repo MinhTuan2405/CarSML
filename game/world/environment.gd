@@ -12,6 +12,8 @@ const SUN_COLOR := Color(1, 0.95, 0.87)
 
 var environment := Environment.new()
 var sun := DirectionalLight3D.new()
+## Sương dày thêm chừng này lần khi tầm nhìn bị rút ngắn; world/town/atmosphere.gd cũng nhân vào.
+var fog_scale := 1.0
 var _mirror: Environment
 var _night := false
 
@@ -58,6 +60,10 @@ func set_night(on: bool) -> void:
 			_apply_night(e)
 
 
+func is_night() -> bool:
+	return _night
+
+
 func _apply_night(e: Environment) -> void:
 	e.background_energy_multiplier = 0.02 if _night else 1.0
 	e.fog_light_energy = 0.01 if _night else 1.0
@@ -70,9 +76,11 @@ func apply_quality(g: Dictionary) -> void:
 	environment.glow_enabled = g.glow
 	_reach(g.shadow_distance)
 	# Tầm nhìn ngắn lại thì sương dày lên để núi xa mờ dần thay vì bị cắt ngang.
+	var before := fog_scale
+	fog_scale = FAR / g.view_distance
 	for e: Environment in [environment, _mirror]:
 		if e:
-			e.fog_density = FOG_DENSITY * FAR / g.view_distance
+			e.fog_density *= fog_scale / before
 
 
 ## Bóng đổ tới tầm này. Mép các tầng giữ nguyên tính bằng mét, nên bóng trong cabin mịn như nhau ở mọi tầm.

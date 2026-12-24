@@ -95,6 +95,7 @@ pub(super) fn geometry(file: &File, network: &Network, problems: &mut Problems) 
                 Some(seg.curve.point(steepest.1)),
             );
         }
+        bridges(file, network, i, problems);
         for (j, slot) in data.slots.iter().enumerate() {
             let outside = !(0.0..=seg.length()).contains(&slot.s);
             if outside || (slot.side == SlotSide::Median && seg.median.is_none()) {
@@ -111,6 +112,59 @@ pub(super) fn geometry(file: &File, network: &Network, problems: &mut Problems) 
         }
     }
     overlaps(file, network, problems);
+}
+
+/// Cầu nằm trong đoạn, trụ nằm trong cầu và không đứng trên phần xe chạy của đường bên dưới.
+fn bridges(file: &File, network: &Network, i: usize, problems: &mut Problems) {
+    let seg = &network.segments[i];
+    let place = || format!("đoạn \"{}\"", file.segments[i].id);
+    let (from, to) = seg.surface_range();
+    for (j, b) in seg.bridges.iter().enumerate() {
+        let key = format!("segments/{i}/bridges/{j}");
+        let inside = from <= b.s[0]
+            && b.s[0] + 5.0 <= b.s[1]
+            && b.s[1] <= to
+            && b.piers.iter().all(|p| *p > b.s[0] && *p < b.s[1]);
+        if !inside {
+            problems.add(
+                &key,
+                place(),
+                format!(
+                    "cầu cần s tăng dần trong {from:.0}..{to:.0}, dài từ 5 m, trụ nằm giữa hai mố"
+                ),
+            );
+            continue;
+        }
+        for &s in &b.piers {
+            let half = [LEFT, RIGHT].map(|side| seg.side_at(s, side).walk);
+            for x in mesh::pier_columns(half) {
+                let foot = seg.curve.at(s, x);
+                for (k, below) in network.segments.iter().enumerate() {
+                    if k == i {
+                        continue;
+                    }
+                    let (u, v) = below.curve.project(foot, 0.0, below.length());
+                    let level = below.curve.point(u);
+                    let side = if v >= 0.0 { RIGHT } else { LEFT };
+                    let off = super::curve::flat_distance(foot, level);
+                    let median = below.median.map_or(0.0, |_| below.side_at(u, side).median);
+                    if off < network.paved_edge(k, side, u) + mesh::PIER_RADIUS
+                        && off + mesh::PIER_RADIUS > median
+                    {
+                        problems.add_at(
+                            &key,
+                            place(),
+                            format!(
+                                "trụ cầu ở lý trình {s:.0} đứng trên mặt đường của đoạn \"{}\"",
+                                below.id
+                            ),
+                            Some(foot),
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Một mảnh mặt đường lồi trên mặt bằng.

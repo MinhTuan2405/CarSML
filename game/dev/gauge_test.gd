@@ -32,6 +32,7 @@ func _ready() -> void:
 	# Chạy sau mọi node khác, để đọc bảng khi khung hình này đã cập nhật xong.
 	process_priority = 1000
 	_main = Main.instantiate()
+	_main.road = "cao_toc_mau"
 	add_child(_main)
 	_check("scene_opens", _main.error == "", _main.error)
 	if _failures:

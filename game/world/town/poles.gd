@@ -40,8 +40,6 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 	for i in TELECOM:
 		var a := rng.randf_range(-1.3, 1.3)
 		telecom.append(Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(5.35, 6.7), 0.0) + Vector3(sin(a) * 0.05, 0, cos(a) * 0.2))
-	for i in rng.randi_range(1, 2):
-		fine.stamp(Props.get_kit("splice"), Transform3D(Basis(Vector3.UP, rng.randf_range(-0.1, 0.1)), Vector3(rng.randf_range(0.5, 1.4) * (1 if i else -1), rng.randf_range(5.1, 5.5), 0.12)))
 	if rng.randf() < 0.75:
 		fine.stamp(Props.get_kit("meters"), Transform3D(Basis(Vector3.UP, PI * 0.5 * (1 if rng.randf() < 0.5 else -1)), Vector3(0, rng.randf_range(2.35, 2.9), 0)).translated_local(Vector3(0, 0, FOOT - 0.02)))
 	# Ống luồn cáp ngầm chạy dọc thân cột, đai thép.
@@ -95,7 +93,8 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 
 
 ## Mắc dây giữa hai cột: dây điện căng, dây viễn thông mỗi sợi chùng một kiểu, vài sợi xoắn vào nhau.
-static func link(wires: Kit, a: Dictionary, b: Dictionary, rng: RandomNumberGenerator) -> void:
+## Có `detail` thì treo măng sông cáp vào sợi to, sát hai cột: chỉ nơi thật sự có dây.
+static func link(wires: Kit, a: Dictionary, b: Dictionary, rng: RandomNumberGenerator, detail: Kit = null) -> void:
 	var span: float = a.power[0].distance_to(b.power[0])
 	for i in POWER:
 		add_span(wires, a.power[i], b.power[i], span * rng.randf_range(0.012, 0.018), 0.011)
@@ -106,7 +105,18 @@ static func link(wires: Kit, a: Dictionary, b: Dictionary, rng: RandomNumberGene
 		if i < 3:
 			thick = 0.018
 			sag = common * 1.1
-		add_span(wires, a.telecom[i], b.telecom[(i + 1) % TELECOM if i % 4 == 0 else i], sag, thick, rng.randf_range(0.0, 0.05), i)
+		var to: Vector3 = b.telecom[(i + 1) % TELECOM if i % 4 == 0 else i]
+		add_span(wires, a.telecom[i], to, sag, thick, rng.randf_range(0.0, 0.05), i)
+		if detail and i < 2:
+			var t := rng.randf_range(0.5, 1.4) / span
+			t = t if i == 0 else 1.0 - t
+			var ahead := (_on_span(a.telecom[i], to, sag, t + 0.01) - _on_span(a.telecom[i], to, sag, t - 0.01)).normalized()
+			var side := ahead.cross(Vector3.UP).normalized()
+			detail.stamp(Props.get_kit("splice"), Transform3D(Basis(ahead, side.cross(ahead), side), _on_span(a.telecom[i], to, sag, t)))
+
+
+static func _on_span(a: Vector3, b: Vector3, sag: float, t: float) -> Vector3:
+	return a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
 
 
 ## Một sợi chùng `sag` mét ở giữa. `wobble`: lượn ngang, để bó dây không đều như kẻ chỉ.
@@ -116,7 +126,7 @@ static func add_span(wires: Kit, a: Vector3, b: Vector3, sag: float, radius: flo
 	var path := PackedVector3Array()
 	for i in count + 1:
 		var t := float(i) / count
-		path.append(a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t) + side * sin(t * 9.0 + turn) * wobble * sin(t * PI))
+		path.append(_on_span(a, b, sag, t) + side * sin(t * 9.0 + turn) * wobble * sin(t * PI))
 	add_wire(wires, path, radius)
 
 

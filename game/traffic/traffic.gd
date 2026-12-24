@@ -24,6 +24,10 @@ const THINK_PERIOD := 0.1
 const END_MARGIN := 20.0
 ## Dò từng bước này (m) để tìm chỗ có làn và còn trống.
 const SEARCH_STEP := 5.0
+## Người chơi cách đường của xe giao thông dưới mức này (m) thì theo dõi từng khung hình.
+const NEAR := 40.0
+const LOOK_FRAMES := 15
+const AWAY := Vector2(0, 1e6)
 
 var running := true
 ## Xe người chơi, để xe sau biết mà nhường. `player_at` là (lý trình, lệch ngang), main.gd cập nhật mỗi khung hình.
@@ -31,15 +35,52 @@ var player: Node3D
 var player_at := Vector2.ZERO
 
 var _path: RoadPath
+## Tuyến của người chơi, nơi ghi danh sách xe. Xe có thể chạy trên tuyến khác (`traffic_route`), xem `path_for`.
+var _trip: RoadPath
+var _look := 0
 var _cars: Array[Dictionary] = []
 
 
 func _init(road_path: RoadPath) -> void:
-	_path = road_path
+	_trip = road_path
+	_path = path_for(road_path)
+	if _path != _trip:
+		player_at = AWAY
+
+
+## Đường mà xe giao thông của tuyến này chạy.
+static func path_for(trip: RoadPath) -> RoadPath:
+	var id: Variant = trip.data.get("traffic_route")
+	if id == null:
+		return trip
+	var own := RoadPath.new()
+	own.net = trip.net
+	var error := own.use_route(id)
+	assert(error == "", error)
+	return own
+
+
+## Người chơi đang ở đâu. `on_trip` là vị trí trên tuyến của người chơi.
+func see_player(at: Vector3, on_trip: Vector2) -> void:
+	if _path == _trip:
+		player_at = on_trip
+		return
+	_look -= 1
+	# Còn xa cao tốc thì thỉnh thoảng mới dò cả tuyến; đã ở gần thì dò quanh chỗ cũ.
+	if absf(player_at.y) < NEAR:
+		player_at = _path.locate(at, player_at.x)
+	elif _look <= 0:
+		_look = LOOK_FRAMES
+		player_at = _path.locate(at)
+
+
+## `gap_ahead` cho chỗ đang đứng của người chơi, theo chiều đi của tuyến.
+func gap_for_player(half_length: float) -> Dictionary:
+	return gap_ahead(player_at.x, player_at.y, 1.0, half_length)
 
 
 func _ready() -> void:
-	for t: Dictionary in _path.data.traffic:
+	for t: Dictionary in _trip.data.traffic:
 		add_car(t)
 	restart()
 
@@ -73,6 +114,10 @@ func add_car(t: Dictionary) -> void:
 ## Xếp xe quanh lý trình `from`, mặc định là điểm đầu. Chỗ khác thì xe đi sau vào ở tốc độ đã nhường người chơi, vì có thể người chơi
 ## đang đứng ngay trước mũi nó.
 func restart(from := _path.start) -> void:
+	if _path != _trip:
+		# Người chơi ở xa đường này thì xếp xe từ điểm đầu của nó.
+		player_at = _path.locate(player.position) if player else AWAY
+		from = player_at.x if absf(player_at.y) < NEAR else _path.start
 	for c in _cars:
 		c.s = wrapf(from + c.ahead, END_MARGIN, _path.length - END_MARGIN)
 		c.speed = c.cruise

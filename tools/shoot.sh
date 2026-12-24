@@ -17,6 +17,8 @@
 #                 SIGNS_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   gps         : màn hình GPS từ ghế lái và cận cảnh: đi thẳng, trước chỗ rẽ, đang tìm đường, tới đích...; HUD khi nhìn từ sau xe
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
+#   route       : tuyến đang chơi: sơ đồ, rồi từng chỗ một ảnh từ ghế lái và một ảnh từ trên cao. ROUTE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh,
+#                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -26,7 +28,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -61,6 +63,14 @@ case $mode in
     want=(tren_{toan_mang,nga_tu,nga_tu_gan,nga_ba,nhap,nhap_mui,het_lan,tach,bai_do,bao_loi} tren_{nga_tu,nga_ba,nhap,tach,bai_do}_chu_thich
       lai_{toi_nga_tu,trong_nga_tu_re_phai,toi_nga_ba,duong_dan,sap_nhap,dang_nhap,sap_het_lan,toi_loi_ra,o_mui_tach,trong_loi_ra}
       lai_{nga_tu_re_trai,nga_ba_tu_bac,pho_vong_cong}) ;;
+  route)
+    want=(so_do_tuyen {ghe,tren}_{bai_dau,pho_dau,nga_tu_1,pho_cong,nga_ba,dai_lo,nga_tu_2,nga_tu_3,het_pho,ngoai_thanh,ngoai_thanh_xa}
+      {ghe,tren}_{len_duong_dan,sap_nhap,nhap,cao_toc,cau_vuot,loi_ra,trong_loi_ra,nga_ba_cuoi,dich})
+    [[ -z ${ROUTE_VIEWS:-} ]] || IFS=, read -ra want <<<"$ROUTE_VIEWS"
+    if [[ -n ${ROUTE_CAMERA:-} ]]; then
+      IFS=';' read -ra free <<<"$ROUTE_CAMERA"
+      for i in "${!free[@]}"; do want+=("tu_do_$i"); done
+    fi ;;
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}

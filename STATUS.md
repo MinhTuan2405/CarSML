@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-04, V03-05, V03-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-07.
 
 ## Đã kiểm chứng
 
@@ -115,6 +115,14 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mặt va chạm dọc mọi làn, mọi đường rẽ | `--drive-test net_seams`: 518 nghìn tia dò | PASS: không chỗ hở, không gờ |
 | Màn hình xem mạng đường, hiện lỗi dữ liệu | `--drive-test net_view`; `tools/shoot.sh roads`, đã mở ảnh xem | PASS |
 | Cao tốc mẫu dựng từ dữ liệu mới giống bản cũ | `tools/shoot.sh`, `drive` trước và sau, đã mở ảnh so | Số lệnh vẽ ở năm góc bằng nhau: 556, 578, 354, 414, 640 |
+| Tuyến Hà Nội - Hải Phòng, chặng 1 (V03-03): tài xế máy lái từ ô đỗ tới bãi cuối, theo đèn ở 5 nút có đèn, dừng ở vạch của ngã ba không đèn | `--drive-test hnhp_drive`, Godot headless | PASS: 6774 m trong 389 s mô phỏng, đứng chờ đèn đỏ 12 s, không lần nào qua vạch khi đỏ, cao nhất 100 km/h, đủ bốn bánh chạm đường, lệch làn nhiều nhất 0,54 m, vượt giới hạn nhiều nhất 2,8 km/h (lúc giảm tốc ở lối ra) |
+| Cảnh dọc tuyến: hai nhà cạnh nhau không giống nhau, không vật nào trong lòng đường, không gì che vạch dừng và chỗ đèn, chỗ biển còn trống, ánh sáng đổi dần khi ra khỏi phố | `--drive-test hnhp_scene` | PASS: mọi làn và đường rẽ, 38 dãy phố, 1572 nhà |
+| Biển và đèn trên tuyến đang chơi, dựng cùng phố, cây và ngoại thành: đủ tấm, quay về xe tới, người lái nhìn thấy, kể cả biển tốc độ tự sinh; đứng ở vạch thấy đèn; không cây nào trên đường cắt ngang | `--drive-test hnhp_signs` | PASS: 36 tấm, 18 cụm đèn. Trước khi dời cột điện, 5 nút đều có đèn bị cột che và bài này FAIL |
+| Mặt va chạm của cả mạng tuyến mới | `--drive-test hnhp_seams`: 1,0 triệu tia dò | PASS: không chỗ hở, không gờ |
+| Lưu ở giữa phố, trong bãi đỗ, trên cao tốc của tuyến mới rồi mở lại | `--drive-test hnhp_trip` | PASS: đúng chỗ, đúng tốc độ, đúng pha đèn, lái tiếp được |
+| Chuyến lưu ở cao tốc mẫu vẫn tiếp tục được khi game đã mở tuyến mới; "Chuyến mới" thì về tuyến mới | `--menu-test trip_roads` | PASS |
+| Rẽ phải nhầm ở ngã tư thứ hai trong phố, GPS tính lại một lần rồi dẫn tới đích | `--drive-test hnhp_guide` | PASS. Thời gian tính lại ở luồng phụ: 4,4 ms lúc lái; từ 58 chỗ khắp mạng 7 km thì giữa 0,4 ms, lâu nhất 5,2 ms (lúc máy bận từng đo 28 ms). Luồng chính bận 0,23 ms |
+| Hình dọc tuyến: 20 chỗ, mỗi chỗ một ảnh ghế lái và một ảnh trên cao | `tools/shoot.sh route`, đã mở từng ảnh xem | Đạt; chỗ còn yếu ghi ở mục hạn chế |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 | Chỉ đường trong lõi (V03-05) | `cargo test -p carsml-core --test road_guidance` | PASS: chỉ dẫn, đếm ngược tới 0 trên mọi tuyến, rẽ sai, lỡ lối ra, ngõ cụt, ngược chiều; mọi làn mỗi 20 m của hai mạng thử đều ra đường không quay đầu hoặc báo không có |
 | Tài xế máy cố tình đi sai rồi theo GPS tới đích (V03-05) | `--drive-test guide_wrong_turn`, `guide_missed_exit`, `guide_right`, `guide_no_way` | PASS: hai ca sai đều tính lại đúng một lần và tới Phố Đích; đi đúng thì không tính lại lần nào |
@@ -230,6 +238,18 @@ Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --tow
 Mỗi khung hình 614 lệnh vẽ, 3.66 triệu tam giác; GPU 8.15 ms cho camera chính, 1.5-1.7 ms cho một gương; 1122 MB bộ nhớ hình. Đây là số `--small-window`, chưa
 gồm khoản chép hình của Xvfb. Chạy 20 km/h dọc phố (`--town-drive`, một lần, trước lần chỉnh hình cuối): trung bình 85.9, 1% thấp 73.2.
 
+Tuyến Hà Nội - Hải Phòng (V03-03, đã gộp biển và đèn của V03-04), `scripts/benchmark.sh 3 --small-window --at <chỗ>`: 1080p mức Cao, ghế lái, ba gương bật, xe đang chạy.
+**Đạt mốc 60 FPS trung bình ở cả ba chỗ, cả ba lần**:
+
+| Chỗ | Trung bình ba lần | 1% thấp | Thấp nhất | Lệnh vẽ, tam giác mỗi khung | GPU camera chính | Tải CPU một phút (32 luồng) |
+|---|---|---|---|---|---|---|
+| `pho`: đại lộ, qua hai ngã tư | 79.1, 79.4, 79.4 | 65.4-66.1 | 60.6 | 1640; 5.68 triệu | 8.5 ms | 2.8-5.7 |
+| `duong_dan`: lên đường dẫn rồi nhập | 97.7, 97.7, 97.8 | 81.6-83.2 | 68.4 | 797; 3.83 triệu | 7.0 ms | 2.3-2.8 |
+| `cao_toc`: giữa cao tốc | 96.8, 96.8, 96.6 | 78.0-79.7 | 61.2 | 861; 4.00 triệu | 7.0 ms | 2.2-2.8 |
+
+Số này đo lúc máy chủ rảnh. Trước khi giảm bóng cây, lúc tải CPU 22-49 thì phố chỉ còn 44-51 FPS; bản hiện tại chưa đo lại lúc máy bận. Dựng cả cảnh tuyến: 3,8 giây
+(headless, chạy một mình, tải 9).
+
 ## Xem game đang chạy trên card nào (chủ dự án làm trên laptop)
 
 Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách xác nhận:
@@ -303,8 +323,12 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Đèn tín hiệu: xe giao thông chưa biết dừng đèn đỏ. Chưa có chế độ nháy vàng, đèn cho người đi bộ.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
+- Tuyến Hà Nội - Hải Phòng (V03-03): **chưa có xe trong phố** (v0.4), xe giao thông chỉ chạy trên cao tốc. Ba chỗ biển còn
+  để trống vì thư viện chưa có mã hợp: nhập làn, bãi đỗ xe, khoảng cách tới lối ra dưới 1 km. Số hiệu cao tốc trên biển là số giả `CT.00`. Giới hạn tốc độ là số ước, chưa đối chiếu với luật. Hình học tự dựng, không phải bản sao đường có thật.
+- Cảnh của tuyến mới còn yếu: nền đất sau dãy nhà nhìn từ trên cao giống ván gỗ; tường hông nhà ngoại thành trơn; bụi chuối thô khi đứng sát; núi đá vôi ở xa không
+  đúng với đồng bằng dọc hành lang này; chữ của `--road-view` chồng nhau khi xem cả tuyến.
 - GPS (V03-05): chưa có giọng nói vì chưa có file tiếng. Đi khỏi tuyến trong file thì hai bên đường trống và không có xe giao thông, vì cảnh và giao thông dựng theo tuyến đó. Tay cầm
   không còn nút trống cho bốn trong năm phím GPS, phải gán tay. Hai mạng thử cũng hiện trong màn hình chọn tuyến, ghi rõ là mạng thử.
 - Xe giao thông trên tuyến có đường một chiều: xe ngược chiều biến mất ở chỗ hết làn và hiện lại ở chỗ có làn kế tiếp, người chơi đứng gần thì thấy.
-- Ngã tư đô thị mẫu (V03-01) đứng riêng, chưa nối vào tuyến chơi; chưa có xe và người chạy trên phố, đèn tín hiệu ở đó đứng yên một màu, màn hình giữa xe để trống vì chưa có bản đồ phố.
+- Khu phố (V03-01): chưa có xe và người chạy trên phố; ở cảnh ngã tư mẫu đèn tín hiệu đứng yên một màu, màn hình giữa xe để trống.
   Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.

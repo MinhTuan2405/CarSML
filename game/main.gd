@@ -10,6 +10,7 @@ const RoadPath := preload("res://world/road_path.gd")
 const Surroundings := preload("res://world/environment.gd")
 const Road := preload("res://world/road.gd")
 const Roadside := preload("res://world/roadside.gd")
+const RouteScenery := preload("res://world/route_scenery.gd")
 const Signs := preload("res://world/signs/signs.gd")
 const Signals := preload("res://world/signs/signals.gd")
 const Traffic := preload("res://traffic/traffic.gd")
@@ -25,15 +26,16 @@ const KeyGuide := preload("res://ui/key_guide.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
 const Texts := preload("res://ui/texts.gd")
 
-const ROAD := "cao_toc_mau"
+## Tuyến mặc định của chuyến mới.
+const ROAD := "ha_noi_hai_phong_01"
 ## Lý trình lưu và lý trình dò lại lệch hơn mức này (m) thì không còn là cùng một đường.
 const SAME_STATION := 5.0
-## Xa tuyến của xe giao thông hơn mức này (m) thì dò lại cả tuyến theo nhịp chậm.
-const FAR_FROM_TRAFFIC := 30.0
+## Xa tuyến trong file hơn mức này (m) thì dò lại cả tuyến theo nhịp chậm.
+const FAR_FROM_SCENE := 30.0
 
 ## File trong data/roads/ và tuyến trong file (rỗng là tuyến đầu tiên). Đổi trước khi thêm cảnh vào cây.
-var road := ROAD
-var route := ""
+var road := _argument("--road", ROAD)
+var route := _argument("--route", "")
 ## Các đoạn sẽ đi khi người chơi chọn đường khác tuyến trong file; rỗng là đi đúng tuyến. Đổi trước khi thêm cảnh, hoặc gọi `set_way`.
 var way := PackedStringArray()
 ## Đường đang được chỉ. Đi sai thì `navigator` đổi sang đường mới; cảnh hai bên và xe giao thông vẫn theo tuyến trong file.
@@ -41,6 +43,8 @@ var path := RoadPath.new()
 var navigator: Navigator
 var surroundings := Surroundings.new()
 var traffic: Traffic
+## Phố và ngoại thành hai bên đường; null khi tuyến không có.
+var scenery: RouteScenery
 var signs: Signs
 ## Đèn tín hiệu; `signals.time` là đồng hồ đèn, lưu cùng chuyến đi.
 var signals: Signals
@@ -59,9 +63,13 @@ var has_arrived := false
 ## Nội dung lỗi khi không mở được cảnh.
 var error := ""
 
+var _mirror_sky: Environment
+
 ## Tuyến trong file, cảnh và giao thông dựng theo nó.
 var _scene_path := path
-var _traffic_wait := 0.0
+## Vị trí xe trên tuyến đó: (lý trình, lệch ngang).
+var _scene_place := Vector2.ZERO
+var _scene_wait := 0.0
 
 ## Thời gian của chuyến, giây, đếm từ lúc xe lăn bánh.
 var seconds := 0.0
@@ -84,8 +92,12 @@ func _build() -> String:
 	signs = Signs.new(path.net)
 	signs.lit_by(car, surroundings.sun)
 	signals = Signals.new(path.net)
-	for n: Node in [surroundings, Road.new(path), Roadside.new(path), signs, signals, traffic, car]:
-		add_child(n)
+	if RouteScenery.wanted(path):
+		scenery = RouteScenery.new(path, signs)
+	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột.
+	for n: Node in [surroundings, Road.new(path), signs, signals, scenery, Roadside.new(path), traffic, car]:
+		if n:
+			add_child(n)
 	var problem := car.setup(start_transform())
 	if problem != "":
 		return problem
@@ -112,7 +124,8 @@ func _build() -> String:
 	keyboard.hint.connect(hint.show_hint)
 	keyboard.guide_pressed.connect(key_guide.open)
 	keyboard.overlay_pressed.connect(perf_overlay.toggle)
-	mirrors.setup(car, surroundings.mirror_environment())
+	_mirror_sky = surroundings.mirror_environment()
+	mirrors.setup(car, _mirror_sky)
 	gps.setup(car, navigator)
 	hud.nav.gps = gps
 	keyboard.gps_pressed.connect(gps.press)
@@ -122,6 +135,9 @@ func _build() -> String:
 
 
 func start_transform() -> Transform3D:
+	var pose: Variant = path.data.start_pose
+	if pose != null:
+		return Transform3D(Basis(Vector3.UP, -pose.heading), Vector3(pose.at[0], pose.at[1], pose.at[2]))
 	return path.upright(path.start, path.lane_x(path.start, path.start_lane))
 
 
@@ -165,7 +181,7 @@ func resume_at(trip_seconds: float, station := -1.0, segments := PackedStringArr
 		station = -1.0
 	place.x = station
 	_track()
-	_track_traffic(INF)
+	_track_scene(INF)
 	traffic.restart(traffic.player_at.x)
 	hud.show_banner("")
 
@@ -176,7 +192,7 @@ func _process(delta: float) -> void:
 		path = navigator.path
 		place.x = navigator.station
 		_track()
-	_track_traffic(delta)
+	_track_scene(delta)
 	gps.refresh(delta)
 	if not has_arrived:
 		seconds += delta if absf(car.state.speed_kmh) > 0.1 or seconds > 0.0 else 0.0
@@ -197,15 +213,25 @@ func _track() -> void:
 	path.follow(place)
 
 
-## Xe giao thông chạy theo tuyến trong file, nên cần biết người chơi ở đâu trên tuyến đó.
-func _track_traffic(delta: float) -> void:
+## Cảnh hai bên và xe giao thông theo tuyến trong file, nên cần biết người chơi ở đâu trên tuyến đó. `delta` là INF: xe vừa được đặt chỗ khác.
+func _track_scene(delta: float) -> void:
+	_scene_wait -= delta
 	if path == _scene_path:
-		traffic.player_at = place
-		return
-	_traffic_wait -= delta
-	var near := traffic.player_at.x
-	if absf(traffic.player_at.y) > FAR_FROM_TRAFFIC and _traffic_wait <= 0.0:
-		# Đang ở đường khác: thỉnh thoảng dò cả tuyến, để thấy xe ngay khi quay lại.
-		_traffic_wait = 0.5
-		near = -1.0
-	traffic.player_at = _scene_path.locate(car.position, near)
+		_scene_place = place
+	else:
+		var near := _scene_place.x
+		if delta == INF or (absf(_scene_place.y) > FAR_FROM_SCENE and _scene_wait <= 0.0):
+			# Đang ở đường khác: thỉnh thoảng dò cả tuyến, để thấy xe ngay khi quay lại.
+			_scene_wait = 0.5
+			near = -1.0
+		_scene_place = _scene_path.locate(car.position, near)
+	traffic.see_player(car.position, _scene_place)
+	if scenery:
+		scenery.follow(_scene_place.x, surroundings, _mirror_sky)
+
+
+## Tham số khi phát triển: `-- --road <mã file> [--route <mã tuyến>]`.
+static func _argument(flag: String, otherwise: String) -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find(flag)
+	return args[i + 1] if i >= 0 and i + 1 < args.size() else otherwise

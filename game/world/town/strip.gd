@@ -15,6 +15,9 @@ extends Node3D
 ##   lead_from, lead_to       dãy nhà dài hơn đoạn bó vỉa chừng này mét ở mỗi đầu (chỗ bó vỉa đã cong vào ngã tư)
 ##   trees, poles, lamps, bikes   có trồng cây, dựng cột điện, đèn đường, đỗ xe máy không
 ##   first_number   số nhà đầu tiên, mỗi nhà tăng 2
+##   keep_clear     [[điểm, bán kính]...]: chỗ dành cho cột đèn, biển báo; cây lùi ra ngoài bán kính, cột điện và đồ vỉa hè tránh gốc;
+##                  thêm `true` ở cuối là cột đèn nhắc lại bên kia nút: cột điện đứng xa nút hơn nó
+##   view_end       quá tầm này (m) thì nhà thôi vẽ, dây và biển tắt sớm hơn; 0 là luôn vẽ
 ## Dựng xong thì đọc: `poles` (điểm mắc dây của từng cột, theo chiều từ `from` tới `to`; nối tiếp sang đoạn khác bằng
 ## poles.gd `link`), `houses` (kế hoạch từng nhà), `solids` (các hình va chạm).
 ##
@@ -37,7 +40,7 @@ const LEFT := -1
 const RIGHT := 1
 const DEFAULTS := {
 	"sidewalk": 4.0, "seen": {}, "corner_from": false, "corner_to": false, "lead_from": 0.0, "lead_to": 0.0,
-	"trees": true, "poles": true, "lamps": true, "bikes": true, "first_number": 1,
+	"trees": true, "poles": true, "lamps": true, "bikes": true, "first_number": 1, "keep_clear": [], "view_end": 0.0,
 }
 
 const CURB := 0.15
@@ -58,6 +61,11 @@ const BIKE_NEAR := 24.0
 const BIKE_END := 130.0
 const TREE_NEAR := 42.0
 const TREE_END := 700.0
+## Xa hơn tầm đổ bóng của mức đồ họa cao nhất (settings.gd) cộng nửa khúc dãy phố thì khỏi vẽ bóng.
+const TREE_SHADOW_END := 260.0
+## Chỉ khi có `view_end`.
+const WIRE_END := 160.0
+const SIGN_END := 260.0
 
 var houses: Array[Dictionary] = []
 var poles: Array[Dictionary] = []
@@ -77,6 +85,10 @@ var _wires := Kit.new()
 var _ready_made := false
 ## Chỗ đã có cây, cột dọc theo vỉa hè: xe máy tránh ra.
 var _taken: Array[float] = []
+## `keep_clear` quy ra [vị trí dọc dãy, bán kính].
+var _reserved: Array[Vector2] = []
+## Vị trí dọc dãy của các cột đèn nhắc lại: cột điện phải đứng xa nút hơn chúng, không thì che đèn.
+var _lights: Array[float] = []
 
 
 static func create(from: Vector3, to: Vector3, side: int, seed_value: int, zone := "trung_tam", options := {}) -> Node3D:
@@ -100,7 +112,7 @@ static func warm_up() -> void:
 		Trees.get_meshes(kind)
 	for kind in 2:
 		for fine: bool in [true, false]:
-			Motorbike.get_kit(kind, fine)
+			Motorbike.get_mesh(kind, fine)
 
 
 func _set_up(points: PackedVector3Array, side: int, seed_value: int, zone: String, options: Dictionary) -> void:
@@ -143,6 +155,7 @@ func prepare() -> void:
 		return
 	_ready_made = true
 	_split()
+	_reserve()
 	_sidewalk()
 	if _o.poles:
 		_poles()
@@ -150,6 +163,10 @@ func prepare() -> void:
 		_trees()
 	for h in houses:
 		_build_house(h)
+	# Chuyển thành lưới của Godot cũng nặng nên làm luôn ở luồng này.
+	for c in _chunks:
+		c.meshes = {"base": c.base.commit(Materials.surface()), "pictures": c.pictures.commit(Materials.sign_board()),
+			"detail": c.detail.commit(Materials.surface()), "leaves": c.leaves.commit(Materials.foliage())}
 
 
 func _ready() -> void:
@@ -157,8 +174,10 @@ func _ready() -> void:
 	for c in _chunks:
 		_show(c)
 	if not _wires.is_empty():
-		var wires := _mesh(_wires, Materials.wire(), "Wires")
+		var wires := _mesh(_wires.commit(Materials.wire()), "Wires")
 		wires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _o.view_end > 0.0:
+			wires.visibility_range_end = _length / 2 + WIRE_END
 	var body := StaticBody3D.new()
 	body.name = "Solid"
 	body.collision_layer = Layers.SOLID
@@ -201,6 +220,23 @@ func _split() -> void:
 	for i in count:
 		_chunks.append({"from": _length * i / count, "to": _length * (i + 1) / count,
 			"base": Kit.new(), "detail": Kit.new(), "pictures": Kit.new(), "leaves": Kit.new(), "bikes": [[], []], "paints": [[], []], "trees": {}})
+
+
+## Tìm chỗ trên dãy ứng với các điểm phải chừa; điểm ở phố khác thì bỏ.
+func _reserve() -> void:
+	for spot: Array in _o.keep_clear:
+		var best := Vector2(0.0, INF)
+		for i in _points.size() - 1:
+			var ahead := _points[i + 1] - _points[i]
+			var along := clampf((spot[0] - _points[i]).dot(ahead) / ahead.length_squared(), 0.0, 1.0)
+			var away: float = ((_points[i] + ahead * along - spot[0]) * Vector3(1, 0, 1)).length()
+			if away < best.y:
+				best = Vector2(_marks[i] + ahead.length() * along, away)
+		if best.y < _o.sidewalk:
+			_reserved.append(Vector2(best.x, spot[1]))
+			_taken.append(best.x)
+			if spot.size() > 2:
+				_lights.append(best.x)
 
 
 func _chunk_at(s: float) -> Dictionary:
@@ -384,19 +420,29 @@ static func add_curb(k: Kit, frames: Array[Transform3D], depth: float) -> void:
 
 
 func _poles() -> void:
-	var count := maxi(1, roundi((_length - 6.0) / POLE_SPACING))
+	var first := 3.2
+	var last := _length - 3.8
+	for s in _lights:
+		if s < _length / 2:
+			first = maxf(first, s + 1.3)
+		else:
+			last = minf(last, s - 1.3)
+	var count := maxi(1, roundi((last - first + 1.0) / POLE_SPACING))
+	var kits: Array[Kit] = []
 	for i in count + 1:
-		var s := clampf(3.2 + (_length - 7.0) * i / count, 2.0, _length - 2.0)
+		var s := clampf(first + (last - first) * i / count, 2.0, _length - 2.0)
 		# Chỗ đã chừa cho biển báo thì cột lùi sang chỗ trống kế tiếp.
-		while s < _length - 3.0 and _taken.any(func(t: float) -> bool: return absf(t - s) < 0.8):
-			s += 1.0
+		var step := 1.0 if i <= count / 2 else -1.0
+		while s > 3.0 and s < _length - 3.0 and (_taken.any(func(t: float) -> bool: return absf(t - s) < 0.8) or _reserved.any(func(r: Vector2) -> bool: return absf(r.x - s) < 1.3)):
+			s += step
 		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
 		var c := _chunk_at(s)
 		poles.append(Poles.add_pole(c.base, c.detail, c.pictures, _wires, at, _rng, _o.lamps))
+		kits.append(c.detail)
 		_taken.append(s)
 		_solid_pole(at, Poles.FOOT, Poles.HEIGHT)
 	for i in poles.size() - 1:
-		Poles.link(_wires, poles[i], poles[i + 1], _rng)
+		Poles.link(_wires, poles[i], poles[i + 1], _rng, kits[i])
 	# Dây vào nhà: mỗi nhà hai sợi từ cột gần nhất.
 	for h in houses:
 		var s := clampf(h.at + h.width / 2, 0.0, _length)
@@ -418,6 +464,7 @@ func _trees() -> void:
 	var s := _rng.randf_range(5.0, 7.5)
 	while s < _length - 4.0:
 		var blocked := _taken.any(func(t: float) -> bool: return absf(t - s) < 2.0)
+		blocked = blocked or _reserved.any(func(r: Vector2) -> bool: return absf(r.x - s) < r.y)
 		if blocked:
 			s += 1.2
 			continue
@@ -446,29 +493,30 @@ func _tree_pit(k: Kit, at: Transform3D) -> void:
 	k.stamp(pit, at)
 
 
-func _mesh(kit: Kit, material: Material, node_name: String) -> MeshInstance3D:
+func _mesh(mesh: Mesh, node_name: String) -> MeshInstance3D:
 	var i := MeshInstance3D.new()
 	i.name = node_name
-	i.mesh = kit.commit(material)
+	i.mesh = mesh
 	add_child(i)
 	return i
 
 
 func _show(c: Dictionary) -> void:
-	_mesh(c.base, Materials.surface(), "Base")
+	_mesh(c.meshes.base, "Base").visibility_range_end = _o.view_end
 	if not c.pictures.is_empty():
-		_mesh(c.pictures, Materials.sign_board(), "Signs").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for pair: Array in [["detail", Materials.surface()], ["leaves", Materials.foliage()]]:
-		if not c[pair[0]].is_empty():
-			var node := _mesh(c[pair[0]], pair[1], pair[0].capitalize())
+		var signs := _mesh(c.meshes.pictures, "Signs")
+		signs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		signs.visibility_range_end = SIGN_END if _o.view_end > 0.0 else 0.0
+	for part: String in ["detail", "leaves"]:
+		if not c[part].is_empty():
+			var node := _mesh(c.meshes[part], part.capitalize())
 			node.layers = Layers.DETAIL
 			node.visibility_range_end = DETAIL_END
 	for kind in 2:
 		if c.bikes[kind].is_empty():
 			continue
 		for fine: bool in [true, false]:
-			var mesh := Motorbike.get_kit(kind, fine).commit(Materials.surface())
-			var node := scatter(self, mesh, c.bikes[kind], c.paints[kind])
+			var node := scatter(self, Motorbike.get_mesh(kind, fine), c.bikes[kind], c.paints[kind])
 			node.name = "Bikes"
 			if fine:
 				node.visibility_range_end = BIKE_NEAR
@@ -477,7 +525,7 @@ func _show(c: Dictionary) -> void:
 			else:
 				node.visibility_range_begin = BIKE_NEAR
 				node.visibility_range_end = BIKE_END
-		var shade := scatter(self, Motorbike.get_kit(kind, false).commit(Materials.surface()), c.bikes[kind], c.paints[kind])
+		var shade := scatter(self, Motorbike.get_mesh(kind, false), c.bikes[kind], c.paints[kind])
 		shade.visibility_range_end = BIKE_NEAR
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for kind: int in c.trees:
@@ -494,9 +542,18 @@ func _show(c: Dictionary) -> void:
 		var mirror := scatter(self, meshes[1], c.trees[kind])
 		mirror.visibility_range_end = TREE_NEAR
 		mirror.layers = Layers.MIRROR_ONLY
+		mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var far := scatter(self, meshes[1], c.trees[kind])
 		far.visibility_range_begin = TREE_NEAR
-		far.visibility_range_end = TREE_END
+		far.visibility_range_end = minf(TREE_END, _o.view_end) if _o.view_end > 0.0 else TREE_END
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Bóng của cây xa, và của mọi cây trong gương.
+		for layer: int in [Layers.DETAIL, Layers.MIRROR_ONLY]:
+			var solid := scatter(self, meshes[2], c.trees[kind])
+			solid.visibility_range_begin = TREE_NEAR if layer == Layers.DETAIL else 0.0
+			solid.visibility_range_end = TREE_SHADOW_END
+			solid.layers = layer
+			solid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## Nhiều bản của một lưới; `colors` là màu riêng từng bản, vào `INSTANCE_CUSTOM`.

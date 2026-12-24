@@ -5,6 +5,7 @@ extends RefCounted
 const Shell := preload("res://ui/shell.gd")
 const Click := preload("res://dev/click.gd")
 const Autopilot := preload("res://dev/autopilot.gd")
+const OLD_ROAD := "cao_toc_mau"
 const EXPECTED := "user://expected-trip.txt"
 const FILE := "user://saves/trip.json"
 const BACKUP := "user://saves/trip.backup.json"
@@ -30,7 +31,7 @@ func leave() -> void:
 	await _test._frames(2)
 	_check("trip_offered_first", _texts(), ["Tiếp tục chuyến đi", "Chuyến mới", "Cài đặt", "Hướng dẫn phím", "Thoát"])
 	print("[MENU] dòng chuyến đi: ", _shell.main_menu._trip_line.text)
-	_check("trip_line", _shell.main_menu._trip_line.text.begins_with("Cao tốc mẫu, đã đi 0,1\u00a0km, lưu lúc "), true)
+	_check("trip_line", _shell.main_menu._trip_line.text.begins_with("Hà Nội - Hải Phòng, chặng 1, đã đi 0,1\u00a0km, lưu lúc "), true)
 	_check("continue_has_focus", _shell.main_menu._continue.has_focus(), true)
 
 	await _click("continue")
@@ -203,3 +204,73 @@ func _store(path: String, text: String) -> void:
 
 func _check(what: String, actual: Variant, expected: Variant) -> void:
 	_test._check(what, actual, expected)
+
+
+## Chuyến lưu trên cao tốc mẫu (mạng đường cũ) khi game đã mặc định mở tuyến khác: menu mở đúng mạng của chuyến, tiếp tục đúng chỗ;
+## chọn chuyến mới thì về tuyến mặc định; và ngược lại, chuyến trên tuyến mặc định mở lại ở tuyến mặc định.
+static func save_on_old_road(test: Node) -> Dictionary:
+	var world: Node3D = load("res://main.tscn").instantiate()
+	world.road = OLD_ROAD
+	test.add_child(world)
+	var trips: Node = Shell.TripSave.new()
+	test.add_child(trips)
+	trips.setup(world)
+	trips.begin()
+	world.car.driver = Autopilot.new(world.path, world.traffic)
+	await test._frames(8 * 60)
+	trips.save()
+	var then := {"at": world.car.transform, "kmh": world.car.state.speed_kmh, "gear": [world.car.state.selector, world.car.state.gear, world.car.state.engine], "km": trips.distance, "seconds": world.seconds}
+	trips.free()
+	world.free()
+	await test._frames(2)
+	return then
+
+
+func roads(then: Dictionary) -> void:
+	_check("opens_the_road_of_the_trip", [_shell.world.road, _button("continue").visible], [OLD_ROAD, true])
+	_check("old_trip_line", _shell.main_menu._trip_line.text.begins_with("Cao tốc mẫu, đã đi 0,"), true)
+	await _click("continue")
+	_check("old_trip_continues", [_shell.state, _shell.trips.broken], [Shell.State.PAUSED, false])
+	_same("old_road", then)
+	await _click("resume")
+	await _drive(2.0)
+	_check("old_trip_drives_on", _shell.world.car.position.distance_to(then.at.origin) > 10.0, true)
+	_shell.pause()
+	_shell.act("main_menu")
+	_check("still_on_the_old_road", [_shell.world.road, _button("continue").visible], [OLD_ROAD, true])
+
+	# Chuyến mới ở tuyến mặc định: chọn tuyến, hỏi lại, đồng ý thì dựng tuyến đó rồi vào lái luôn.
+	await _click("start")
+	var menu: Node = _shell.screens[-1]
+	for i in menu.cards.size():
+		if menu.cards[i].road == _shell.world.ROAD:
+			var card: Button = menu.find_child("route_%d" % i, true, false)
+			card.button_pressed = true
+			card.pressed.emit()
+	await _click("begin")
+	await _click("new_trip")
+	for i in 600:
+		if _shell.state == Shell.State.DRIVING and not _shell._cover:
+			break
+		await _test._frames(1)
+	_check("new_trip_opens_the_home_road", [_shell.world.road, _shell.world.error, _shell.state], [_shell.world.ROAD, "", Shell.State.DRIVING])
+	_check("old_trip_is_gone", [FileAccess.file_exists(FILE), _shell.trips.distance], [false, 0.0])
+	_check("player_camera_is_back", _shell.get_viewport().get_camera_3d(), _shell.world.camera)
+	var world: Node3D = _shell.world
+	world.car.driver = load("res://dev/route_pilot.gd").new(world.path)
+	await _test._frames(20 * 60)
+	world.car.driver = world.keyboard
+	_shell.pause()
+	then = _picture()
+	_shell.act("main_menu")
+	_check("new_trip_is_saved", _button("continue").visible, true)
+
+	# Mở lại game: chuyến này thuộc tuyến mặc định.
+	_test.remove_child(_shell)
+	_shell.free()
+	_test.get_tree().paused = false
+	await _test._open_shell()
+	_shell = _test._shell
+	_check("home_trip_opens_the_home_road", [_shell.world.road, _button("continue").visible], [_shell.world.ROAD, true])
+	await _click("continue")
+	_same("home_road", then)

@@ -1,5 +1,5 @@
 extends RefCounted
-## Cây bóng mát ven phố: gốc quét vôi, cành tỏa, tán rộng. Vài dáng, mỗi dáng ba bản: gần, xa, và bản chỉ để đổ bóng.
+## Cây bóng mát ven phố: gốc quét vôi, cành tỏa, tán rộng. Vài dáng, mỗi dáng ba bản: gần, xa, và khối đặc chỉ để đổ bóng.
 
 const Kit := preload("res://world/town/kit.gd")
 const Materials := preload("res://world/town/materials.gd")
@@ -13,10 +13,14 @@ const LIME_HEIGHT := 1.15
 ## Số phiến lá và nửa cạnh phiến (m) của bản gần, bản xa.
 const LEVELS := [[900, 0.66], [170, 1.35]]
 
+## Khối đổ bóng của một chùm lá so với bán kính chùm.
+const BLOB := 1.05
+
 static var _made := {}
 
 
-## [bản gần, bản xa] của dáng `kind`.
+## [bản gần, bản xa, khối đổ bóng] của dáng `kind`. Khối đổ bóng không có lá đục lỗ, nên vẽ vào bản đồ bóng rẻ hơn nhiều; dùng cho gương và
+## cây ở xa, nơi không nhìn ra đốm nắng.
 static func get_meshes(kind: int) -> Array:
 	if not _made.has(kind):
 		_made[kind] = _build(kind)
@@ -51,7 +55,28 @@ static func _build(kind: int) -> Array:
 		_leaves(leaves, rng, clumps, middle, size, level[0], level[1])
 		var mesh := leaves.commit(Materials.foliage())
 		out.append(wood.commit(Materials.surface(), mesh))
+	out.append(_shadow(fork, lean, clumps))
 	return out
+
+
+## Thân và mỗi chùm lá một khối tám mặt; khe giữa các chùm vẫn lọt nắng.
+static func _shadow(fork: float, lean: Vector3, clumps: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blobs := clumps.map(func(c: Array) -> Array: return [c[0], Vector3(1.0, 0.72, 1.0) * c[1] * BLOB])
+	blobs.append([(lean * 0.5 + Vector3.UP * fork * 0.5), Vector3(TRUNK_RADIUS * 1.4, fork * 0.75, TRUNK_RADIUS * 1.4)])
+	for b: Array in blobs:
+		for x: float in [-1.0, 1.0]:
+			for y: float in [-1.0, 1.0]:
+				for z: float in [-1.0, 1.0]:
+					var face := [Vector3(x, 0, 0), Vector3(0, y, 0), Vector3(0, 0, z)]
+					if x * y * z > 0.0:
+						face.reverse()
+					for p: Vector3 in face:
+						st.add_vertex(b[0] + p * b[1])
+	var mesh := st.commit()
+	mesh.surface_set_material(0, StandardMaterial3D.new())
+	return mesh
 
 
 static func _wood(k: Kit, fork: float, lean: Vector3, limbs: Array, near: bool) -> void:

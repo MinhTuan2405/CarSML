@@ -168,6 +168,7 @@ func _check_cap() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	add_child(FrameLimit.new())
 	var main := Main.instantiate()
+	main.road = "cao_toc_mau"
 	add_child(main)
 	check("scene_opens", main.error, "")
 	await get_tree().create_timer(2.0).timeout
@@ -218,6 +219,7 @@ func _shot(dir: String) -> void:
 		SafeMode.apply(get_window())
 		Startup.notice = SafeMode.NOTICE
 	var main := Main.instantiate()
+	main.road = "cao_toc_mau"
 	add_child(main)
 	await get_tree().create_timer(3.0).timeout
 	await tap(KEY_F3)

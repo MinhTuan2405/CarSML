@@ -1,7 +1,9 @@
 //! Mạng đường đã dựng xong: hình học, nút, liên kết làn. Chỉ tạo được từ dữ liệu không có lỗi.
 
 use super::curve::{Curve, direction};
-use super::data::{Border, CenterLine, Class, LaneLine, MedianKind, SignData, SlotSide, Surface};
+use super::data::{
+    Border, Bridge, CenterLine, Class, LaneLine, MedianKind, SignData, SlotSide, Surface, Zone,
+};
 use super::lanes::Link;
 use super::place::Grid;
 use super::route::RouteInfo;
@@ -9,6 +11,7 @@ use super::shape::{LEFT, RIGHT, SideAt, SideShape};
 use super::signs::direction_of;
 use crate::signals::Plan;
 use crate::vehicle::Vec3;
+use std::f64::consts::PI;
 
 /// Khoảng cách từ mép nhựa cao tốc tới mép nhựa đường dẫn ở mũi tách, m.
 pub const NOSE_GAP: f64 = 0.6;
@@ -27,6 +30,43 @@ pub struct Network {
     pub parkings: Vec<Parking>,
     pub routes: Vec<RouteInfo>,
     pub(super) grid: Grid,
+    /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
+    pub(super) around: Vec<Around>,
+}
+
+/// Khung trên mặt bằng của một đoạn, đã nới thêm bề rộng mặt đường và mái taluy.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Around {
+    x: [f64; 2],
+    z: [f64; 2],
+}
+
+impl Around {
+    /// Rộng hơn nửa mặt đường lớn nhất, kể cả chỗ nới ra đón đường dẫn và vỉa hè, m.
+    const HALF_ROAD: f64 = 40.0;
+
+    pub fn new(curve: &Curve, field_level: f64) -> Self {
+        let range = |of: fn(&Vec3) -> f64| {
+            curve
+                .points
+                .iter()
+                .map(of)
+                .fold([f64::INFINITY, f64::NEG_INFINITY], |r, v| {
+                    [r[0].min(v), r[1].max(v)]
+                })
+        };
+        let reach = Self::HALF_ROAD + 2.0 * (range(|p| p.y)[1] - field_level).max(0.0);
+        let wider = |r: [f64; 2]| [r[0] - reach, r[1] + reach];
+        Self {
+            x: wider(range(|p| p.x)),
+            z: wider(range(|p| p.z)),
+        }
+    }
+
+    pub fn near(&self, p: Vec3, margin: f64) -> bool {
+        let inside = |r: [f64; 2], v: f64| v > r[0] - margin && v < r[1] + margin;
+        inside(self.x, p.x) && inside(self.z, p.z)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -94,6 +134,7 @@ pub struct Corner {
     /// Vỉa hè nối liền hai nhánh; không thì phần đó là đất phẳng.
     pub sidewalk: bool,
     pub verge: bool,
+    pub radius: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -117,6 +158,8 @@ pub struct Segment {
     pub min_kmh: Option<f64>,
     pub ends: [SegmentEnd; 2],
     pub slots: Vec<Slot>,
+    pub zone: Zone,
+    pub bridges: Vec<Bridge>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -208,6 +251,23 @@ pub struct Spot {
     pub mount: Option<String>,
 }
 
+/// Góc giữa hai nhánh liền nhau của một nút giao, để cảnh khu phố dựng vỉa hè.
+#[derive(Clone, Copy, Debug)]
+pub struct CornerFrame {
+    pub node: usize,
+    /// Nhánh trước (chạy theo -Z của góc) và nhánh kế theo chiều kim đồng hồ (chạy theo +X).
+    pub arms: [Arm; 2],
+    /// Chỗ hai mép nhựa kéo dài gặp nhau.
+    pub at: Vec3,
+    /// Hướng từ nút ra theo nhánh trước.
+    pub heading: f64,
+    /// Góc giữa hai nhánh, rad.
+    pub turn: f64,
+    /// Bề rộng vỉa hè của nhánh trước và nhánh sau ở góc này.
+    pub walks: [f64; 2],
+    pub radius: f64,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum RampLine {
     LeftEdge,
@@ -261,6 +321,10 @@ impl Segment {
     /// Lý trình cách đầu `end` một khoảng `d`.
     pub fn from_end(&self, end: usize, d: f64) -> f64 {
         if end == 0 { d } else { self.length() - d }
+    }
+
+    pub fn on_bridge(&self, s: f64) -> bool {
+        self.bridges.iter().any(|b| s >= b.s[0] && s <= b.s[1])
     }
 
     /// Khoảng có mặt đường của chính đoạn này.
@@ -336,6 +400,56 @@ impl Network {
             .filter_map(|(g, ..)| ramp_offset(&self.segments, g, s, RampLine::RightEdge))
             .map(|(_, x)| x)
             .fold(own, f64::max)
+    }
+
+    /// Các góc phố thật sự của nút giao: hai nhánh lệch nhau dưới 170 độ.
+    pub fn corners(&self) -> Vec<CornerFrame> {
+        let mut out = Vec::new();
+        for (i, node) in self.nodes.iter().enumerate() {
+            let NodeKind::Junction(shape) = &node.kind else {
+                continue;
+            };
+            for (k, corner) in shape.corners.iter().enumerate() {
+                let arms = [node.arms[k], node.arms[(k + 1) % node.arms.len()]];
+                let out_heading = |a: Arm| {
+                    let seg = &self.segments[a.segment];
+                    let turn = if a.end == 0 { 0.0 } else { PI };
+                    seg.curve.heading(seg.from_end(a.end, seg.ends[a.end].cut)) + turn
+                };
+                let [h0, h1] = arms.map(out_heading);
+                let turn = (h1 - h0).rem_euclid(2.0 * PI);
+                if turn > 170_f64.to_radians() {
+                    continue;
+                }
+                let (a, b) = (corner.edge[0].0, corner.edge[corner.edge.len() - 1].0);
+                // Từ `a` lùi về phía nút theo nhánh trước cho tới mép của nhánh sau.
+                let side = super::curve::right_of(h1);
+                let back = side.dot(b - a) / side.dot(direction(h0));
+                out.push(CornerFrame {
+                    node: i,
+                    arms,
+                    at: a + direction(h0) * back,
+                    heading: h0,
+                    turn,
+                    walks: corner.widths,
+                    radius: corner.radius,
+                });
+            }
+        }
+        out
+    }
+
+    /// Có mặt cầu của đường khác phía trên, trong phạm vi `margin` mét quanh điểm này.
+    pub fn is_under_bridge(&self, p: Vec3, margin: f64) -> bool {
+        self.segments.iter().any(|seg| {
+            seg.bridges.iter().any(|b| {
+                let (s, x) = seg.curve.project(p, b.s[0], b.s[1]);
+                let level = seg.curve.point(s);
+                let side = side_of(if x >= 0.0 { 1 } else { -1 });
+                level.y > p.y + 2.0
+                    && super::curve::flat_distance(p, level) < seg.side_at(s, side).walk + margin
+            })
+        })
     }
 
     pub fn stop_lines(&self) -> Vec<StopLine> {
@@ -417,12 +531,12 @@ impl Network {
 
     fn spot(&self, id: &str, kind: &str, segment: usize, direction: i32, s: f64, x: f64) -> Spot {
         let seg = &self.segments[segment];
-        let turn = if direction > 0 {
-            0.0
-        } else {
-            std::f64::consts::PI
+        let turn = if direction > 0 { 0.0 } else { PI };
+        let lift = match seg.sides[if x >= 0.0 { RIGHT } else { LEFT }].own.border {
+            Border::Kerb => super::mesh::KERB_HEIGHT,
+            Border::Town => super::mesh::TOWN_KERB_HEIGHT,
+            _ => 0.0,
         };
-        let kerb = seg.sides[if x >= 0.0 { RIGHT } else { LEFT }].own.border == Border::Kerb;
         Spot {
             id: id.to_owned(),
             kind: kind.to_owned(),
@@ -430,7 +544,7 @@ impl Network {
             direction,
             s,
             x,
-            at: seg.curve.at(s, x) + Vec3::UP * if kerb { super::mesh::KERB_HEIGHT } else { 0.0 },
+            at: seg.curve.at(s, x) + Vec3::UP * lift,
             heading: seg.curve.heading(s) + turn,
             signs: Vec::new(),
             size: match seg.class {

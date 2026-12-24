@@ -112,7 +112,9 @@ func _load_world() -> void:
 	await get_tree().process_frame
 	# Có chuyến đang lưu thì mở đúng mạng và tuyến của nó, không phải tuyến mặc định.
 	trips.peek()
-	await open_route(trips.saved.get("road", ""), trips.saved.get("route_id", ""))
+	# Khi phát triển, `--road` mở mạng khác trước; chuyến đang lưu vẫn nằm ở nút Tiếp tục.
+	var trip: Dictionary = {} if OS.get_cmdline_user_args().has("--road") else trips.saved
+	await open_route(trip.get("road", ""), trip.get("route_id", ""))
 	main_menu.set_trip(trips.saved, trips.broken)
 	main_menu.set_world_ready(world.error)
 	if screens[-1] is SettingsMenu:

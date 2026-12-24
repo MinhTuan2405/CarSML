@@ -158,12 +158,18 @@ impl Network {
     /// Cách mép nhựa hoặc vỉa hè gần nhất ít nhất `margin` mét. Dùng khi rải cây, nhà.
     pub fn is_clear(&self, p: Vec3, margin: f64) -> bool {
         self.segments.iter().enumerate().all(|(i, seg)| {
+            if !self.around[i].near(p, margin) {
+                return true;
+            }
             let (s, x) = seg.curve.project(p, 0.0, seg.length());
             let side = side_of(if x >= 0.0 { 1 } else { -1 });
             let edge = seg.side_at(s, side).walk.max(self.paved_edge(i, side, s));
             flat_distance(p, seg.curve.point(s)) > edge + margin
         }) && self.parkings.iter().all(|k| {
             let seg = &self.segments[k.segment];
+            if !self.around[k.segment].near(p, margin + k.depth) {
+                return true;
+            }
             let (s, x) = seg.curve.project(p, 0.0, seg.length());
             let x = x * super::network::sign_of(k.side);
             let near = seg.side_at(s, k.side).walk;
@@ -178,9 +184,12 @@ impl Network {
         self.segments
             .iter()
             .enumerate()
-            .filter(|(_, seg)| seg.verge)
+            .filter(|(i, seg)| seg.verge && self.around[*i].near(p, 0.0))
             .map(|(i, seg)| {
                 let (s, x) = seg.curve.project(p, 0.0, seg.length());
+                if seg.on_bridge(s) {
+                    return self.field_level;
+                }
                 let side = side_of(if x >= 0.0 { 1 } else { -1 });
                 let edge = seg.side_at(s, side).walk.max(self.paved_edge(i, side, s));
                 let level = seg.curve.point(s);

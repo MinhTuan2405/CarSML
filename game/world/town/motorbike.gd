@@ -3,6 +3,7 @@ extends RefCounted
 ## Vỏ xe sơn màu của từng chiếc (`INSTANCE_CUSTOM` trong surface.gdshader).
 
 const Kit := preload("res://world/town/kit.gd")
+const Materials := preload("res://world/town/materials.gd")
 const S := Kit.Surface
 const F := Kit.Finish
 
@@ -14,6 +15,7 @@ const LENGTH := 1.86
 const WIDTH := 0.62
 
 static var _made := {}
+static var _meshes := {}
 
 
 ## `kind`: 0 xe số, 1 xe ga. `fine` là bản nhìn gần.
@@ -27,6 +29,14 @@ static func get_kit(kind: int, fine: bool) -> Kit:
 			_scooter(k, fine)
 		_made[key] = k
 	return _made[key]
+
+
+## Lưới của một kiểu xe, mọi dãy dùng chung.
+static func get_mesh(kind: int, fine: bool) -> ArrayMesh:
+	var key := kind * 2 + int(fine)
+	if not _meshes.has(key):
+		_meshes[key] = get_kit(kind, fine).commit(Materials.surface())
+	return _meshes[key]
 
 
 ## Thân cong: các lát cắt bầu dục [y, z, nửa rộng, nửa dày] nối nhau. `square` nhỏ thì tiết diện vuông vắn hơn.

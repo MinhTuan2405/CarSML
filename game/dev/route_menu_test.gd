@@ -34,6 +34,8 @@ func _lists_every_route() -> void:
 	for road in RouteMenu.roads():
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RouteMenu.RoadPath.data_dir().path_join("roads/%s.json" % road)))
 		for route: Dictionary in data.routes:
+			if route.get("internal", false):
+				continue
 			expected.append([road, route.id, route.name])
 	_check("every_route_is_listed", menu.cards.map(func(c: Dictionary) -> Array: return [c.road, c.id, c.name]), expected)
 	_check("current_route_is_selected", menu.picked(), {"road": default_road, "route": _shell.world.path.data.id, "segments": PackedStringArray()})

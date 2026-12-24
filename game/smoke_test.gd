@@ -77,6 +77,7 @@ func _check_roads() -> void:
 	_check("roads_clear", [roads.call("is_clear", Vector3(0, 0, 200), 0.0), roads.call("is_clear", Vector3(100, 0, 150), 5.0)], [false, true])
 	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
 	_check_signs(roads)
+	_check_route(roads)
 
 
 ## Biển và đèn tín hiệu qua cầu nối.
@@ -93,6 +94,21 @@ func _check_signs(roads: Object) -> void:
 	var library: GDScript = load("res://world/signs/library.gd")
 	_check("signs_atlas_and_library", [library.codes().size() > 40, library.tile("faces", "P.127/50").has("rect"), library.tile("glyphs", "Ố").has("rect")], [true, true, true])
 	_check("signs_unknown_code_reported", bad.size() == 1 and "P.999" in bad[0].text, true)
+
+
+## Tuyến đang chơi và các hàm mà cảnh phố dùng.
+func _check_route(roads: Object) -> void:
+	_check("roads_reload", roads.call("load_file", "thu_nut_giao"), [] as Array[Dictionary])
+	var corners: Array = roads.call("corners")
+	_check("roads_corners", [corners.size(), corners[0].has_all(["transform", "along", "across", "turn", "walk_along", "walk_across", "radius"])], [6, true])
+	_check("roads_side_line", roads.call("side_line", "pho_nam", 1, 10.0, 20.0, 5.0, 1.0).size(), 3)
+	var town: Dictionary = roads.call("segments")[0]
+	_check("roads_segment_kind", [town["class"], town.zone, town.borders, town.median, town.bridges.size()], ["street", "dong_trong", PackedStringArray(["kerb", "kerb"]), 0.0, 0])
+	_check("roads_under_bridge", roads.call("is_under_bridge", Vector3(0, 0, 200), 5.0), false)
+	_check("roads_new_route", roads.call("load_file", "ha_noi_hai_phong_01"), [] as Array[Dictionary])
+	var card: Dictionary = JSON.parse_string(roads.call("route", "ha_noi_hai_phong_01").info)
+	_check("roads_route_card", [card.about.road_types.size(), card.start_pose.at.size(), card.zones.size() > 5, card.traffic_route], [4, 3, true, "doc_cao_toc"])
+	_check("roads_internal_route_is_hidden", roads.call("route_cards").map(func(c: Dictionary) -> String: return c.id), ["ha_noi_hai_phong_01"])
 
 
 func _check_updater() -> void:

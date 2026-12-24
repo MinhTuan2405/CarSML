@@ -75,6 +75,8 @@ pub enum Border {
     Guardrail,
     /// Bó vỉa, có thể kèm vỉa hè.
     Kerb,
+    /// Bó vỉa và vỉa hè do cảnh khu phố dựng; lõi chỉ chừa chỗ.
+    Town,
     None,
 }
 
@@ -354,6 +356,46 @@ fn default_slot_offset() -> f64 {
     0.8
 }
 
+/// Cảnh hai bên một đoạn đường.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Zone {
+    /// Phố trung tâm, nhiều cửa hàng.
+    TrungTam,
+    /// Khu dân cư.
+    DanCu,
+    /// Ven đô: nhà thấp, thưa.
+    VenDo,
+    /// Ngoại thành: nhà lẻ, ruộng, chuối, tre.
+    NgoaiThanh,
+    /// Đồng trống hai bên cao tốc.
+    #[default]
+    DongTrong,
+}
+
+impl Zone {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::TrungTam => "trung_tam",
+            Self::DanCu => "dan_cu",
+            Self::VenDo => "ven_do",
+            Self::NgoaiThanh => "ngoai_thanh",
+            Self::DongTrong => "dong_trong",
+        }
+    }
+}
+
+/// Khoảng đường đi trên cầu: có dầm, trụ, mố, không có mái taluy.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bridge {
+    /// Lý trình hai mố cầu.
+    pub s: [f64; 2],
+    /// Lý trình các hàng trụ.
+    #[serde(default)]
+    pub piers: Vec<f64>,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Segment {
@@ -363,6 +405,11 @@ pub struct Segment {
     pub from: String,
     pub to: String,
     pub section: String,
+    /// Cảnh hai bên.
+    #[serde(default)]
+    pub zone: Zone,
+    #[serde(default)]
+    pub bridges: Vec<Bridge>,
     #[serde(default)]
     pub points: Vec<Bend>,
     pub alignment: Option<Alignment>,
@@ -434,7 +481,10 @@ pub struct Route {
     pub status: String,
     /// Dãy đoạn; dấu trừ ở đầu tên là đi ngược chiều `from` → `to`.
     pub segments: Vec<String>,
-    pub start: At,
+    /// Bỏ trống khi có `start_stall`.
+    pub start: Option<At>,
+    /// `["bãi đỗ", số ô]`, đếm từ 0: xe đứng sẵn trong ô đỗ.
+    pub start_stall: Option<(String, usize)>,
     #[serde(default = "first_lane")]
     pub start_lane: usize,
     pub finish: At,
@@ -448,6 +498,28 @@ pub struct Route {
     pub boards: Vec<Board>,
     #[serde(default)]
     pub traffic: Vec<TrafficCar>,
+    /// Tuyến khác trong file mà xe giao thông chạy dọc theo; bỏ trống là chính tuyến này.
+    pub traffic_route: Option<String>,
+    /// Đường của xe giao thông hay của bài thử: không hiện ở màn hình chọn tuyến.
+    #[serde(default)]
+    pub internal: bool,
+    pub about: Option<About>,
+}
+
+/// Hồ sơ của một tuyến (mục 14 của đề bài). Chiều dài lấy từ hình học.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct About {
+    pub end_name: String,
+    /// Thời gian ước tính, phút.
+    pub minutes: f64,
+    pub road_types: Vec<String>,
+    pub directions: Vec<String>,
+    pub weather: Vec<String>,
+    pub traffic_note: String,
+    pub map_version: String,
+    pub data_source: String,
+    pub validation_status: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]

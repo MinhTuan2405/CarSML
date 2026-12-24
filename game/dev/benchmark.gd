@@ -6,11 +6,14 @@ extends Node
 ## Mốc 60 FPS của V01-04 tính bằng cách này (quyết định của điều phối viên, 2026-12-24, xem DECISIONS.md). Báo số FPS nào cũng phải nói rõ đo
 ## bằng cách nào: `--small-window` hay cửa sổ Xvfb 1080p.
 ## `--town`: đo ở góc phố mẫu (dev/town_sample.gd), xe đứng tại vạch dừng; `--town-drive`: xe chạy dọc phố.
+## `--at pho | duong_dan | cao_toc`: đo trên tuyến đang chơi: chạy qua hai ngã tư ở đại lộ (có dừng ở vạch), lên đường dẫn rồi nhập, giữa cao tốc.
+## Không ghi gì thì vẫn là cao tốc mẫu, để so được với các số đo cũ.
 ## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
 ## thời gian thì đo bằng đồng hồ thật.
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
+const RoutePilot := preload("res://dev/route_pilot.gd")
 const TownSample := preload("res://dev/town_sample.gd")
 const TownDriver := preload("res://dev/town_driver.gd")
 const FrameParts := preload("res://dev/frame_parts.gd")
@@ -22,6 +25,8 @@ const MIRROR_FRAMES := 80
 const RENDER_SIZE := Vector2i(1920, 1080)
 const SMALL_WINDOW := Vector2i(320, 180)
 ## Tham số -> các công tắc đèn phải bấm.
+## `--at` -> [đoạn, lý trình trên đoạn].
+const PLACES := {"pho": ["dai_lo_1", 90.0], "duong_dan": ["duong_len", 240.0], "cao_toc": ["ct_2", 400.0]}
 const BEAMS := {"--low-beam": ["headlamps", "headlamps"], "--high-beam": ["headlamps", "headlamps", "high"]}
 
 var _main: Node3D
@@ -48,7 +53,14 @@ func _ready() -> void:
 		window.size = SMALL_WINDOW
 	var args := OS.get_cmdline_user_args()
 	var in_town := args.has("--town") or args.has("--town-drive")
+	var place := args[args.find("--at") + 1] if args.has("--at") else ""
+	if place != "" and not PLACES.has(place):
+		printerr("[BENCH] --at phải là một trong: ", ", ".join(PLACES.keys()))
+		get_tree().quit(1)
+		return
 	_main = TownSample.new() if in_town else Main.instantiate()
+	if not in_town and place == "":
+		_main.road = "cao_toc_mau"
 	add_child(_main)
 	if _main.error != "" or _main.car.model == null or _main.mirrors.viewports.size() != 3:
 		printerr("[BENCH] cần đủ model xe và ba gương, chạy tools/build_models.sh trước")
@@ -62,6 +74,8 @@ func _ready() -> void:
 	elif in_town:
 		_main.car.reset(_main.stop_transform())
 		_main.car.driver = null
+	elif place != "":
+		_start_at(PLACES[place])
 	else:
 		_main.car.driver = Autopilot.new(_main.path, _main.traffic)
 	for beam: String in BEAMS:
@@ -77,6 +91,19 @@ func _ready() -> void:
 	var car: Node3D = _main.car
 	_parts.take([["main", _main], ["traffic", _main.traffic], ["car", car], ["audio", car.audio], ["camera", _main.camera],
 		["mirrors", _main.mirrors], ["keyboard", _main.keyboard]].filter(func(n: Array) -> bool: return n[1].has_method("_process") and n[1].is_processing()))
+
+
+func _start_at(place: Array) -> void:
+	var path: RefCounted = _main.path
+	var s: float = path.starts[path.segments.find(place[0])] + place[1]
+	var here: Vector3 = path.at(s, path.drive_x(s))
+	var ahead: Vector3 = path.at(s + 2.0, path.drive_x(s + 2.0))
+	_main.car.reset(Transform3D(Basis.looking_at((ahead - here) * Vector3(1, 0, 1)), here))
+	_main.place.x = s
+	_main._track()
+	_main.traffic.restart(s)
+	_main.camera.snap()
+	_main.car.driver = RoutePilot.new(path, s)
 
 
 func _process(delta: float) -> void:

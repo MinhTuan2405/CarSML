@@ -25,6 +25,14 @@ const RAIL_BULGE: f64 = 0.085;
 /// Lưng cột hộ lan.
 const RAIL_DEPTH: f64 = 0.12;
 pub const KERB_HEIGHT: f64 = 0.12;
+/// Vỉa hè do cảnh khu phố dựng, bằng `CURB` của game/world/town/strip.gd.
+pub const TOWN_KERB_HEIGHT: f64 = 0.15;
+/// Bề dày dầm cầu, tính từ mặt đường xuống đáy dầm.
+pub const DECK: f64 = 1.1;
+/// Trụ cầu: bán kính cột, và cột cách tim cầu bằng chừng này phần nửa bề rộng.
+pub const PIER_RADIUS: f64 = 0.45;
+const PIER_SPREAD: f64 = 0.55;
+const PIER_SIDES: usize = 12;
 const KERB_SLOPE: f64 = 0.03;
 const MEDIAN_KERB: f64 = 0.2;
 /// Mặt cắt tôn sóng hai gân: (nhô về phía xe, độ cao).
@@ -127,6 +135,7 @@ pub fn build(net: &Network) -> Model {
         }
         b.lines(i);
         b.arm_paint(i);
+        b.bridges(i);
     }
     for (i, node) in net.nodes.iter().enumerate() {
         match &node.kind {
@@ -181,6 +190,10 @@ fn stations(net: &Network, i: usize) -> Vec<f64> {
         for (g, a, b) in net.gores_of(i, side) {
             breaks.push(if g.main.end == 0 { b } else { a });
         }
+    }
+    for b in &seg.bridges {
+        breaks.extend(b.s);
+        breaks.extend(&b.piers);
     }
     for p in net.parkings.iter().filter(|p| p.segment == i) {
         breaks.extend(p.s);
@@ -468,6 +481,7 @@ impl Builder<'_> {
                 .iter()
                 .copied()
                 .chain(parkings.clone().map(|p| (p.s[0], p.s[1])))
+                .chain(seg.bridges.iter().map(|b| (b.s[0], b.s[1])))
                 .collect(),
         );
         holes.extend(parkings.map(|p| (p.gate[0], p.gate[1])));
@@ -523,7 +537,7 @@ impl Builder<'_> {
                         self.end_cap(i, s, end, Material::Concrete, &whole(s));
                     }
                 }
-                Border::None => {}
+                Border::Town | Border::None => {}
             }
         }
         if !seg.verge {
@@ -572,6 +586,123 @@ impl Builder<'_> {
                 soup.vertices.extend(t);
                 soup.normals.extend([normal; 3]);
                 self.model.ground.extend(t);
+            }
+        }
+    }
+
+    /// Cầu: dầm dưới mặt đường, hai mố ở đầu, các hàng trụ hai cột có xà mũ.
+    fn bridges(&mut self, i: usize) {
+        let net = self.net;
+        let seg = &net.segments[i];
+        let half = |s: f64, side: usize| seg.side_at(s, side).walk;
+        for b in &seg.bridges {
+            self.strip(i, Material::Concrete, (b.s[0], b.s[1]), &|s| {
+                // Đi từ phải sang trái để mặt trước quay ra ngoài và xuống dưới.
+                let (l, r) = (-half(s, LEFT), half(s, RIGHT));
+                vec![
+                    (r, 0.0),
+                    (r, -DECK * 0.5),
+                    (r, -DECK * 0.5),
+                    (r - 0.8, -DECK),
+                    (r - 0.8, -DECK),
+                    (l + 0.8, -DECK),
+                    (l + 0.8, -DECK),
+                    (l, -DECK * 0.5),
+                    (l, -DECK * 0.5),
+                    (l, 0.0),
+                ]
+            });
+            for (s, end) in [(b.s[0], 1.0), (b.s[1], -1.0)] {
+                let row = self.row(i, s);
+                let (l, r) = (row.at(-half(s, LEFT), 0.0), row.at(half(s, RIGHT), 0.0));
+                let foot = |p: Vec3, out: Vec3| {
+                    let mut q = p + out * ((p.y - net.field_level).max(0.0) * 2.0 + 0.2);
+                    q.y = net.field_level - 0.1;
+                    q
+                };
+                let chunk = self.chunk(i, s);
+                let quad = [l, r, foot(r, row.right), foot(l, row.right * -1.0)];
+                let ahead = Vec3::UP.cross(row.right) * end;
+                self.face(chunk, quad, ahead);
+            }
+            for &s in &b.piers {
+                self.pier(i, s, [half(s, LEFT), half(s, RIGHT)]);
+            }
+        }
+    }
+
+    /// Tứ giác bê tông đứng, mặt trước quay theo `front`; cũng là vật chắn.
+    fn face(&mut self, chunk: usize, q: [Vec3; 4], front: Vec3) {
+        for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
+            let n = (t[2] - t[0]).cross(t[1] - t[0]);
+            if n.length() < 1e-9 {
+                continue;
+            }
+            let t = if n.dot(front) < 0.0 {
+                [t[0], t[2], t[1]]
+            } else {
+                t
+            };
+            let soup = self.part(chunk, Material::Concrete);
+            soup.vertices.extend(t);
+            soup.normals.extend([front.normalized(); 3]);
+            self.model.walls.extend(t);
+        }
+    }
+
+    fn pier(&mut self, i: usize, s: f64, half: [f64; 2]) {
+        let net = self.net;
+        let seg = &net.segments[i];
+        let row = self.row(i, s);
+        let ahead = Vec3::UP.cross(row.right);
+        let chunk = self.chunk(i, s);
+        let top = row.origin.y - DECK;
+        // Xà mũ dưới dầm.
+        let corner = |x: f64, z: f64, y: f64| {
+            let mut p = row.origin + row.right * x + ahead * z;
+            p.y = y;
+            p
+        };
+        let (l, r) = (-half[0] + 0.9, half[1] - 0.9);
+        let (z, low) = (PIER_RADIUS + 0.15, top - 0.9);
+        let up = |x0: f64, z0: f64, x1: f64, z1: f64| {
+            [
+                corner(x0, z0, top),
+                corner(x1, z1, top),
+                corner(x1, z1, low),
+                corner(x0, z0, low),
+            ]
+        };
+        self.face(chunk, up(l, z, r, z), ahead);
+        self.face(chunk, up(l, -z, r, -z), ahead * -1.0);
+        self.face(chunk, up(l, -z, l, z), row.right * -1.0);
+        self.face(chunk, up(r, -z, r, z), row.right);
+        let under = [
+            corner(l, -z, low),
+            corner(r, -z, low),
+            corner(r, z, low),
+            corner(l, z, low),
+        ];
+        self.face(chunk, under, Vec3::UP * -1.0);
+        for x in pier_columns(half) {
+            let center = seg.curve.at(s, x);
+            let foot = net.field_level - 0.2;
+            let ring = |k: usize| {
+                let a = std::f64::consts::TAU * k as f64 / PIER_SIDES as f64;
+                Vec3::new(a.cos(), 0.0, a.sin())
+            };
+            for k in 0..PIER_SIDES {
+                let (a, b) = (ring(k), ring(k + 1));
+                let at = |d: Vec3, y: f64| {
+                    let mut p = center + d * PIER_RADIUS;
+                    p.y = y;
+                    p
+                };
+                self.face(
+                    chunk,
+                    [at(a, low), at(b, low), at(b, foot), at(a, foot)],
+                    (a + b).normalized(),
+                );
             }
         }
     }
@@ -1082,6 +1213,15 @@ impl Builder<'_> {
             let chunk = self.chunk(i, (p.s[0] + p.s[1]) / 2.0);
             self.verge(chunk, &tops);
         }
+    }
+}
+
+/// Lệch ngang của các cột trong một hàng trụ. Cầu hẹp thì một cột giữa.
+pub(super) fn pier_columns(half: [f64; 2]) -> Vec<f64> {
+    if half[0] + half[1] < 14.0 {
+        vec![(half[1] - half[0]) / 2.0]
+    } else {
+        vec![-half[0] * PIER_SPREAD, half[1] * PIER_SPREAD]
     }
 }
 

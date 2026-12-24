@@ -35,6 +35,13 @@ impl<'a> Index<'a> {
         Self { triangles, cells }
     }
 
+    /// Các mặt cùng tầng với điểm này; cầu vượt và đường dưới nó cách nhau nhiều hơn.
+    fn level(&self, p: Vec3) -> Vec<f64> {
+        let mut out = self.heights(p);
+        out.retain(|h| (h - p.y).abs() < 3.0);
+        out
+    }
+
     /// Độ cao của mọi mặt gần nằm ngang phía trên điểm (x, z).
     fn heights(&self, p: Vec3) -> Vec<f64> {
         let key = ((p.x / CELL).floor() as i64, (p.z / CELL).floor() as i64);
@@ -103,14 +110,14 @@ fn samples(net: &Network) -> Vec<(String, Vec3)> {
 
 #[test]
 fn every_point_of_the_road_has_exactly_one_surface() {
-    for id in ["cao_toc_mau", "thu_nut_giao"] {
+    for id in ["cao_toc_mau", "thu_nut_giao", "ha_noi_hai_phong_01"] {
         let net = load(id);
         let model = mesh::build(&net);
         let paved = surface(&model, &PAVED);
         let index = Index::new(&paved);
         let mut wrong = Vec::new();
         for (name, p) in samples(&net) {
-            let heights = index.heights(p);
+            let heights = index.level(p);
             if heights.len() != 1 || (heights[0] - p.y).abs() > 0.015 {
                 wrong.push(format!(
                     "{name} ({:.2}, {:.2}, {:.3}): {heights:?}",
@@ -130,14 +137,19 @@ fn every_point_of_the_road_has_exactly_one_surface() {
 /// Đúng trên các đường nối (giữa hai hàng đỉnh, mép nút giao, chỗ nhập) cũng phải có mặt va chạm, đúng độ cao.
 #[test]
 fn collision_has_no_gap_on_the_seams() {
-    let net = load("thu_nut_giao");
-    let model = mesh::build(&net);
+    for id in ["thu_nut_giao", "ha_noi_hai_phong_01"] {
+        collision_has_no_gap_on_the_seams_in(&load(id));
+    }
+}
+
+fn collision_has_no_gap_on_the_seams_in(net: &Network) {
+    let model = mesh::build(net);
     let index = Index::new(&model.ground);
     let mut wrong = Vec::new();
     let mut check = |name: String, p: Vec3| {
         // Nhích đi một phần nghìn mm: số thực không cho hỏi đúng trên cạnh, nhưng lớp thứ hai phải che chỗ đó.
         for (dx, dz) in [(1e-6, 0.0), (-1e-6, 0.0), (0.0, 1e-6), (0.0, -1e-6)] {
-            let heights = index.heights(p + Vec3::new(dx, 0.0, dz));
+            let heights = index.level(p + Vec3::new(dx, 0.0, dz));
             let top = heights.iter().copied().fold(f64::MIN, f64::max);
             if (top - p.y).abs() > 0.02 {
                 wrong.push(format!("{name}: {heights:?} thay vì {:.3}", p.y));
@@ -156,10 +168,18 @@ fn collision_has_no_gap_on_the_seams() {
                 let (l, r) = (net.paved_edge(i, 1, s), net.paved_edge(i, 0, s));
                 for j in 1..200 {
                     let x = -l + (l + r) * j as f64 / 200.0;
-                    check(
-                        format!("{} đầu {end} +{d} x={x:.2}", seg.id),
-                        seg.curve.at(s, x),
-                    );
+                    // Mặt dải phân cách có bó vỉa nằm trên mặt đường.
+                    let p = seg.curve.at(s, x);
+                    let on_median = node.arms.iter().any(|a| {
+                        let seg = &net.segments[a.segment];
+                        let (u, v) = seg.curve.project(p, 0.0, seg.length());
+                        seg.median.is_some()
+                            && v.abs() < seg.side_at(u, 0).median + 0.01
+                            && flat_distance(seg.curve.at(u, v), p) < 0.01
+                    });
+                    if !on_median {
+                        check(format!("{} đầu {end} +{d} x={x:.2}", seg.id), p);
+                    }
                 }
             }
         }
@@ -186,8 +206,13 @@ fn collision_has_no_gap_on_the_seams() {
 
 #[test]
 fn paint_lies_on_the_road() {
-    let net = load("thu_nut_giao");
-    let model = mesh::build(&net);
+    for id in ["thu_nut_giao", "ha_noi_hai_phong_01"] {
+        paint_lies_on_the_road_in(&load(id));
+    }
+}
+
+fn paint_lies_on_the_road_in(net: &Network) {
+    let model = mesh::build(net);
     let paved = surface(&model, &PAVED);
     let index = Index::new(&paved);
     let paint = surface(&model, &[Material::White, Material::Yellow]);
@@ -195,7 +220,7 @@ fn paint_lies_on_the_road() {
     let mut wrong = 0;
     for t in paint.chunks(3) {
         let p = (t[0] + t[1] + t[2]) * (1.0 / 3.0);
-        let heights = index.heights(p);
+        let heights = index.level(p);
         let above = heights.first().map(|h| p.y - h);
         if above.is_none_or(|h| !(0.004..0.02).contains(&h)) {
             wrong += 1;
@@ -212,8 +237,13 @@ fn paint_lies_on_the_road() {
 
 #[test]
 fn triangles_face_up_and_normals_are_unit() {
-    let net = load("thu_nut_giao");
-    let model = mesh::build(&net);
+    for id in ["thu_nut_giao", "ha_noi_hai_phong_01"] {
+        triangles_face_up_and_normals_are_unit_in(&load(id));
+    }
+}
+
+fn triangles_face_up_and_normals_are_unit_in(net: &Network) {
+    let model = mesh::build(net);
     for ((chunk, material), soup) in &model.parts {
         assert_eq!(soup.vertices.len(), soup.normals.len());
         assert_eq!(soup.vertices.len() % 3, 0);
@@ -352,4 +382,30 @@ fn every_junction_is_covered(net: &Network) {
             );
         }
     }
+}
+
+/// Dầm và trụ cầu không lấn vào khoảng thông xe của đường bên dưới, và là vật chắn thật.
+#[test]
+fn bridges_leave_room_for_the_road_below() {
+    let net = load("ha_noi_hai_phong_01");
+    let model = mesh::build(&net);
+    let below = &net.segments[net.segment_index("ct_2").unwrap()];
+    let bridge = &net.segments[net.segment_index("cau_vuot").unwrap()];
+    let middle = bridge.curve.point(300.0);
+    let near = |p: &Vec3| flat_distance(*p, middle) < 45.0;
+    let mut piers = 0;
+    for t in model.walls.chunks(3).filter(|t| t.iter().all(near)) {
+        for p in t {
+            let (s, x) = below.curve.project(*p, 0.0, below.length());
+            let over = p.y - below.curve.point(s).y;
+            if over > 0.9 && over < 4.75 && x.abs() < 40.0 {
+                assert!(
+                    x.abs() > 13.0,
+                    "vật chắn cao {over:.1} m ở lệch ngang {x:.1}"
+                );
+            }
+            piers += usize::from(over < 0.0 && x.abs() > 13.0 && x.abs() < 20.0);
+        }
+    }
+    assert_eq!(piers, 72, "chỉ có {piers} đỉnh ở chân trụ");
 }
