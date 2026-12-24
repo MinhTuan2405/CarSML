@@ -23,7 +23,8 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU) |
 | `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). `--small-window` gần như bỏ khoản chép hình của Xvfb, là số phụ |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, ghế và gương, hoặc cần số ở từng số (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual`; camera sau xe: `chase` |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|roads]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, bảng đồng hồ ở vài tốc độ kèm số của lõi, từng loại đèn và gạt mưa, ghế và gương, cần số ở từng số, hoặc mạng đường thử (cần GPU). Thân xe chúi, nghiêng: `--shot <thư mục> body`; đồng hồ số sàn: `manual`; camera sau xe: `chase` |
+| `godot --path game -- --road-view [file]` | Xem mạng đường trong `data/roads/` từ trên xuống: nút, làn, tốc độ, lỗi dữ liệu. R đọc lại file |
 | `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/clean-worktrees.sh [--apply] [--main] [--into <nhánh>] [--keep <tên>]` | Liệt kê thư mục build ở các worktree đã gộp; `--apply` mới xóa. `--main` dọn thêm `dist/`, `build/` của checkout chính |
@@ -40,12 +41,14 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `crates/core/src/vehicle`: vật lý xe, chạy nhịp cố định 60 Hz. Hỏi mặt đường và vật cản qua trait `World`.
   `body.rs` vật rắn, `suspension.rs` treo, `tire.rs` lốp, `sim.rs` gom lực, `driveline.rs` cần số và số tự động, `manual.rs` số sàn, côn, hỗ trợ, `engine.rs` máy,
   `sim/wheels.rs` phanh và tốc độ bánh, `sim/collide.rs` va chạm.
+- `crates/core/src/road`: mạng đường. `data.rs` định dạng file, `build.rs` dựng mạng và gom lỗi, `check.rs` kiểm hình học, `lanes.rs` đồ thị làn, `place.rs` định vị,
+  `route.rs` tuyến và tìm đường, `mesh.rs` lưới vẽ và va chạm, `markings.rs` kích thước vạch.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
 - `crates/core/src/update`: tự cập nhật: đọc bản phát hành, so version, checksum, giải nén an toàn, `apply.cmd` thay file.
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
-  `CarLights` (đèn; `car_lights.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`).
-- `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: tuyến đường (tim đường, mặt cắt, biển, xe
-  giao thông). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
+  `CarLights` (đèn; `car_lights.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`), `CarSmlRoads` (mạng đường; `roads.rs`).
+- `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
+  định dạng ở [README](data/roads/README.md). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
 - `scripts/`: build và test. `tools/`: tải và xử lý model, chụp ảnh.
 
@@ -55,8 +58,8 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 
 | File | Việc |
 |---|---|
-| `world/road_path.gd` | Đọc dữ liệu tuyến, tính tim đường. Muốn đặt gì theo đường thì hỏi file này bằng (lý trình `s`, lệch ngang `x`) |
-| `world/road.gd` | Mặt đường, vạch, hộ lan, dải phân cách và va chạm của chúng |
+| `world/road_path.gd` | Một tuyến đi nhìn như một con đường. Muốn đặt gì theo đường thì hỏi file này bằng (lý trình `s`, lệch ngang `x`); mặt cắt đổi theo `s` thì dùng `lane_x`, `edge_at`. `net` là cả mạng (`CarSmlRoads`) |
+| `world/road.gd` | Đưa lưới đường của lõi vào cảnh: vật liệu, cột hộ lan, thân va chạm `Ground` và `Barriers` |
 | `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi. Thêm cột hay biển gần đường thì gọi `_solid_part`, `_block_pole` để camera tránh |
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
 | `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy; lớp va chạm `SOLID` (xe va vào) và `CAMERA_ONLY` (chỉ camera sau xe tránh) |
@@ -93,6 +96,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
+| `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.

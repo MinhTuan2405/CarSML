@@ -45,7 +45,7 @@ rm -f "${dist:?}"/CarSML-v*-win64.zip "${dist:?}/SHA256SUMS" "${dist:?}/RELEASE_
 
 # Chỉ chép những file kể tên ở đây: file thừa trong build/windows/ (log, override.cfg...) không lọt vào gói.
 cp "$WINDOWS_OUT"/{CarSML.exe,CarSML.pck,carsml_godot.dll,CarSML-an-toan.bat} CREDITS.md "$stage/CarSML/"
-odd=$(find "$WINDOWS_OUT/data" ! -type d ! \( -type f \( -name '*.json' -o -name '*.toml' \) \))
+odd=$(find "$WINDOWS_OUT/data" ! -type d ! \( -type f \( -name '*.json' -o -name '*.toml' -o -name README.md \) \))
 [[ -z $odd ]] || die "data/ có file lạ, sửa data/ hoặc thêm loại file vào package.sh: $odd"
 cp -r "$WINDOWS_OUT/data" "$stage/CarSML/data"
 

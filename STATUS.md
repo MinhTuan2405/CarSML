@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08 và V02-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08, V02-10 và V03-02.
 
 ## Đã kiểm chứng
 
@@ -86,6 +86,13 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
+| Đọc và kiểm dữ liệu đường: mỗi loại lỗi (đoạn hở, làn không nối, bán kính nhỏ, dốc lớn, chồng lấn, gãy góc, tuyến không đi được) nêu đúng dòng và tên | `cargo test -p carsml-core --test road_errors` | 10 test đạt |
+| Đồ thị làn, định vị (mọi làn, trong nút giao), tìm đường ngắn nhất kể cả khi đi nhầm; tim đường cao tốc mẫu trùng bản cũ | `cargo test -p carsml-core --test road_network` | 10 test đạt; lệch dưới 2 mm |
+| Mặt đường không khe, không chồng; vạch nằm trên mặt đường; chỉ sửa chữ trong file dữ liệu (bán kính, thêm làn, dời nút giao) là lưới và đồ thị làn đổi | `cargo test -p carsml-core --test road_mesh` | 7 test đạt |
+| Mạng thử: rẽ phải, rẽ trái, đi thẳng ở ngã tư và ngã ba, nhập cao tốc, ra ở lối ra | `--drive-test net_merge`, `net_straight`, `net_left`, Godot headless | PASS: 152, 114, 138 s; luôn đủ bốn bánh chạm đường, lệch mặt đường dưới 1 cm |
+| Mặt va chạm dọc mọi làn, mọi đường rẽ | `--drive-test net_seams`: 518 nghìn tia dò | PASS: không chỗ hở, không gờ |
+| Màn hình xem mạng đường, hiện lỗi dữ liệu | `--drive-test net_view`; `tools/shoot.sh roads`, đã mở ảnh xem | PASS |
+| Cao tốc mẫu dựng từ dữ liệu mới giống bản cũ | `tools/shoot.sh`, `drive` trước và sau, đã mở ảnh so | Số lệnh vẽ ở năm góc bằng nhau: 556, 578, 354, 414, 640 |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
@@ -243,3 +250,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
+- Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
+  chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
+- Người chơi vẫn chỉ vào được cao tốc mẫu; `thu_nut_giao.json` mới mở được từ test và `--road-view`.
