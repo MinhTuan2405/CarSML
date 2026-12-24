@@ -62,6 +62,8 @@ func _ready() -> void:
 		return
 	_kinds.assign(core.call("kinds"))
 	_tick = core.call("tick")
+	for kind in _kinds:
+		CarModel.prepare(kind)
 	_seed = 1 if _is_test() else randi()
 	for i in maxi(_target(), _path.data.traffic.size()):
 		_add_body()

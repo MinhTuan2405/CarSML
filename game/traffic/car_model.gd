@@ -1,6 +1,6 @@
 extends Node3D
 ## Hình của một xe do máy lái. Ở gần thì dùng bản có bánh tách khỏi thân để bánh quay; ở xa thì dùng nguyên model, có sẵn các mức lưới
-## thưa dần. File model là một khối liền nên bánh được cắt ra một lần cho mỗi loại, lúc xe loại đó tới gần lần đầu.
+## thưa dần. File model là một khối liền nên `prepare` cắt bánh ra một lần cho mỗi loại lúc mở cảnh.
 
 const Lod := preload("res://world/lod.gd")
 const Mat := preload("res://world/materials.gd")
@@ -13,8 +13,8 @@ const SPIN_NEAR := 45.0
 const WHEEL_INSIDE := 0.35
 const SLACK := 0.012
 
-## Bản đã cắt của từng loại: {"body": ArrayMesh, "axles": [[ArrayMesh, tâm trục], ...]}; rỗng là không cắt được.
-static var _cut := {}
+## Từng loại: {"scene": PackedScene, "body": ArrayMesh, "axles": [[ArrayMesh, tâm trục], ...]}; không có `body` là không cắt được.
+static var _ready_made := {}
 
 var _whole: Node3D
 var _near: Node3D
@@ -28,15 +28,28 @@ func _init(kind: Dictionary) -> void:
 	_kind = kind
 	# Model quay mặt về +Z, đường chạy theo -Z.
 	rotation.y = PI
-	var file := "res://models/%s.glb" % kind.model
-	if ResourceLoader.exists(file):
-		_whole = load(file).instantiate()
+	prepare(kind)
+	if _ready_made.has(kind.model):
+		_whole = _ready_made[kind.model].scene.instantiate()
 		add_child(_whole)
 		for part: GeometryInstance3D in _whole.find_children("*", "GeometryInstance3D", true, false):
 			Lod.give(part, FAR)
 	else:
 		var size: Vector3 = kind.size
 		Mat.mesh_node(self, Mat.box(size - Vector3(0, 0.2, 0), Mat.flat(Color(0.5, 0.5, 0.55))), Transform3D(Basis(), Vector3(0, size.y / 2 + 0.1, 0)))
+
+
+## Đọc model và cắt bánh. Khoảng 12 ms mỗi loại nên làm lúc mở cảnh, không để tới khi đang lái. Chưa dựng model thì bỏ qua.
+static func prepare(kind: Dictionary) -> void:
+	var file := "res://models/%s.glb" % kind.model
+	if _ready_made.has(kind.model) or not ResourceLoader.exists(file):
+		return
+	var scene: PackedScene = load(file)
+	var whole := scene.instantiate()
+	var source: MeshInstance3D = whole.find_children("*", "MeshInstance3D", true, false)[0]
+	_ready_made[kind.model] = cut_wheels(source.mesh, kind.wheel_radius, kind.wheelbase)
+	_ready_made[kind.model].scene = scene
+	whole.free()
 
 
 ## `rolled` là số mét xe đi trong khung hình này, `distance` là khoảng cách tới người nhìn.
@@ -60,10 +73,8 @@ func _build_near() -> void:
 	_near = Node3D.new()
 	add_child(_near)
 	var source: MeshInstance3D = _whole.find_children("*", "MeshInstance3D", true, false)[0]
-	if not _cut.has(_kind.model):
-		_cut[_kind.model] = cut_wheels(source.mesh, _kind.wheel_radius, _kind.wheelbase)
-	var cut: Dictionary = _cut[_kind.model]
-	if cut.is_empty():
+	var cut: Dictionary = _ready_made[_kind.model]
+	if not cut.has("body"):
 		return
 	var body := MeshInstance3D.new()
 	body.mesh = cut.body

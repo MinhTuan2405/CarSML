@@ -111,7 +111,7 @@ Một tuyến là dãy đoạn, nhìn như một con đường duy nhất có l�
 | `segments` | Tên các đoạn theo thứ tự; `"-tên"` là đi ngược |
 | `start`, `start_lane`, `finish` | Điểm đầu, làn lúc đầu, điểm cuối |
 | `start_stall` | `["bãi đỗ", ô]` thay cho `start`: xe đứng sẵn trong ô đỗ đó (đếm từ 0), mũi quay ra lối đi. Chọn ô nằm ngang cổng |
-| `traffic_route` | Tên tuyến khác trong cùng file mà xe giao thông chạy dọc theo, thí dụ cả cao tốc trong khi người chơi chỉ đi một phần. Không ghi thì xe chạy trên chính tuyến này |
+| `traffic_route` | Không còn tác dụng: từ V04-01 xe do máy lái chạy khắp mạng, không theo một tuyến. File cũ có ghi thì vẫn đọc được |
 | `internal` | `true`: đường của xe giao thông hay của bài thử, không hiện ở màn hình chọn tuyến |
 | `about` | Hồ sơ tuyến, xem dưới; không bắt buộc |
 | `limits` | Ra khỏi khoảng này thì trò chơi đưa xe về điểm đầu; mặc định cả tuyến |

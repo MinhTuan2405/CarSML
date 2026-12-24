@@ -128,7 +128,7 @@ mod tests {
         for (from, to) in [
             ("speed = 1.0 ", "speed = 1.2 "),
             ("length = 9.96", "length = -9.96"),
-            ("wheelbase = 5.2", "wheelbase = 52.0"),
+            ("wheelbase = 6.04", "wheelbase = 60.4"),
             ("top_kmh = 80 ", "topkmh = 80 "),
         ] {
             assert_eq!(TEXT.matches(from).count(), 1, "{from}");

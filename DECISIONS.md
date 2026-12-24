@@ -610,3 +610,20 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   model từ trước rồi, nên người chơi không gặp phần chờ đó.
 - **Điểm chạm lật chiều của Jolt bị bỏ** ở `car_sim.rs`: khi thân xe lún vào tường mỏng, Jolt có lúc trả hướng thoát ngược về phía tâm xe và đẩy xe xuyên qua. Lỗi có từ trước.
 - **Mạng thử ẩn bằng danh sách tên trong `route_menu.gd`**, không thêm khóa vào định dạng file đường. Chuyến đã lưu ở mạng đó vẫn tiếp tục được.
+
+## 2026-12-25: Ô tô, xe tải, xe buýt tự chạy (V04-01)
+
+- **Lõi quyết định mọi chuyển động, cảnh chỉ vẽ.** `crates/core/src/traffic` chạy nhịp cố định 20 lần một giây, tất định theo seed, nên 30 phút giao thông thử được trong vài
+  giây không cần Godot. Cảnh vẽ xe ở giữa hai nhịp, chậm hơn lõi nhiều nhất 0,05 giây.
+- **Xe chạy trên đường dựng sẵn của làn và của chỗ rẽ**, không có vật lý bánh xe. Người chơi là vật cản đang chạy đối với chúng; ngược lại xe do máy lái là vật cản tĩnh đối với
+  `CarSim`, nên vật lý xe người chơi không đổi. Bị chạm thì xe do máy lái dừng một lúc rồi đi tiếp.
+- **Giữ khoảng cách theo mô hình IDM**, thêm phần phanh theo xe trước đang phanh, để tới cuối hàng chờ không phải đạp gấp.
+- **Vào nút phải xin chỗ.** Xe chỉ vào khi các đường cắt nhau còn trống và có chỗ đứng ở đầu ra, nên nút không bị khóa cứng. Đường ưu tiên khai ở `priority` của nút.
+- **Xe chỉ xuất hiện và rời mạng ở đầu cụt**, không biến mất ở chỗ hết làn như trước. Số xe giữ trên mạng ghi ở `traffic.cars` của file đường (tuyến đang chơi: 90), lượng xe mỗi
+  đầu ở `flow`. Số 90 là ước lượng cho vừa mắt; mật độ theo giờ là việc của V04-04.
+- **Mở lại chuyến đã lưu thì rải xe mới quanh người chơi**, không lưu từng xe. Xe phản ứng theo người chơi nên không chạy lại được từ seed, còn lưu 90 xe làm file lớn gấp nhiều
+  lần mà người chơi khó nhận ra khác biệt. Định dạng file lưu vì thế không đổi. Đồng hồ đèn được đặt trước rồi mới rải xe, để xe ở nút khớp với đèn.
+- **Bánh xe quay bằng cách cắt lưới lúc mở cảnh.** Model là một khối liền; tam giác nằm trọn trong hình trụ của lốp được tách ra, khoảng 12 ms mỗi loại. Ở xa hơn 45 m thì dùng lại
+  model gốc, có sẵn các mức lưới thưa.
+- **Thân va chạm chỉ bật trong 150 m quanh người chơi**, và được tạo sẵn đủ số lúc mở cảnh, vì camera chỉ hỏi danh sách xe một lần.
+- **Bài lái hết tuyến cũ (`hnhp_drive`) chạy trên đường trống** (`traffic.amount = 0`) để số đo mặt đường không lẫn với việc nhường xe; `hnhp_traffic` là bài lái giữa dòng xe.

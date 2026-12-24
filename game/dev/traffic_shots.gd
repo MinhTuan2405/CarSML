@@ -33,6 +33,8 @@ func _ready() -> void:
 	for shot: Array in [["cho_den_do", _red], ["nguoc_chieu", _oncoming], ["doi_lan", _lane_change], ["nhap_lan", _merge], ["nga_tu_tren_cao", _crossroads],
 			["can_canh", _close]]:
 		if _only.is_empty() or shot[0] in _only:
+			# Những giây chờ mô phỏng thì không cần vẽ; `_save` bật lại.
+			RenderingServer.render_loop_enabled = false
 			await shot[1].call()
 	get_tree().quit()
 
@@ -40,9 +42,9 @@ func _ready() -> void:
 ## Đứng ở vạch dừng sau hai xe.
 func _red() -> void:
 	var line := _line("dai_lo_1")
-	_put("dai_lo_1", line - 20.5)
+	_put("dai_lo_1", line - 23.0)
 	_wait_for_light("dai_lo_1", 1, "red", 12.0)
-	_stage([["pickup", "dai_lo_1", 1, line - 4.0, 0.0], ["hatchback", "dai_lo_1", 1, line - 11.0, 0.0], ["citybus", "dai_lo_1", 2, line - 7.0, 0.0]])
+	_stage([["postvan", "dai_lo_1", 1, line - 4.5, 0.0], ["hatchback", "dai_lo_1", 1, line - 12.0, 0.0], ["suv", "dai_lo_1", 2, line - 4.0, 0.0]])
 	await seconds(4.0)
 	await _save("cho_den_do", true)
 
@@ -68,9 +70,10 @@ func _lane_change() -> void:
 ## Chạy trên đường dẫn sau một xe đang nhập vào cao tốc, làn bên có xe đi tới.
 func _merge() -> void:
 	_put("duong_len", 40.0)
-	await _cruise(45.0)
+	await _cruise(60.0)
 	var at := _along("duong_len")
-	var ids := _stage([["pickup", "duong_len", 1, at + 20.0, 13.0]])
+	var ids := _stage([["pickup", "duong_len", 1, at + 22.0, 17.0]])
+	_main.traffic.core.call("direct", ids[0], 18.0, "")
 	print("@@xe nhập làn: ", await wait_for(_leaves_lane.bind(ids[0], 3, 2), PATIENCE), " ", _main.traffic.core.call("car", ids[0]))
 	await _save("nhap_lan")
 
@@ -166,22 +169,24 @@ func _wait_for_light(segment: String, lane: int, color: String, left: float) -> 
 		_main.signals.time += 0.5
 
 
-## Xếp lại xe trên mạng, trong đó các xe [loại, đoạn, làn, lý trình (âm: từ cuối đoạn), m/s] có trước. Trả id của chúng.
+## Xếp lại xe trên mạng, trong đó các xe [loại, đoạn, làn, mét tính từ đầu đoạn như `_put`, m/s] có trước. Trả id của chúng.
 func _stage(cars: Array) -> Array[int]:
 	var traffic: Node3D = _main.traffic
-	var lengths := {}
-	for t: Dictionary in _main.path.net.call("segments"):
-		lengths[t.id] = t.length
+	var path: RefCounted = _main.path
 	var ids: Array[int] = []
 	traffic.staged = func() -> void:
 		for c: Array in cars:
-			ids.append(traffic.core.call("place", c[0], c[1], c[2], c[3] if c[3] >= 0.0 else lengths[c[1]] + c[3], c[4]))
+			# Tuyến bắt đầu mỗi đoạn ở mép nút, còn lõi đếm từ tâm nút, nên đổi qua chỗ trên bản đồ.
+			var s: float = path.starts[path.segments.find(c[1])] + c[3]
+			var on: Dictionary = path.net.call("locate", path.at(s, path.lane_x(s, c[2])), path.heading(s) + (PI if c[2] < 0 else 0.0))
+			ids.append(traffic.core.call("place", c[0], on.segment, c[2], on.s, c[4]))
 	traffic.restart()
 	traffic.staged = Callable()
 	return ids
 
 
 func _save(file: String, mirrors := false) -> void:
+	RenderingServer.render_loop_enabled = true
 	await frames(4)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, file])
