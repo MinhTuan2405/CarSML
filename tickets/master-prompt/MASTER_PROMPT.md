@@ -117,8 +117,9 @@ Force feedback cho vô lăng làm sau v0.6, khi có thiết bị để thử.
 - Máy Windows của chủ dự án chỉ để chơi và thử; không yêu cầu cài công cụ phát triển trên đó.
 - Server dùng chung và không có sudo: cài công cụ trong home hoặc Docker rootless. Không đụng project, service, firewall, port của người khác.
 - Làm trong worktree riêng, `main` luôn build được. Không đưa mật khẩu, token vào code.
-- Trạng thái dự án nằm trong bốn file ở gốc repo: `CLAUDE.md` (cách làm việc, lệnh build), `STATUS.md` (đang ở đâu, đã kiểm chứng gì, lỗi, việc
-  tiếp theo), `DECISIONS.md` (quyết định và lý do), `ASSETS_TODO.md`. Mỗi phiên đọc `CLAUDE.md` và `STATUS.md` trước, cập nhật trước khi dừng.
+- Việc cần làm chia thành ticket ở [tickets/](../README.md), trạng thái từng việc nằm trên board. Chọn việc từ đó, xong thì cập nhật board.
+- Trạng thái dự án nằm trong bốn file ở gốc repo: `CLAUDE.md` (cách làm việc, lệnh build), `STATUS.md` (đã kiểm chứng gì, số đo,
+  lỗi còn lại), `DECISIONS.md` (quyết định và lý do), `ASSETS_TODO.md`. Mỗi phiên đọc `CLAUDE.md` và `STATUS.md` trước, cập nhật trước khi dừng.
 - Sau mỗi bản, báo cáo ngắn bằng tiếng Việt: chơi được gì, chưa được gì, lỗi còn lại, số đo, phần chưa thử trên Windows, link tải.
 
 ## 9. Thế nào là xong
