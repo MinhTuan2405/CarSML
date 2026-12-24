@@ -8,6 +8,7 @@ const Texts := preload("res://ui/texts.gd")
 const Updater := preload("res://update/updater.gd")
 
 const LABEL_WIDTH := 420
+const GPU_INFO := "res://system/gpu_info.gd"
 const CONTROL_WIDTH := 560
 
 var _updater: Updater
@@ -93,9 +94,15 @@ func _init(updater: Updater, driver: Object) -> void:
 	_show_check()
 
 
+## Tên card đang vẽ game. system/gpu_info.gd (V01-16) biết thêm đó là card rời hay tích hợp; chưa có file đó thì chỉ có tên.
 static func gpu_name() -> String:
 	var found := RenderingServer.get_video_adapter_name()
-	return found if found != "" else Texts.t("gpu_unknown")
+	if found == "":
+		return Texts.t("gpu_unknown")
+	if ResourceLoader.exists(GPU_INFO):
+		var info: Dictionary = load(GPU_INFO).read()
+		return "%s (%s)" % [info.name, info.kind_text]
+	return found
 
 
 func focus_first() -> void:

@@ -221,32 +221,43 @@ func _test_buttons() -> void:
 	await _press_all("main_menu", func() -> void:
 		if _shell.state != Shell.State.MENU:
 			_shell.act("main_menu")
-		while _shell.screens.size() > 1:
-			_shell.act("back"))
+		_back_to_first())
 	await _press_all("settings", func() -> void:
 		if _shell.screens.is_empty() or _shell.screens[-1] is not Shell.SettingsMenu:
 			_shell.act("settings"))
+	_check("settings_show_gpu", _shell.screens[-1].find_child("gpu", true, false).text != "", true)
 	_check("settings_reach_driver", [_shell.world.car.driver.steer_sensitivity, _shell.world.car.driver.gear_assist], [Settings.value("steer_sensitivity"), Settings.value("gear_assist")])
 	_shell.act("back")
-	await _press_all("keys", func() -> void:
-		if _shell.screens.size() == 1:
-			_shell.act("keys"))
-	while _shell.screens.size() > 1:
-		_shell.act("back")
+	if ResourceLoader.exists(Shell.KEY_GUIDE):
+		# Bảng phím của V01-08 không có nút, đóng bằng Esc.
+		_shell.act("keys")
+		_check("key_guide_opens", _shell.key_guide != null and _shell.key_guide.visible, true)
+		await _press_escape()
+		_check("key_guide_closes_back_to_menu", [_shell.key_guide == null, _shell.main_menu.visible, get_tree().paused], [true, true, true])
+	else:
+		await _press_all("keys", func() -> void:
+			if _shell.screens.size() == 1:
+				_shell.act("keys"))
+	_back_to_first()
 	_shell.act("start")
 	await _press_all("pause", func() -> void:
 		if _shell.state == Shell.State.MENU:
 			_shell.act("start")
-		while _shell.screens.size() > 1:
-			_shell.act("back")
+		_back_to_first()
 		_shell.pause())
 	await _check_pause_is_real()
+
+
+## Đóng mọi màn hình con, còn lại menu chính, menu tạm dừng hoặc cảnh lái.
+func _back_to_first() -> void:
+	while _shell.key_guide != null or _shell.screens.size() > 1:
+		_shell.act("back")
 
 
 ## Trạng thái nhìn thấy được. Bấm một nút mà không có gì ở đây đổi thì nút đó không hoạt động.
 func _fingerprint() -> Array:
 	var car: Node3D = _shell.world.car
-	return [_shell.state, get_tree().paused, _shell.screens.duplicate(), _values(), _shell.updater.state, _shell.world.key_guide.visible if "key_guide" in _shell.world else false, car.position.snappedf(0.01), get_child_count(), _shell.get_child_count()]
+	return [_shell.state, get_tree().paused, _shell.screens.duplicate(), _values(), _shell.updater.state, _shell.key_guide != null, car.position.snappedf(0.01), get_child_count(), _shell.get_child_count()]
 
 
 ## Bấm lần lượt mọi nút và thanh trượt đang hiện ở màn hình do `open` mở. `open` được gọi lại trước mỗi lần bấm.
@@ -293,8 +304,7 @@ func _controls() -> Array[Node]:
 func _check_pause_is_real() -> void:
 	if _shell.state == Shell.State.MENU:
 		_shell.act("start")
-	while _shell.screens.size() > 1:
-		_shell.act("back")
+	_back_to_first()
 	if _shell.state == Shell.State.PAUSED:
 		_shell.act("resume")
 	await _frames(5)
@@ -398,11 +408,16 @@ func _test_layout() -> void:
 		var main := Shell.MainMenu.new(updater)
 		main.set_world_ready("một lỗi dài để thử xuống dòng trong cột nút bên trái của menu")
 		var hud := Hud.new()
-		var screens := {"main": main, "pause": Shell.PauseMenu.new(), "settings": Shell.SettingsMenu.new(updater, FakeDriver.new()), "keys": Shell.KeyTable.new(), "hud": hud}
+		var screens := {"main": main, "pause": Shell.PauseMenu.new(), "settings": Shell.SettingsMenu.new(updater, FakeDriver.new()), "hud": hud}
+		screens.keys = load(Shell.KEY_GUIDE).new() if ResourceLoader.exists(Shell.KEY_GUIDE) else Shell.KeyTable.new()
 		for screen: String in screens:
 			window.add_child(screens[screen])
 			if screen == "hud":
-				hud.show_drive({"speed_kmh": 188.0, "selector": "D", "gear": 8, "rpm": 3000.0}, 1000.0, "2,6 km")
+				hud.show_banner("Đã đến điểm cuối   12:34\nNhấn Enter để chạy lại")
+				if hud.has_method("show_drive"):
+					hud.call("show_drive", {"speed_kmh": 188.0, "selector": "D"}, 1000.0, "2,6 km")
+			elif screens[screen].has_method("open"):
+				screens[screen].call("open")
 			await _frames(3)
 			var area := Rect2(Vector2.ZERO, window.get_visible_rect().size).grow(0.5)
 			var outside: Array[String] = []

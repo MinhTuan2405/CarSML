@@ -35,6 +35,9 @@ var main_menu: MainMenu
 ## Các màn hình đang mở chồng lên nhau, cái cuối ở trên cùng.
 var screens: Array[Node] = []
 
+## Bảng phím của ui/key_guide.gd khi mở từ menu. Bảng này tự giữ phím và tự đóng bằng Esc.
+var key_guide: Node
+
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
 var _drive_camera: Camera3D
@@ -164,6 +167,7 @@ func _resume() -> void:
 func _to_main_menu() -> void:
 	_close_all()
 	state = State.MENU
+	get_tree().paused = true
 	_rest(true)
 	world.hud.visible = false
 	world.restart()
@@ -225,7 +229,9 @@ func _notification(what: int) -> void:
 
 ## Đóng màn hình trên cùng. Ở tạm dừng mà chỉ còn menu tạm dừng thì lái tiếp; menu chính thì không đóng.
 func _back() -> void:
-	if screens.size() > 1:
+	if key_guide:
+		key_guide.call("close")
+	elif screens.size() > 1:
 		_close(screens.pop_back())
 		_focus_top()
 	elif state == State.PAUSED:
@@ -241,13 +247,14 @@ func _open_settings() -> void:
 func _open_keys() -> void:
 	# Bảng phím đầy đủ là của V01-08; clone chưa có thì dùng bảng tạm.
 	if ResourceLoader.exists(KEY_GUIDE):
-		var guide: Node = load(KEY_GUIDE).new()
-		add_child(guide)
+		key_guide = load(KEY_GUIDE).new()
+		add_child(key_guide)
 		screens[-1].visible = false
-		guide.connect("closed", func() -> void:
-			guide.queue_free()
+		key_guide.connect("closed", func() -> void:
+			key_guide.queue_free()
+			key_guide = null
 			_focus_top())
-		guide.call("open")
+		key_guide.call("open")
 		return
 	var table := KeyTable.new()
 	table.chosen.connect(act)

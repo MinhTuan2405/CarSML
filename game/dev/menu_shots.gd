@@ -112,8 +112,10 @@ func _wait(seconds: float) -> void:
 func _save(file: String) -> void:
 	await _wait(0.35)
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, file])
-	print("[SHOT] ", file)
+	var error := get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, file])
+	if error != OK:
+		_failures += 1
+	print("[SHOT] %s%s" % [file, "" if error == OK else " FAIL không lưu được ảnh"])
 
 
 func _check(check: String, actual: Variant, expected: Variant) -> void:
