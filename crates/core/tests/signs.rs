@@ -97,9 +97,24 @@ fn unknown_codes() {
     expect(&r, &["không phải biển phụ"]);
     let r = broken(
         r#""kind": "sign", "s": 555, "side": "right", "signs": [{"code": "P.123a"}]"#,
-        r#""kind": "sign", "s": 555, "side": "right""#,
+        r#""kind": "sign", "s": 555, "side": "right", "size": "do_thi""#,
     );
     expect(&r, &["pho_vong_re_trai", "chưa ghi mã biển"]);
+}
+
+#[test]
+fn a_reserved_place_without_a_code_is_fine() {
+    let text = change(
+        &text("thu_nut_giao"),
+        r#""kind": "sign", "s": 555, "side": "right", "signs": [{"code": "P.123a"}]"#,
+        r#""kind": "sign", "s": 555, "side": "right""#,
+    );
+    let net = parse(&text);
+    let problems = net.check_signs(&text, &library());
+    assert!(problems.is_empty(), "{}", list(&problems));
+    let spots = net.spots();
+    let spot = spots.iter().find(|s| s.id == "pho_vong_re_trai").unwrap();
+    assert!(spot.signs.is_empty());
 }
 
 #[test]

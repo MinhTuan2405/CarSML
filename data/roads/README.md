@@ -77,7 +77,7 @@ cột đèn. Lõi báo lỗi khi hai làn cắt nhau cùng xanh, xanh dưới 15
 | `speed_kmh`, `speeds` | Đổi giới hạn cho cả đoạn; `[[s, km/h], ...]` đổi từ lý trình s trở đi |
 | `taper` | Chiều dài vuốt khi mặt cắt đổi |
 | `lead` | Chỉ cho đường dẫn: `{"length", "radius", "spiral"}`, phần chạy sát cao tốc trước khi nhập hoặc sau khi tách |
-| `slots` | Chỗ dành cho biển, đèn, camera: `{"id", "kind", "s", "side": "right"/"left"/"median", "offset"}`. `kind`: `sign`, `speed`, `signal`, `camera`; chỗ có biển thì ghi thêm `signs`, `direction`, `size`, `mount`, xem [data/signs](../signs/README.md) |
+| `slots` | Chỗ dành cho biển, đèn, camera: `{"id", "kind", "s", "side": "right"/"left"/"median", "offset"}`. `kind`: `sign`, `speed`, `signal`, `camera`; chỗ `sign` chưa ghi `signs` là chỗ để dành, game không dựng gì; chỗ có biển thì ghi thêm `signs`, `direction`, `size`, `mount`, xem [data/signs](../signs/README.md) |
 
 Vạch dừng, vạch người đi bộ, chỗ cột đèn ở mỗi vạch dừng của nút có `signals`, và biển P.127 cho cả hai chiều ở mỗi lần đổi giới hạn tự sinh (trừ khi đã khai biển tốc
 độ trong vòng 20 m); đọc bằng `CarSmlRoads.stop_lines()` và `spots()`.

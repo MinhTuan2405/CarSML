@@ -200,7 +200,8 @@ impl Network {
         if slot.kind != "sign" {
             return;
         }
-        if slot.signs.is_empty() {
+        // Chưa có mã thì là chỗ để dành: game không dựng gì ở đó. Đã ghi cỡ hay kiểu đặt thì là quên mã.
+        if slot.signs.is_empty() && (slot.size.is_some() || slot.mount.is_some()) {
             bad("chưa ghi mã biển (\"signs\")".into());
         }
         if slot.signs.len() > library.mounting.max_per_post {
