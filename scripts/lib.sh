@@ -6,6 +6,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
 export PATH=$CARGO_HOME/bin:$PATH
 
+# Cho bản .so dựng ngoài máy (DLL dựng trong container ở đường dẫn trung tính, xem build-windows.sh).
 # rustc ghi đường dẫn file nguồn vào thông báo panic và thông tin debug, nên mọi lần dựng đều đổi đường dẫn máy dựng thành
 # đường dẫn chung. Nhiều quy tắc cùng khớp thì quy tắc đứng sau thắng. Dùng CARGO_ENCODED_RUSTFLAGS để đường dẫn có
 # khoảng trắng không bị tách; nó che RUSTFLAGS nên chép RUSTFLAGS vào cuối.
@@ -17,7 +18,6 @@ remap_path "$CARGO_HOME" /cargo
 remap_path "$ROOT" /carsml
 # Mã sinh ra (OUT_DIR) nằm trong thư mục target, có thể ở ngoài repo.
 remap_path "${CARGO_TARGET_DIR:-}" /carsml/target
-remap_path "${WINDOWS_TARGET_DIR:-}" /carsml/target
 read -ra extra_flags <<<"${RUSTFLAGS:-}"
 rust_flags+=(${extra_flags[@]+"${extra_flags[@]}"})
 CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\x1f'; echo "${rust_flags[*]}")

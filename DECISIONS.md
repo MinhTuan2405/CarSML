@@ -479,11 +479,15 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 ## 2026-12-24: Bản phát hành không mang đường dẫn máy dựng (V02-09b)
 
 - `carsml_godot.dll` của gói 0.2.0 đầu tiên chứa 136 chuỗi `/home/<tên tài khoản>`: rustc ghi đường dẫn file nguồn vào thông báo panic. `scripts/lib.sh` đặt
-  `--remap-path-prefix` cho mọi lần dựng (DLL trong container và `.so`): repo thành `/carsml`, `CARGO_HOME` thành `/cargo`, `RUSTUP_HOME` thành `/rustup`, phần còn lại
+  `--remap-path-prefix` cho bản `.so` (DLL: xem gạch đầu dòng dưới): repo thành `/carsml`, `CARGO_HOME` thành `/cargo`, `RUSTUP_HOME` thành `/rustup`, phần còn lại
   của home thành `/home/build`. Thông báo panic vẫn còn đủ tên file và dòng. Không dùng `.cargo/config.toml` vì nó không nhận biến môi trường. Gõ `cargo` tay thì không
   có cờ này, nên cargo dựng lại khi đổi qua lại với script.
 - `scripts/test-package.sh` quét mọi file trong gói, chỉ tìm dữ liệu của máy đang dựng (HOME, CARGO_HOME, RUSTUP_HOME, gốc repo, tên tài khoản), lấy lúc chạy.
   `/home/runner` trong `CarSML.exe` là của máy dựng export template Godot, không tính. Phần nén bên trong PCK không quét được theo cách này.
+- DLL vẫn còn 20 chuỗi `_head__home_<tài khoản>_...`: tên ký hiệu của thư viện import (raw-dylib) đặt theo đường dẫn file tạm trong thư mục target, dấu `/` đã
+  thành `_`, nên remap không đổi được. `build-windows.sh` nay gắn repo, target, `CARGO_HOME`, `RUSTUP_HOME` vào `/carsml`, `/carsml-target`, `/cargo`, `/rustup` trong
+  container, nên trong đó không có đường dẫn riêng nào để ghi và không cần remap. Không chọn gỡ bảng ký hiệu (strip): mất tên hàm trong backtrace, mà đường dẫn vẫn
+  đi vào bản dựng. `test-package.sh` tìm tên tài khoản ở mọi dạng, không phân biệt hoa thường, và các đường dẫn ở cả dạng đổi thành `_`.
 
 ## 2026-12-24: Bộ dựng phố Việt Nam (V03-01)
 

@@ -8,7 +8,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 |---|---|---|
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
 | Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS ở v0.2.0: ZIP 189 MB, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
-| Gói không mang đường dẫn máy dựng (V02-09b) | `scripts/test-package.sh`, 2026-12-24; ca âm: DLL có chèn đường dẫn home | PASS: `carsml_godot.dll` từ 136 chuỗi `/home/<tài khoản>` còn 0; ca âm FAIL đúng |
+| Gói không mang đường dẫn máy dựng (V02-09b) | `scripts/test-package.sh`, 2026-12-24; ca âm: DLL có chèn đường dẫn home | PASS: `carsml_godot.dll` không còn tên tài khoản ở dạng nào (trước: 136 chuỗi đường dẫn và 20 tên ký hiệu thư viện import); hai ca âm FAIL đúng |
 | Bản 0.0.1 tự cập nhật lên đúng ZIP và `SHA256SUMS` của `package.sh` | `scripts/test-package.sh`, Wine headless, máy chủ giả | PASS: mở lại đúng bản mới, mọi file trong gói đúng chỗ |
 | Cập nhật thật qua HTTPS: bản 0.0.1 lên v0.1.0 trên GitHub | `scripts/test-update-live.sh`, 2026-12-24, Wine có mạng, chứng chỉ gốc của server | PASS: mở lại đúng 0.1.0, mọi file giống ZIP tải bằng curl, cài đặt còn nguyên, smoke test đạt. Không có file chứng chỉ thì Wine báo `TLS handshake error: -9984` |
 | Gói hỏng hoặc thiếu model bị chặn | `test-package.sh` (checksum sai, thiếu `data/`); đổi tên `game/models/` hoặc một model rồi chạy `package.sh` | FAIL đúng, câu báo nói chạy `tools/build_models.sh` |
