@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-06 và V02-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-07 và V02-10.
 
 ## Đã kiểm chứng
 
@@ -62,6 +62,10 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Tiếng xe trong cảnh chơi | `gauge_test`, driver Dummy | PASS: máy nổ khi vào cảnh, không khung nào câm |
 | Mô-đun tiếng xe `game/audio/car_audio.gd` | `scripts/test.sh`, driver âm thanh Dummy | PASS |
 | Tiếng máy, lốp, gió khi nổ máy, tăng tốc, phanh gấp, trượt | `tools/record_car_audio.sh`: `CarSim` thật chạy 37 giây, thu ra WAV rồi đo bằng script | PASS, xem dưới |
+| Tiếng vào số, nghiến số, máy chết, đề máy: phát đúng khung hình của sự kiện trong lõi, đúng số lần; hộp số tự đổi số ở D, đặt lại xe, đổi hộp số thì im | `--drive-test shifter`, bằng phím giả | PASS |
+| Cần số trong cabin đi theo rãnh tới đúng ô ở mọi số: R, mo, 1-6 và P R N D S M | `--drive-test shifter`; `tools/shoot.sh shifter`, đã mở ảnh xem | PASS; ảnh đúng ô |
+| Đề-pa lên dốc bằng số sàn trong cảnh chơi, nhả phanh 1,2 giây rồi mới nhả côn | `--drive-test hill` | PASS. Dốc 10 % dựng riêng: không hỗ trợ tụt 79 cm, có hỗ trợ 0 cm. Chỗ dốc nhất của tuyến mẫu (1,36 %): tụt 1,1 cm, có hỗ trợ cũng vậy |
+| Bản thu có tiếng vào số, rít số, chết máy, đề lại | `tools/record_car_audio.sh gearbox`: `CarSim` thật chạy 20 giây | PASS, xem dưới |
 | Luật đèn, xi nhan, còi, gạt mưa trong lõi | `cargo test -p carsml-core lights` | 10 test đạt |
 | Bật từng đèn: đúng nguồn sáng, đúng vật liệu trên xe, đúng đèn báo trên bảng đồng hồ, và chỉ những thứ đó | `--drive-test lights`: 12 trường hợp, đọc `dashboard.reading()` và lưới của xe | PASS |
 | Xi nhan 1,5 Hz, đèn báo cùng nhịp đèn ngoài, mỗi lần đổi một tiếng; tự trả sau khi cua hai bên, chuyển làn nhẹ thì không trả | `--drive-test lights` | PASS |
@@ -118,6 +122,16 @@ giật 2,1 m/s², nhả côn đột ngột giật 4,6 m/s² rồi chết máy; d
 Đạp ga từ đứng yên không còn rít: khi đạp ga, `CarAudio` bỏ qua mức trượt mà kiểm soát lực kéo cho phép (0.4 m/s + 9% tốc độ, lúc lăn bánh thì rộng hơn).
 Phanh gấp và trượt ngang giữ ngưỡng cũ.
 
+Tiếng hộp số, mức trong dải tần của từng tiếng ở bản trộn cuối, ngay trước và ngay sau sự kiện, máy nổ không tải:
+
+| Tiếng | Dải | Trước -> sau |
+|---|---|---|
+| Vào số sàn / về mo | 900-4000 Hz | -55,4 -> -38,9 / -55,6 -> -42,1 dBFS |
+| Cần số tự động | 1200-5000 Hz | -61,0 -> -42,1 dBFS |
+| Rít số | 1500-5000 Hz | -61,2 -> -30,2 dBFS |
+| Máy chết | 40-160 Hz | -36,5 -> -22,2 dBFS |
+| Đề máy | 250-2000 Hz | -97,3 -> -31,0 dBFS |
+
 ### FPS trong cabin (V01-04)
 
 `scripts/benchmark.sh`, 1920x1080, tắt vsync, ba gương bật, xe chạy 750 m trong giao thông. Máy: server huyqdinh, RTX 3060, Ryzen 9 5950X.
@@ -172,6 +186,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
 - FPS sau khi thêm đèn: V02-03 không chạy `scripts/benchmark.sh`. Bật cốt hoặc pha là thêm hai nguồn sáng có đổ bóng.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
+- Tiếng hộp số (vào số, rít, máy chết): chưa ai nghe bằng tai. Mới đo lúc máy không tải, chưa đo có bị tiếng máy át ở vòng tua cao không.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
 - Tự cập nhật từ GitHub trên Windows thật (kho chứng chỉ của Windows, SmartScreen). Trong Wine đã thử được, xem bảng trên.
