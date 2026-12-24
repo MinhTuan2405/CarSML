@@ -4,9 +4,8 @@ use super::body::Body;
 use super::follow::{self, Style};
 use super::map::PathId;
 use super::sim::{Ahead, Slot, TICK, Traffic, Who, Why};
-use crate::road::curve::{right_of, wrap};
+use crate::road::curve::{direction, right_of, wrap};
 use crate::road::data::Class;
-use crate::vehicle::Vec3;
 
 /// Mỗi xe nghĩ lại về làn sau chừng này nhịp.
 const THINK: u64 = 10;
@@ -336,7 +335,7 @@ impl Traffic {
     }
 
     /// Xe `i` đang sang làn thì có lách qua được `front` ở làn cũ không, kể cả khi xe đó phanh êm tới dừng. Cho thân xe đi thử tới khi
-    /// qua khỏi, trên hệ trục của làn cũ duỗi thẳng.
+    /// qua khỏi, trên đúng đường cong của làn cũ.
     pub(super) fn passes(
         &self,
         i: usize,
@@ -350,11 +349,26 @@ impl Traffic {
         let car = &self.cars[i];
         let half = self.half(i);
         let gap = front.gap + front.slot.v.max(0.0).powi(2) / (2.0 * SAFE_BRAKE);
-        let at = |x: f64, along: f64| Vec3::new(x, 0.0, -along);
+        let from = &self.map.paths[change.from].curve;
+        let heading = |along: f64| from.heading((u + along).min(from.length()));
+        // Quá cuối làn thì coi như đường đi thẳng tiếp.
+        let at = |x: f64, along: f64| {
+            let beyond = (u + along - from.length()).max(0.0);
+            let on = from.point(u + along - beyond);
+            on + direction(heading(along)) * beyond + right_of(heading(along)) * x
+        };
         let slot = &front.slot;
+        let there = gap + half + slot.half;
+        // Xe dài ở khúc cong nằm chéo so với làn. Xe đang sang làn thì `lo`, `hi` đã tính cả phần chéo.
+        let askew = match slot.who {
+            Who::Car(k) if self.cars[k].change.is_none() => {
+                wrap(self.cars[k].trail.heading - heading(front.gap + half + slot.half))
+            }
+            _ => 0.0,
+        };
         let obstacle = Body {
-            at: at((slot.lo + slot.hi) / 2.0, gap + half + slot.half),
-            heading: 0.0,
+            at: at((slot.lo + slot.hi) / 2.0, there),
+            heading: heading(there) + askew,
             half_length: slot.half + room,
             half_width: (slot.hi - slot.lo) / 2.0 + room,
         };
@@ -362,8 +376,6 @@ impl Traffic {
         let rate = change.rate(v);
         let side = |c: &Change| c.offset() - c.width;
         let mut trail = car.trail;
-        trail.at = at(side(&change), 0.0);
-        trail.heading = wrap(trail.heading - self.map.paths[change.from].curve.heading(u));
         let mut along = 0.0;
         while along < gap + 2.0 * (half + slot.half) && change.done < 1.0 {
             along += STEP;

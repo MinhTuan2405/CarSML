@@ -69,8 +69,8 @@ impl Traffic {
             }
         }
         self.keep_grants_in_line(&map);
-        for i in 0..self.cars.len() {
-            if let Some(grant) = self.cars[i].grant {
+        for (i, car) in self.cars.iter().enumerate() {
+            if let Some(grant) = car.grant {
                 granted[grant.junction].push((grant, i));
             }
         }
