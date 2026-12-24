@@ -6,6 +6,7 @@ pub mod road;
 pub mod save;
 pub mod signals;
 pub mod signs;
+pub mod traffic;
 pub mod units;
 pub mod update;
 pub mod vehicle;

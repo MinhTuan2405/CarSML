@@ -1,0 +1,404 @@
+//! Cấp quyền vào nút giao. Mỗi nhịp, xe đầu hàng của từng làn xin vào; người chờ lâu nhất được xét trước, rồi tới id nhỏ hơn.
+
+use super::follow::travel_time;
+use super::map::{Junction, Map, Meeting, PathId};
+use super::sim::{Car, TICK, Traffic, Who, Why};
+use crate::road::curve::wrap;
+use crate::signals::Light;
+
+/// Xe còn cách vạch quá mức này (m) thì chưa ai phải tính tới nó.
+const FAR: f64 = 130.0;
+/// Phanh êm hơn mức này (m/s²) mà kịp dừng trước vạch thì đèn vàng là phải dừng.
+const SOFT: f64 = 2.0;
+/// Giây hở tối thiểu giữa lúc xe trước ra khỏi chỗ chạm nhau và lúc xe sau tới đó.
+const AFTER: f64 = 0.6;
+/// Người chơi phải phanh gấp hơn mức này (m/s²) mới dừng kịp trước đèn đỏ thì coi như sẽ vượt.
+const CANNOT_STOP: f64 = 5.0;
+
+/// Quyền đi qua một nút theo một đường rẽ. Quyền cấp sau (`order` lớn hơn) nhường quyền cấp trước.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grant {
+    pub junction: usize,
+    pub link: PathId,
+    pub order: u64,
+    pub since: f64,
+}
+
+impl Grant {
+    /// Tâm xe ở đâu so với đầu đường rẽ; âm là còn trên làn vào, vô cực là đã ra khỏi vùng nút.
+    pub fn position(&self, map: &Map, car: &Car) -> f64 {
+        let link = &map.paths[self.link];
+        if car.path == link.previous[0] {
+            car.u - map.paths[car.path].length()
+        } else if car.path == self.link {
+            car.u
+        } else if car.path == link.next[0] {
+            link.length() + car.u
+        } else {
+            f64::INFINITY
+        }
+    }
+}
+
+/// Xe đang tới nút mà chưa có quyền.
+struct Comer {
+    car: usize,
+    link: PathId,
+    /// Từ mũi xe tới vạch.
+    distance: f64,
+    /// Vị trí tâm xe so với đầu đường rẽ.
+    position: f64,
+    /// Không còn ai chưa có quyền đứng trước nó.
+    first: bool,
+}
+
+/// Người chơi quanh nút: các đường rẽ có thể đi, vị trí so với đầu đường rẽ, tốc độ.
+struct Visitor {
+    links: Vec<(PathId, f64)>,
+    v: f64,
+    inside: bool,
+}
+
+impl Traffic {
+    pub(super) fn grant_junctions(&mut self) {
+        let map = self.map.clone();
+        let mut granted: Vec<Vec<(Grant, usize)>> = vec![Vec::new(); map.junctions.len()];
+        for i in 0..self.cars.len() {
+            if self.cars[i].grant.is_some() && !self.keeps_grant(&map, i) {
+                self.cars[i].grant = None;
+            }
+            if let Some(grant) = self.cars[i].grant {
+                granted[grant.junction].push((grant, i));
+            }
+        }
+        for (j, junction) in map.junctions.iter().enumerate() {
+            let comers = self.comers(&map, junction);
+            if !comers.is_empty() {
+                self.consider(&map, j, comers, &mut granted[j]);
+            }
+        }
+    }
+
+    /// Còn giữ được quyền không: đã qua vạch thì có; chưa qua mà đèn vàng thì chỉ khi không dừng êm kịp và sẽ qua vạch trước lúc đỏ.
+    fn keeps_grant(&self, map: &Map, i: usize) -> bool {
+        let car = &self.cars[i];
+        let grant = car.grant.unwrap();
+        let from = map.paths[grant.link].previous[0];
+        if car.path != from {
+            return true;
+        }
+        let distance = map.paths[from].stop.unwrap().1 - car.u - self.half(i);
+        if distance < 0.0 || car.blind {
+            return true;
+        }
+        let idle = car.still.min(self.time - grant.since);
+        if self.closed[grant.junction] || idle > 2.0 {
+            return false;
+        }
+        let (light, until) = self.lights[grant.link];
+        match light {
+            Light::Green => true,
+            Light::Red => false,
+            Light::Yellow => {
+                let stops = car.v * car.v / (2.0 * SOFT) < distance;
+                // Chỗ rẽ và xe trước đều làm xe chậm lại trên quãng còn lại.
+                let line = distance + car.u + self.half(i);
+                let w = self.half_width(i);
+                let front = self.ahead(i, from, car.u, (-w, w), 30.0);
+                let slowest = map.paths[from]
+                    .speed_at(line)
+                    .min(front.map_or(f64::MAX, |f| f.slot.v));
+                let v = (car.v + slowest.min(car.v)) / 2.0;
+                // Dư ba phần mười, để xe trước có chậm lại giữa chừng thì vẫn qua kịp.
+                !stops && v * (until - self.time - 0.2) > 1.3 * distance
+            }
+        }
+    }
+
+    fn comers(&self, map: &Map, junction: &Junction) -> Vec<Comer> {
+        let mut out = Vec::new();
+        for &lane in &junction.lanes {
+            let (length, line) = (map.paths[lane].length(), map.paths[lane].stop.unwrap().1);
+            let mut first = true;
+            for slot in self.slots[lane].iter().rev() {
+                let distance = line - slot.u - slot.half;
+                if distance > FAR {
+                    break;
+                }
+                let Who::Car(i) = slot.who else {
+                    // Người chơi đứng trước vạch thì xe sau chưa tới lượt.
+                    first &= distance < -2.0 || slot.lo > 1.4 || slot.hi < -1.4;
+                    continue;
+                };
+                let car = &self.cars[i];
+                if car.path != lane || car.grant.is_some() {
+                    continue;
+                }
+                let ready = car.change.is_none();
+                if let Some(link) = map.next(car.kind, car.exit, lane) {
+                    out.push(Comer {
+                        car: i,
+                        link,
+                        distance,
+                        position: slot.u - length,
+                        first: first && ready,
+                    });
+                }
+                first = false;
+            }
+        }
+        out
+    }
+
+    fn consider(
+        &mut self,
+        map: &Map,
+        j: usize,
+        comers: Vec<Comer>,
+        granted: &mut Vec<(Grant, usize)>,
+    ) {
+        let junction = &map.junctions[j];
+        let patience = |t: &Self, c: &Comer| t.spec.drivers[t.cars[c.car].driver].patience;
+        let mut order: Vec<usize> = Vec::new();
+        for (n, c) in comers.iter().enumerate() {
+            let v = self.cars[c.car].v;
+            // Xin sớm vừa đủ để không phải phanh khi đường trống.
+            let horizon = v * v / (2.0 * 1.6) + 1.5 * v + 6.0;
+            if c.first && c.distance < horizon {
+                order.push(n);
+                let green = self.lights[c.link].0 == Light::Green;
+                if v < 1.0 && c.distance < 12.0 && green {
+                    self.cars[c.car].waited += TICK;
+                }
+            }
+        }
+        let urgent: Vec<bool> = comers
+            .iter()
+            .map(|c| self.cars[c.car].waited > patience(self, c))
+            .collect();
+        order.sort_by(|&a, &b| {
+            let (x, y) = (&self.cars[comers[a].car], &self.cars[comers[b].car]);
+            urgent[b]
+                .cmp(&urgent[a])
+                .then(y.waited.total_cmp(&x.waited))
+                .then(x.id.cmp(&y.id))
+        });
+        let visitor = self.visitor(map, junction);
+        let mut held: Vec<PathId> = Vec::new();
+        for n in order {
+            let c = &comers[n];
+            let car = &self.cars[c.car];
+            let blind = car.blind;
+            let taken = self.is_taken(map, junction, c, granted);
+            let crosses =
+                |&h: &PathId| matches!(junction.meeting(c.link, h), Some(Meeting::Cross { .. }));
+            let must_yield = taken
+                || held.iter().any(crosses)
+                || visitor
+                    .as_ref()
+                    .is_some_and(|v| self.yields_to_player(junction, c, v))
+                || (!urgent[n] && self.yields_to_comers(junction, c, &comers));
+            let why = if self.closed[j] {
+                Some(Why::Closed)
+            } else if !blind && self.lights[c.link].0 != Light::Green {
+                Some(Why::Light)
+            } else if let Some(who) = self.no_room(map, c, granted) {
+                Some(who)
+            } else if must_yield {
+                // Chờ lâu nhất mà đường còn bận: giữ chỗ, không ai được cấp quyền mới cắt ngang nữa.
+                if urgent[n] && taken {
+                    held.push(c.link);
+                }
+                Some(Why::Yield)
+            } else {
+                None
+            };
+            let car = &mut self.cars[c.car];
+            if let Some(why) = why {
+                car.why = why;
+                continue;
+            }
+            let grant = Grant {
+                junction: j,
+                link: c.link,
+                order: self.next_grant,
+                since: self.time,
+            };
+            self.next_grant += 1;
+            car.grant = Some(grant);
+            car.wish = None;
+            car.waited = 0.0;
+            granted.push((grant, c.car));
+        }
+    }
+
+    /// Bên kia nút còn đủ chỗ cho cả thân xe không, tính cả các xe đã được cấp quyền mà chưa tới đó.
+    fn no_room(&self, map: &Map, c: &Comer, granted: &[(Grant, usize)]) -> Option<Why> {
+        let to = map.paths[c.link].next[0];
+        let last = self.slots[to]
+            .iter()
+            .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)))?;
+        let free = last.u - last.half + last.v.max(0.0).powi(2) / 6.0;
+        if free > 80.0 {
+            return None;
+        }
+        let coming: f64 = granted
+            .iter()
+            .filter(|(g, i)| map.paths[g.link].next[0] == to && self.cars[*i].path != to)
+            .map(|(_, i)| 2.0 * self.half(*i) + 2.5)
+            .sum();
+        let car = &self.cars[c.car];
+        (free - coming < 2.0 * self.half(c.car) + car.style.gap + 0.5).then_some(match last.who {
+            Who::Car(k) => Why::Room(self.cars[k].id),
+            Who::Player => Why::Player,
+        })
+    }
+
+    /// (giây tới lúc vào, giây tới lúc ra) khỏi khoảng `zone` khi đi ngay.
+    fn times(&self, i: usize, link: PathId, position: f64, zone: (f64, f64)) -> (f64, f64) {
+        let car = &self.cars[i];
+        let top = self.map.paths[link].speed_at(0.0).max(car.v).max(3.0);
+        let time = |to: f64| travel_time(to - position, car.v, car.style.accel, top);
+        (time(zone.0), time(zone.1))
+    }
+
+    fn yields_to_comers(&self, junction: &Junction, c: &Comer, comers: &[Comer]) -> bool {
+        let margin = self.spec.drivers[self.cars[c.car].driver].margin;
+        comers.iter().any(|o| {
+            if !junction.yields(c.link, o.link)
+                || self.lights[o.link].0 != Light::Green
+                || matches!(self.cars[o.car].why, Why::Room(_) | Why::Player | Why::Hit)
+            {
+                return false;
+            }
+            let Some(Meeting::Cross { mine, theirs }) = junction.meeting(c.link, o.link) else {
+                return false;
+            };
+            let clear = self.times(c.car, c.link, c.position, mine).1;
+            let arrives = self.times(o.car, o.link, o.position, theirs).0;
+            arrives < clear + margin
+        })
+    }
+
+    /// Có xe được cấp quyền trước mà còn chưa ra khỏi chỗ chạm nhau lúc mình tới.
+    fn is_taken(
+        &self,
+        map: &Map,
+        junction: &Junction,
+        c: &Comer,
+        granted: &[(Grant, usize)],
+    ) -> bool {
+        granted.iter().any(|&(g, i)| {
+            let Some(Meeting::Cross { mine, theirs }) = junction.meeting(c.link, g.link) else {
+                return false;
+            };
+            let position = g.position(map, &self.cars[i]);
+            if position > theirs.1 {
+                return false;
+            }
+            let enter = self.times(c.car, c.link, c.position, mine).0;
+            let clear = self.times(i, g.link, position, theirs).1;
+            enter < clear + AFTER
+        })
+    }
+
+    /// Còn đi được bao nhiêu mét trước khi chạm đường của một xe có quyền sớm hơn mà chưa đi khỏi.
+    pub(super) fn room_before_earlier(&self, i: usize) -> Option<f64> {
+        let car = &self.cars[i];
+        let grant = car.grant?;
+        let junction = &self.map.junctions[grant.junction];
+        let position = grant.position(&self.map, car);
+        self.cars
+            .iter()
+            .filter_map(|other| {
+                let g = other.grant?;
+                if g.junction != grant.junction || g.order >= grant.order {
+                    return None;
+                }
+                let Some(Meeting::Cross { mine, theirs }) = junction.meeting(grant.link, g.link)
+                else {
+                    return None;
+                };
+                let waits = g.position(&self.map, other) <= theirs.1 && position <= mine.1;
+                waits.then_some(mine.0 - 0.6 - position)
+            })
+            .min_by(f64::total_cmp)
+    }
+
+    fn visitor(&self, map: &Map, junction: &Junction) -> Option<Visitor> {
+        let player = self.player?;
+        let away = crate::road::curve::flat_distance(player.body.at, junction.at);
+        if away > junction.radius + FAR || (player.body.at.y - junction.at.y).abs() > 3.0 {
+            return None;
+        }
+        let find = |path: PathId| {
+            let slot = self.slots[path].iter().find(|s| s.who == Who::Player)?;
+            let u = slot.u.clamp(0.0, map.paths[path].length());
+            let turn = wrap(player.body.heading - map.paths[path].curve.heading(u)).abs();
+            (turn < 1.2).then_some((slot, turn))
+        };
+        // Đang ở trong nút: đường rẽ nằm sát và cùng hướng nhất.
+        let inside = junction
+            .links
+            .iter()
+            .filter_map(|&l| {
+                let (slot, turn) = find(l)?;
+                let x = (slot.lo + slot.hi) / 2.0;
+                Some((x.abs() + 4.0 * turn, l, slot.u, slot.v))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, link, u, v)) = inside {
+            return Some(Visitor {
+                links: vec![(link, u)],
+                v,
+                inside: true,
+            });
+        }
+        // Đang tới nút: mọi hướng mà làn đó đi được và đèn cho đi, hoặc không còn dừng kịp.
+        junction.lanes.iter().find_map(|&lane| {
+            let (slot, _) = find(lane)?;
+            if slot.lo > 1.0 || slot.hi < -1.0 {
+                return None;
+            }
+            let distance = map.paths[lane].stop?.1 - slot.u - slot.half;
+            let runs = slot.v * slot.v / (2.0 * CANNOT_STOP) > distance.max(0.0);
+            let position = slot.u - map.paths[lane].length();
+            let open = |&&l: &&PathId| self.lights[l].0 == Light::Green || runs;
+            Some(Visitor {
+                links: map.paths[lane]
+                    .next
+                    .iter()
+                    .filter(open)
+                    .map(|&l| (l, position))
+                    .collect(),
+                v: slot.v,
+                inside: false,
+            })
+        })
+    }
+
+    fn yields_to_player(&self, junction: &Junction, c: &Comer, visitor: &Visitor) -> bool {
+        // Đứng ngay trên đường mình sẽ đi.
+        let blocked = self.slots[c.link]
+            .iter()
+            .any(|s| s.who == Who::Player && s.lo < 1.3 && s.hi > -1.3);
+        if blocked {
+            return true;
+        }
+        let margin = self.spec.drivers[self.cars[c.car].driver].margin;
+        visitor.links.iter().any(|&(link, position)| {
+            let Some(Meeting::Cross { mine, theirs }) = junction.meeting(c.link, link) else {
+                return false;
+            };
+            if position > theirs.1 || (visitor.v < 0.5 && (visitor.inside || position < -8.0)) {
+                return false;
+            }
+            if !visitor.inside && !junction.yields(c.link, link) && visitor.v < 0.5 {
+                return false;
+            }
+            let clear = self.times(c.car, c.link, c.position, mine).1;
+            let arrives = travel_time(theirs.0 - position, visitor.v.max(0.0), 2.0, 14.0);
+            arrives < clear + margin
+        })
+    }
+}
