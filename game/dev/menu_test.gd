@@ -13,6 +13,7 @@ extends Node
 
 const Shell := preload("res://ui/shell.gd")
 const Click := preload("res://dev/click.gd")
+const Seat := preload("res://player/seat.gd")
 const Hud := preload("res://ui/hud.gd")
 const Updater := preload("res://update/updater.gd")
 const FakeReleases := preload("res://dev/fake_releases.gd")
@@ -27,6 +28,7 @@ const OTHER := {
 	"graphics": "low", "fullscreen": false, "vsync": false, "fps_limit": "30", "volume_master": 0.5, "volume_car": 0.25,
 	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false,
 }
+const SEAT := {"seat_height": 0.03, "seat_forward": 0.05, "seat_recline": -3.0, "head_tilt": 4.0, "GlassL_x": -2.5, "GlassR_y": 3.0}
 const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440)]
 const TIME_LIMIT := 100.0
 ## Zip của bản mới giả: tên -> nội dung.
@@ -100,6 +102,12 @@ func _test_write() -> void:
 	for key: String in OTHER:
 		Settings.set_value(key, OTHER[key])
 	_check_applied()
+	var seat := Seat.new()
+	seat.load_for("sedan_d")
+	_check("seat_defaults_first", seat.values, Seat.defaults())
+	for key: String in SEAT:
+		seat.set_value(key, SEAT[key])
+	seat.save()
 	# Thoát ngay, không chờ hẹn giờ lưu: lưu lúc thoát cũng phải đủ.
 
 
@@ -109,6 +117,7 @@ func _test_read() -> void:
 	_check_applied()
 	await _open_shell()
 	_check_world_applied()
+	_check_seat("seat_kept_after_restart", SEAT)
 	Settings.reset()
 	_check("reset_restores_defaults", _values(), Settings.defaults())
 	_check_applied()
@@ -116,6 +125,7 @@ func _test_read() -> void:
 
 
 func _test_broken() -> void:
+	_check_broken_seat()
 	var good := JSON.stringify({"version": 1, "values": OTHER})
 	for text: String in ["", "{", "không phải json", "[]", "null", "{\"values\": 5}", good.left(good.length() / 2), "\u0001"]:
 		_write_settings(text)
@@ -169,8 +179,37 @@ func _test_broken() -> void:
 		_check("fullscreen_key_%s" % OS.get_keycode_string(toggle[0]), Settings.value("fullscreen"), not before)
 
 
-func _write_settings(text: String) -> void:
-	var file := FileAccess.open(Settings.FILE, FileAccess.WRITE)
+## Ghế và gương trong cảnh đang chạy đúng bằng mặc định cộng `changed_`.
+func _check_seat(what: String, changed_: Dictionary) -> void:
+	var expected := Seat.defaults()
+	expected.merge(changed_, true)
+	_check(what, _shell.seat.values, expected)
+	_check(what + "_reaches_view", [_shell.world.camera._seat.seat == _shell.seat, _shell.world.mirrors.seat == _shell.seat], [true, true])
+
+
+func _check_broken_seat() -> void:
+	var good := JSON.stringify({"version": 1, "values": {"sedan_d": SEAT}})
+	var seat := Seat.new()
+	for text: String in ["", "{", "[]", "null", "{\"values\": 5}", "{\"values\": {\"sedan_d\": [1]}}", good.left(good.length() / 2)]:
+		_write_settings(text, Seat.FILE)
+		seat.load_for("sedan_d")
+		_check("broken_seat_%s" % text.left(24).c_escape(), seat.values, Seat.defaults())
+	# Sai kiểu, ngoài giới hạn, đẩy mắt qua trần: chỉ phần đó về mặc định.
+	_write_settings(JSON.stringify({"version": 1, "values": {"xe_khac": {"head_tilt": 7.0}, "sedan_d": {
+		"seat_height": 0.12, "seat_recline": -10.0, "GlassL_x": 50.0, "GlassL_y": "cao", "GlassC_x": 1.5}}}), Seat.FILE)
+	seat.load_for("sedan_d")
+	var expected := Seat.defaults()
+	expected.GlassC_x = 1.5
+	_check("bad_seat_values_fall_back", seat.values, expected)
+	seat.set_value("head_tilt", 2.0)
+	seat.save()
+	seat.load_for("xe_khac")
+	_check("seat_is_kept_per_car", seat.values.head_tilt, 7.0)
+	DirAccess.remove_absolute(Seat.FILE)
+
+
+func _write_settings(text: String, path := Settings.FILE) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
 
@@ -367,7 +406,52 @@ func _test_buttons() -> void:
 			_shell.act("start")
 		_back_to_first()
 		_shell.pause())
+	await _press_all("seat", func() -> void:
+		if _shell.state == Shell.State.MENU:
+			_shell.act("start")
+		if _shell.screens.is_empty() or _shell.screens[-1] is not Shell.SeatMenu:
+			_shell.act("seat"))
+	await _check_seat_screen()
 	await _check_pause_is_real()
+
+
+## Mở bằng phím khi đang lái ở camera ngoài, chỉnh bằng phím, đóng, mở lại: còn nguyên, và game chạy tiếp ở góc cũ.
+func _check_seat_screen() -> void:
+	_back_to_first()
+	if _shell.state != Shell.State.DRIVING:
+		_shell.act("resume")
+	_shell.seat.reset()
+	var camera: Camera3D = _shell.world.camera
+	camera.switch()
+	await _frames(120)
+	await _press(KEY_F4)
+	_check("seat_key_opens", [_shell.screens[-1] is Shell.SeatMenu, get_tree().paused, camera.in_cabin], [true, true, true])
+	var before := camera.position
+	for i in 3:
+		await _press(KEY_RIGHT)
+	_check("arrow_key_raises_seat", [snappedf(_shell.seat.values.seat_height, 0.001), snappedf(camera.position.y - before.y, 0.001)], [0.03, 0.03])
+	for i in 4:
+		await _press(KEY_DOWN)
+	await _press(KEY_LEFT)
+	_check("arrow_keys_reach_mirror", _shell.seat.values.GlassL_x, -0.5)
+	await _press(KEY_F4)
+	await _frames(3)
+	_check("seat_key_closes_and_drives_on", [_shell.state == Shell.State.DRIVING, get_tree().paused, camera.fitting, camera.outside, camera.position.z > 4.0], [true, false, false, true, true])
+	var saved := Seat.new()
+	saved.load_for("sedan_d")
+	_check("seat_saved_on_close", saved.values, _shell.seat.values)
+	_shell.pause()
+	_shell.act("seat")
+	await _frames(2)
+	var slider: HSlider = _shell.screens[-1].find_child("seat_height", true, false)
+	_check("seat_reopens_with_values", snappedf(slider.value, 0.001), 0.03)
+	Click.on(_shell.screens[-1].find_child("reset", true, false))
+	await _frames(2)
+	_check("seat_reset_button", [_shell.seat.values, slider.value], [Seat.defaults(), 0.0])
+	await _press_escape()
+	_check("seat_back_to_pause_menu", _shell.screens[-1] is Shell.PauseMenu, true)
+	_shell.act("resume")
+	camera.switch()
 
 
 ## Đóng mọi màn hình con, còn lại menu chính, menu tạm dừng hoặc cảnh lái.
@@ -379,7 +463,7 @@ func _back_to_first() -> void:
 ## Trạng thái nhìn thấy được. Bấm một nút mà không có gì ở đây đổi thì nút đó không hoạt động.
 func _fingerprint() -> Array:
 	var car: Node3D = _shell.world.car
-	return [_shell.state, get_tree().paused, _shell.screens.duplicate(), _values(), _shell.updater.state, _shell.key_guide != null, car.position.snappedf(0.01), get_child_count(), _shell.get_child_count()]
+	return [_shell.state, get_tree().paused, _shell.screens.duplicate(), _values(), _shell.updater.state, _shell.key_guide != null, _shell.seat.values.duplicate(), car.position.snappedf(0.01), get_child_count(), _shell.get_child_count()]
 
 
 ## Bấm lần lượt mọi nút và thanh trượt đang hiện ở màn hình do `open` mở. `open` được gọi lại trước mỗi lần bấm.
@@ -408,6 +492,7 @@ func _press_all(screen: String, open: Callable) -> void:
 			_shell.world.car.position += Vector3(0, 0, -5)
 		if c.name == "reset":
 			Settings.set_value("vsync", false)
+			_shell.seat.set_value("head_tilt", 3.0)
 		var before := _fingerprint()
 		Click.on(c, Vector2(0.3, 0.5) if c is HSlider else Vector2(0.5, 0.5))
 		await _frames(1)
@@ -455,10 +540,14 @@ func _check_pause_is_real() -> void:
 
 
 func _press_escape() -> void:
+	await _press(KEY_ESCAPE)
+
+
+func _press(code: Key) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventKey.new()
-		e.keycode = KEY_ESCAPE
-		e.physical_keycode = KEY_ESCAPE
+		e.keycode = code
+		e.physical_keycode = code
 		e.pressed = down
 		get_viewport().push_input(e)
 	await _frames(2)
@@ -532,6 +621,7 @@ func _test_layout() -> void:
 		var hud := Hud.new()
 		var screens := {"main": main, "pause": Shell.PauseMenu.new(), "settings": Shell.SettingsMenu.new(updater, FakeDriver.new()), "hud": hud}
 		screens.keys = Shell.KeyGuide.new()
+		screens.seat = Shell.SeatMenu.new(_shell.seat, _shell.world)
 		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)
 		for screen: String in screens:
 			window.add_child(screens[screen])

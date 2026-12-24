@@ -7,6 +7,7 @@ signal pause_pressed
 signal restart_pressed
 signal camera_pressed
 signal guide_pressed
+signal seat_pressed
 ## Câu nhắc cho người lái, ví dụ khi cần số không gạt được. ui/hint.gd hiện nó vài giây.
 signal hint(text: String)
 
@@ -84,6 +85,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		restart_pressed.emit()
 	elif event.is_action("key_guide"):
 		guide_pressed.emit()
+	elif event.is_action("adjust_seat"):
+		seat_pressed.emit()
 	elif event.is_action("pause"):
 		pause_pressed.emit()
 

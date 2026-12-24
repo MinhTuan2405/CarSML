@@ -34,7 +34,7 @@ const GROUPS := [
 	}],
 	["Góc nhìn", {
 		"look_left": "Nhìn trái (giữ)", "look_right": "Nhìn phải (giữ)", "look_back": "Nhìn sau (giữ)",
-		"change_camera": "Đổi camera trong xe, sau xe",
+		"change_camera": "Đổi camera trong xe, sau xe", "adjust_seat": "Chỉnh ghế và gương",
 	}],
 	["Trò chơi", {
 		"pause": "Tạm dừng", "restart": "Về điểm đầu", "key_guide": "Mở, đóng hướng dẫn phím",

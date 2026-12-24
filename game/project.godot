@@ -126,6 +126,11 @@ wipe_once={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":78)]
 }
+adjust_seat={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194335)]
+}
+
 [physics]
 3d/physics_engine="Jolt Physics"
 [rendering]
