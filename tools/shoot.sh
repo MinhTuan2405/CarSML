@@ -82,7 +82,7 @@ case $mode in
       den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
     [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
   people)
-    want=(day_nguoi gan_xa_{nguoi,xe} nguoi_{nu_tre,ong}_{toan_than,mat} buoc_{1,2,3,4} xe_{ngang,cho_hai,can_canh,mau,den_sang} ghe_lai_{5,30}_m)
+    want=(day_nguoi gan_xa_{nguoi,xe} nguoi_{nu_tre,ong}_toan_than {nguoi_{nam_tre,nu_tre,ong,ba,hoc_sinh,co},lai_{nam,nu}}_mat buoc_{1,2,3,4} xe_{ngang,cho_hai,can_canh,mau,den_sang} ghe_lai_{5,30}_m)
     [[ -z ${PEOPLE_VIEWS:-} ]] || IFS=, read -ra want <<<"$PEOPLE_VIEWS" ;;
   gps)
     want=({di_thang,truoc_cho_re,truoc_loi_ra,dang_tim,duong_moi,da_den}{,_can_canh} {khong_duong,ngoai_duong,ca_tuyen,huong_bac,chi_ban_do}_can_canh

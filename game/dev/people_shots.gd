@@ -67,7 +67,11 @@ func _shoot_all() -> void:
 	for id: String in ["nguoi_nu_tre", "nguoi_ong"]:
 		var tall: float = _table.pedestrians[id].height
 		shots.append([id + "_toan_than", _one.bind(id, spot), spot + Vector3(-2.7, 1.2, 0.9), spot + Vector3(0, tall * 0.5, 0), 40.0])
-		shots.append([id + "_mat", _one.bind(id, spot), spot + Vector3(-0.72, tall * 0.93, 0.28), spot + Vector3(0, tall * 0.9, 0), 32.0])
+	for id: String in CAST + ["lai_nam", "lai_nu"]:
+		var clip := "dung" if id in CAST else "lai_xe_so"
+		var head := _head_of(id, clip)
+		# Người lái: máy ảnh thấp hơn mắt để vành mũ không che.
+		shots.append([id + "_mat", _face.bind(id, clip, spot), spot + head + Vector3(-0.72, 0.06 if id in CAST else -0.1, 0.24), spot + head + Vector3(0, 0.05, 0), 30.0])
 	for i in 4:
 		shots.append(["buoc_%d" % (i + 1), _step.bind(spot, i / 4.0), spot + Vector3(-3.0, 0.9, 0), spot + Vector3(0, 0.82, 0), 38.0])
 	for far: float in [5.0, 30.0]:
@@ -122,6 +126,21 @@ func _row(at: Vector3, far: bool) -> void:
 
 func _one(id: String, at: Vector3) -> void:
 	_put(People.person(id, "dung", 0.0), at, -90)
+
+
+## Khớp đầu của người đang quay mặt ra lòng đường, so với chỗ đứng.
+func _head_of(id: String, clip: String) -> Vector3:
+	var node := People.person(id, clip, 0.0 if clip == "dung" else 0.5)
+	add_child(node)
+	var bones := People.skeleton_of(node)
+	var at := bones.global_transform * bones.get_bone_global_pose(bones.find_bone("head")).origin
+	node.free()
+	return at.rotated(Vector3.UP, -PI / 2)
+
+
+func _face(id: String, clip: String, at: Vector3) -> void:
+	var node := _put(People.person(id, clip, 0.0 if clip == "dung" else 0.5), at, -90)
+	People.show_mask(node, false)
 
 
 func _step(at: Vector3, phase: float) -> void:
