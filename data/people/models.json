@@ -1,0 +1,416 @@
+{
+ "note": "tools/build_models.sh people ghi file này; đừng sửa tay. Cách dùng: README.md cùng thư mục.",
+ "limits": {
+  "Near": 12000,
+  "Far": 1500
+ },
+ "shirts": {
+  "trang": "e4e3dc",
+  "xanh_duong": "4a6f9e",
+  "do_gach": "9c4438",
+  "xanh_reu": "5d6b4c"
+ },
+ "paints": {
+  "do": "9d1519",
+  "trang": "d6d7d6",
+  "den": "17181b",
+  "xanh": "1f4480"
+ },
+ "pedestrians": {
+  "nguoi_nam_tre": {
+   "height": 1.67,
+   "triangles": {
+    "Near": 10508,
+    "Far": 1447
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "dung": {
+     "speed": 0.0,
+     "seconds": 6.0,
+     "loop": true
+    },
+    "di_cham": {
+     "speed": 1.25,
+     "seconds": 1.0,
+     "loop": true
+    },
+    "di_nhanh": {
+     "speed": 1.65,
+     "seconds": 0.8667,
+     "loop": true
+    }
+   },
+   "sources": {
+    "clothes/male_casualsuit03": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/namuhekam_male_polo_shirt": "namuhekam, shirts01, CC0",
+    "clothes/shoes05": "makehuman_system, makehuman_system_assets, CC0",
+    "eyebrows/eyebrow012": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/short02": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/young_asian_male": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  },
+  "nguoi_nu_tre": {
+   "height": 1.668,
+   "triangles": {
+    "Near": 10229,
+    "Far": 1450
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "dung": {
+     "speed": 0.0,
+     "seconds": 6.0,
+     "loop": true
+    },
+    "di_cham": {
+     "speed": 1.15,
+     "seconds": 1.0,
+     "loop": true
+    },
+    "di_nhanh": {
+     "speed": 1.5,
+     "seconds": 0.8667,
+     "loop": true
+    }
+   },
+   "sources": {
+    "clothes/female_casualsuit01": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_ballet_flats": "MargaretToigo, shoes01, CC0",
+    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/young_asian_female": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  },
+  "nguoi_ong": {
+   "height": 1.591,
+   "triangles": {
+    "Near": 10379,
+    "Far": 1447
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "dung": {
+     "speed": 0.0,
+     "seconds": 6.0,
+     "loop": true
+    },
+    "di_cham": {
+     "speed": 0.8,
+     "seconds": 1.1333,
+     "loop": true
+    },
+    "di_nhanh": {
+     "speed": 1.15,
+     "seconds": 0.9333,
+     "loop": true
+    }
+   },
+   "sources": {
+    "clothes/fedora01": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/male_casualsuit03": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/shoes04": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_wool_pants": "MargaretToigo, pants01, CC0",
+    "eyebrows/eyebrow012": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/short04": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/old_asian_male": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  },
+  "nguoi_ba": {
+   "height": 1.56,
+   "triangles": {
+    "Near": 11107,
+    "Far": 1448
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "dung": {
+     "speed": 0.0,
+     "seconds": 6.0,
+     "loop": true
+    },
+    "di_cham": {
+     "speed": 0.75,
+     "seconds": 1.0667,
+     "loop": true
+    },
+    "di_nhanh": {
+     "speed": 1.05,
+     "seconds": 0.9333,
+     "loop": true
+    }
+   },
+   "sources": {
+    "clothes/female_casualsuit01": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_harem_pants": "MargaretToigo, pants01, CC0",
+    "clothes/toigo_mj_cloth_shoes": "MargaretToigo, shoes01, CC0",
+    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/old_asian_female": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  },
+  "nguoi_hoc_sinh": {
+   "height": 1.429,
+   "triangles": {
+    "Near": 11469,
+    "Far": 1446
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "dung": {
+     "speed": 0.0,
+     "seconds": 6.0,
+     "loop": true
+    },
+    "di_cham": {
+     "speed": 1.15,
+     "seconds": 0.8667,
+     "loop": true
+    },
+    "di_nhanh": {
+     "speed": 1.6,
+     "seconds": 0.7333,
+     "loop": true
+    }
+   },
+   "sources": {
+    "clothes/namuhekam_male_polo_shirt": "namuhekam, shirts01, CC0",
+    "clothes/shoes05": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_wool_pants": "MargaretToigo, pants01, CC0",
+    "eyebrows/eyebrow012": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/short02": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/young_asian_male": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  },
+  "nguoi_co": {
+   "height": 1.597,
+   "triangles": {
+    "Near": 11028,
+    "Far": 1449
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "dung": {
+     "speed": 0.0,
+     "seconds": 6.0,
+     "loop": true
+    },
+    "di_cham": {
+     "speed": 1.0,
+     "seconds": 1.0667,
+     "loop": true
+    },
+    "di_nhanh": {
+     "speed": 1.4,
+     "seconds": 0.8667,
+     "loop": true
+    }
+   },
+   "sources": {
+    "clothes/aethelraed_unraed_cloche_hat": "Aethelraed_Unraed, hats01, CC0",
+    "clothes/female_elegantsuit01": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_flats": "MargaretToigo, shoes01, CC0",
+    "clothes/toigo_wool_pants": "MargaretToigo, pants01, CC0",
+    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/middleage_asian_female": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  }
+ },
+ "riders": {
+  "lai_nam": {
+   "height": 1.653,
+   "triangles": {
+    "Near": 10512,
+    "Far": 1449
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "lai_xe_so": {
+     "seconds": 1.0,
+     "loop": false,
+     "steer": 30.0
+    },
+    "chong_chan_xe_so": {
+     "seconds": 1.0,
+     "loop": false
+    },
+    "ngoi_sau_xe_so": {
+     "seconds": 1.0,
+     "loop": false
+    },
+    "lai_xe_ga": {
+     "seconds": 1.0,
+     "loop": false,
+     "steer": 30.0
+    },
+    "chong_chan_xe_ga": {
+     "seconds": 1.0,
+     "loop": false
+    },
+    "ngoi_sau_xe_ga": {
+     "seconds": 1.0,
+     "loop": false
+    }
+   },
+   "sources": {
+    "clothes/male_casualsuit03": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/shoes04": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_wool_pants": "MargaretToigo, pants01, CC0",
+    "eyebrows/eyebrow012": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/short04": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/middleage_asian_male": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  },
+  "lai_nu": {
+   "height": 1.68,
+   "triangles": {
+    "Near": 11414,
+    "Far": 1447
+   },
+   "bones": 23,
+   "texture": 1024,
+   "materials": [
+    "Person",
+    "Shirt"
+   ],
+   "clips": {
+    "lai_xe_so": {
+     "seconds": 1.0,
+     "loop": false,
+     "steer": 30.0
+    },
+    "chong_chan_xe_so": {
+     "seconds": 1.0,
+     "loop": false
+    },
+    "ngoi_sau_xe_so": {
+     "seconds": 1.0,
+     "loop": false
+    },
+    "lai_xe_ga": {
+     "seconds": 1.0,
+     "loop": false,
+     "steer": 30.0
+    },
+    "chong_chan_xe_ga": {
+     "seconds": 1.0,
+     "loop": false
+    },
+    "ngoi_sau_xe_ga": {
+     "seconds": 1.0,
+     "loop": false
+    }
+   },
+   "sources": {
+    "clothes/female_casualsuit01": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/female_elegantsuit01": "makehuman_system, makehuman_system_assets, CC0",
+    "clothes/toigo_ballet_flats": "MargaretToigo, shoes01, CC0",
+    "eyebrows/eyebrow010": "makehuman_system, makehuman_system_assets, CC0",
+    "eyes/low-poly": "makehuman_system, makehuman_system_assets, CC0",
+    "hair/ponytail01": "makehuman_system, makehuman_system_assets, CC0",
+    "skins/young_asian_female": "makehuman_system, makehuman_system_assets, CC0"
+   }
+  }
+ },
+ "bikes": {
+  "xe_so": {
+   "size": [
+    0.75,
+    1.28,
+    1.93
+   ],
+   "bars": 0.74,
+   "wheel_radius": 0.29,
+   "wheelbase": 1.24,
+   "steer_limit": 30.0,
+   "triangles": {
+    "Near": 11908,
+    "Far": 1496
+   },
+   "materials": [
+    "Lamp_Low",
+    "Lamp_Tail",
+    "Lamp_Turn_L",
+    "Lamp_Turn_R",
+    "Paint",
+    "Parts"
+   ],
+   "grip": [
+    0.305,
+    1.015,
+    0.215
+   ]
+  },
+  "xe_ga": {
+   "size": [
+    0.76,
+    1.29,
+    1.93
+   ],
+   "bars": 0.75,
+   "wheel_radius": 0.262,
+   "wheelbase": 1.24,
+   "steer_limit": 30.0,
+   "triangles": {
+    "Near": 11946,
+    "Far": 1466
+   },
+   "materials": [
+    "Lamp_Low",
+    "Lamp_Tail",
+    "Lamp_Turn_L",
+    "Lamp_Turn_R",
+    "Paint",
+    "Parts"
+   ],
+   "grip": [
+    0.31,
+    1.02,
+    0.235
+   ]
+  }
+ }
+}
