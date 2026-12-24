@@ -9,6 +9,13 @@ dựng lại bằng `tools/build_models.sh`.
 - Ảnh bề mặt clean_asphalt, aerial_grass_rock và trời kloofendal_48d_partly_cloudy_puresky: Poly Haven, CC0
 - Phông Be Vietnam Pro (`game/tex/font.ttf`): Copyright 2021 The Be Vietnam Pro Project Authors, nguồn https://github.com/bettergui/BeVietnamPro,
   giấy phép SIL OFL 1.1 (https://scripts.sil.org/OFL); nguyên văn trong `LICENSES-THIRD-PARTY.txt` của bản phát hành.
+- Ảnh bề mặt nhà, vỉa hè, vỏ cây của khu phố (`game/world/town/tex/surfaces-*.webp`): ghép và chỉnh màu từ white_plaster_02, worn_mossy_plasterwall,
+  concrete_layers_02, long_white_tiles, corrugated_iron_02, roof_09, square_concrete_pavers, concrete_floor_worn_001, japanese_hackberry_bark, terrazzo_tiles,
+  brick_wall_006 của Poly Haven, CC0; cửa cuốn, cửa chớp, bạt, kệ hàng, đá bó vỉa tự vẽ trong `tools/town/make_surfaces.py`
+- Biển hiệu, biển tên phố, số nhà, tờ rơi, cờ (`game/world/town/tex/signs.webp`): tự vẽ bằng `tools/town/make_signs.py`; tên cửa hàng, tên phố, số điện thoại
+  đều đặt ra. Chữ vẽ bằng các phông SIL OFL 1.1 của Google Fonts (Lobster, Anton, Pacifico, Bungee, Patrick Hand, Paytone One, Be Vietnam Pro, Saira Condensed,
+  Sigmar One, Chonburi, Yeseva One, Alfa Slab One, Coiny); game chỉ có ảnh chữ, không kèm file phông nào trong số này
+- Nhà, cột điện, cây, xe máy, đồ đạc của khu phố: tự dựng bằng mã trong `game/world/town/`; cụm lá (`leaves.webp`) tự dựng bằng `tools/town/bake_leaves.py`
 - Âm thanh xe trong `game/audio/`: tự tổng hợp (generated locally), xem bảng dưới
 
 ## Âm thanh

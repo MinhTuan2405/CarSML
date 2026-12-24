@@ -3,6 +3,7 @@
 use super::engine::{EngineState, Motor, full_torque};
 use super::manual::{ManualBox, grinds, linearize, simple_gear};
 use super::spec::{Automatic, Gearbox, Transmission, VehicleSpec};
+use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
 pub const RPM: f64 = 60.0 / (2.0 * PI);
@@ -33,7 +34,7 @@ const RESTART_DELAY: f64 = 0.6;
 const SAME_ATTEMPT: f64 = 0.2;
 
 /// Cần số. Xe số sàn dùng R, N và D, với D là đang ở một số tiến bất kỳ.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Selector {
     P,
     R,
@@ -52,7 +53,7 @@ impl Selector {
 }
 
 /// Vì sao một thao tác bị từ chối.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Refusal {
     /// Phải đạp phanh.
     Brake,
@@ -69,7 +70,7 @@ pub enum Refusal {
 }
 
 /// Hỗ trợ cho người mới, bật tắt từng cái. Tắt hết là lái như xe thật.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriverAids {
     /// Số sàn: máy tự đạp và nhả côn.
     pub auto_clutch: bool,
@@ -132,7 +133,7 @@ pub struct Situation {
     pub wheel_radius: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Driveline {
     pub selector: Selector,
     /// -1 lùi, 0 không gài, 1.. số tiến.

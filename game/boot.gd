@@ -10,7 +10,8 @@ extends Node
 ##   --shot <thư mục> [close|drive]  chụp ảnh   --menu-shot <thư mục>  chụp các menu
 ##   --gpu-test <bài>   chọn card, giới hạn FPS, lớp F3
 ##   --road-view [mã file]  xem mạng đường trong data/roads từ trên xuống
-##   --benchmark [file.json]  đo FPS trong cabin
+##   --benchmark [file.json]  đo FPS trong cabin; thêm --town để đo ở góc phố mẫu
+##   --town-sample      lái thử ở ngã tư đô thị mẫu, xem dev/town_sample.gd
 ## Các bài thử chạy không vsync, không giới hạn FPS.
 
 const SmokeTest := preload("res://smoke_test.gd")
@@ -26,6 +27,7 @@ const MODES := {
 	"--benchmark": "res://dev/benchmark.gd",
 	"--gpu-test": "res://dev/gpu_test.gd",
 	"--road-view": "res://dev/road_view.gd",
+	"--town-sample": "res://dev/town_sample.gd",
 }
 
 

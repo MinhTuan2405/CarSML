@@ -6,8 +6,8 @@ use godot::prelude::*;
 /// Mỗi khung hình gọi `advance` rồi đọc `get_state`.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct CarLights {
-    lights: Lights,
+pub(crate) struct CarLights {
+    pub(crate) lights: Lights,
 }
 
 #[godot_api]

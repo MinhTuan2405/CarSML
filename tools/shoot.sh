@@ -1,24 +1,84 @@
 #!/usr/bin/env bash
-# Chụp ảnh trong game ở 1920x1080. Dùng: tools/shoot.sh [close|drive|gauges|lights|seat|shifter|roads] [thư mục ảnh]
+# Chụp ảnh trong game ở 1920x1080, cần GPU, xvfb và game/models/. Dùng: tools/shoot.sh [chế độ] [thư mục ảnh]
 #   không ghi gì: các góc mẫu ở điểm đầu và ba gương, in thêm FPS; mặc định lưu .scratch/shots
-#   close       : cận cảnh từng phần của xe; mặc định lưu .scratch/closeups
-#   drive       : tài xế máy lái hết tuyến, chụp ở vài mốc; mặc định lưu .scratch/drive
-#   gauges      : góc ghế lái lúc 0, 60, 100 km/h, lùi, đánh lái, kèm số của lõi; mặc định lưu .scratch/gauges
-#   lights      : từng loại đèn lúc trời tối và ban ngày, đèn báo, gạt mưa; mặc định lưu .scratch/lights
-#   seat        : ba tư thế ghế, ba gương trước và sau khi chỉnh, màn hình chỉnh; mặc định lưu .scratch/seat
-#   shifter     : cần số ở từng số của số sàn và số tự động; mặc định lưu .scratch/shifter
-#   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao; mặc định lưu .scratch/roads
-set -euo pipefail; cd "$(dirname "$0")/.."; G=${GODOT:-$HOME/opt/godot/Godot_v4.8-stable_linux.x86_64}
-MODE=; DEF=.scratch/shots; FIXED=()
+# Các chế độ sau mặc định lưu .scratch/<chế độ> (close: .scratch/closeups):
+#   close       : cận cảnh từng phần của xe
+#   drive       : tài xế máy lái hết tuyến, chụp ở vài mốc
+#   gauges      : góc ghế lái lúc 0, 60, 100 km/h, lùi, đánh lái, kèm số của lõi
+#   lights      : từng loại đèn lúc trời tối và ban ngày, đèn báo, gạt mưa
+#   seat        : ba tư thế ghế, ba gương trước và sau khi chỉnh, màn hình chỉnh
+#   shifter     : cần số ở từng số của số sàn và số tự động
+#   camera      : góc ngoài xe, lúc đổi góc, nhìn quanh, bảng phím
+#   chase       : camera sau xe cạnh cột, dưới giá long môn, sát hộ lan, lúc đổi góc
+#   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
+#   manual      : đồng hồ và câu nhắc của xe số sàn
+#   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao
+#   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
+# Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
+# Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
+source "$(dirname "$0")/../scripts/lib.sh"
+
+mirrors=(GlassL GlassC GlassR)
+with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo "${n}_$m"; done; done; }
+
+mode=views fixed=() def=shots
 case ${1:-} in
-  close) MODE=close; DEF=.scratch/closeups; shift ;;
-  gauges) MODE=gauges; DEF=.scratch/gauges; FIXED=(--fixed-fps 30); shift ;;
-  seat) MODE=seat; DEF=.scratch/seat; FIXED=(--fixed-fps 60); shift ;;
-  shifter) MODE=shifter; DEF=.scratch/shifter; FIXED=(--fixed-fps 60); shift ;;
-  roads) MODE=roads; DEF=.scratch/roads; FIXED=(--fixed-fps 60); shift ;;
-  lights) MODE=lights; DEF=.scratch/lights; FIXED=(--fixed-fps 60); shift ;;
-  drive) MODE=drive; DEF=.scratch/drive; FIXED=(--fixed-fps 15); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | town) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  '' | */* | .*) ;;
+  *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
-OUT=$(realpath -m "${1:-$DEF}"); mkdir -p "$OUT"
-timeout 300 "$G" --headless --path game --import 2>&1 | grep -E 'SCRIPT ERROR|Parse' || true
-timeout 180 xvfb-run -a -s '-screen 0 1920x1080x24' "$G" --path game --resolution 1920x1080 "${FIXED[@]}" -- --shot "$OUT" $MODE 2>&1 | grep -E '@@|SCRIPT|ERROR|WARNING|gd:' || true
+case $mode in
+  views) want=(cabin cabin2 guong_phai ngoai sau "${mirrors[@]}") ;;
+  close)
+    def=closeups fixed=()
+    want=(dau_thang dau_goc den_truoc duoi_thang duoi_goc den_sau cua_ngoai tam_cua dau_xe luoi_tan_nhiet duoi_xe nap_cop vo_lang
+      tap_lo tru_a mam_banh guong guong_trong guong_trai nut_kinh ghe "${mirrors[@]}") ;;
+  drive)
+    fixed=(--fixed-fps 15)
+    want=(1_diem_dau 2_gia_long_mon 3_cong_phai 4_dinh_doc 5_cong_trai 6_bao_diem_cuoi 7_diem_cuoi 8_da_den)
+    mapfile -t -O ${#want[@]} want < <(with_mirrors "${want[@]}") ;;
+  gauges) fixed=(--fixed-fps 30) want=(0_kmh 60_kmh 100_kmh lui_r lai_phai) ;;
+  lights)
+    want=(dem_tat_den dem_cot_{cabin,ngoai,dau_xe} dem_pha_{cabin,ngoai} dem_den_hau dem_phanh dem_lui dem_xi_nhan_trai_{truoc,sau}
+      dem_khan_cap_dong_ho ngay_dau_xe_tat ngay_dau_xe_pha_xi_nhan ngay_guong_xi_nhan ngay_den_sau ngay_dong_ho ngay_cabin
+      ngay_gat_mua_{nghi,1,2,cabin,cabin_het_tam} dem_gat_mua_cabin)
+    mapfile -t -O ${#want[@]} want < <(with_mirrors dem_phanh dem_lui) ;;
+  seat) want=(ghe_mac_dinh ghe_cao_gan ghe_thap_ngua man_hinh_ghe Glass{L,C,R}_{truoc,sau}) ;;
+  shifter) want=(so_san_{R,N,1,2,3,4,5,6} tu_dong_{P,R,N,D,S,M} ghep_{so_san,tu_dong} cabin_{so_san,tu_dong}) ;;
+  camera)
+    want=({trong_xe,ngoai}_nhin_{trai,phai,sau} chuyen_goc_{1,2,3,4,5} ngoai_chay_thang sat_ho_lan_{doc,cheo,vuong_goc} cau_nhac
+      huong_dan_phim)
+    mapfile -t -O ${#want[@]} want < <(with_mirrors ngoai) ;;
+  chase)
+    want=(hud_{0,100}_kmh canh_cot_den{,_nhin_phai} sat_ho_lan{,_cheo} duoi_gia_long_mon ben_canh_bien
+      chuyen_{vao_trong,ra_ngoai}_{toi_dan,doi_cho,sang_lai}) ;;
+  body) want=(dung_yen{,_sau} tang_toc phanh_gap{,_ghe_lai} cua_phai{,_ghe_lai}) ;;
+  manual) want=(so_san_{may_tat,so_3,chet_may} tu_dong_so_s) ;;
+  roads)
+    want=(tren_{toan_mang,nga_tu,nga_tu_gan,nga_ba,nhap,nhap_mui,het_lan,tach,bai_do,bao_loi} tren_{nga_tu,nga_ba,nhap,tach,bai_do}_chu_thich
+      lai_{toi_nga_tu,trong_nga_tu_re_phai,toi_nga_ba,duong_dan,sap_nhap,dang_nhap,sap_het_lan,toi_loi_ra,o_mui_tach,trong_loi_ra}
+      lai_{nga_tu_re_trai,nga_ba_tu_bac,pho_vong_cong}) ;;
+  town)
+    fixed=()
+    want=(1_ghe_lai 1b_ghe_lai_vach_dung 2_doc_pho 3_ghe_lai_trai 4_ghe_lai_phai 5_ngang_tam_nguoi 6_day_nha 7_cot_dien 8_via_he_xe_may
+      9_tu_tren_cao 10_cua_hang 11_pho_ngang 12_duong_cong 13_duong_cong_tren_cao)
+    [[ -z ${TOWN_VIEWS:-} ]] || IFS=, read -ra want <<<"$TOWN_VIEWS" ;;
+esac
+
+require_models
+out=$(realpath -m "${1:-$ROOT/.scratch/$def}")
+mkdir -p "$out"
+godot_import
+# user:// riêng: ảnh không phụ thuộc cài đặt, tư thế ghế, phím đã gán của người đang dùng máy.
+user=$(mktemp -d)
+new=$(mktemp -d "$out/.moi-XXXXXX")
+trap 'rm -rf "$user" "$new"' EXIT
+log=$LOG_DIR/shoot-$mode.log
+limit=${SHOOT_SECONDS:-600}
+args=(--shot "$new")
+[[ $mode == views ]] || args+=("$mode")
+rc=0
+XDG_DATA_HOME=$user timeout "$limit" xvfb-run -a -s '-screen 0 1920x1080x24' "$GODOT" --audio-driver Dummy --path "$ROOT/game" --resolution 1920x1080 "${fixed[@]}" \
+  -- "${args[@]}" >"$log" 2>&1 || rc=$?
+grep -E '@@|SCRIPT|ERROR|WARNING|gd:' "$log" || true
+take_shots "$rc" "$limit" "$log" "$new" "$out" "${want[@]}"

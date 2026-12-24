@@ -1,6 +1,6 @@
 extends Node3D
 ## Cảnh thu thử: lái CarSim thật theo kịch bản, thu từng bus ra WAV và ghi trạng thái ra state.csv.
-## Chạy bằng tools/record_car_audio.sh, phân tích bằng tools/analyze_car_audio.py.
+## Chạy bằng tools/record_car_audio.sh (cần --fixed-fps 60, xem mix_recorder.gd), phân tích bằng tools/analyze_car_audio.py.
 
 ## [giây bắt đầu, tên đoạn, ga, phanh, phanh tay, lái]. Đoạn "accel" kéo tới khi đạt 100 km/h.
 const SCRIPT_STEPS := [
@@ -20,10 +20,10 @@ const BUSES: Array[StringName] = [&"Master", CarAudio.BUS_ENGINE, CarAudio.BUS_T
 
 var _sim: Object
 var _audio: CarAudio
-var _recorders: Array[AudioEffectRecord] = []
+var _recorder := MixRecorder.new()
 var _csv: FileAccess
 var _out := ""
-var _started_us := 0
+var _seconds := 0.0
 var _step := -1
 var _ready_to_run := false
 
@@ -36,7 +36,6 @@ func _ready() -> void:
 		push_error("Thiếu --out=<thư mục>")
 		get_tree().quit(1)
 		return
-	Engine.max_fps = 60
 	var ground := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = WorldBoundaryShape3D.new()
@@ -51,10 +50,6 @@ func _ready() -> void:
 	camera.position = Vector3(-0.38, 1.2, 0.2)
 	car.add_child(camera)
 
-	for bus in BUSES:
-		var recorder := AudioEffectRecord.new()
-		AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), recorder)
-		_recorders.append(recorder)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
@@ -68,17 +63,17 @@ func _ready() -> void:
 	_sim.call("reset", Transform3D.IDENTITY)
 	_csv = FileAccess.open(_out.path_join("state.csv"), FileAccess.WRITE)
 	_csv.store_line("t,step,speed_kmh,rpm,gear,throttle,slip,heard_rpm,engine,roll,squeal,wind")
-	for recorder in _recorders:
-		recorder.set_recording_active(true)
-	_started_us = Time.get_ticks_usec()
+	_recorder.start(BUSES)
 	_ready_to_run = true
 
 
 func _process(delta: float) -> void:
 	if not _ready_to_run:
 		return
-	# Đồng hồ thật, cùng nhịp với bản thu.
-	var t := (Time.get_ticks_usec() - _started_us) / 1e6
+	# Giây của kịch bản, cũng là giây trong bản thu; không phải đồng hồ thật.
+	var t := _seconds
+	_seconds += delta
+	_recorder.advance_to(t)
 	while _step + 1 < SCRIPT_STEPS.size() and t >= SCRIPT_STEPS[_step + 1][0]:
 		_step += 1
 		_enter_step()
@@ -113,15 +108,10 @@ func _enter_step() -> void:
 		"end":
 			_ready_to_run = false
 			_csv.close()
-			for recorder in _recorders:
-				recorder.set_recording_active(false)
-			for i in BUSES.size():
-				_recorders[i].get_recording().save_to_wav(_out.path_join("%s.wav" % BUSES[i].to_lower()))
-			# Luồng âm thanh cần vài nhịp để trả các luồng phát, thoát ngay thì Godot báo rò tài nguyên.
-			# Khung hình kế tiếp gánh cả thời gian ghi file, nên chờ qua nó rồi mới hẹn giờ.
-			_audio.queue_free()
-			await get_tree().process_frame
-			await get_tree().process_frame
-			await get_tree().create_timer(0.2).timeout
+			_recorder.save(_out)
+			if _recorder.error != "":
+				push_error("Thu hỏng: " + _recorder.error)
+				get_tree().quit(1)
+				return
 			print("[AUDIO] RECORDED %s" % _out)
 			get_tree().quit()

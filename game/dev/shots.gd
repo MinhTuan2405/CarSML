@@ -11,6 +11,7 @@ extends Node
 ##   seat            ba tư thế ghế, gương trước và sau khi chỉnh, màn hình chỉnh; nằm ở seat_shots.gd, chạy cùng --fixed-fps 60
 ##   chase           camera sau xe cạnh cột, dưới giá long môn, sát hộ lan, lúc đổi góc; nằm ở chase_shots.gd, chạy cùng --fixed-fps 60
 ##   roads           mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao; nằm ở roads_shots.gd, chạy cùng --fixed-fps 60
+##   town            ngã tư đô thị mẫu; nằm ở town_shots.gd
 ##   shifter         cần số ở từng số, số sàn và tự động; nằm ở shifter_shots.gd, chạy cùng --fixed-fps 60
 
 const Main := preload("res://main.tscn")
@@ -58,7 +59,8 @@ const WARMUP := 100
 const CLOSE_WARMUP := 15
 
 var _main: Node3D
-var _camera := Camera3D.new()
+## Chỉ có ở các góc chụp đứng yên; tạo sẵn mà không gắn vào cây thì Godot báo rò lúc thoát.
+var _camera: Camera3D
 var _dir := ""
 var _mode := ""
 var _views := []
@@ -72,7 +74,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
-	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads"]:
+	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "town"]:
 		set_process(false)
 		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
 		return
@@ -103,6 +105,7 @@ func _ready() -> void:
 	_main.traffic.running = false
 	_main.hud.visible = false
 	_views = CLOSEUPS if _mode == "close" else VIEWS
+	_camera = Camera3D.new()
 	_main.car.add_child(_camera)
 	_camera.near = _main.camera.near
 	_camera.far = _main.camera.far

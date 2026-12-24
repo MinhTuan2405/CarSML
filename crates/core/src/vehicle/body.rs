@@ -1,9 +1,10 @@
 //! Thân xe là vật rắn 6 bậc tự do: hướng quay (quaternion), vận tốc, vận tốc góc và tích phân.
 
 use super::world::Vec3;
+use serde::{Deserialize, Serialize};
 
 /// Hướng quay của thân xe. Quaternion đơn vị (w, x, y, z).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Rotation {
     w: f64,
     v: Vec3,
@@ -94,7 +95,7 @@ pub struct Inertia {
 }
 
 /// Chuyển động của trọng tâm.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RigidBody {
     /// Trọng tâm.
     pub center: Vec3,

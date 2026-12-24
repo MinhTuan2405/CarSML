@@ -1,19 +1,26 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-08, V02-10 và V03-02.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-07.
 
 ## Đã kiểm chứng
 
 | Việc | Cách thử | Kết quả |
 |---|---|---|
 | Hàm Rust chạy trong Godot trên Linux | `scripts/test.sh`, Godot 4.8 headless | PASS |
-| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS: ZIP 189 MB, 10 file, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
+| Gói phát hành: ZIP, `SHA256SUMS`, ghi chú | `scripts/package.sh && scripts/test-package.sh`, Wine headless, `CarSML.exe` mở thẳng từ thư mục vừa giải nén | PASS ở v0.2.0: ZIP 189 MB, smoke test và lái hết tuyến đạt, PCK có đủ 9 model |
+| Gói không mang đường dẫn máy dựng (V02-09b) | `scripts/test-package.sh`, 2026-12-24; ca âm: DLL có chèn đường dẫn home | PASS: `carsml_godot.dll` không còn tên tài khoản ở dạng nào (trước: 136 chuỗi đường dẫn và 20 tên ký hiệu thư viện import); hai ca âm FAIL đúng |
 | Bản 0.0.1 tự cập nhật lên đúng ZIP và `SHA256SUMS` của `package.sh` | `scripts/test-package.sh`, Wine headless, máy chủ giả | PASS: mở lại đúng bản mới, mọi file trong gói đúng chỗ |
 | Cập nhật thật qua HTTPS: bản 0.0.1 lên v0.1.0 trên GitHub | `scripts/test-update-live.sh`, 2026-12-24, Wine có mạng, chứng chỉ gốc của server | PASS: mở lại đúng 0.1.0, mọi file giống ZIP tải bằng curl, cài đặt còn nguyên, smoke test đạt. Không có file chứng chỉ thì Wine báo `TLS handshake error: -9984` |
 | Gói hỏng hoặc thiếu model bị chặn | `test-package.sh` (checksum sai, thiếu `data/`); đổi tên `game/models/` hoặc một model rồi chạy `package.sh` | FAIL đúng, câu báo nói chạy `tools/build_models.sh` |
 | Xuất `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll` | `scripts/build-windows.sh` | Đạt; DLL chỉ cần thư viện có sẵn của Windows |
 | Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
 | Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
+| Lưu chuyến đi trong lõi: chụp trạng thái, nạp vào xe khác, chạy tiếp 10 giây | `cargo test -p carsml-core --test save`: số tự động, số sàn đang nửa côn, máy chết | Đạt, trùng từng bit. Số đo của xe trước và sau thay đổi giống hệt |
+| Lưu giữa tuyến, bỏ cảnh, dựng lại từ file, lái tới đích | `--drive-test trip` | PASS: lệch 0,000 mm lúc mở lại và cả sau 2 giây chạy tiếp; tới đích thì file lưu bị xóa |
+| Tiếp tục và Chuyến mới trong menu bằng chuột, phím, tay cầm giả; về menu, Thoát, đóng cửa sổ; file hỏng | `--menu-test trip`, rồi `trip_back` ở tiến trình khác | PASS |
+| Bấm nút X của cửa sổ thật khi xe đang chạy | Game mở bình thường trên Xvfb có GPU, gửi `WM_DELETE_WINDOW` | Thoát mã 0 sau 0,9 giây, mở lại đúng quãng đường |
+| Cập nhật game không đụng chuyến đang lưu | `scripts/test-update.sh`, Wine headless | PASS: file giống từng byte, cả bản cũ và bản mới đều đọc được |
+| Một lần tự lưu | `--drive-test trip`, bản dev, Linux | Luồng chính bận khoảng 0,3 ms, file 7 KB |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -31,6 +38,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi phím trong Input Map có tác dụng và có trong bảng F1 | `--drive-test controls`: gửi phím giả cho từng phím, đọc chữ trên bảng | PASS |
 | Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
 | Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
+| Góc phố đô thị mẫu: cùng seed ra cùng lưới, khác seed ra dãy khác; 75 dãy ở ba khu không có hai nhà sát nhau cùng kiểu hay cùng màu tường, cửa hàng nào cũng có chữ trên biển, mọi nhà chắn được xe; số mặt lưới dưới ngưỡng | `--drive-test town`, Godot headless | PASS |
+| Lái qua ngã tư mẫu ở 40 km/h; leo vỉa hè tông vào dãy nhà ở 35 km/h | `--drive-test town_drive`, Godot headless | PASS: không rơi, không lệch làn; mũi xe dừng ở mặt nhà |
+| Hình ngã tư mẫu: ghế lái, dọc phố, trái, phải, dãy nhà, cột điện, vỉa hè | `tools/shoot.sh town`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt; khác biệt còn lại ghi ở mục hạn chế |
 | Đổi camera ở 80 km/h, bấm dồn dập, vừa đổi vừa nhìn quanh | `--drive-test camera` | PASS: camera chỉ đổi chỗ ở khung hình tối hẳn, không khung nào nằm trong thân xe |
 | Lái hết tuyến ở camera sau xe, có giao thông, đổi góc 20 lần (cạnh cột đèn, dưới giá long môn, sát hộ lan) | `--drive-test chase`, Godot headless | PASS: 114 s, không khung nào camera ở trong vật cản hay thân xe, mỗi khung dời nhiều nhất 1,7 cm so với xe |
 | Tốc độ, số đang gài, chữ máy tắt và chết máy ở camera sau xe khớp lõi mọi khung hình, ẩn ở ghế lái | `--drive-test chase`: D1-D7, P R N D S, số sàn, chết máy | PASS |
@@ -86,6 +96,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
+| Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
+| Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | PASS lúc tải máy trên 80: dòng rò 34 -> 0, Jolt 0. 34 cảnh báo còn lại đều do ca âm, có `[MONG ĐỢI]` |
+| Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
+| `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | PASS; `body` 5/5 lần đủ ảnh ở tải 40-93, lần lâu nhất 162 giây kể cả chờ khóa GPU; cả 11 chế độ đủ ảnh |
+| Lớp F3 và câu báo không che logo, nút của menu chính | `--menu-test layout` ở sáu cỡ cửa sổ; ảnh `menu_chinh_f3` ở ba cỡ, đã mở xem | PASS |
 | Đọc và kiểm dữ liệu đường: mỗi loại lỗi (đoạn hở, làn không nối, bán kính nhỏ, dốc lớn, chồng lấn, gãy góc, tuyến không đi được) nêu đúng dòng và tên | `cargo test -p carsml-core --test road_errors` | 10 test đạt |
 | Đồ thị làn, định vị (mọi làn, trong nút giao), tìm đường ngắn nhất kể cả khi đi nhầm; tim đường cao tốc mẫu trùng bản cũ | `cargo test -p carsml-core --test road_network` | 10 test đạt; lệch dưới 2 mm |
 | Mặt đường không khe, không chồng; vạch nằm trên mặt đường; chỉ sửa chữ trong file dữ liệu (bán kính, thêm làn, dời nút giao) là lưới và đồ thị làn đổi | `cargo test -p carsml-core --test road_mesh` | 7 test đạt |
@@ -145,6 +160,16 @@ Tiếng hộp số, mức trong dải tần của từng tiếng ở bản trộ
 
 ### FPS trong cabin (V01-04)
 
+**Mốc 60 FPS: đạt**, tính bằng `scripts/benchmark.sh 3 --small-window` (vẽ đủ 1920x1080, thu vào cửa sổ nhỏ để bỏ khâu chép hình của Xvfb; quyết định và lý do ở
+DECISIONS.md). Đo ngày 2026-12-24 trên main 5e32f2f, RTX 3060, tải server lên 55:
+
+| Cách đo | Trung bình ba lần | 1 % thấp |
+|---|---|---|
+| `--small-window` (tính mốc) | 83,6 / 78,7 / 88,5 | 35,5 / 44,3 / 70,7 |
+| Cửa sổ Xvfb 1080p, cùng lúc | 53,5 / 32,8 / 31,9 | không ghi lại |
+
+Các bảng dưới đây là số cũ, đo qua cửa sổ Xvfb 1080p trừ khi ghi khác.
+
 `scripts/benchmark.sh`, 1920x1080, tắt vsync, ba gương bật, xe chạy 750 m trong giao thông. Máy: server huyqdinh, RTX 3060, Ryzen 9 5950X.
 Server dùng chung: GPU rảnh trước mọi lần đo (0-1 %), nhưng CPU thì người khác dùng nhiều. Dưới đây là đủ 12 lần đo, không bỏ lần nào.
 
@@ -183,6 +208,17 @@ Số của vòng 1: mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lư�
 một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
 DECISIONS.md).
 
+Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
+
+| Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
+|---|---|---|---|---|
+| 1 | 80.9 | 55.9 | 48.2 | 9.0, 7.1 |
+| 2 | 70.4 | 37.8 | 22.7 | 7.1, 41.0 |
+| 3 | 84.2 | 74.6 | 69.6 | 41.0, 26.2 |
+
+Mỗi khung hình 614 lệnh vẽ, 3.66 triệu tam giác; GPU 8.15 ms cho camera chính, 1.5-1.7 ms cho một gương; 1122 MB bộ nhớ hình. Đây là số `--small-window`, chưa
+gồm khoản chép hình của Xvfb. Chạy 20 km/h dọc phố (`--town-drive`, một lần, trước lần chỉnh hình cuối): trung bình 85.9, 1% thấp 73.2.
+
 ## Xem game đang chạy trên card nào (chủ dự án làm trên laptop)
 
 Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách xác nhận:
@@ -202,6 +238,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa kiểm chứng
 
+- Lưu chuyến đi trên Windows thật: đóng bằng Alt+F4, tắt máy lúc đang chơi, ổ đĩa đầy.
 - Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
@@ -221,9 +258,11 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
+- Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
-- 1% thấp dưới 60 FPS ở mọi lần đo (cao nhất 56.5), và FPS tụt mạnh khi CPU bị chiếm.
+- 1% thấp dưới 60 FPS ở hầu hết lần đo, và FPS tụt mạnh khi CPU bị chiếm.
+- Đóng game trong khoảng một giây đầu, lúc model đang nạp ở luồng nền, thì log còn báo rò vài `RefCounted`. Không ảnh hưởng người chơi.
 - Bảng đồng hồ: ở tư thế mặc định vành vô lăng không còn che số và đèn báo; nâng ghế cao thì vành lại che, như xe thật. Quãng đường tính
   từ lúc đặt xe, chưa có công tơ mét tổng. Chưa có nhiệt độ máy, đồng hồ giờ.
 - Ở ghế lái mà thiếu `game/models/` thì không thấy tốc độ, vì bảng đồng hồ nằm trong model. Camera sau xe có tốc độ và số ở góc màn hình.
@@ -231,9 +270,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
-- Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
-- Godot headless sập một lần (signal 11) trong bài `manual_keys` khi chạy `build-all.sh` lúc tải máy 94: một luồng phụ của engine gọi `propagate_notification` lên `/root`.
-  Chạy lại 32 lần (nửa trên V02-08, nửa trên main) không gặp nữa; chưa rõ nguyên nhân.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet. Xe vẫn chưa va vào cột, biển, cây. Trên tuyến hiện tại các vật này đều nằm sau hộ lan
   nên hộ lan đã chặn camera trước.
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
@@ -253,3 +289,5 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
 - Người chơi vẫn chỉ vào được cao tốc mẫu; `thu_nut_giao.json` mới mở được từ test và `--road-view`.
+- Ngã tư đô thị mẫu (V03-01) đứng riêng, chưa nối vào tuyến chơi; chưa có xe và người chạy trên phố, đèn tín hiệu mới có hình, màn hình giữa xe để trống vì chưa có bản đồ phố.
+  Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.

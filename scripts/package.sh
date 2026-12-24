@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Đóng gói bản phát hành vào dist/: ZIP cho Windows, SHA256SUMS, RELEASE_NOTES.md. Không đưa gì lên mạng.
 # Dùng: scripts/package.sh [--fps-file <file chứa số đo FPS> | --fps "<số đo>"]   (không cho thì ghi "chưa đo")
+# Phần FPS phải có dòng "Cách đo: ..." nói số đo bằng cách nào, vì cùng một bản game mà hai cách đo ra số khác hẳn nhau.
 # Quy ước của gói: DECISIONS.md, mục "Tự cập nhật". Thử gói: scripts/test-package.sh.
 source "$(dirname "$0")/lib.sh"
 
@@ -14,6 +15,7 @@ while (($#)); do
     *) die "Không hiểu tham số $1" ;;
   esac
 done
+[[ $fps == "chưa đo" ]] || grep -qE 'Cách đo: *[^ ]' <<<"$fps" || die "Phần FPS thiếu dòng \"Cách đo: ...\" (ví dụ: benchmark.sh 3 --small-window, máy nào, commit nào)"
 cd "$ROOT"
 
 version=$(app_version)

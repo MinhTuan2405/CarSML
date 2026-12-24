@@ -2,8 +2,10 @@
 # MỘT lệnh build và test toàn bộ, chạy được từ bản clone mới.
 source "$(dirname "$0")/lib.sh"
 S=$ROOT/scripts
+started=$(mktemp)
 "$S/check-environment.sh"
 "$S/test-clean-worktrees.sh"
+"$S/test-shoot.sh"
 "$S/setup-windows-target.sh"
 
 # DLL Windows và phần Linux không đụng nhau nên build cùng lúc.
@@ -18,4 +20,11 @@ trap - EXIT
 "$S/build-windows.sh" --allow-missing-models
 "$S/test-windows.sh"
 "$S/test-update.sh"
+step "Rà mọi log của lần chạy này: không có ERROR, WARNING nào ngoài các ca âm"
+bad=0
+while read -r log; do
+  if odd_warnings "$log" | sed "s#^#$(basename "$log"): #"; then bad=1; fi
+done < <(find "$LOG_DIR" "$ROOT/.scratch/update-test/logs" -name '*.log' -newer "$started" | sort)
+rm -f "$started"
+[[ $bad -eq 0 ]] || die "Log có cảnh báo lạ, xem các dòng trên"
 step "XONG: build và test toàn bộ đều đạt"

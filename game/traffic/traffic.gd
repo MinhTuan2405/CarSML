@@ -38,8 +38,9 @@ func _init(road_path: RoadPath) -> void:
 
 func _ready() -> void:
 	for t: Dictionary in _path.data.traffic:
-		var body := AnimatableBody3D.new()
-		body.sync_to_physics = false
+		# Không dùng AnimatableBody3D: nó làm Jolt thức ở mọi nhịp và chia việc cho mọi luồng dù không có gì để giải (V02-09). Xe
+		# người chơi chỉ dò hình dạng, không cần vận tốc của vật; không có vật rắn nào trong cảnh bị xe này đẩy.
+		var body := StaticBody3D.new()
 		body.collision_layer = Layers.SOLID
 		body.collision_mask = 0
 		var size: Vector3 = SIZES[t.model]
@@ -62,10 +63,15 @@ func _ready() -> void:
 	restart()
 
 
-func restart() -> void:
+## Xếp xe quanh lý trình `from`, mặc định là điểm đầu. Chỗ khác thì xe đi sau vào ở tốc độ đã nhường người chơi, vì có thể người chơi
+## đang đứng ngay trước mũi nó.
+func restart(from := _path.start) -> void:
 	for c in _cars:
-		c.s = _path.start + c.ahead
+		c.s = wrapf(from + c.ahead, END_MARGIN, _path.length - END_MARGIN)
 		c.speed = c.cruise
+	for c in _cars:
+		if from != _path.start:
+			c.speed = _wanted_speed(c, signf(c.lane))
 		c.want = c.cruise
 		c.think = THINK_PERIOD * _cars.find(c) / _cars.size()
 		_place(c)

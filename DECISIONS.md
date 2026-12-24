@@ -273,7 +273,7 @@ tốn nhất là vẽ lại bảng đồng hồ (1.6 ms CPU, 2.4 ms thời gian 
   qua Xvfb, nên không phải thời gian CPU thuần của game.
 - Các việc trên giảm CPU (quạt, máy có CPU yếu) nhưng không làm `benchmark.sh` nhanh lên: trên server mỗi khung bị chặn bởi GPU cộng khâu chép hình qua Xvfb.
   Muốn FPS ở đó tăng thì phải giảm việc của GPU; đắt nhất là nội thất xe (gần 2 triệu tam giác), SSAO với SSIL, và cảnh ven đường, mỗi thứ 1-1.5 ms.
-- `benchmark.sh --small-window` vẽ cảnh ở 1080p rồi thu vào cửa sổ 320x180, gần như bỏ khâu chép hình. Đây là số phụ. Không dùng `force_draw(false)` để bỏ khâu
+- `benchmark.sh --small-window` vẽ cảnh ở 1080p rồi thu vào cửa sổ 320x180, gần như bỏ khâu chép hình. (Từ V02-09 mốc của V01-04 tính bằng số này.) Không dùng `force_draw(false)` để bỏ khâu
   đó: đã thử, có khung hình gương không được vẽ mà số vẫn đẹp. Benchmark giờ báo lỗi nếu có gương không được vẽ.
 
 ## 2026-12-24: Thân xe 6 bậc tự do tựa trên bốn hệ treo (V02-01)
@@ -462,3 +462,76 @@ Thay phần nói về mô-men sau 5500 vòng/phút và "không chặn cứng" tr
 - Dữ liệu sai thì không dựng gì cả và liệt kê hết lỗi một lần. Khóa lạ cũng là lỗi, để gõ sai tên khóa thì biết.
 - **Ngưỡng kiểm (bán kính, độ dốc, tĩnh không) và kích thước vạch là số ước**, chọn để bắt lỗi nhập liệu, chưa đối chiếu quy chuẩn. V05-01 đối chiếu biển và vạch.
 - Chưa có vòng xuyến: phần này chỉ làm nếu kịp.
+
+## 2026-12-24: Mốc 60 FPS của V01-04 đo bằng `--small-window` (V02-09)
+
+Điều phối viên quyết định: mốc tính bằng `scripts/benchmark.sh 3 --small-window`. Cảnh vẫn vẽ đủ 1920x1080 rồi thu vào cửa sổ nhỏ, bỏ khâu chép hình của Xvfb, thứ chỉ
+có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f, RTX 3060, tải server lên tới 55:
+
+| Cách đo | Trung bình ba lần | 1 % thấp |
+|---|---|---|
+| `--small-window` (tính mốc) | 83,6 / 78,7 / 88,5 | 35,5 / 44,3 / 70,7 |
+| Cửa sổ Xvfb 1080p, cùng lúc | 53,5 / 32,8 / 31,9 | không ghi lại |
+
+Đây là số trên server; laptop RTX 3050 chưa đo. Báo số FPS ở đâu cũng phải kèm cách đo, và `scripts/package.sh` từ chối phần FPS không có dòng "Cách đo:".
+
+## 2026-12-24: Dọn cảnh báo và test chập chờn (V02-09)
+
+- **Sập signal 11 là lỗi tranh chấp trong bộ trộn âm thanh của Godot 4.8.** Luồng trộn chép bảng âm lượng theo bus của từng tiếng mà không giữ chỗ; luồng chính thay bảng
+  rồi xóa bảng cũ sau hai khung hình. Dưới `--fixed-fps` headless hai khung hình chưa tới 1 ms, nên luồng trộn bị ngắt đúng lúc là đọc vùng nhớ đã xóa. Dòng
+  `propagate_notification` lên `/root` chỉ là hệ quả: trình bắt sập của Godot tự gửi thông báo "đang sập" từ luồng bị sập. Dựng lại được mọi lần bằng cách giữ riêng
+  luồng trộn 25 ms ở chỗ đó. Autoload `system/mixer_guard.gd` lấy rồi trả khóa bộ trộn mỗi khung hình, nên không bảng nào bị xóa khi lượt trộn còn dở. Game thật
+  cũng dính về lý thuyết (FPS cao, máy nghẽn), nên bộ gác chạy cả ngoài test.
+- **Rò tài nguyên lúc thoát là các tiếng đang phát**: Godot dừng tiếng khi node bị xóa, nhưng luồng trộn cần thêm vài lượt mới trả. Cùng autoload đó chờ ở
+  `NOTIFICATION_PREDELETE`; nó đứng đầu danh sách autoload nên bị xóa sau cùng. Một chỗ này dùng cho mọi đường thoát, thay cho việc chờ ở từng bài test. Camera rò ở chế độ
+  chụp là `Camera3D` tạo sẵn mà không gắn vào cây.
+- **Jolt "maximum number of jobs"**: xe giao thông là `AnimatableBody3D`, tức thân kinematic luôn thức, nên mỗi nhịp Jolt chia việc cho mọi luồng dù không có gì để giải. Máy
+  bận thì việc cũ chưa kịp thu hồi đã tới nhịp sau và đầy 2048 chỗ. Đổi sang `StaticBody3D`: lõi chỉ dò hình dạng, không đọc vận tốc của vật. Số lần đánh thức luồng phụ trong
+  bài `route` từ 1.736.074 còn 192. Sau này có `RigidBody3D` cần bị xe giao thông đẩy thì phải xem lại.
+- **Thu âm khóa theo số mẫu** (`audio/mix_recorder.gd`): cảnh thu giữ khóa bộ trộn, chỉ thả cho trộn từng khối khi mô phỏng đã đi tới đó. Trước đây hai bên cùng chạy theo
+  đồng hồ thật nên máy bận là lệch. Movie Maker của Godot (`--write-movie`) không chạy được headless. Hai lần thu giờ giống nhau từng byte. Bản thu lưu 32 bit, nhưng đo ở
+  16 bit như trước, vì 32 bit còn giữ cả vòng lặp đang phát ở mức câm -80 dB.
+- **Danh sách ảnh nằm trong script chụp**, không lấy từ game: game hỏng từ đầu thì không tự khai được là thiếu gì. Ảnh lạ cũng là lỗi, để danh sách không cũ đi.
+- **Log của `build-all.sh` không được có ERROR, WARNING ngoài danh sách `expected_warnings`** trong `scripts/lib.sh`. Dòng do ca âm gây ra vẫn in, có `[MONG ĐỢI]` ở đầu.
+- Lớp F3 dời sang phải cột nút khi menu chính đang mở; lúc lái giữ chỗ cũ.
+
+## 2026-12-24: Bản phát hành không mang đường dẫn máy dựng (V02-09b)
+
+- `carsml_godot.dll` của gói 0.2.0 đầu tiên chứa 136 chuỗi `/home/<tên tài khoản>`: rustc ghi đường dẫn file nguồn vào thông báo panic. `scripts/lib.sh` đặt
+  `--remap-path-prefix` cho bản `.so` (DLL: xem gạch đầu dòng dưới): repo thành `/carsml`, `CARGO_HOME` thành `/cargo`, `RUSTUP_HOME` thành `/rustup`, phần còn lại
+  của home thành `/home/build`. Thông báo panic vẫn còn đủ tên file và dòng. Không dùng `.cargo/config.toml` vì nó không nhận biến môi trường. Gõ `cargo` tay thì không
+  có cờ này, nên cargo dựng lại khi đổi qua lại với script.
+- `scripts/test-package.sh` quét mọi file trong gói, chỉ tìm dữ liệu của máy đang dựng (HOME, CARGO_HOME, RUSTUP_HOME, gốc repo, tên tài khoản), lấy lúc chạy.
+  `/home/runner` trong `CarSML.exe` là của máy dựng export template Godot, không tính. Phần nén bên trong PCK không quét được theo cách này.
+- DLL vẫn còn 20 chuỗi `_head__home_<tài khoản>_...`: tên ký hiệu của thư viện import (raw-dylib) đặt theo đường dẫn file tạm trong thư mục target, dấu `/` đã
+  thành `_`, nên remap không đổi được. `build-windows.sh` nay gắn repo, target, `CARGO_HOME`, `RUSTUP_HOME` vào `/carsml`, `/carsml-target`, `/cargo`, `/rustup` trong
+  container, nên trong đó không có đường dẫn riêng nào để ghi và không cần remap. Không chọn gỡ bảng ký hiệu (strip): mất tên hàm trong backtrace, mà đường dẫn vẫn
+  đi vào bản dựng. `test-package.sh` tìm tên tài khoản ở mọi dạng, không phân biệt hoa thường, và các đường dẫn ở cả dạng đổi thành `_`.
+
+## 2026-12-24: Bộ dựng phố Việt Nam (V03-01)
+
+- **Mọi nhà, cột, cây, xe máy sinh bằng mã từ tham số và seed**, không dùng model tải về: không có bộ nhà ống Việt Nam nào vừa đủ biến thể vừa rõ giấy phép, và tuyến 5-8 km
+  cần nhiều nhà khác nhau hơn số model có thể chứa trong gói.
+- **Một vật liệu, một `Texture2DArray` 16 lớp cho mọi thứ đục.** Mỗi khối phố dài 27 m gộp thành một lưới `base`, một lưới `detail` ẩn sau 75 m, một lưới biển hiệu, một lưới lá.
+  Màu, loại bề mặt, độ bóng nằm trong đỉnh. Nhờ vậy cả ngã tư khoảng 600 lệnh vẽ tính cả bóng đổ và gương. Ai thêm vật liệu riêng cho từng nhà thì test `town` báo FAIL.
+- **LOD cộng thêm, không thay lưới**: khối xa chỉ mất phần chi tiết nên không thấy nhà đổi hình. Cây, xe máy là `MultiMesh` có bản gần và bản xa.
+- **Dây điện nở ra cho đủ một điểm ảnh trong shader**, vì dây 1 cm ở xa mảnh hơn điểm ảnh và đứt nét. Phản chiếu của dây và lá để gần 0: nhìn sượt thì chúng trắng xóa.
+- **Nhà chọn kiểu ngay khi gọi `create`**, lưới tính sau và chạy được ở luồng phụ. `seen` dùng chung giữa các dãy nên thứ tự gọi phải cố định thì kết quả mới lặp lại được.
+- **Bó vỉa cao 15 cm có mặt vát 10 cm trong hình va chạm**, để bánh xe leo được khi chạy chậm. Nhà là hộp va chạm; cây, cột là trụ; hàng xe máy là một hộp.
+- **Không khí trong phố chỉnh từ ngoài** (`atmosphere.gd` ghi vào `Environment` đang chạy, có mức 0-1) để cao tốc giữ nguyên và V03-03 chuyển dần khi vào phố.
+- Test headless không đếm được lệnh vẽ, nên chặn số mặt lưới của cảnh (ngưỡng 900, hiện khoảng 700); số lệnh vẽ thật do `tools/shoot.sh town` và `scripts/benchmark.sh ... --town` in.
+
+## 2026-12-24: Lưu chuyến đi (V03-07)
+
+- **Lưu ở `user://saves/`, tức `%APPDATA%\CarSML\saves`**, không phải `%LOCALAPPDATA%` như đặc tả ghi. Godot đặt `user://` ở `%APPDATA%` và cài đặt, phím, tư thế ghế
+  đã nằm đó; tách riêng file lưu sang chỗ khác thì người chơi phải tìm ở hai nơi. Không lưu trong thư mục game: bản cập nhật thay file ở đó, và thư mục có thể không cho ghi.
+  Trình cập nhật chỉ đụng thư mục cài: có test đọc `apply.cmd`, và `scripts/test-update.sh` đặt sẵn một file lưu rồi so từng byte sau khi cập nhật.
+- **Lưu toàn bộ trạng thái mô phỏng**, không chỉ vị trí và tốc độ: chạy tiếp từ file trùng từng bit với xe không dừng, nên so được bằng test. Vị trí là tọa độ thế giới kèm
+  tên file tuyến và tên tuyến, không dựa vào lý trình, để mạng đường mới không làm hỏng ý nghĩa của nó.
+- **JSON có version và checksum.** Ghi vào `trip.tmp`, đẩy xuống đĩa, đổi `trip.json` cũ thành `trip.backup.json`, rồi đổi tên file mới. File hỏng, file của bản game mới hơn,
+  tuyến hay xe không còn thì đổi tên thành `trip.broken-N.json`, không xóa.
+- **Tự lưu ghi ở luồng khác.** Luồng chính chỉ chụp trạng thái và viết JSON, đo được khoảng 0,3 ms một lần (bản dev, Linux). Lúc rời game thì ghi ngay tại chỗ, xong mới thoát.
+- **Xe đang chạy lúc lưu thì mở lại ở menu tạm dừng**, giữ nguyên tốc độ. Xe đang đứng thì vào lái luôn.
+- **Chuyến chưa đi quá 5 m thì không lưu**, để mở game rồi thoát ngay không sinh ra chuyến dở. Về điểm đầu giữa đường là bỏ chuyến cũ.
+- **Hộp số của chuyến thắng cài đặt**: tiếp tục chuyến số sàn thì cài đặt đổi theo. Các hỗ trợ lái thì theo cài đặt hiện tại.
+- **Xe giao thông không lưu**, xếp lại quanh người chơi. Xe đi sau vào ở tốc độ đã nhường, vì người chơi có thể đang đứng giữa đường.

@@ -4,6 +4,7 @@ mod car_lights;
 mod car_sim;
 mod gpu;
 mod roads;
+mod trip;
 mod updater;
 
 use godot::prelude::*;

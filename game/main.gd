@@ -3,6 +3,8 @@ extends Node3D
 ## Mỗi phần nằm ở file riêng; file này chỉ nối chúng lại.
 
 signal arrived
+## Xe vừa được đưa về điểm đầu.
+signal restarted
 
 const RoadPath := preload("res://world/road_path.gd")
 const Surroundings := preload("res://world/environment.gd")
@@ -42,7 +44,8 @@ var has_arrived := false
 ## Nội dung lỗi khi không mở được cảnh.
 var error := ""
 
-var _seconds := 0.0
+## Thời gian của chuyến, giây, đếm từ lúc xe lăn bánh.
+var seconds := 0.0
 
 
 func _ready() -> void:
@@ -101,8 +104,21 @@ func restart() -> void:
 	camera.snap()
 	traffic.restart()
 	has_arrived = false
-	_seconds = 0.0
+	seconds = 0.0
 	place.x = path.start
+	hud.show_banner("")
+	restarted.emit()
+
+
+## Xe vừa được đặt vào giữa một chuyến đã lưu (system/trip_save.gd): các phần khác theo tới chỗ đó.
+func resume_at(trip_seconds: float) -> void:
+	keyboard.release()
+	camera.snap()
+	has_arrived = false
+	seconds = trip_seconds
+	place.x = -1.0
+	_track()
+	traffic.restart(place.x)
 	hud.show_banner("")
 
 
@@ -110,10 +126,10 @@ func _process(delta: float) -> void:
 	_track()
 	gps.show_position(place.x, delta)
 	if not has_arrived:
-		_seconds += delta if absf(car.state.speed_kmh) > 0.1 or _seconds > 0.0 else 0.0
+		seconds += delta if absf(car.state.speed_kmh) > 0.1 or seconds > 0.0 else 0.0
 		if place.x >= path.finish:
 			has_arrived = true
-			hud.show_banner("Đã đến điểm cuối   %d:%02d\nNhấn %s để chạy lại" % [int(_seconds) / 60, int(_seconds) % 60, KeyGuide.keys_of("restart")[0]])
+			hud.show_banner("Đã đến điểm cuối   %d:%02d\nNhấn %s để chạy lại" % [int(seconds) / 60, int(seconds) % 60, KeyGuide.keys_of("restart")[0]])
 			arrived.emit()
 	if place.x < path.limit_min or place.x > path.limit_max:
 		restart()

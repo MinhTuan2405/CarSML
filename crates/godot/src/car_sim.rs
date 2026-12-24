@@ -4,7 +4,7 @@
 use carsml_core::units::ms_to_kmh;
 use carsml_core::vehicle::{
     BodyBox, Contact, Controls, DriverAids, EngineState, Gearbox, Ground, Pose, Refusal, Selector,
-    Vec3, VehicleSim, VehicleSpec, World,
+    Vec3, VehicleSim, VehicleSnapshot, VehicleSpec, World,
 };
 use godot::classes::{
     BoxShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -17,12 +17,14 @@ use std::path::{Path, PathBuf};
 const GRIP_META: &str = "grip";
 /// Số cặp điểm chạm tối đa lấy về mỗi lần hỏi.
 const MAX_CONTACTS: i32 = 16;
+/// Nạp chuyến đã lưu: mặt đường phải nằm trong khoảng này trên hay dưới gốc xe, m. Rộng để xe lưu lúc đang nảy vẫn nạp được.
+const GROUND_WITHIN: f64 = 3.0;
 
 /// Cách dùng: `load_vehicle` → `set_world` → `reset`, rồi mỗi khung hình `set_input`, `advance(delta)`,
 /// gán `get_transform()` cho xe và đọc `get_state()`.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct CarSim {
+pub(crate) struct CarSim {
     sim: Option<VehicleSim>,
     aids: DriverAids,
     clutch: f64,
@@ -280,6 +282,29 @@ impl CarSim {
     }
 }
 
+/// Cho `CarSmlTrip` (trip.rs): lưu và nạp lại chuyến đang chạy.
+impl CarSim {
+    pub(crate) fn snapshot(&self) -> Option<VehicleSnapshot> {
+        self.sim.as_ref().map(VehicleSim::snapshot)
+    }
+
+    /// Hỗ trợ người lái lấy theo lần `set_aids` gần nhất chứ không theo lúc lưu: người chơi có thể vừa đổi trong Cài đặt.
+    pub(crate) fn restore(&mut self, saved: &VehicleSnapshot) -> Result<(), String> {
+        let (Some(sim), Some(world)) = (&mut self.sim, &self.world) else {
+            return Err("chưa gọi load_vehicle và set_world".into());
+        };
+        // Đường có thể đã đổi hình ở bản game mới: dưới xe phải còn mặt đường, không thì xe rơi mãi.
+        let at = saved.state().pose.position;
+        let (top, bottom) = (at.y + GROUND_WITHIN, at.y - GROUND_WITHIN);
+        if world.ground(at.x, at.z, top, bottom).is_none() {
+            return Err(format!("không có mặt đường ở {at:?}"));
+        }
+        sim.restore(saved)?;
+        sim.set_aids(self.aids);
+        Ok(())
+    }
+}
+
 /// Trả lời câu hỏi của lõi bằng truy vấn không gian của Godot. Giữ sẵn các đối tượng truy vấn để khỏi cấp phát mỗi nhịp.
 struct GodotWorld {
     space: Gd<PhysicsDirectSpaceState3D>,
@@ -367,7 +392,7 @@ pub(crate) fn data_dir() -> PathBuf {
     }
 }
 
-fn read_vehicle(id: &str) -> Result<VehicleSpec, String> {
+pub(crate) fn read_vehicle(id: &str) -> Result<VehicleSpec, String> {
     let valid = |c: char| c.is_ascii_alphanumeric() || c == '_';
     if id.is_empty() || !id.chars().all(valid) {
         return Err(format!("mã xe không hợp lệ: '{id}'"));
