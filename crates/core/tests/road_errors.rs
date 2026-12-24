@@ -221,3 +221,24 @@ fn several_problems_at_once_in_line_order() {
     assert!(problems.windows(2).all(|w| w[0].line <= w[1].line));
     assert!(problems.iter().all(|p| p.at.is_some()));
 }
+
+#[test]
+fn traffic_keys_in_the_wrong_place() {
+    let r = broken(
+        r#"{"id": "dau_nam","#,
+        r#"{"id": "dau_nam", "traffic": {"flow": -1},"#,
+    );
+    expect(&r, line_of(r#"{"id": "dau_nam","#), &["dau_nam", "flow"]);
+    let r = broken(
+        r#"{"id": "nga_tu","#,
+        r#"{"id": "nga_tu", "traffic": {"flow": 1},"#,
+    );
+    expect(&r, line_of(r#"{"id": "nga_tu","#), &["đầu cụt"]);
+    let r = broken(
+        r#""corner_radius": 8, "crosswalks": true,"#,
+        r#""corner_radius": 8, "crosswalks": true, "priority": ["duong_dan"],"#,
+    );
+    let line = line_of(r#"{"id": "nga_tu","#);
+    expect(&r, line, &["nga_tu", "đèn quyết định"]);
+    expect(&r, line, &["nga_tu", "duong_dan"]);
+}

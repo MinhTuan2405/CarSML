@@ -28,6 +28,15 @@ pub struct File {
     pub parkings: Vec<Parking>,
     #[serde(default)]
     pub routes: Vec<Route>,
+    /// Xe do máy lái trên cả mạng; không ghi là mạng này không tự có xe.
+    pub traffic: Option<Traffic>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Traffic {
+    /// Số xe giữ trên mạng.
+    pub cars: usize,
 }
 
 fn default_field_level() -> f64 {
@@ -176,6 +185,15 @@ pub struct Node {
     /// Đường dẫn nhập vào hoặc tách ra ở nút này: `{"id đoạn": làn nó nối vào}`.
     #[serde(default)]
     pub ramps: BTreeMap<String, i32>,
+    /// Chỉ cho đầu cụt: xe do máy lái vào và ra khỏi mạng ở đây.
+    pub traffic: Option<NodeTraffic>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeTraffic {
+    /// Lượng xe so với các đầu khác; 0 là không xe nào vào hay ra ở đây.
+    pub flow: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -190,6 +208,9 @@ pub struct Junction {
     pub links: Option<Vec<LaneLinkData>>,
     /// Có thì nút này có đèn tín hiệu.
     pub signals: Option<Signals>,
+    /// Nút không đèn: các đoạn thuộc đường ưu tiên. Không ghi thì nhường xe đến từ bên phải.
+    #[serde(default)]
+    pub priority: Vec<String>,
 }
 
 /// Chu kỳ đèn của một nút, giây.
@@ -225,6 +246,7 @@ impl Default for Junction {
             crosswalks: false,
             links: None,
             signals: None,
+            priority: Vec::new(),
         }
     }
 }

@@ -183,6 +183,8 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
                 at: nodes[i],
                 arms: kinds[i].arms.clone(),
                 signals: None,
+                priority: priority_arms(file, i, &segments),
+                flow: file.nodes[i].traffic.as_ref().map_or(1.0, |t| t.flow),
                 kind: match (&kinds[i].role, shape) {
                     (_, Some(shape)) => NodeKind::Junction(shape),
                     (Role::Ramps { .. }, _) => NodeKind::Ramps,
@@ -202,10 +204,12 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
         links,
         parkings: Vec::new(),
         routes: Vec::new(),
+        cars: file.traffic.as_ref().map(|t| t.cars),
         grid: Grid::default(),
         around: Vec::new(),
     };
     add_parkings(file, &mut network, problems);
+    check_traffic(file, &network, problems);
     problems.done()?;
     check::geometry(file, &network, problems);
     check::lanes(file, &network, problems);
@@ -239,6 +243,46 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
     }
     problems.done()?;
     Ok(network)
+}
+
+fn priority_arms(file: &File, node: usize, segments: &[Segment]) -> Vec<usize> {
+    let junction = file.nodes[node].junction.as_ref();
+    junction.map_or(Vec::new(), |j| {
+        let find = |id: &String| segments.iter().position(|s| s.id == *id);
+        j.priority.iter().filter_map(find).collect()
+    })
+}
+
+/// Các khóa về xe do máy lái: đường ưu tiên và lượng xe ở đầu cụt.
+fn check_traffic(file: &File, network: &Network, problems: &mut Problems) {
+    for (i, (data, node)) in file.nodes.iter().zip(&network.nodes).enumerate() {
+        if let Some(traffic) = &data.traffic {
+            if !matches!(node.kind, NodeKind::End) {
+                problems.node(
+                    file,
+                    i,
+                    "\"traffic\" chỉ ghi được ở đầu cụt của mạng".into(),
+                );
+            }
+            if !(0.0..=100.0).contains(&traffic.flow) {
+                problems.node(file, i, "\"flow\" phải từ 0 tới 100".into());
+            }
+        }
+        let Some(junction) = &data.junction else {
+            continue;
+        };
+        if !junction.priority.is_empty() && junction.signals.is_some() {
+            let reason = "nút có đèn thì đèn quyết định, không ghi \"priority\"";
+            problems.node(file, i, reason.into());
+        }
+        for id in &junction.priority {
+            let here = |a: &Arm| network.segments[a.segment].id == *id;
+            if !node.arms.iter().any(here) {
+                let reason = format!("đường ưu tiên: không có đoạn \"{id}\" ở nút này");
+                problems.node(file, i, reason);
+            }
+        }
+    }
 }
 
 fn set_level(shape: &mut JunctionShape, y: f64) {
