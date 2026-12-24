@@ -42,9 +42,11 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
   `body.rs` vật rắn, `suspension.rs` treo, `tire.rs` lốp, `sim.rs` gom lực, `driveline.rs` cần số và số tự động, `manual.rs` số sàn, côn, hỗ trợ, `engine.rs` máy,
   `sim/wheels.rs` phanh và tốc độ bánh, `sim/collide.rs` va chạm.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
+- `crates/core/src/save`: chuyến đi đang lưu: định dạng có version và checksum (`format.rs`), ghi an toàn và bản dự phòng (`store.rs`). Trạng thái xe lấy ra, đặt lại ở
+  `vehicle/sim/snapshot.rs`; thêm trường vào `VehicleSim` thì trình biên dịch bắt khai ở đó. Đổi hình dạng file lưu thì tăng `VERSION` và thêm một bước vào `MIGRATIONS`.
 - `crates/core/src/update`: tự cập nhật: đọc bản phát hành, so version, checksum, giải nén an toàn, `apply.cmd` thay file.
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
-  `CarLights` (đèn; `car_lights.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`).
+  `CarLights` (đèn; `car_lights.rs`), `CarSmlTrip` (file lưu chuyến đi; `trip.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`).
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: tuyến đường (tim đường, mặt cắt, biển, xe
   giao thông). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
@@ -82,6 +84,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
 | `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi sau `Settings.start` và trước `Shell`: ghi log card, rồi các file dưới |
+| `system/trip_save.gd` | Chuyến đang chạy: tự lưu 30 giây một lần, lưu khi rời cảnh lái hay đóng cửa sổ, nạp lại. `ui/shell.gd` tạo và điều khiển (`trips`) |
 | `system/gpu_info.gd` | `read()` trả tên, loại card, driver, vsync cho lớp F3 và menu cài đặt |
 | `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
 | `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus. Nơi duy nhất gán `Engine.max_fps`; nơi khác gọi `FrameLimit.ask()` |
@@ -92,11 +95,12 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. Tải `main.tscn` một lần; ở menu thì cảnh đứng yên làm nền |
 | `ui/settings.gd` | Autoload `Settings`: cài đặt có lưu, bảng mức đồ họa, cửa sổ. Thêm cài đặt: xem đầu file |
 | `ui/main_menu.gd`, `pause_menu.gd`, `settings_menu.gd`, `update_card.gd` | Từng màn hình; màu và kiểu nút ở `ui/menu_theme.gd` |
+| `ui/confirm_box.gd` | Hộp hỏi lại trước việc không lấy lại được |
 | `ui/seat_menu.gd` | Màn hình chỉnh ghế và gương (F4 hoặc menu tạm dừng) |
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
-| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 

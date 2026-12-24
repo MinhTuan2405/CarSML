@@ -29,7 +29,7 @@ func leave() -> void:
 	await _test._frames(2)
 	_check("trip_offered_first", _texts(), ["Tiếp tục chuyến đi", "Chuyến mới", "Cài đặt", "Hướng dẫn phím", "Thoát"])
 	print("[MENU] dòng chuyến đi: ", _shell.main_menu._trip_line.text)
-	_check("trip_line", _shell.main_menu._trip_line.text.begins_with("Cao tốc mẫu, đã đi 0,1 km, lưu lúc "), true)
+	_check("trip_line", _shell.main_menu._trip_line.text.begins_with("Cao tốc mẫu, đã đi 0,1\u00a0km, lưu lúc "), true)
 	_check("continue_has_focus", _shell.main_menu._continue.has_focus(), true)
 
 	await _click("continue")
@@ -38,6 +38,7 @@ func leave() -> void:
 	await _test._frames(10)
 	_check("still_paused", _test.get_tree().paused, true)
 	_same("car_waits_for_player", then)
+	_check("trip_clock_waits_too", _shell.world.seconds, then.seconds)
 	await _click("resume")
 	await _drive(1.0)
 	_check("drives_on", _shell.world.car.position.distance_to(then.at.origin) > 5.0, true)
@@ -144,7 +145,7 @@ func _drive(seconds: float) -> void:
 
 func _picture() -> Dictionary:
 	var car: Node3D = _shell.world.car
-	return {"at": car.transform, "kmh": car.state.speed_kmh, "gear": [car.state.selector, car.state.gear, car.state.engine], "km": _shell.trips.distance}
+	return {"at": car.transform, "kmh": car.state.speed_kmh, "gear": [car.state.selector, car.state.gear, car.state.engine], "km": _shell.trips.distance, "seconds": _shell.world.seconds}
 
 
 func _same(what: String, then: Dictionary) -> void:

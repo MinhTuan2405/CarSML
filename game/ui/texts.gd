@@ -9,7 +9,7 @@ const TABLES := {
 		"start": "Bắt đầu lái",
 		"continue": "Tiếp tục chuyến đi",
 		"new_trip": "Chuyến mới",
-		"trip_line": "%s, đã đi %s km, lưu lúc %s",
+		"trip_line": "%s, đã đi %s\u00a0km, lưu lúc %s",
 		"trip_ask": "Bỏ chuyến đang lưu?",
 		"trip_ask_text": "Chuyến đang lưu sẽ bị xóa: %s. Không lấy lại được.",
 		"trip_broken": "Không đọc được chuyến đi đã lưu nên lần này bắt đầu chuyến mới. File hỏng được giữ lại trong thư mục saves.",

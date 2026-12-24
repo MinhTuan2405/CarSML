@@ -188,11 +188,13 @@ func _continue_trip() -> void:
 		return
 	pause()
 	# Cho cảnh chạy vài khung hình mà xe đứng yên, để camera, gương và bản đồ vẽ đúng chỗ mới sau menu tạm dừng.
+	var seconds: float = world.seconds
 	world.car.set_process(false)
 	get_tree().paused = false
 	for i in SETTLE_FRAMES:
 		await get_tree().process_frame
 	world.car.set_process(true)
+	world.seconds = seconds
 	get_tree().paused = state != State.DRIVING
 
 
