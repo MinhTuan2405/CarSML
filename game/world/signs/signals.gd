@@ -27,7 +27,8 @@ var _halos := MultiMesh.new()
 ## [cụm, màu hoặc -1 với số đếm, loại, hướng mũi tên] của từng bóng.
 var _bulbs: Array[Array] = []
 var _shown := PackedInt32Array()
-var _blocks := StaticBody3D.new()
+## Chỉ tạo khi mạng có đèn: thân không gắn vào cây cảnh thì Godot báo rò lúc thoát.
+var _blocks: StaticBody3D
 
 
 func _init(net: RefCounted) -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 	heads = _net.call("signal_heads")
 	if heads.is_empty():
 		return
+	_blocks = StaticBody3D.new()
 	_blocks.collision_layer = Layers.CAMERA_ONLY
 	_blocks.collision_mask = 0
 	var spots := {}

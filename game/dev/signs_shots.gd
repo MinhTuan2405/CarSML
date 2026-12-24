@@ -168,13 +168,17 @@ func _put(s: float) -> void:
 
 func _seat(t: Array, night := false) -> void:
 	_open(t[1], night)
-	if t[0].begins_with("dem_pha"):
-		_main.car.lights.press("high")
 	var plate: Dictionary = _main.signs.plates.filter(func(p: Dictionary) -> bool: return p.slot == t[2])[0]
 	var s: float = _main.path.locate(plate.transform.origin).x
 	# Mắt người lái cách biển đúng ngần ấy mét.
 	await _put(s - t[3])
+	var high: bool = t[0].begins_with("dem_pha")
+	if high:
+		_main.car.lights.press("high")
+		await seconds(0.2)
 	await _save(("" if night else "lai_") + t[0])
+	if high:
+		_main.car.lights.press("high")
 
 
 func _light(t: Array, night := false) -> void:
