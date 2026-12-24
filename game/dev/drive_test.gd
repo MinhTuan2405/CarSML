@@ -1,0 +1,232 @@
+extends Node
+## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|crash|keys
+## route  Tài xế máy lái từ điểm đầu tới điểm cuối bằng `CarSim.set_input`, có giao thông: phải tới đích, không rời mặt
+##        đường, không khựng vì vật vô hình, không đụng xe khác.
+## crash  Nhiều xe lao chéo vào hộ lan ngoài và dải phân cách ở cả hai chiều đường: phải chạm, bị chặn, không xuyên, không
+##        rơi. Chạy cùng lúc trên đường không có giao thông; chúng không đụng nhau vì CarSim chỉ va với vật trong thế giới
+##        vật lý.
+## keys   Giả lập nhấn phím qua hệ thống input của Godot: vào D, chạy, lái hai bên, phanh dừng, vào R, lùi.
+
+const Main := preload("res://main.tscn")
+const PlayerCar := preload("res://player/player_car.gd")
+const Autopilot := preload("res://dev/autopilot.gd")
+const CrashDriver := preload("res://dev/crash_driver.gd")
+
+const TIME_LIMIT := 200.0
+const HALF_WIDTH := 1.879 / 2
+const HALF_LENGTH := 4.963 / 2
+## Thân xe được lấn vào mặt hộ lan nhiều nhất chừng này, m.
+const MAX_OVERLAP := 0.05
+## Phanh gấp trên đường khô khoảng 1.1 g. Chậm lại nhanh hơn mức này là đã đụng vật gì đó.
+const MAX_DECELERATION := 14.0
+const CRASH_SECONDS := 9.0
+
+## [tên, lý trình bắt đầu, làn, tốc độ km/h lúc bẻ lái, lái]. Làn âm là chiều ngược lại, xe vẫn chạy theo chiều của làn.
+## Lý trình chọn để cú đâm rơi vào đoạn thẳng, đoạn cong phải (R 1400), cong trái (R 1100), dốc.
+const CRASHES := [
+	["rail_right_straight", 600.0, 2, 60.0, 0.12],
+	["rail_right_fast", 600.0, 1, 125.0, 0.06],
+	["rail_right_graze", 700.0, 2, 90.0, 0.012],
+	["rail_right_steep", 700.0, 1, 45.0, 0.6],
+	["median_straight", 640.0, 2, 80.0, -0.1],
+	["median_fast", 600.0, 2, 125.0, -0.06],
+	["median_curve_right", 1380.0, 1, 100.0, -0.05],
+	["rail_curve_left", 2020.0, 2, 100.0, 0.05],
+	["rail_right_slope", 1240.0, 2, 90.0, 0.08],
+	["far_rail_straight", 1150.0, -2, 100.0, 0.06],
+	["far_rail_curve", 2560.0, -2, 100.0, 0.05],
+	["far_median", 1150.0, -1, 100.0, -0.08],
+]
+
+## [giây bắt đầu, phím, nhấn hay nhả]
+const KEYS := [
+	[0.2, KEY_4, true], [0.3, KEY_4, false], [0.5, KEY_S, true], [1.0, KEY_4, true], [1.1, KEY_4, false], [1.2, KEY_S, false],
+	[1.3, KEY_W, true], [7.0, KEY_D, true], [7.5, KEY_D, false], [8.5, KEY_LEFT, true], [9.4, KEY_LEFT, false], [10.0, KEY_W, false],
+	[10.1, KEY_DOWN, true], [16.0, KEY_2, true], [16.1, KEY_2, false], [16.5, KEY_DOWN, false], [16.6, KEY_UP, true],
+	[18.0, KEY_UP, false], [18.0, KEY_SPACE, true],
+]
+const KEYS_END := 22.0
+
+var _main: Node3D
+var _failures := 0
+var _mode := ""
+var _seconds := 0.0
+var _crashes: Array[Dictionary] = []
+var _speed := 0.0
+var _hardest := 0.0
+var _hardest_at := 0.0
+var _off_road := 0
+var _ground_error := 0.0
+var _top_kmh := 0.0
+var _smallest_gap := INF
+var _next_mark := 0.0
+var _keys := []
+var _seen := {"d_without_brake": false, "top": 0.0, "right": 0.0, "left": 0.0, "stopped": false, "reverse": 0.0}
+
+
+func _ready() -> void:
+	_mode = (OS.get_cmdline_args() + OS.get_cmdline_user_args())[-1]
+	print("[DRIVE] godot=%s physics=%s" % [Engine.get_version_info().string, ProjectSettings.get_setting("physics/3d/physics_engine")])
+	_main = Main.instantiate()
+	add_child(_main)
+	_check("scene_opens", _main.error, "")
+	if _failures:
+		_finish()
+		return
+	if _mode == "keys":
+		_keys = KEYS.duplicate()
+		_main.traffic.free()
+		_main.set_process(false)
+	elif _mode == "crash":
+		_main.traffic.free()
+		_main.set_process(false)
+		for c: Array in CRASHES:
+			_add_crash(c)
+	else:
+		_main.car.driver = Autopilot.new(_main.path, _main.traffic)
+
+
+func _add_crash(c: Array) -> void:
+	var car := PlayerCar.new()
+	_main.add_child(car)
+	var lane: int = c[2]
+	car.setup(_main.path.upright(c[1], _main.path.lane_center(lane), 0.0, lane < 0), false)
+	# Xe đâm chạy trên đường trống: tài xế của nó không tính xe khác.
+	var cruise := Autopilot.new(_main.path, null)
+	cruise.lane = lane
+	car.driver = CrashDriver.new(cruise, c[3], c[4])
+	_crashes.append({"name": c[0], "car": car, "s": c[1], "left": CRASH_SECONDS, "closest": INF, "fall": 0.0, "hit_kmh": 0.0, "speed": 0.0, "jolts": 0, "travel": 0.0})
+
+
+func _process(delta: float) -> void:
+	if _failures:
+		return
+	# Cảnh hỏng thì dừng ngay, khỏi chạy hết giờ.
+	if _main.car.state.is_empty() or _main.car.position.y < -20.0:
+		_check("car_alive", false, true)
+		_finish()
+		return
+	_seconds += delta
+	if _mode == "keys":
+		if _seconds < KEYS_END:
+			_press_keys()
+		else:
+			_report_keys()
+		return
+	if _mode != "crash":
+		_watch_player(delta)
+		if _main.has_arrived or _seconds > TIME_LIMIT:
+			_report_route()
+		return
+	var running := false
+	for c in _crashes:
+		_watch_crash(c, delta)
+		running = running or c.left > 0.0
+	if not running or _seconds > TIME_LIMIT:
+		_report_crashes()
+
+
+func _press_keys() -> void:
+	while not _keys.is_empty() and _keys[0][0] <= _seconds:
+		var k: Array = _keys.pop_front()
+		var e := InputEventKey.new()
+		e.keycode = k[1]
+		e.physical_keycode = k[1]
+		e.pressed = k[2]
+		Input.parse_input_event(e)
+	var state: Dictionary = _main.car.state
+	if _seconds < 0.5 and state.selector == "D":
+		_seen.d_without_brake = true
+	_seen.top = maxf(_seen.top, state.speed_kmh)
+	_seen.right = minf(_seen.right, state.steering_wheel)
+	_seen.left = maxf(_seen.left, state.steering_wheel)
+	if _seconds > 12.0 and _seconds < 16.0 and absf(state.speed_kmh) < 0.1:
+		_seen.stopped = true
+	_seen.reverse = minf(_seen.reverse, state.speed_kmh)
+
+
+func _report_keys() -> void:
+	print("[DRIVE] phím: %s, cuối cùng %.1f km/h ở số %s" % [_seen, _main.car.state.speed_kmh, _main.car.state.selector])
+	_check("park_needs_brake", _seen.d_without_brake, false)
+	_check("w_drives", _seen.top > 40.0, true)
+	_check("d_steers_right_then_left_arrow_steers_left", _seen.right < -0.05 and _seen.left > 0.05, true)
+	_check("s_stops", _seen.stopped, true)
+	_check("reverses_in_r", _seen.reverse < -5.0, true)
+	_check("space_holds_car", absf(_main.car.state.speed_kmh) < 0.5, true)
+	_finish()
+
+
+func _watch_player(delta: float) -> void:
+	var car: Node3D = _main.car
+	var at: Vector2 = _main.place
+	var v: float = car.state.speed
+	if (_speed - v) / delta > _hardest:
+		_hardest = (_speed - v) / delta
+		_hardest_at = at.x
+	_speed = v
+	_top_kmh = maxf(_top_kmh, car.state.speed_kmh)
+	var lateral := absf(at.y)
+	if car.state.wheels_on_ground < 4 or lateral + HALF_WIDTH > _main.path.rail or lateral - HALF_WIDTH < _main.path.median:
+		_off_road += 1
+	_ground_error = maxf(_ground_error, absf(car.position.y - _main.path.ground(at.x, at.y)))
+	_smallest_gap = minf(_smallest_gap, _main.traffic.gap_ahead(at.x, at.y, 1.0, HALF_LENGTH).gap)
+	if at.x >= _next_mark:
+		print("[DRIVE] t=%5.1fs s=%4.0f x=%5.2f y=%5.2f %5.1f km/h số %s%d" % [_seconds, at.x, at.y, car.position.y, car.state.speed_kmh, car.state.selector, car.state.gear])
+		_next_mark = at.x + 260.0
+
+
+## Theo dõi góc thân xe gần hộ lan nhất, tính bằng khoảng hở tới mặt hộ lan của chiều đường đó.
+func _watch_crash(c: Dictionary, delta: float) -> void:
+	if c.left <= 0.0:
+		return
+	var car: Node3D = c.car
+	var at: Vector2 = _main.path.locate(car.position, c.s)
+	c.travel += absf(at.x - c.s)
+	c.s = at.x
+	c.fall = maxf(c.fall, absf(car.position.y - _main.path.ground(at.x, at.y)))
+	if car.state.wheels_on_ground < 4:
+		c.fall = maxf(c.fall, 9.9)
+	for corner in [Vector3(-HALF_WIDTH, 0, -HALF_LENGTH), Vector3(HALF_WIDTH, 0, -HALF_LENGTH), Vector3(-HALF_WIDTH, 0, HALF_LENGTH), Vector3(HALF_WIDTH, 0, HALF_LENGTH)]:
+		var x := absf(_main.path.locate(car.transform * corner, at.x).y)
+		c.closest = minf(c.closest, minf(_main.path.rail_face - x, x - _main.path.median_face))
+	if car.driver.hitting:
+		c.left -= delta
+		if c.hit_kmh == 0.0 and c.closest < 0.02:
+			c.hit_kmh = maxf(c.speed * 3.6, car.state.speed_kmh)
+			c.travel = 0.0
+			c.jolts = 0
+		if (c.speed - car.state.speed) / delta > 30.0:
+			c.jolts += 1
+	c.speed = car.state.speed
+
+
+func _report_route() -> void:
+	print("[DRIVE] %.1f s mô phỏng, nhanh nhất %.1f km/h, chậm gấp nhất %.1f m/s² ở s=%.0f, gần xe trước nhất %.1f m" % [_seconds, _top_kmh, _hardest, _hardest_at, _smallest_gap])
+	_check("reaches_finish", _main.has_arrived, true)
+	_check("stays_on_road", _off_road, 0)
+	_check("follows_ground_within_5cm", _ground_error < 0.05, true)
+	_check("no_invisible_obstacle", _hardest < MAX_DECELERATION, true)
+	_check("keeps_clear_of_traffic", _smallest_gap > 3.0, true)
+	_finish()
+
+
+func _report_crashes() -> void:
+	for c in _crashes:
+		print("[DRIVE] %-20s chạm ở %5.1f km/h, lấn sâu nhất %4.1f cm, sau đó đi tiếp %3.0f m, giật %d lần, còn %5.1f km/h, lệch mặt đất %.3f m" % [c.name, c.hit_kmh, maxf(0.0, -c.closest) * 100, c.travel, c.jolts, c.car.state.speed_kmh, c.fall])
+		_check(c.name + "_blocked", c.hit_kmh > 0.0 and c.closest > -MAX_OVERLAP and c.fall < 0.1 and c.left <= 0.0, true)
+	# Cà dọc hộ lan thì phải trượt đi tiếp, không vấp vào mối nối.
+	_check("graze_keeps_sliding", _crashes[2].car.state.speed_kmh > 50.0 and _crashes[2].travel > 100.0, true)
+	_finish()
+
+
+func _finish() -> void:
+	print("[DRIVE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
+	get_tree().quit(1 if _failures else 0)
+	set_process(false)
+
+
+func _check(check: String, actual: Variant, expected: Variant) -> void:
+	var ok: bool = typeof(actual) == typeof(expected) and actual == expected
+	if not ok:
+		_failures += 1
+	print("[DRIVE] %s %s actual=%s expected=%s" % ["PASS" if ok else "FAIL", check, actual, expected])

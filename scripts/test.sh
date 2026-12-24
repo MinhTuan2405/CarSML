@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kiểm tra trên Linux: format, clippy, test lõi, build .so, smoke test trong Godot headless.
+# Kiểm tra trên Linux: format, clippy, test lõi, build .so, smoke test và test lái trong Godot headless.
 source "$(dirname "$0")/lib.sh"
 cd "$ROOT"
 
@@ -12,9 +12,20 @@ cargo test --locked --workspace
 step "Build .so"
 build_linux_lib
 
-step "Smoke test Godot headless (Linux)"
+step "Smoke test và tài xế máy, Godot headless (Linux)"
 godot_import
-log=$LOG_DIR/smoke-linux.log
-rc=0
-timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$log" 2>&1 || rc=$?
-check_smoke "$rc" "$log"
+# Các bài không đụng nhau và không cần GPU nên chạy cùng lúc.
+declare -A pids
+timeout 60 "$GODOT" --headless --path game -- --smoke-test >"$LOG_DIR/smoke-linux.log" 2>&1 &
+pids[smoke-linux]=$!
+for mode in route crash keys; do
+  timeout 170 "$GODOT" --headless --fixed-fps 60 --path game -- --drive-test "$mode" >"$LOG_DIR/drive-$mode.log" 2>&1 &
+  pids[drive-$mode]=$!
+done
+bad=0
+for name in smoke-linux drive-route drive-crash drive-keys; do
+  rc=0
+  wait "${pids[$name]}" || rc=$?
+  (check_result "$rc" "$LOG_DIR/$name.log") || bad=1
+done
+[[ $bad -eq 0 ]] || die "Có bài test Godot không đạt"

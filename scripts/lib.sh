@@ -37,10 +37,10 @@ godot_import() {
   fi
 }
 
-# Đọc log smoke test: cần đủ dòng PASS cuối và mã thoát 0.
-check_smoke() { # <mã thoát> <log>
+# Đọc log của smoke test hoặc test lái: cần dòng RESULT PASS, mã thoát 0 và không có lỗi script.
+check_result() { # <mã thoát> <log>
   cat "$2"
-  if [[ $1 -ne 0 ]] || ! tr -d '\r' <"$2" | grep -qx '\[SMOKE\] RESULT PASS'; then
-    die "Smoke test FAIL (mã thoát $1), xem $2"
+  if [[ $1 -ne 0 ]] || ! tr -d '\r' <"$2" | grep -qE '^\[(SMOKE|DRIVE)\] RESULT PASS$' || grep -q 'SCRIPT ERROR' "$2"; then
+    die "Test FAIL (mã thoát $1), xem $2"
   fi
 }
