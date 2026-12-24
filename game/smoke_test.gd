@@ -73,9 +73,26 @@ func _check_roads() -> void:
 		found = roads.call("rerouted")
 	_check("roads_rerouted", [found.error, found.segments[0], found.points.size() > 100], ["", "pho_nam", true])
 	_check("roads_debug_lists", [roads.call("nodes").size(), roads.call("segments").size(), roads.call("stop_lines").size(), roads.call("stalls").size()], [11, 11, 6, 20])
-	_check("roads_lanes_links_spots", [roads.call("lanes").size() > 30, roads.call("links").size() > 20, roads.call("spots").size()], [true, true, 11])
+	_check("roads_lanes_links_spots", [roads.call("lanes").size() > 30, roads.call("links").size() > 20, roads.call("spots").size()], [true, true, 44])
 	_check("roads_clear", [roads.call("is_clear", Vector3(0, 0, 200), 0.0), roads.call("is_clear", Vector3(100, 0, 150), 5.0)], [false, true])
 	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
+	_check_signs(roads)
+
+
+## Biển và đèn tín hiệu qua cầu nối.
+func _check_signs(roads: Object) -> void:
+	var speeds: Array = roads.call("spots").filter(func(s: Dictionary) -> bool: return s.kind == "speed")
+	_check("signs_speed_spots", speeds.map(func(s: Dictionary) -> Array: return [s.id, s.signs[0].code, s.signs[0].value, s.size]).slice(0, 1), [["pho_vong.speed.70.nguoc", "P.127", 50.0, "do_thi"]])
+	var heads: Array = roads.call("signal_heads")
+	_check("signals_heads", [heads.size(), roads.call("signal_states", 0.0).size()], [8, 16])
+	var straight: Dictionary = roads.call("signal_at", "pho_nam", 1, "", 21.0)
+	_check("signals_lane_light", [straight.light, straight.left, straight.node], ["green", 1.0, "nga_tu"])
+	_check("signals_own_left_turn", [roads.call("signal_at", "pho_tay", 1, "", 30.0).light, roads.call("signal_at", "pho_tay", 1, "left", 30.0).light], ["green", "red"])
+	_check("signals_none_on_expressway", roads.call("signal_at", "ct_1", 1, "", 0.0), {})
+	var bad: Array = roads.call("load_text", FileAccess.get_file_as_string(load("res://world/road_path.gd").data_dir().path_join("roads/thu_nut_giao.json")).replace("P.123a", "P.999"))
+	var library: GDScript = load("res://world/signs/library.gd")
+	_check("signs_atlas_and_library", [library.codes().size() > 40, library.tile("faces", "P.127/50").has("rect"), library.tile("glyphs", "Ố").has("rect")], [true, true, true])
+	_check("signs_unknown_code_reported", bad.size() == 1 and "P.999" in bad[0].text, true)
 
 
 func _check_updater() -> void:

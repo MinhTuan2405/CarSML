@@ -186,6 +186,30 @@ pub struct Junction {
     pub crosswalks: bool,
     /// Ghi tay thì thay toàn bộ liên kết làn tự sinh của nút.
     pub links: Option<Vec<LaneLinkData>>,
+    /// Có thì nút này có đèn tín hiệu.
+    pub signals: Option<Signals>,
+}
+
+/// Chu kỳ đèn của một nút, giây.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Signals {
+    #[serde(default)]
+    pub offset: f64,
+    pub yellow: f64,
+    pub all_red: f64,
+    pub phases: Vec<SignalPhase>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalPhase {
+    pub green: f64,
+    /// Các đoạn được đi vào nút.
+    pub arms: Vec<String>,
+    /// Chỉ các hướng này; không ghi là mọi hướng, trừ hướng mà nhánh đó đã có pha riêng.
+    #[serde(default)]
+    pub turns: Vec<String>,
 }
 
 fn default_corner() -> f64 {
@@ -198,6 +222,7 @@ impl Default for Junction {
             corner_radius: default_corner(),
             crosswalks: false,
             links: None,
+            signals: None,
         }
     }
 }
@@ -270,6 +295,40 @@ pub enum SlotSide {
     Median,
 }
 
+/// Một biển trên cột. Trường nào cần thì tùy biển, xem data/signs/README.md.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignData {
+    pub code: String,
+    pub value: Option<f64>,
+    #[serde(default)]
+    pub text: Vec<String>,
+    /// Từng hướng của biển chỉ hướng.
+    #[serde(default)]
+    pub groups: Vec<SignGroup>,
+    /// Số hiệu đường, thí dụ `CT.01`.
+    #[serde(default)]
+    pub number: String,
+    pub km: Option<f64>,
+    pub extra: Option<ExtraSign>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignGroup {
+    pub arrow: String,
+    pub lines: Vec<String>,
+}
+
+/// Biển phụ, treo ngay dưới biển chính.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtraSign {
+    pub code: String,
+    #[serde(default)]
+    pub text: String,
+}
+
 /// Chỗ dành cho biển, đèn, camera. Ở đây chỉ giữ chỗ; vật do phần khác dựng.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -281,6 +340,14 @@ pub struct Slot {
     /// Cách bó vỉa hoặc hộ lan bao nhiêu mét về phía ngoài đường.
     #[serde(default = "default_slot_offset")]
     pub offset: f64,
+    /// 1: quay về xe chạy `from` → `to`; -1: ngược lại. Không ghi thì theo bên đường.
+    pub direction: Option<i32>,
+    /// Các biển trên cột này, từ trên xuống.
+    #[serde(default)]
+    pub signs: Vec<SignData>,
+    /// Cỡ biển và kiểu đặt khác với mặc định của loại đường và của biển.
+    pub size: Option<String>,
+    pub mount: Option<String>,
 }
 
 fn default_slot_offset() -> f64 {

@@ -16,13 +16,16 @@ mod network;
 mod place;
 mod route;
 mod shape;
+mod signs;
 
 pub use build::Problem;
 pub use check::{smallest_radius, steepest_grade};
-pub use lanes::{LaneId, Link, Neighbour, Turn};
+pub use data::SignData;
+pub use lanes::{LaneId, Link, Neighbour, Turn, cross};
 pub use network::{
     Arm, Gore, JunctionShape, Network, Node, NodeKind, Parking, Segment, Spot, StopLine,
 };
 pub use place::Place;
 pub use route::{Route, RouteInfo, RouteSide, RouteTable, Sign, Step, Stretch};
 pub use shape::{LEFT, RIGHT, SideAt};
+pub use signs::SignalHead;

@@ -13,6 +13,8 @@
 #   body        : thân xe chúi, ngóc, nghiêng theo hệ treo
 #   manual      : đồng hồ và câu nhắc của xe số sàn
 #   roads       : mạng đường thử nhìn từ trên và từ ghế lái ở từng nút giao
+#   signs       : bảng tổng hợp biển báo, biển nhìn từ ghế lái ở 30 m và 80 m, đèn tín hiệu ba màu, giá long môn, ban đêm.
+#                 SIGNS_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   gps         : màn hình GPS từ ghế lái và cận cảnh: đi thẳng, trước chỗ rẽ, đang tìm đường, tới đích...; HUD khi nhìn từ sau xe
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
@@ -24,7 +26,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | town | gps) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -59,6 +61,11 @@ case $mode in
     want=(tren_{toan_mang,nga_tu,nga_tu_gan,nga_ba,nhap,nhap_mui,het_lan,tach,bai_do,bao_loi} tren_{nga_tu,nga_ba,nhap,tach,bai_do}_chu_thich
       lai_{toi_nga_tu,trong_nga_tu_re_phai,toi_nga_ba,duong_dan,sap_nhap,dang_nhap,sap_het_lan,toi_loi_ra,o_mui_tach,trong_loi_ra}
       lai_{nga_tu_re_trai,nga_ba_tu_bac,pho_vong_cong}) ;;
+  signs)
+    want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
+      lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}
+      den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
+    [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
   gps)
     want=({di_thang,truoc_cho_re,truoc_loi_ra,dang_tim,duong_moi,da_den}{,_can_canh} {khong_duong,ngoai_duong,ca_tuyen,huong_bac,chi_ban_do}_can_canh
       hud_{truoc_cho_re,dang_tim,da_den}) ;;

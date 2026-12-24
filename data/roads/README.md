@@ -50,7 +50,7 @@ Một bên đường, từ tim ra mép: dải phân cách, `inner` (dải an to�
 | Khóa | Ý nghĩa |
 |---|---|
 | `id`, `at`, `y` | Tên, vị trí, cao độ (mặc định 0). Đoạn nối vào nút đi theo khi dời `at` |
-| `junction` | `{"corner_radius": 8, "crosswalks": true, "links": [...]}`. Nút có từ ba đoạn trở lên tự là nút giao; ghi khóa này để chỉnh, hoặc để hai đoạn gặp nhau gãy góc |
+| `junction` | `{"corner_radius": 8, "crosswalks": true, "links": [...], "signals": {...}}`. Nút có từ ba đoạn trở lên tự là nút giao; ghi khóa này để chỉnh, hoặc để hai đoạn gặp nhau gãy góc |
 | `ramps` | `{"id đường dẫn": làn}`: đường dẫn nhập vào, hoặc tách ra từ, làn đó của cao tốc |
 
 Nút có hai đoạn thẳng hàng là chỗ nối liền: mặt cắt hai bên khác nhau thì vuốt dần (`taper`), làn dư mất dần trong đoạn có nhiều làn hơn.
@@ -60,6 +60,11 @@ Chỗ nhập thì làn phụ nằm ở đoạn sau nút; chỗ tách thì ở đ
 
 Liên kết làn trong nút giao tự sinh: làn trong rẽ trái hoặc đi thẳng, làn ngoài rẽ phải hoặc đi thẳng. Muốn khác thì ghi `links`, thay toàn bộ:
 `[{"from": ["pho_nam", 1], "to": ["pho_tay", -1]}, ...]`.
+
+**Đèn tín hiệu**: `"signals": {"offset": 0, "yellow": 3, "all_red": 2, "phases": [{"green": 22, "arms": ["pho_nam", "pho_vong"], "turns": ["left"]}]}`. Các pha chạy
+lần lượt: xanh, vàng, rồi mọi hướng đỏ `all_red` giây. `arms` là các đoạn vào nút được đi; `turns` (`straight`, `left`, `right`, `u_turn`) là pha riêng cho hướng rẽ đó, khi
+ấy các pha không ghi `turns` thôi cho rẽ hướng đó. Xe rẽ trái chung pha với xe đối diện thì phải nhường, nên không tính là xung đột. Nút không ghi `signals` thì không có
+cột đèn. Lõi báo lỗi khi hai làn cắt nhau cùng xanh, xanh dưới 15 giây, vàng ngoài 3-6 giây, hay có nhánh không bao giờ xanh.
 
 ## `segments`: đoạn
 
@@ -72,9 +77,10 @@ Liên kết làn trong nút giao tự sinh: làn trong rẽ trái hoặc đi th�
 | `speed_kmh`, `speeds` | Đổi giới hạn cho cả đoạn; `[[s, km/h], ...]` đổi từ lý trình s trở đi |
 | `taper` | Chiều dài vuốt khi mặt cắt đổi |
 | `lead` | Chỉ cho đường dẫn: `{"length", "radius", "spiral"}`, phần chạy sát cao tốc trước khi nhập hoặc sau khi tách |
-| `slots` | Chỗ dành cho biển, đèn, camera: `{"id", "kind", "s", "side": "right"/"left"/"median", "offset"}`. File này chỉ giữ chỗ |
+| `slots` | Chỗ dành cho biển, đèn, camera: `{"id", "kind", "s", "side": "right"/"left"/"median", "offset"}`. `kind`: `sign`, `speed`, `signal`, `camera`; chỗ `sign` chưa ghi `signs` là chỗ để dành, game không dựng gì; chỗ có biển thì ghi thêm `signs`, `direction`, `size`, `mount`, xem [data/signs](../signs/README.md) |
 
-Vạch dừng, vạch người đi bộ, chỗ cột đèn ở mỗi vạch dừng và chỗ biển tốc độ ở mỗi lần đổi giới hạn tự sinh; đọc bằng `CarSmlRoads.stop_lines()` và `spots()`.
+Vạch dừng, vạch người đi bộ, chỗ cột đèn ở mỗi vạch dừng của nút có `signals`, và biển P.127 cho cả hai chiều ở mỗi lần đổi giới hạn tự sinh (trừ khi đã khai biển tốc
+độ trong vòng 20 m); đọc bằng `CarSmlRoads.stop_lines()` và `spots()`.
 
 ## `parkings`: bãi đỗ
 
@@ -112,4 +118,6 @@ File sai thì không dựng gì cả, và mỗi lỗi nêu dòng, tên và lý d
 | Dốc quá lớn | phố 10 %, đường dẫn 8 %, cao tốc 6 % |
 | Làn không nối: làn cụt ở nút, đoạn không có làn nào đi vào, `ramps` hay `links` chỉ sai làn | |
 | Chồng lấn giữa hai đường không cùng nút, chênh cao dưới tĩnh không | 4,5 m |
+| Biển: mã lạ, thiếu chữ hoặc số, biển tốc độ khác giới hạn ở chỗ đó | |
+| Đèn: xem mục Đèn tín hiệu; nhánh có đèn mà không có vạch dừng hay chỗ cột đèn | |
 | Tuyến không đi được: không có làn nào nối hai đoạn, hoặc điểm nằm ngoài tuyến | |
