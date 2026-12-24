@@ -633,7 +633,8 @@ def front(named, mats):
     parts = {k: Part(*v) for k, v in dict(
         lens=('Glass Headlight_Glass headlights_0', mats['clear']), edge=('Glass Headlight_Black Glass_0', mats['black']),
         box=('Headlight Housing_Black Glossy_0', mats['black']), chrome=('Headlight Details_Chrome_0', mats['chrome']),
-        ball=('Headlight Projector_Glass headlights_0', mats['ball']), day=('Headlight Daylight_0', mats['daylight'])).items()}
+        low=('Headlight Projector Low_0', mats['low']), high=('Headlight Projector High_0', mats['high']), day=('Headlight Daylight_0', mats['daylight']),
+        turnL=('Headlight Turnsignal L_0', mats['turnL']), turnR=('Headlight Turnsignal R_0', mats['turnR'])).items()}
     for m in (1, -1):
         L = lamp if m == 1 else mirror(lamp)
         L = L if area(L) > 0 else L[::-1]
@@ -643,16 +644,18 @@ def front(named, mats):
         eye = rounded([(0.585, 0.752), (0.70, 0.764), (0.86, 0.777), (0.985, 0.777)], 0.2, False) * [m, 1]
         sweep(parts['day'], skin, eye, bar(0.0075, -0.012, -0.024), False)
         sweep(parts['chrome'], skin, offset(eye, -0.0075 * m, False), bar(0.004, -0.011, -0.030), False)
-        for u in (0.665, 0.770):
+        # Bóng ngoài là đèn cốt, bóng trong là đèn pha.
+        for u, beam in ((0.665, 'high'), (0.770, 'low')):
             c, _ = skin.at([[u * m, 0.725]], -0.046)
             ax = np.array([0.22 * m, -1, 0.0])
             lathe(parts['chrome'], c[0], ax, [(0.0215, 0.0), (0.0235, 0.018), (0.0255, 0.018), (0.0265, 0.014), (0.0265, -0.01)])
             a = np.linspace(np.pi / 2, 0.02, 9)
-            lathe(parts['ball'], c[0], ax, [(0.0220 * np.sin(x), 0.004 + 0.012 * np.cos(x)) for x in a])
+            lathe(parts[beam], c[0], ax, [(0.0220 * np.sin(x), 0.004 + 0.012 * np.cos(x)) for x in a])
         fin = rounded([(0.835, 0.727), (0.955, 0.752)], 0, False) * [m, 1]
         sweep(parts['chrome'], skin, fin, bar(0.004, -0.018, -0.05), False)
-        fin = rounded([(0.835, 0.741), (0.965, 0.764)], 0, False) * [m, 1]
-        sweep(parts['chrome'], skin, fin, bar(0.004, -0.018, -0.05), False)
+        # Xi nhan: thanh dài ở góc ngoài, dưới dải sáng ban ngày.
+        fin = rounded([(0.835, 0.741), (0.975, 0.765)], 0, False) * [m, 1]
+        sweep(parts['turnL' if m == 1 else 'turnR'], skin, fin, bar(0.0085, -0.012, -0.05), False)
     made += [(p, None) for p in parts.values()]
     return made
 
@@ -750,6 +753,7 @@ def rear(named, mats):
     parts = {k: Part(*v) for k, v in dict(
         lens=('Taillight glass_Glass_0', mats['red']), edge=('Taillight Edge_Black Glossy_0', mats['black']),
         box=('Taillight Housing_Black Glossy_0', mats['black']), glow=('Taillight Glow_0', mats['tail']),
+        turnL=('Taillight Turnsignal L_0', mats['turnL']), turnR=('Taillight Turnsignal R_0', mats['turnR']),
         stop=('Taillight Stop_0', mats['stop']), white=('Reverselight_0', mats['white'])).items()}
     tail = rounded(TAIL, [0.003, 0.003, 0, 0, 0, 0, 0.03, 0.02, 0.03, 0.05, 0.0015, 0.05, 0.05])
     for L in (mid, tail, mirror(tail)):
@@ -757,13 +761,15 @@ def rear(named, mats):
         fill(parts['lens'], skin, offset(L, -0.0005), -0.0015, 0.013)
         sweep(parts['edge'], skin, offset(L, 0.0005), bar(0.006, -0.0025, -0.018))
         fill(parts['box'], skin, offset(L, -0.002), lambda Q, L=L: -0.004 - 0.028 * smooth(loop_dist(Q, L) / 0.016), 0.008)
-    # Dải sáng ngang nối liền hai bên, hai vạch phanh ngắn ở góc, đèn lùi ở phần nắp cốp.
+    # Dải sáng ngang nối liền hai bên, hai vạch phanh ngắn và một vạch xi nhan ở góc, đèn lùi ở phần nắp cốp.
     sweep(parts['glow'], skin, rounded([(-0.608, 0.8860), (0, 0.8830), (0.608, 0.8860)], 0.5, False), bar(0.013, -0.007, -0.022), False)
     for m in (1, -1):
         k = [m, 1]
         sweep(parts['glow'], skin, rounded([(0.638, 0.8860), (0.780, 0.8800), (0.838, 0.8720)], 0.1, False) * k, bar(0.013, -0.007, -0.022), False)
-        for a, b, c in ((0.853, 0.858, 0.850), (0.834, 0.837, 0.862), (0.815, 0.817, 0.872)):
-            sweep(parts['stop'], skin, rounded([(0.640, a), (c, b)], 0, False) * k, bar(0.010, -0.010, -0.026), False)
+        for a, b, c, lamp in ((0.859, 0.863, 0.846, 'stop'), (0.841, 0.844, 0.858, 'stop'), (0.819, 0.821, 0.870, 'turnL' if m == 1 else 'turnR')):
+            # Xi nhan nằm sát mặt kính, để màu cam không bị kính đỏ nhuộm.
+            wide, top = (0.010, -0.010) if lamp == 'stop' else (0.014, 0.0005)
+            sweep(parts[lamp], skin, rounded([(0.640, a), (c, b)], 0, False) * k, bar(wide, top, -0.026), False)
         fill(parts['white'], skin, (lambda P: P if area(P) > 0 else P[::-1])(rounded([(0.500, 0.834), (0.606, 0.826), (0.606, 0.856), (0.470, 0.858)], 0.004) * k), -0.010, 0.012)
     # Tấm chắn đen sau khe giữa đèn và gờ nắp cốp: khe hở là có vệt nắng lọt vào bóng xe.
     seal = Part('Taillight Seal_null_0', mats['void'])
@@ -798,7 +804,7 @@ def rear(named, mats):
     hits = panel(cover, skin, [(low, False)], [(0, 0.50)], rim, depth=0.025)
     print(f'@@cản sau: mép vỏ {len(rim)} cạnh, khớp {hits} đỉnh, {len(skin.P)} mẫu')
     made.append((cover, bumper))
-    dark, refl = Part('Bumper Rear Diffuser_Plastic_0', mats['plastic']), Part('Bumper Rear Reflector_0', mats['stop'])
+    dark, refl = Part('Bumper Rear Diffuser_Plastic_0', mats['plastic']), Part('Bumper Rear Reflector_0', mats['reflector'])
     P = rounded(whole([(0, 0.395), (0.560, 0.390), (0.650, 0.380), (0.720, 0.352), (0.800, 0.295), (0.890, 0.262), (0.890, 0.240), (0, 0.236)]), 0.02)
     P = P if area(P) > 0 else P[::-1]
     fill(dark, skin, P, lambda Q: -0.014 - 0.02 * smooth((0.33 - Q[:, 1]) / 0.08), 0.015, False)
@@ -862,6 +868,19 @@ def rims(named, mats):
     return made
 
 
+TURN_COLOR = (0.55, 0.24, 0.05)
+
+
+def mirror_signals(o):
+    """Phần phản quang của xi nhan trên gương: chia hai vật liệu trái, phải để nháy riêng."""
+    me = o.data
+    me.materials.clear()
+    for name in ('Lamp_Turn_L', 'Lamp_Turn_R'):
+        me.materials.append(bpy.data.materials[name])
+    for f in me.polygons:
+        f.material_index = 0 if f.center.x > 0 else 1
+
+
 FRONT_GONE = (r'^(Grille|LowerGrille|Null_null|Foglight|Emblem|FrontCamera|Bumper Front_Plastic|Chrome trim Headlight|Emitters Headlight|'
               r'Glass Headlight|Glass Runninglight|Glass Turnsignal|Logo Headlight|Misc Headlight|Plastic bits|Reflector Headlight|'
               r'Reflector Highbeam|Reflector Runninglight|Reflector Turnsignal|Shell Headlight)')
@@ -873,7 +892,12 @@ def restyle(named, ends=('front', 'rear', 'rims')):
     """Sửa trong cảnh, xóa object cũ bị thay. named: tên -> object. Trả (tên object bị bỏ, object mới)."""
     look = bpy.data.materials.get
     mats = dict(black=look('Black_Glossy'), chrome=look('Chrome'), plastic=look('Plastic'), clear=look('Glass_headlights'), void=look('null'),
-                ball=material('Lamp_Projector', (0.10, 0.11, 0.12), 0.04, 0.6),
+                # Đèn bật tắt được: game/player/lights.gd tìm các vật liệu này theo tên rồi đổi độ phát sáng.
+                low=material('Lamp_Low', (0.10, 0.11, 0.12), 0.04, 0.6),
+                high=material('Lamp_High', (0.10, 0.11, 0.12), 0.04, 0.6),
+                turnL=material('Lamp_Turn_L', TURN_COLOR, 0.2),
+                turnR=material('Lamp_Turn_R', TURN_COLOR, 0.2),
+                reflector=material('Rear_Reflector', (0.55, 0.01, 0.015), 0.15),
                 daylight=material('Lamp_Daylight', (0.9, 0.93, 0.95), 0.25, glow=(0.9, 0.95, 1.0), strength=0.8),
                 rim=material('Rim_Machined', (0.62, 0.63, 0.65), 0.28, 0.9),
                 red=material('Lamp_Red', (0.20, 0.003, 0.006), 0.04, alpha=0.66),
@@ -887,6 +911,7 @@ def restyle(named, ends=('front', 'rear', 'rims')):
             gone += [n for n in named if re.search(pattern, n)]
     for n in gone:
         bpy.data.objects.remove(named[n])
+    mirror_signals(named['MirrorTurnsignal Reflector_Metal Turnsignal_0'])
     new = []
     for part, host in made:
         o = part.build()
