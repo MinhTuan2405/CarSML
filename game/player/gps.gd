@@ -18,6 +18,8 @@ var _wait := 0.0
 
 
 func setup(car: Node3D, road_path: RoadPath) -> void:
+	add_child(_viewport)
+	_viewport.add_child(_map)
 	_path = road_path
 	if car.model == null:
 		return
@@ -25,10 +27,8 @@ func setup(car: Node3D, road_path: RoadPath) -> void:
 	_viewport.size = SIZE
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_viewport.disable_3d = true
-	add_child(_viewport)
 	_map.size = SIZE
 	_map.draw.connect(_draw_map)
-	_viewport.add_child(_map)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = _viewport.get_texture()
