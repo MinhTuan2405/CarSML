@@ -46,12 +46,23 @@ func setup(world: Node3D) -> void:
 	look()
 
 
-## Đọc lại chuyến đang lưu vào `saved` và `broken`.
+## Chuyến đang lưu, chưa cần cảnh nào: trả `saved` có thêm `road`, `route_id` là mạng đường và tuyến phải mở cho nó.
+func peek() -> Dictionary:
+	_take(_core.call("look_anywhere"))
+	return saved
+
+
+## Đọc lại chuyến đang lưu vào `saved` và `broken`. Chuyến không thuộc cảnh đang mở thì coi như hỏng.
 func look() -> void:
-	saved = _core.call("look", _world.road, _world.path.data.id)
+	_take(_core.call("look", _world.road, _world.path.data.id))
+
+
+func _take(found: Dictionary) -> void:
+	saved = found
 	for problem: String in saved.problems:
 		print("[TRIP] Bỏ qua ", problem)
-	broken = not saved.has("route") and not saved.problems.is_empty()
+	# File hỏng đã bị cất đi ở lần đọc trước thì lần này không thấy nữa, nhưng vẫn phải báo.
+	broken = not saved.has("route") and (broken or not saved.problems.is_empty())
 	if not saved.has("route"):
 		saved = {}
 
@@ -61,6 +72,13 @@ func begin() -> void:
 	_forget()
 	distance = 0.0
 	_drive()
+
+
+## Bỏ chuyến đang lưu mà chưa bắt đầu chuyến mới, vì còn phải mở mạng đường khác.
+func abandon() -> void:
+	_forget()
+	saved = {}
+	broken = false
 
 
 ## Đặt xe về đúng chuyến đang lưu. False: không đặt được, file đã cất đi và `broken` bật.

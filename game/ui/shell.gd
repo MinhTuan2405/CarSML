@@ -23,6 +23,7 @@ const Updater := preload("res://update/updater.gd")
 const TripSave := preload("res://system/trip_save.gd")
 const ConfirmBox := preload("res://ui/confirm_box.gd")
 const Layers := preload("res://world/layers.gd")
+const HomeRoad := preload("res://world/home_road.gd")
 
 ## Máy ảnh của nền menu, so với gốc xe. Nhìn lệch sang trái xe để xe nằm ở phần màn hình không bị cột nút che.
 const BACKDROP_EYE := Vector3(-3.4, 1.35, -5.4)
@@ -50,7 +51,7 @@ var key_guide: KeyGuide
 var seat := Seat.new()
 
 ## Chuyến đang chạy: tự lưu, và nạp lại khi bấm "Tiếp tục chuyến đi".
-var trips := TripSave.new()
+var trips := TripSave.new(HomeRoad.saves())
 
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
@@ -104,7 +105,16 @@ func _load_world() -> void:
 			await get_tree().process_frame
 		kept.append(ResourceLoader.load_threaded_get(file))
 	await get_tree().process_frame
+	# Chuyến đang lưu quyết định mạng đường phải mở; không có thì mở tuyến của chuyến mới.
+	var trip := trips.peek()
+	await _open_world(trip.get("road", HomeRoad.road()), trip.get("route_id", HomeRoad.route()))
+
+
+## Dựng cảnh lái cho một tuyến rồi để nó đứng yên sau menu.
+func _open_world(road: String, route: String) -> void:
 	world = load(MAIN_SCENE).instantiate()
+	world.road = road
+	world.route = route
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	move_child(world, 0)
@@ -135,6 +145,26 @@ func _load_world() -> void:
 		_open_settings()
 
 
+## Chuyến mới sau khi vừa đi trên mạng đường khác: mở lại cảnh của tuyến mặc định.
+func _new_trip_elsewhere() -> void:
+	trips.abandon()
+	_close_all()
+	_open(main_menu)
+	main_menu.set_trip(trips.saved, trips.broken)
+	main_menu.set_loading()
+	# Kịp vẽ chữ "Đang tải" trước khi khựng lại để dựng cảnh.
+	for i in 2:
+		await get_tree().process_frame
+	_backdrop.clear_current(false)
+	remove_child(_backdrop)
+	world.free()
+	world = null
+	get_tree().paused = false
+	await _open_world(HomeRoad.road(), HomeRoad.route())
+	if world.error == "" and screens[-1] == main_menu:
+		act("new_trip")
+
+
 ## Việc của một nút trong menu.
 func act(action: String) -> void:
 	match action:
@@ -146,6 +176,9 @@ func act(action: String) -> void:
 				box.chosen.connect(act)
 				_open(box)
 		"new_trip":
+			if world.road != HomeRoad.road():
+				_new_trip_elsewhere()
+				return
 			world.restart()
 			trips.begin()
 			_drive()

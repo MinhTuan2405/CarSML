@@ -90,6 +90,13 @@ func set_world_ready(error: String) -> void:
 	focus_first()
 
 
+## Đang đổi sang mạng đường khác.
+func set_loading() -> void:
+	_ready_to_drive = false
+	_status.visible = false
+	_refresh()
+
+
 ## `trip` là chuyến đang lưu (`saved` của system/trip_save.gd), rỗng là không có. `broken`: có file lưu mà không đọc được.
 func set_trip(trip: Dictionary, broken: bool) -> void:
 	_continue.visible = not trip.is_empty()
