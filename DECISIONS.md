@@ -34,3 +34,38 @@ hay Direct3D, cửa sổ, âm thanh, tay cầm.
 Lõi và cầu nối là hai crate, chưa tách thêm. `.so` để thử dùng profile dev (`opt-level = 1`) để giữ kiểm tra tràn số và các kiểm tra chặt của
 gdext; `.dll` cho người chơi dùng profile release. `carsml.gdextension` chỉ khai báo hai thư viện mà script có build. PCK để rời, không nhúng
 vào exe.
+
+## 2026-12-24: Lõi tự tích phân chuyển động xe, Godot chỉ trả lời câu hỏi về thế giới
+
+Có hai cách chia việc: lõi tính lực rồi Godot tích phân một `RigidBody3D`, hoặc lõi tự tích phân. Chọn cách sau.
+
+- Lõi chạy nhịp cố định 60 Hz, mỗi nhịp 8 bước con cho lốp, phanh, truyền động. Phần lẻ của khung hình được để dành, nên quỹ đạo không phụ thuộc
+  FPS và cũng không phụ thuộc `physics_ticks_per_second` của Godot.
+- Mỗi nhịp lõi hỏi qua trait `World`: độ cao mặt đường dưới từng bánh, và các điểm thân xe lún vào vật cản. `CarSim` trả lời bằng tia dò và
+  `collide_shape` của Godot. Phát hiện va chạm vẫn do engine vật lý của Godot lo, còn lõi tính xung lực bật ra và đẩy hết phần lún trong cùng nhịp.
+- Test tăng tốc, phanh, cua, đụng lan can chạy được bằng `cargo test`, với thế giới giả. Đây là điều cách kia không làm được.
+- Đánh đổi: xe không tự đẩy được `RigidBody3D` khác. Giao thông sau này cũng nằm trong lõi nên chưa cần. Muốn vật khác va vào xe thì gắn một
+  `AnimatableBody3D` theo xe và truyền RID của nó vào `exclude`.
+
+Xe chỉ được đặt vị trí khi `reset`; lúc chạy, vị trí luôn là kết quả của lực và xung lực.
+
+## 2026-12-24: Mức chi tiết của vật lý xe v0.1
+
+- Chuyển động phẳng (dọc, ngang, xoay), có chuyển tải bốn bánh. Thân xe bám theo mặt phẳng dưới bốn bánh, rơi tự do khi hết đường. Chưa có lò xo,
+  giảm chấn, lắc thân xe hay lật xe: đó là V02-01.
+- Lốp trượt kết hợp dọc và ngang, có đỉnh bám rồi giảm khi trượt hẳn. Tốc độ bánh, động cơ và biến mô giải ẩn, vì lốp rất cứng so với quán tính bánh.
+- Biến mô thật (nhân mô-men, tự bò) và ly hợp khóa từ số 2. ABS và kiểm soát lực kéo có trong file xe, tắt được.
+- Mặt đường nào cũng là nhựa khô. Cỏ, đường ướt để V02-01.
+
+## 2026-12-24: Thông số xe trong `data/vehicles/*.toml`
+
+Sedan đầu tiên lấy theo model đang dùng. Số ghi `[hãng]` lấy từ
+[bảng thông số Volvo S90 T5 dẫn động cầu trước](https://mb.cision.com/Public/23622/4196265/bf819da236b24d9c.pdf); số ghi `[ước]` là ước lượng, chỉnh
+để kết quả gần 0-100 km/h 6.8 s, phanh 100-0 trong 35 m và vòng quay 11.4-11.8 m của bảng đó. Không coi mô phỏng là chính xác tuyệt đối.
+
+TOML vì cho phép ghi chú nguồn ngay cạnh từng số. Bản xuất chép `data/` ra cạnh exe chứ không gói vào PCK, để lõi đọc bằng một đường dẫn thường và
+sửa thông số không phải build lại. Bộ ZIP phát hành phải gồm thư mục `data`.
+
+## 2026-12-24: Bật lại default-features của gdext
+
+Tắt đi thì gdext chỉ sinh vài lớp cơ bản, thiếu các lớp truy vấn vật lý mà `CarSim` cần. Lần build đầu lâu hơn khoảng một phút.
