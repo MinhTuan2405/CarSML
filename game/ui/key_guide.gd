@@ -4,6 +4,9 @@ extends CanvasLayer
 
 signal closed
 
+const Bindings := preload("res://input/bindings.gd")
+const Gamepad := preload("res://input/gamepad.gd")
+
 ## Mọi chữ của màn hình này và các câu nhắc của bàn phím, để sau thêm tiếng Anh.
 const TEXT := {
 	"title": "Hướng dẫn phím",
@@ -65,6 +68,17 @@ const KEY_NAMES := {
 	KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_ESCAPE: "Esc", KEY_SPACE: "Phím cách",
 	KEY_CTRL: "Ctrl", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter (phím phụ)", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
 }
+const PAD_BUTTONS := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "Nhấn cần trái", JOY_BUTTON_RIGHT_STICK: "Nhấn cần phải", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_DPAD_UP: "D-pad ↑", JOY_BUTTON_DPAD_DOWN: "D-pad ↓", JOY_BUTTON_DPAD_LEFT: "D-pad ←", JOY_BUTTON_DPAD_RIGHT: "D-pad →",
+}
+## Trục -> tên khi đẩy về phía âm, phía dương.
+const PAD_AXES := {
+	JOY_AXIS_LEFT_X: ["Cần trái ←", "Cần trái →"], JOY_AXIS_LEFT_Y: ["Cần trái ↑", "Cần trái ↓"],
+	JOY_AXIS_RIGHT_X: ["Cần phải ←", "Cần phải →"], JOY_AXIS_RIGHT_Y: ["Cần phải ↑", "Cần phải ↓"],
+	JOY_AXIS_TRIGGER_LEFT: ["LT", "LT"], JOY_AXIS_TRIGGER_RIGHT: ["RT", "RT"],
+}
 const NAVY := Color("0f1c30")
 const LINE := Color("33455f")
 const AMBER := Color("f2a71b")
@@ -105,20 +119,28 @@ func _exit_tree() -> void:
 
 ## Đang mở thì giữ hết phím nhấn cho mình, kẻo Esc vừa đóng bảng vừa mở menu.
 func _input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.is_pressed():
+	if not visible or not (event is InputEventKey or event is InputEventJoypadButton) or not event.is_pressed():
 		return
 	get_viewport().set_input_as_handled()
-	if not event.is_echo() and (event.is_action("key_guide") or event.is_action("pause")):
+	if not event.is_echo() and (event.is_action("ui_cancel") or event.is_action("key_guide") or event.is_action("pause")):
 		close()
 
 
 ## Các hành động của game trong Input Map, bỏ các hành động ui_* có sẵn của Godot.
 static func actions() -> Array[String]:
-	var found: Array[String] = []
-	for action in InputMap.get_actions():
-		if not action.begins_with("ui_"):
-			found.append(String(action))
-	return found
+	return Bindings.actions()
+
+
+## GROUPS, thêm một nhóm cho hành động chưa đặt tên nếu có.
+static func all_groups() -> Array:
+	var groups := GROUPS.duplicate()
+	var unnamed := {}
+	for action in actions():
+		if title_of(action) == action:
+			unnamed[action] = action
+	if not unnamed.is_empty():
+		groups.append(["", unnamed])
+	return groups
 
 
 static func title_of(action: String) -> String:
@@ -129,16 +151,29 @@ static func title_of(action: String) -> String:
 	return action
 
 
-static func keys_of(action: String) -> PackedStringArray:
+## Tên các phím đang gán trên bàn phím, hoặc các nút trên tay cầm.
+static func names_of(action: String, pad: bool) -> PackedStringArray:
 	var names := PackedStringArray()
-	for event in InputMap.action_get_events(action):
-		names.append(key_name(event))
+	for code: Variant in Bindings.codes(action, pad):
+		names.append(key_name(Bindings.event_of(code)))
+	return names
+
+
+## Tên để hiện cho người chơi: theo thiết bị đang dùng; tay cầm chưa có nút cho việc này thì ghi phím. Luôn có ít nhất một tên.
+static func keys_of(action: String) -> PackedStringArray:
+	var names := names_of(action, Gamepad.in_use)
+	if names.is_empty() and Gamepad.in_use:
+		names = names_of(action, false)
 	if names.is_empty():
 		names.append(TEXT.unbound)
 	return names
 
 
 static func key_name(event: InputEvent) -> String:
+	if event is InputEventJoypadButton and PAD_BUTTONS.has(event.button_index):
+		return PAD_BUTTONS[event.button_index]
+	if event is InputEventJoypadMotion and PAD_AXES.has(event.axis):
+		return PAD_AXES[event.axis][0 if event.axis_value < 0.0 else 1]
 	var key := event as InputEventKey
 	if key == null:
 		return event.as_text()
@@ -174,13 +209,7 @@ func _build() -> void:
 	var sides := [_column(18), _column(18), _column(18)]
 	for side: Control in sides:
 		columns.add_child(side)
-	var groups := GROUPS.duplicate()
-	var unnamed := {}
-	for action in actions():
-		if title_of(action) == action:
-			unnamed[action] = action
-	if not unnamed.is_empty():
-		groups.append(["", unnamed])
+	var groups := all_groups()
 	# Nhóm nào cũng vào cột đang ngắn hơn, để bảng không dài quá màn hình.
 	var rows := [0, 0, 0]
 	for group: Array in groups:

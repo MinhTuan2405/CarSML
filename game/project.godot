@@ -16,23 +16,23 @@ window/vsync/vsync_mode=1
 [input]
 throttle={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":87), Object(InputEventKey,"device":-1,"physical_keycode":4194320)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":87), Object(InputEventKey,"device":-1,"physical_keycode":4194320), Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0)]
 }
 brake={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":83), Object(InputEventKey,"device":-1,"physical_keycode":4194322)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":83), Object(InputEventKey,"device":-1,"physical_keycode":4194322), Object(InputEventJoypadMotion,"device":-1,"axis":4,"axis_value":1.0)]
 }
 steer_left={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":65), Object(InputEventKey,"device":-1,"physical_keycode":4194319)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":65), Object(InputEventKey,"device":-1,"physical_keycode":4194319), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":-1.0)]
 }
 steer_right={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":68), Object(InputEventKey,"device":-1,"physical_keycode":4194321)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":68), Object(InputEventKey,"device":-1,"physical_keycode":4194321), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":1.0)]
 }
 handbrake={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":32)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":32), Object(InputEventJoypadButton,"device":-1,"button_index":0)]
 }
 gear_p={
 "deadzone": 0.5,
@@ -52,47 +52,47 @@ gear_d={
 }
 lever_up={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82), Object(InputEventJoypadButton,"device":-1,"button_index":4)]
 }
 lever_down={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":70)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":70), Object(InputEventJoypadButton,"device":-1,"button_index":12)]
 }
 clutch={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194326)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194326), Object(InputEventJoypadButton,"device":-1,"button_index":9)]
 }
 shift_up={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":69)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":69), Object(InputEventJoypadButton,"device":-1,"button_index":1)]
 }
 shift_down={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":81)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":81), Object(InputEventJoypadButton,"device":-1,"button_index":2)]
 }
 engine_start={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":88)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":88), Object(InputEventJoypadButton,"device":-1,"button_index":10)]
 }
 look_left={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":44), Object(InputEventKey,"device":-1,"physical_keycode":4194442)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":44), Object(InputEventKey,"device":-1,"physical_keycode":4194442), Object(InputEventJoypadMotion,"device":-1,"axis":2,"axis_value":-1.0)]
 }
 look_right={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":46), Object(InputEventKey,"device":-1,"physical_keycode":4194444)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":46), Object(InputEventKey,"device":-1,"physical_keycode":4194444), Object(InputEventJoypadMotion,"device":-1,"axis":2,"axis_value":1.0)]
 }
 look_back={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":47), Object(InputEventKey,"device":-1,"physical_keycode":4194440)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":47), Object(InputEventKey,"device":-1,"physical_keycode":4194440), Object(InputEventJoypadButton,"device":-1,"button_index":8)]
 }
 change_camera={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":67)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":67), Object(InputEventJoypadButton,"device":-1,"button_index":3)]
 }
 pause={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194305)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194305), Object(InputEventJoypadButton,"device":-1,"button_index":6)]
 }
 restart={
 "deadzone": 0.5,
@@ -108,7 +108,7 @@ perf_overlay={
 }
 headlamps={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":76)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":76), Object(InputEventJoypadButton,"device":-1,"button_index":11)]
 }
 high_beam={
 "deadzone": 0.5,
@@ -120,11 +120,11 @@ flash={
 }
 turn_left={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":84)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":84), Object(InputEventJoypadButton,"device":-1,"button_index":13)]
 }
 turn_right={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":89)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":89), Object(InputEventJoypadButton,"device":-1,"button_index":14)]
 }
 hazard={
 "deadzone": 0.5,
@@ -132,7 +132,7 @@ hazard={
 }
 horn={
 "deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":66)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":66), Object(InputEventJoypadButton,"device":-1,"button_index":7)]
 }
 wiper={
 "deadzone": 0.5,
