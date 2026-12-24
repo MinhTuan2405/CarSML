@@ -62,6 +62,9 @@ pub struct Driveline {
     pub engine_speed: f64,
     /// Lít đã đốt trong tick đang chạy.
     pub fuel_burned_l: f64,
+    /// Tải máy 0..1 và mô-men trên trục khuỷu (N·m) của bước vừa tính.
+    pub load: f64,
+    pub torque: f64,
     from_ratio: f64,
     shift_left: f64,
     upshifting: bool,
@@ -78,6 +81,8 @@ impl Driveline {
             gear: 0,
             engine_speed: spec.engine.idle_rpm / RPM,
             fuel_burned_l: 0.0,
+            load: 0.0,
+            torque: 0.0,
             from_ratio: 0.0,
             shift_left: 0.0,
             upshifting: false,
@@ -191,6 +196,8 @@ impl Driveline {
             0.0
         };
         if !has_fuel {
+            self.load = 0.0;
+            self.torque = -drag;
             return -drag;
         }
         let throttle = if self.shift_left > 0.0 && self.upshifting {
@@ -207,7 +214,9 @@ impl Driveline {
         let indicated = pedal.max(idle);
         let power = indicated * self.engine_speed;
         self.fuel_burned_l += power * dt / (e.indicated_efficiency * FUEL_HEAT * FUEL_DENSITY);
-        indicated - drag
+        self.load = (indicated / (full_torque(e, rpm) + drag)).min(1.0);
+        self.torque = indicated - drag;
+        self.torque
     }
 
     /// Mô-men qua biến mô khi trục vào hộp số quay ở `turbine_speed`.

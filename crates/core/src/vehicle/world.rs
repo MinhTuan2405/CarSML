@@ -11,6 +11,7 @@ pub struct Vec3 {
 
 impl Vec3 {
     pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
+    pub const UP: Self = Self::new(0.0, 1.0, 0.0);
 
     pub const fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
@@ -58,7 +59,7 @@ impl Mul<f64> for Vec3 {
     }
 }
 
-/// Hộp va chạm của thân xe, đã nghiêng theo mặt đường. Đáy hộp cao hơn mặt đường bằng khoảng sáng gầm.
+/// Hộp va chạm của thân xe, nhún và nghiêng theo thân. Lúc xe đứng yên, đáy hộp cao hơn mặt đường bằng khoảng sáng gầm.
 #[derive(Clone, Copy, Debug)]
 pub struct BodyBox {
     pub center: Vec3,
@@ -76,10 +77,31 @@ pub struct Contact {
     pub depth: f64,
 }
 
-pub trait World {
-    /// Độ cao mặt đường tại (x, z), chỉ tìm trong khoảng `bottom..=top`.
-    fn ground_height(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<f64>;
+/// Mặt đường tại một điểm.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ground {
+    pub height: f64,
+    /// Hướng lên vuông góc mặt đường, dài 1.
+    pub normal: Vec3,
+    /// Độ bám so với nhựa khô: 1 là khô, nhựa ướt khoảng 0.7.
+    pub grip: f64,
+}
 
-    /// Thêm vào `out` các điểm thân xe đang lún vào vật cản.
+impl Ground {
+    /// Mặt đường nhựa khô, nằm ngang.
+    pub const fn flat(height: f64) -> Self {
+        Self {
+            height,
+            normal: Vec3::UP,
+            grip: 1.0,
+        }
+    }
+}
+
+pub trait World {
+    /// Mặt đường tại (x, z), chỉ tìm trong khoảng độ cao `bottom..=top`.
+    fn ground(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<Ground>;
+
+    /// Thêm vào `out` các điểm thân xe đang lún vào vật cản hoặc mặt đường.
     fn contacts(&self, body: &BodyBox, out: &mut Vec<Contact>);
 }

@@ -9,6 +9,7 @@ pub struct VehicleSpec {
     pub name: String,
     pub body: Body,
     pub tire: Tire,
+    pub suspension: Suspension,
     pub engine: Engine,
     pub transmission: Transmission,
     pub brakes: Brakes,
@@ -33,6 +34,8 @@ pub struct Body {
     pub front_weight_share: f64,
     pub com_height: f64,
     pub yaw_inertia: f64,
+    pub pitch_inertia: f64,
+    pub roll_inertia: f64,
     pub drag_coefficient: f64,
     pub frontal_area: f64,
 }
@@ -48,6 +51,37 @@ pub struct Tire {
     pub cornering_stiffness_front: f64,
     pub cornering_stiffness_rear: f64,
     pub rolling_resistance: f64,
+    /// Phần cản lăn tăng thêm theo bình phương tốc độ, trên mỗi (m/s)².
+    pub rolling_resistance_speed: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Suspension {
+    /// Phần mô-men chúi/ngóc do hình học cần treo gánh thẳng, không qua lò xo, 0..1.
+    pub anti_pitch: f64,
+    pub front: AxleSuspension,
+    pub rear: AxleSuspension,
+}
+
+/// Hệ treo của một bánh, hai bánh cùng cầu giống nhau. Hành trình tính từ vị trí xe đứng yên.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AxleSuspension {
+    /// N/m tại bánh.
+    pub spring_rate: f64,
+    /// N·s/m khi nén và khi hồi.
+    pub bump_damping: f64,
+    pub rebound_damping: f64,
+    /// Thanh cân bằng: N trên mỗi mét chênh độ nén giữa hai bánh.
+    pub anti_roll_rate: f64,
+    /// Hành trình nén tới khi chạm cao su, và hành trình hồi tới khi bánh rời đất, m.
+    pub bump_travel: f64,
+    pub droop_travel: f64,
+    /// Độ cứng cao su chặn, N/m.
+    pub bump_stop_rate: f64,
+    /// Độ cao tâm lắc, m: càng cao thì phần chuyển tải ngang đi thẳng qua cần treo càng nhiều.
+    pub roll_center: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -155,6 +189,8 @@ impl VehicleSpec {
             ("body.mass", b.mass),
             ("body.com_height", b.com_height),
             ("body.yaw_inertia", b.yaw_inertia),
+            ("body.pitch_inertia", b.pitch_inertia),
+            ("body.roll_inertia", b.roll_inertia),
             ("body.drag_coefficient", b.drag_coefficient),
             ("body.frontal_area", b.frontal_area),
             ("tire.radius", t.radius),
@@ -189,6 +225,7 @@ impl VehicleSpec {
             ("fuel.capacity_l", self.fuel.capacity_l),
         ];
         let bad = |msg: String| Err(SpecError(msg));
+        self.suspension.validate(&self.body)?;
         for (name, value) in positive {
             if !(value.is_finite() && value > 0.0) {
                 return bad(format!("{name} phải lớn hơn 0 (đang là {value})"));
@@ -230,6 +267,10 @@ impl VehicleSpec {
                 "transmission.ratios phải giảm dần",
             ),
             (
+                t.rolling_resistance_speed >= 0.0 && t.rolling_resistance_speed < 1e-3,
+                "tire.rolling_resistance_speed phải trong 0-0.001",
+            ),
+            (
                 g.efficiency <= 1.0 && e.indicated_efficiency <= 1.0,
                 "hiệu suất không được quá 1",
             ),
@@ -267,6 +308,54 @@ impl VehicleSpec {
     }
 }
 
+/// Trên mức này (rad/s) lò xo và giảm chấn rung nhanh tới mức bước tính 480 Hz không theo kịp.
+const STIFFEST: f64 = 120.0;
+
+impl Suspension {
+    fn validate(&self, body: &Body) -> Result<(), SpecError> {
+        if !(0.0..=0.8).contains(&self.anti_pitch) {
+            return Err(SpecError("suspension.anti_pitch phải trong 0-0.8".into()));
+        }
+        for (name, axle) in [("front", &self.front), ("rear", &self.rear)] {
+            for (field, value) in [
+                ("spring_rate", axle.spring_rate),
+                ("bump_damping", axle.bump_damping),
+                ("rebound_damping", axle.rebound_damping),
+                ("bump_travel", axle.bump_travel),
+                ("droop_travel", axle.droop_travel),
+                ("bump_stop_rate", axle.bump_stop_rate),
+            ] {
+                if !(value.is_finite() && value > 0.0) {
+                    return Err(SpecError(format!(
+                        "suspension.{name}.{field} phải lớn hơn 0 (đang là {value})"
+                    )));
+                }
+            }
+            let quarter = body.mass * 0.25 * 0.5;
+            let stiffness = axle.spring_rate + axle.bump_stop_rate + 2.0 * axle.anti_roll_rate;
+            let damping = axle.bump_damping.max(axle.rebound_damping);
+            let checks = [
+                (axle.anti_roll_rate >= 0.0, "anti_roll_rate không được âm"),
+                (
+                    (0.0..body.com_height).contains(&axle.roll_center),
+                    "roll_center phải từ 0 tới dưới trọng tâm",
+                ),
+                (
+                    (stiffness / quarter).sqrt() < STIFFEST && damping / quarter < STIFFEST,
+                    "lò xo, cao su chặn hoặc giảm chấn quá cứng so với khối lượng xe",
+                ),
+                (axle.droop_travel > 0.03, "droop_travel phải trên 0.03"),
+            ];
+            for (ok, msg) in checks {
+                if !ok {
+                    return Err(SpecError(format!("suspension.{name}: {msg}")));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,6 +378,9 @@ mod tests {
             ("[600, 130], [1000, 220]", "[1000, 130], [600, 220]"),
             ("front_overhang = 0.873", "front_overhang = 3.0"),
             ("name =", "name"),
+            ("spring_rate = 32500.0", "spring_rate = 0.0"),
+            ("spring_rate = 32500.0", "spring_rate = 1e8"),
+            ("anti_pitch = 0.25", "anti_pitch = 3.0"),
         ] {
             assert!(SEDAN.contains(from), "{from}");
             let error = VehicleSpec::from_toml(&SEDAN.replacen(from, to, 1)).unwrap_err();

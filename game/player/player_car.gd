@@ -1,6 +1,6 @@
 extends Node3D
-## Xe người chơi: chạy `CarSim`, đặt xe theo mô phỏng, quay bánh và vô lăng. Gốc node ở mặt đường dưới giữa thân xe,
-## đầu xe hướng -Z. Đây là nơi duy nhất gọi `CarSim.advance`.
+## Xe người chơi: chạy `CarSim`, đặt xe theo mô phỏng, quay bánh và vô lăng. Gốc node ở mặt đường dưới giữa thân xe
+## khi xe đứng yên, nhún và nghiêng theo thân xe; đầu xe hướng -Z. Đây là nơi duy nhất gọi `CarSim.advance`.
 ##
 ## `driver` là đối tượng có `drive(car, delta) -> Dictionary` trả {throttle, brake, steer, handbrake, gear}; gear rỗng là
 ## không đổi số. Bàn phím, tài xế máy và kịch bản đo đều cắm vào đây.
@@ -13,6 +13,8 @@ const VEHICLE := "sedan_d"
 const MODEL := "res://models/player_sedan.glb"
 const MODEL_LOD := "res://models/player_sedan_lod.glb"
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
+## Bánh vẽ đi lên trong hốc nhiều nhất chừng này, m; nén quá mức đó (cú rơi mạnh) thì lốp xẹp chứ không xuyên hốc.
+const WHEEL_ROOM := 0.1
 
 var driver: Object
 ## Trạng thái mới nhất của CarSim, xem `get_state` trong crates/godot/src/car_sim.rs. Đồng hồ, âm thanh đọc ở đây.
@@ -38,6 +40,10 @@ func setup(start: Transform3D, with_model := true) -> String:
 	if error != "":
 		return error
 	_sim.call("set_world", get_world_3d().direct_space_state, Layers.SOLID, [] as Array[RID])
+	# Độ bám mặt đường nằm trong dữ liệu tuyến (khóa "grip" của data/roads/*.json), không ghi là nhựa khô.
+	var road: Variant = get_parent().get("path")
+	if road:
+		_sim.call("set_road_grip", float(road.data.get("grip", 1.0)))
 	if with_model:
 		_load_models()
 		dashboard = Dashboard.new()
@@ -96,6 +102,8 @@ func _sync() -> void:
 		else:
 			# Model quay mặt về +Z nên bánh lăn tới là quay dương quanh X.
 			turn = Basis(Vector3.UP, state.wheel_steer[part.wheel]) * Basis(Vector3.RIGHT, state.wheel_angle[part.wheel]) * part.rest
+			# Bánh lên xuống trong hốc theo độ nén treo; thân xe nhún, chúi, nghiêng đã nằm trong get_transform.
+			node.position.y = part.height + minf(state.wheel_travel[part.wheel], WHEEL_ROOM)
 		node.basis = turn
 
 
@@ -139,7 +147,7 @@ func _add_model(file: String, layer: int, shadows: GeometryInstance3D.ShadowCast
 func _track(root: Node3D, part: String, wheel: int) -> void:
 	var node: Node3D = root.find_child(part, true, false)
 	if node:
-		_moving_parts.append({"node": node, "wheel": wheel, "rest": node.basis})
+		_moving_parts.append({"node": node, "wheel": wheel, "rest": node.basis, "height": node.position.y})
 
 
 func _paint() -> void:

@@ -3,7 +3,7 @@
 
 use carsml_core::units::ms_to_kmh;
 use carsml_core::vehicle::{
-    BodyBox, Contact, Controls, Pose, Selector, Vec3, VehicleSim, VehicleSpec, World,
+    BodyBox, Contact, Controls, Ground, Pose, Selector, Vec3, VehicleSim, VehicleSpec, World,
 };
 use godot::classes::{
     BoxShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -12,6 +12,8 @@ use godot::classes::{
 use godot::prelude::*;
 use std::path::{Path, PathBuf};
 
+/// Dữ liệu `set_meta` trên thân va chạm của mặt đường: độ bám so với nhựa khô, dành cho chỗ khác với cả tuyến (vũng nước, cỏ).
+const GRIP_META: &str = "grip";
 /// Số cặp điểm chạm tối đa lấy về mỗi lần hỏi.
 const MAX_CONTACTS: i32 = 16;
 
@@ -48,6 +50,17 @@ impl CarSim {
         exclude: Array<Rid>,
     ) {
         self.world = Some(GodotWorld::new(space, collision_mask, &exclude));
+    }
+
+    /// Độ bám của cả tuyến đường so với nhựa khô: 1 là khô, nhựa ướt khoảng 0.7. Gọi sau `set_world`.
+    #[func]
+    fn set_road_grip(&mut self, grip: f64) {
+        match &mut self.world {
+            Some(world) if grip.is_finite() && grip > 0.0 => world.grip = grip,
+            _ => godot_error!(
+                "CarSim.set_road_grip: cần set_world trước và độ bám dương, nhận {grip}"
+            ),
+        }
     }
 
     /// Đặt xe đứng yên ở số P, đầy bình. Gốc của `start` là điểm trên mặt đường dưới giữa thân xe,
@@ -144,7 +157,14 @@ impl CarSim {
             "velocity" => to_godot(s.velocity),
             // rad/s, dương là quay trái.
             "yaw_rate" => s.yaw_rate,
+            // Góc thân xe so với mặt đường, rad: pitch dương là ngóc mũi, roll dương là nghiêng sang phải.
+            "pitch" => s.pitch,
+            "roll" => s.roll,
             "rpm" => s.engine_rpm,
+            // 0..1, lượng khí hút vào so với mở hết ga ở cùng vòng tua.
+            "engine_load" => s.engine_load,
+            // N·m trên trục khuỷu, âm khi máy hãm xe.
+            "engine_torque" => s.engine_torque,
             "selector" => selector,
             // -1 lùi, 0 không gài, 1.. số tiến.
             "gear" => s.gear,
@@ -158,6 +178,12 @@ impl CarSim {
             "wheel_angle" => &four(s.wheel_angle),
             // Mặt lốp trượt trên đường, m/s.
             "wheel_slip" => &four(s.wheel_slip),
+            // Độ nén treo so với lúc đứng yên, m, dương là bánh đi lên. Đã nội suy cùng `get_transform`.
+            "wheel_travel" => &four(sim.render_travel()),
+            // N.
+            "wheel_load" => &four(s.wheel_load),
+            "abs_active" => s.abs_active,
+            "traction_control_active" => s.traction_control_active,
             "fuel_l" => s.fuel_l,
             "fuel_used_l" => s.fuel_used_l,
             "fuel_capacity_l" => sim.spec().fuel.capacity_l,
@@ -173,6 +199,7 @@ struct GodotWorld {
     ray: Gd<PhysicsRayQueryParameters3D>,
     body: Gd<PhysicsShapeQueryParameters3D>,
     shape: Gd<BoxShape3D>,
+    grip: f64,
 }
 
 impl GodotWorld {
@@ -190,18 +217,29 @@ impl GodotWorld {
             ray,
             body,
             shape,
+            grip: 1.0,
         }
     }
 }
 
 impl World for GodotWorld {
-    fn ground_height(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<f64> {
+    fn ground(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<Ground> {
         let mut ray = self.ray.clone();
         ray.set_from(to_godot(Vec3::new(x, top, z)));
         ray.set_to(to_godot(Vec3::new(x, bottom, z)));
         let hit = self.space.clone().intersect_ray(&ray);
         let point = hit.get("position")?.try_to::<Vector3>().ok()?;
-        Some(f64::from(point.y))
+        let normal = hit.get("normal")?.try_to::<Vector3>().ok()?;
+        let patch = hit
+            .get("collider")
+            .and_then(|c| c.try_to::<Gd<Object>>().ok())
+            .filter(|c| c.has_meta(GRIP_META))
+            .and_then(|c| c.get_meta(GRIP_META).try_to_relaxed::<f64>().ok());
+        Some(Ground {
+            height: f64::from(point.y),
+            normal: from_godot(normal),
+            grip: patch.unwrap_or(1.0) * self.grip,
+        })
     }
 
     fn contacts(&self, body: &BodyBox, out: &mut Vec<Contact>) {

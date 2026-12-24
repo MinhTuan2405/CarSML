@@ -3,7 +3,7 @@
 
 use carsml_core::units::kmh_to_ms;
 use carsml_core::vehicle::{
-    BodyBox, Contact, Controls, Selector, TICK, Vec3, VehicleSim, VehicleSpec, World,
+    BodyBox, Contact, Controls, Ground, Selector, TICK, Vec3, VehicleSim, VehicleSpec, World,
 };
 
 /// Khối chữ nhật đứng, cạnh song song trục X và Z.
@@ -14,20 +14,55 @@ pub struct Wall {
 }
 
 pub struct TestWorld {
+    /// Độ cao mặt đường tại (x, z).
     pub ground: fn(f64, f64) -> Option<f64>,
+    /// Độ bám so với nhựa khô.
+    pub grip: f64,
     pub walls: Vec<Wall>,
 }
+
+/// Độ bám của nhựa ướt so với nhựa khô. Sổ tay lốp thường ghi hệ số bám cực đại khoảng 0.7-0.8 khi ướt, 1.0-1.1 khi khô.
+pub const WET: f64 = 0.7;
 
 pub fn flat() -> TestWorld {
     TestWorld {
         ground: |_, _| Some(0.0),
+        grip: 1.0,
         walls: vec![],
     }
 }
 
+/// Dốc đều theo hướng đầu xe (-Z): dương là lên dốc.
+pub fn hill(ground: fn(f64, f64) -> Option<f64>) -> TestWorld {
+    TestWorld { ground, ..flat() }
+}
+
+impl TestWorld {
+    /// Pháp tuyến từ chênh cao quanh điểm đó; ngay mép bậc hoặc mép vực thì coi như phẳng.
+    fn normal(&self, x: f64, z: f64) -> Vec3 {
+        const D: f64 = 0.005;
+        let slope = |a: Option<f64>, b: Option<f64>| match (a, b) {
+            (Some(a), Some(b)) if (b - a).abs() < 2.0 * D => (b - a) / (2.0 * D),
+            _ => 0.0,
+        };
+        let g = self.ground;
+        Vec3::new(
+            -slope(g(x - D, z), g(x + D, z)),
+            1.0,
+            -slope(g(x, z - D), g(x, z + D)),
+        )
+        .normalized()
+    }
+}
+
 impl World for TestWorld {
-    fn ground_height(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<f64> {
-        (self.ground)(x, z).filter(|h| (bottom..=top).contains(h))
+    fn ground(&self, x: f64, z: f64, top: f64, bottom: f64) -> Option<Ground> {
+        let height = (self.ground)(x, z).filter(|h| (bottom..=top).contains(h))?;
+        Some(Ground {
+            height,
+            normal: self.normal(x, z),
+            grip: self.grip,
+        })
     }
 
     fn contacts(&self, body: &BodyBox, out: &mut Vec<Contact>) {
@@ -37,6 +72,23 @@ impl World for TestWorld {
             .iter()
             .map(|(a, b)| c + right * (a * h.x) + back * (b * h.z))
             .collect();
+        // Góc thân xe thấp hơn mặt đường: gầm, mũi hoặc nóc chạm đất.
+        for p in &car {
+            for up in [body.axes[1] * h.y, body.axes[1] * -h.y] {
+                let point = *p + up;
+                if let Some(ground) = (self.ground)(point.x, point.z) {
+                    let normal = self.normal(point.x, point.z);
+                    let depth = (ground - point.y) * normal.y;
+                    if depth > 0.0 && depth < 1.0 {
+                        out.push(Contact {
+                            point,
+                            normal,
+                            depth,
+                        });
+                    }
+                }
+            }
+        }
         for w in &self.walls {
             let (x0, z0, x1, z1) = (w.min.0, w.min.1, w.max.0, w.max.1);
             let wall = [(x0, z0), (x0, z1), (x1, z1), (x1, z0)].map(|(x, z)| Vec3::new(x, c.y, z));
@@ -150,4 +202,32 @@ pub fn cruising(kmh: f64) -> VehicleSim {
         c.state().speed >= kmh_to_ms(kmh)
     });
     car
+}
+
+/// In số đo rồi kiểm nó nằm trong khoảng cho phép.
+pub fn assert_between(what: &str, value: f64, low: f64, high: f64) {
+    println!("{what}: {value:.2} (cho phép {low}-{high})");
+    assert!(
+        (low..=high).contains(&value),
+        "{what} = {value}, cần {low}-{high}"
+    );
+}
+
+/// Như `cruising` nhưng trên mặt đường này.
+pub fn cruising_on(world: &TestWorld, kmh: f64) -> VehicleSim {
+    let mut car = VehicleSim::new(spec());
+    car.set_controls(pedals(0.0, 1.0));
+    assert!(car.select(Selector::D));
+    run(&mut car, world, 1.0);
+    car.set_controls(pedals(1.0, 0.0));
+    run_until(&mut car, world, 60.0, |c| c.state().speed >= kmh_to_ms(kmh));
+    car
+}
+
+/// Đạp hết phanh tới khi dừng hẳn, trả quãng đường.
+pub fn stop(car: &mut VehicleSim, world: &TestWorld) -> f64 {
+    let start = car.state().distance;
+    car.set_controls(pedals(0.0, 1.0));
+    run_until(car, world, 30.0, |c| c.state().speed.abs() < 1e-3);
+    car.state().distance - start
 }

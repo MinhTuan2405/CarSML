@@ -94,12 +94,13 @@ func set_engine_running(running: bool, with_starter := true) -> void:
 			_since_switch = 1e3
 
 
-## `state` lấy từ `CarSim.get_state()`; thiếu trường nào thì coi như bằng 0. `throttle` 0..1 dùng làm tải máy.
+## `state` lấy từ `CarSim.get_state()`; thiếu trường nào thì coi như bằng 0. Tải máy lấy từ `engine_load`, nên lúc
+## hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy đổi theo; không có trường đó thì dùng `throttle` 0..1.
 ## `brake` 0..1 để phân biệt bánh trượt vì phanh với trượt vì ga; mức trượt lấy từ `wheel_slip`.
 func update(state: Dictionary, throttle: float, brake: float, delta: float) -> void:
 	delta = clampf(_finite(delta), 0.0, 0.25)
 	_since_switch += delta
-	_update_engine(_finite(state.get("rpm", 0.0)), clampf(_finite(throttle), 0.0, 1.0), delta)
+	_update_engine(_finite(state.get("rpm", 0.0)), clampf(_finite(state.get("engine_load", throttle)), 0.0, 1.0), delta)
 
 	var forward := absf(_finite(state.get("speed_kmh", 0.0))) / 3.6
 	var velocity: Vector3 = state.get("velocity", Vector3.ZERO)
@@ -117,13 +118,13 @@ func update(state: Dictionary, throttle: float, brake: float, delta: float) -> v
 	_wind.pitch_scale = clampf(0.85 + speed / 120.0, 0.85, 1.35)
 
 
-func _update_engine(sim_rpm: float, throttle: float, delta: float) -> void:
+func _update_engine(sim_rpm: float, load: float, delta: float) -> void:
 	var target_level := 0.0
 	var fade := 0.05
 	if _running and _since_switch >= CRANK_TIME:
 		var flare := FLARE_RPM * exp(-(_since_switch - CRANK_TIME) / FLARE_DECAY)
 		engine_rpm = _toward(engine_rpm, clampf(sim_rpm, IDLE_RPM * 0.6, REDLINE_RPM * 1.1) + flare, 0.03, delta)
-		engine_load = _toward(engine_load, throttle, 0.06, delta)
+		engine_load = _toward(engine_load, load, 0.06, delta)
 		target_level = lerpf(0.26, 0.6, clampf((engine_rpm - IDLE_RPM) / (REDLINE_RPM - IDLE_RPM), 0.0, 1.0))
 		target_level *= lerpf(0.75, 1.35, engine_load)
 	else:
