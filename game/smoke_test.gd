@@ -20,6 +20,8 @@ func run() -> int:
 		_check("ms_to_kmh(25)", snappedf(core.call("ms_to_kmh", 25.0), 1e-6), 90.0)
 		_check("kmh_to_ms(-18)", snappedf(core.call("kmh_to_ms", -18.0), 1e-6), -5.0)
 		_check_gpu()
+		_check("launch_args", "--smoke-test" in core.call("launch_args"), true)
+		_check_updater()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -34,6 +36,13 @@ func _check_gpu() -> void:
 	_check("gpu_launch_args", "--smoke-test" in gpu.call("launch_args"), true)
 	var fake: Array[Dictionary] = [{"name": "Card tích hợp", "dedicated_mb": 256, "software": false}, {"name": "Card rời", "dedicated_mb": 4096, "software": false}]
 	_check("gpu_better_index", gpu.call("better_index", "Card tích hợp", fake), 1)
+
+
+func _check_updater() -> void:
+	var updater: Object = ClassDB.instantiate("CarSmlUpdater")
+	_check("update_config_opens", updater.call("open", "", ""), "")
+	_check("update_only_from_github", [updater.call("url_allowed", updater.call("release_url")), updater.call("url_allowed", "http://127.0.0.1:80/x")], [true, false])
+	_check("update_bad_json_reported", updater.call("read_release", "{", "0.1.0").error, "bad_release")
 
 
 ## Lái CarSim trong một không gian vật lý riêng: mặt đường phẳng và một bức tường dày 20 cm.

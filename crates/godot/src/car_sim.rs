@@ -232,7 +232,7 @@ impl World for GodotWorld {
 }
 
 /// Bản đã xuất đọc thư mục `data` cạnh file exe, khi phát triển thì đọc `data` ở gốc repo.
-fn data_dir() -> PathBuf {
+pub(crate) fn data_dir() -> PathBuf {
     if Os::singleton().has_feature("template") {
         let exe = Os::singleton().get_executable_path().to_string();
         Path::new(&exe).with_file_name("data")

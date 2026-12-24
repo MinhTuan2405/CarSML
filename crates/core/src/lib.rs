@@ -2,6 +2,7 @@
 
 pub mod gpu;
 pub mod units;
+pub mod update;
 pub mod vehicle;
 
 /// Phiên bản lõi, dùng để phát hiện DLL cũ đi kèm bản game mới.

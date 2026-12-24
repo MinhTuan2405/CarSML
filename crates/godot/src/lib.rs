@@ -2,6 +2,7 @@
 
 mod car_sim;
 mod gpu;
+mod updater;
 
 use godot::prelude::*;
 
@@ -20,6 +21,15 @@ impl CarSmlCore {
     #[func]
     fn version(&self) -> GString {
         carsml_core::VERSION.into()
+    }
+
+    /// Mọi tham số lúc mở game. `OS.get_cmdline_args()` của Godot bỏ mất các tham số mà chính nó hiểu, như `--windowed`.
+    #[func]
+    fn launch_args(&self) -> PackedStringArray {
+        std::env::args_os()
+            .skip(1)
+            .map(|a| GString::from(&*a.to_string_lossy()))
+            .collect()
     }
 
     #[func]

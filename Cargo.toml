@@ -15,9 +15,15 @@ carsml-core = { path = "crates/core" }
 godot = { version = "=0.5.6", features = ["api-4-7"] }
 
 serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 # Chỉ bản Windows dùng: hỏi DXGI danh sách card và đọc lựa chọn card trong registry.
 windows = { version = "=0.101.0", features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_System_Registry"] }
+
+# Cho phần tự cập nhật: so phiên bản, kiểm checksum, giải nén.
+semver = "=1.0.28"
+sha2 = "=0.11.3"
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -45,6 +45,26 @@ if grep -q 'SCRIPT ERROR' "$LOG_DIR/safe-mode.log"; then tail -20 "$LOG_DIR/safe
 (check_frame_limit "$LOG_DIR/plain-game.log") || bad=1
 [[ $bad -eq 0 ]] || die "Có bài test Godot không đạt"
 
+step "Test menu, cài đặt và cập nhật (headless)"
+# user:// của mỗi bài nằm ở thư mục tạm riêng, không đụng cài đặt của người đang dùng máy.
+users=$(mktemp -d)
+trap 'rm -rf "$users"' EXIT
+menu_test() { # <bài> <thư mục user> [tham số Godot...]
+  local mode=$1 user=$2 rc=0; shift 2
+  mkdir -p "$users/$user"
+  XDG_DATA_HOME=$users/$user timeout 170 "$GODOT" --headless "$@" --path game -- --menu-test "$mode" >"$LOG_DIR/menu-$mode.log" 2>&1 || rc=$?
+  echo "$rc" >"$users/$mode.rc"
+}
+# read phải chạy sau write, ở tiến trình khác nhưng cùng thư mục: đó là "tắt mở lại game vẫn giữ cài đặt".
+{ menu_test write a; menu_test read a; } &
+for mode in broken quit layout offer update; do menu_test "$mode" "$mode" & done
+menu_test buttons buttons --fixed-fps 60 &
+wait
+for mode in write read broken quit layout offer update buttons; do
+  (check_result "$(cat "$users/$mode.rc")" "$LOG_DIR/menu-$mode.log" | grep -v 'MENU. PASS') || bad=1
+done
+[[ $bad -eq 0 ]] || die "Có bài test menu không đạt"
+
 step "Test tiếng xe (headless, driver âm thanh Dummy)"
 log=$LOG_DIR/car-audio.log
 rc=0

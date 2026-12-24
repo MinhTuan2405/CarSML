@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-16 (chọn card, giới hạn FPS, lớp F3, chế độ an toàn).
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-11, V01-14 và V01-16.
 
 ## Đã kiểm chứng
 
@@ -32,15 +32,23 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | `--safe-mode` tự mở lại bằng OpenGL 1280x720 và vào được cảnh lái | Linux (Xvfb) và bản Windows trong Wine | PASS; trên server OpenGL chạy bằng CPU nên chưa biết tốc độ thật |
 | Bản Windows ghi log của người chơi, có tên card | `scripts/test-windows.sh` | PASS |
 | `CarSmlGpu` hỏi được Windows danh sách card, trùng card số 0 của driver D3D12 trong Godot | Smoke test của bản Windows trong Wine có GPU | PASS; mới thử với danh sách một card |
-
-Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
-
+| Menu chính, tạm dừng, cài đặt: bấm từng nút và thanh trượt, Esc, dừng thật | `scripts/test.sh` (`--menu-test buttons`), chuột giả trong Godot headless; lặp lại dưới Wine | PASS |
+| Cài đặt giữ qua lần mở sau, tác động thật lên RenderingServer, AudioServer, Viewport | `--menu-test write` rồi `read` ở tiến trình khác, Linux và Wine (thư mục có dấu và khoảng trắng) | PASS |
+| File cài đặt hỏng hoặc sai kiểu thì về mặc định | `--menu-test broken`, Linux và Wine | PASS |
+| Chữ và nút nằm trọn trong cửa sổ | `--menu-test layout`: sáu cỡ, có 1280x720, 1920x1080, 2560x1440 | PASS |
+| Hình của mọi menu ở ba cỡ cửa sổ, cabin ở ba mức đồ họa, toàn màn hình | `scripts/shoot-menus.sh` trên Xvfb có openbox, đã mở ảnh xem | Đạt |
+| Tự cập nhật trọn vòng: 0.1.0 thấy 99.0.0, tải, kiểm checksum, thay file, mở lại đúng bản mới | `scripts/test-update.sh`, bản Windows bằng Wine headless, máy chủ giả, thư mục có dấu, ngoặc và `&` | PASS; cài đặt và file người chơi còn nguyên |
+| Cập nhật lỗi: checksum sai, ZIP có `../`, hết đĩa (tmpfs nhỏ), JSON hỏng, không có mạng | `scripts/test-update.sh`, Wine | PASS: báo lỗi hoặc im lặng, bản cũ còn nguyên |
+| Đang thay file mà lỗi thì trả lại bản cũ | `scripts/test-update.sh`: chạy `apply.cmd` với gói thiếu một file | PASS |
+| Đứt mạng giữa chừng, hủy, máy chủ đứng, bản mới thấp hơn, địa chỉ ngoài danh sách | `--menu-test update`, Godot headless trên Linux | PASS |
 | Bảng đồng hồ khớp lõi: kim, số tốc độ, vòng tua, số đang gài, xăng, quãng đường | `scripts/test.sh` (`gauge_test`): 0, 60, 100 km/h, phanh, lùi, N, P; so mọi khung hình với `CarSim.get_state()` | PASS: kim lệch 0, chữ số tốc độ lệch nhất 0.6 km/h, xăng lệch 0 |
 | Kim và số vẽ ra đúng, đọc được từ ghế lái ở 1080p | `tools/shoot.sh gauges`, mở ảnh so với số in ra | Khớp ở 0, 60, 100 km/h và lúc lùi |
 | Vô lăng quay đúng chiều và tỉ lệ | Ảnh `lai_phai` của `tools/shoot.sh gauges` | Lái phải thì quay theo chiều kim đồng hồ, vô lăng 136° khi bánh 8.4° |
 | Tiếng xe trong cảnh chơi | `gauge_test`, driver Dummy | PASS: máy nổ khi vào cảnh, không khung nào câm |
 | Mô-đun tiếng xe `game/audio/car_audio.gd` | `scripts/test.sh`, driver âm thanh Dummy | PASS |
 | Tiếng máy, lốp, gió khi nổ máy, tăng tốc, phanh gấp, trượt | `tools/record_car_audio.sh`: `CarSim` thật chạy 37 giây, thu ra WAV rồi đo bằng script | PASS, xem dưới |
+
+Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
 ### Số đo của sedan D (mô phỏng)
 
@@ -120,12 +128,16 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS trên máy có màn hình thật.
-- Chạy trên Windows thật.
+- Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
+- Tự cập nhật từ một bản phát hành thật trên GitHub (chưa có bản nào).
+- FPS ở mức đồ họa Thấp và Vừa. Mức Cao, đang là mặc định, chưa đo trên RTX 3050 Laptop.
+- Thanh âm lượng nghe có vừa tai không: mới kiểm giá trị trên AudioServer.
 - Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh, tay cầm. Vulkan đã vẽ được trong Wine có GPU.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
 
+- `ui/key_table.gd` là bảng phím tạm, xóa được khi `ui/key_guide.gd` (V01-08) có mặt; menu tự dùng `key_guide.gd` nếu thấy file.
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
