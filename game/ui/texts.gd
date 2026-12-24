@@ -37,7 +37,7 @@ const TABLES := {
 		"fps_120": "120",
 		"fps_none": "Không",
 		"gpu": "Card đồ họa đang dùng",
-		"gpu_unknown": "Không nhận ra",
+		"safe_mode_locks": "Chế độ an toàn đang giữ hình ảnh ở mức nhẹ nhất. Mở game bình thường để đổi.",
 		"on": "Bật",
 		"off": "Tắt",
 		"volume_master": "Âm lượng chung",

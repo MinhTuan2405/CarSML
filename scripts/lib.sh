@@ -40,6 +40,18 @@ godot_import() {
   fi
 }
 
+# Log của game mở bình thường kèm --print-fps: nó đứng ở menu chính nên không giây nào vượt MENU_FPS của ui/shell.gd.
+# FPS lúc lái do bài `--menu-test fps` đo.
+check_frame_limit() { # <log>
+  local limit fps
+  limit=$(sed -n 's/^const MENU_FPS := //p' "$ROOT/game/ui/shell.gd")
+  fps=$(tr -d '\r' <"$1" | sed -n 's/^Project FPS: \([0-9]*\).*/\1/p' | sort -n | tail -1)
+  if [[ -z $limit || -z $fps ]] || ((fps > limit + 1)) || grep -q 'SCRIPT ERROR' "$1"; then
+    tail -30 "$1"; die "Giới hạn FPS FAIL: cao nhất ${fps:-không đo được}, giới hạn ${limit:-không có}, xem $1"
+  fi
+  echo "Game thường: cao nhất $fps FPS, giới hạn $limit"
+}
+
 # Đọc log của smoke test hoặc test lái: cần dòng RESULT PASS, mã thoát 0 và không có lỗi script.
 check_result() { # <mã thoát> <log>
   cat "$2"

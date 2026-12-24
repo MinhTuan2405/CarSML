@@ -3,6 +3,8 @@ extends Node
 ##   write, read   đổi mọi cài đặt rồi thoát; tiến trình sau mở lại phải thấy đúng giá trị và đã được áp
 ##   broken        file cài đặt hỏng, thiếu khóa, sai kiểu; --reset-settings, --windowed
 ##   buttons       bấm chuột giả vào từng nút của từng màn hình, nút nào không có tác dụng là FAIL
+##   safe          cài đặt đã lưu, F11 và menu không đè được chế độ an toàn; thêm --safe-mode trước --menu-test
+##   fps           chỉ FrameLimit quyết định FPS: menu, lái, đổi cài đặt, mất focus, đang tải; đo bằng đồng hồ thật
 ##   offer         thẻ báo bản mới trong menu chính: Cập nhật, Hủy
 ##   quit          nút Thoát phải kết thúc tiến trình
 ##   layout        mọi phần của menu nằm trong màn hình ở nhiều cỡ cửa sổ
@@ -14,6 +16,11 @@ const Click := preload("res://dev/click.gd")
 const Hud := preload("res://ui/hud.gd")
 const Updater := preload("res://update/updater.gd")
 const FakeReleases := preload("res://dev/fake_releases.gd")
+const GpuInfo := preload("res://system/gpu_info.gd")
+const Startup := preload("res://system/startup.gd")
+const Relaunch := preload("res://system/relaunch.gd")
+const SafeMode := preload("res://system/safe_mode.gd")
+const FrameLimit := preload("res://system/frame_limit.gd")
 
 ## Khác mặc định ở mọi khóa.
 const OTHER := {
@@ -23,6 +30,7 @@ const OTHER := {
 const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440)]
 const TIME_LIMIT := 100.0
 ## Zip của bản mới giả: tên -> nội dung.
+const LONG_CARD := {"name": "NVIDIA GeForce RTX 3050 Laptop GPU", "kind_text": "card rời", "driver_text": "Direct3D 12", "api_version": "12_2"}
 const PACKAGE := {
 	"CarSML/CarSML.exe": "exe mới", "CarSML/CarSML.pck": "pck mới", "CarSML/carsml_godot.dll": "dll mới",
 	"CarSML/data/roads/đường mới.json": "{}",
@@ -40,15 +48,20 @@ class FakeDriver:
 
 var _failures := 0
 var _quitting := false
+## Game đã mở lại ở tiến trình khác; kết quả do tiến trình đó in.
+var _moved := false
 var _shell: Node
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var mode: String = OS.get_cmdline_user_args()[-1]
+	var args := OS.get_cmdline_user_args()
+	var mode := args[args.find("--menu-test") + 1]
 	print("[MENU] bài %s, user=%s" % [mode, OS.get_user_data_dir()])
 	await call("_test_" + mode)
-	if not _quitting:
+	if _moved:
+		print("[MENU] chạy tiếp ở tiến trình mới, xem file log trong user://logs")
+	elif not _quitting:
 		_finish()
 
 
@@ -183,7 +196,7 @@ func _check_applied() -> void:
 
 
 func _check_world_applied() -> void:
-	_check("fps_limit_%s" % Settings.value("fps_limit"), Settings.fps_limit(), 60 if Settings.value("fps_limit") == "screen" else 30)
+	_check("fps_limit_%s" % Settings.value("fps_limit"), Settings.fps_limit(), FrameLimit.FOLLOW_SCREEN if Settings.value("fps_limit") == "screen" else 30)
 	var g := Settings.graphics()
 	var e: Environment = _shell.world.surroundings.environment
 	var sun: DirectionalLight3D = _shell.world.surroundings.sun
@@ -191,9 +204,120 @@ func _check_world_applied() -> void:
 		[g.ssao, g.ssil, g.glow, g.shadow_distance, g.view_distance])
 
 
+# --- Chế độ an toàn, giới hạn FPS
+
+func _test_safe() -> void:
+	var saved := OTHER.duplicate()
+	saved.merge({"graphics": "high", "fullscreen": true, "vsync": false, "volume_car": 1.0}, true)
+	if not Relaunch.is_relaunched():
+		_write_settings(JSON.stringify({"version": 1, "values": saved}))
+	# Đúng thứ tự của boot.gd. Có card thì tiến trình này chỉ mở lại bằng OpenGL, phần kiểm chạy ở tiến trình mới.
+	Settings.start(Relaunch.launch_args())
+	if not await Startup.begin(self):
+		_moved = true
+		return
+	_check("safe_mode_is_on", SafeMode.active(), true)
+	await _open_shell()
+	_check_safe("at_start")
+	for toggle: Array in [[KEY_F11, false], [KEY_ENTER, true]]:
+		var e := InputEventKey.new()
+		e.keycode = toggle[0]
+		e.alt_pressed = toggle[1]
+		e.pressed = true
+		get_viewport().push_input(e)
+	await _frames(5)
+	_check_safe("after_f11")
+	for key: String in SafeMode.SETTINGS:
+		Settings.set_value(key, saved[key])
+	_check_safe("after_set_value")
+	_shell.act("settings")
+	await _frames(2)
+	for option: String in ["graphics_high", "graphics_medium", "fullscreen_true", "vsync_false"]:
+		var button: Button = _shell.screens[-1].find_child(option, true, false)
+		_check("safe_%s_disabled" % option, button.disabled, true)
+		Click.on(button)
+	await _frames(2)
+	_check_safe("after_clicks")
+
+	# Cài đặt khác vẫn đổi được, và cài đặt hình ảnh của người chơi còn nguyên trong file.
+	Settings.set_value("volume_car", 0.25)
+	Settings.save()
+	saved.volume_car = 0.25
+	_check("safe_mode_keeps_saved_file", Settings._read(Settings.FILE), saved)
+	Settings.reset()
+	Settings.save()
+	_check("safe_reset_fixes_saved_file", Settings._read(Settings.FILE), Settings.defaults())
+	_check_safe("after_reset")
+	Settings.start(PackedStringArray())
+	_check("next_run_is_normal", _values(), Settings.defaults())
+
+
+func _check_safe(when: String) -> void:
+	for key: String in SafeMode.SETTINGS:
+		_check("safe_%s_%s" % [key, when], Settings.value(key), SafeMode.SETTINGS[key])
+	var view := get_window()
+	_check("safe_viewport_" + when, [view.msaa_3d, view.scaling_3d_mode, snappedf(view.scaling_3d_scale, 0.01), view.mesh_lod_threshold],
+		[Viewport.MSAA_DISABLED, Viewport.SCALING_3D_MODE_BILINEAR, 0.67, 4.0])
+	var e: Environment = _shell.world.surroundings.environment
+	_check("safe_world_" + when, [e.ssao_enabled, e.ssil_enabled, e.glow_enabled], [false, false, false])
+	if DisplayServer.get_name() != "headless":
+		# Không hỏi vsync ở đây: OpenGL trên màn hình ảo không đổi được vsync. Bản Vulkan kiểm ở dev/menu_shots.gd.
+		_check("safe_window_" + when, [DisplayServer.window_get_mode(), RenderingServer.get_current_rendering_method()],
+			[DisplayServer.WINDOW_MODE_WINDOWED, "gl_compatibility"])
+
+
+func _test_fps() -> void:
+	_check("vsync_on_in_both_places", [ProjectSettings.get_setting("display/window/vsync/vsync_mode"), Settings.defaults().vsync], [DisplayServer.VSYNC_ENABLED, true])
+	Settings.start(PackedStringArray(["--reset-settings", "--windowed"]))
+	if not await Startup.begin(self):
+		_moved = true
+		return
+	await _open_shell()
+	var screen := FrameLimit.target(FrameLimit.FOLLOW_SCREEN, DisplayServer.screen_get_refresh_rate(), true, false)
+	await _check_fps("menu", Shell.MENU_FPS)
+	_shell.act("start")
+	await _check_fps("driving_follows_screen", screen)
+	Settings.set_value("fps_limit", "30")
+	await _check_fps("driving_30", 30)
+	Settings.set_value("fps_limit", "none")
+	_check("driving_unlimited", Engine.max_fps, 0)
+	Settings.set_value("fps_limit", "120")
+	Engine.max_fps = 500
+	await _frames(2)
+	_check("only_frame_limit_decides", Engine.max_fps, 120)
+
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _check_fps("no_focus", FrameLimit.BACKGROUND_FPS)
+	Settings.set_value("fps_limit", "60")
+	_check("no_focus_after_setting", Engine.max_fps, FrameLimit.BACKGROUND_FPS)
+	_shell.updater._go(Updater.State.DOWNLOADING)
+	_check("download_keeps_speed_without_focus", Engine.max_fps, Shell.DOWNLOAD_FPS)
+	_shell.updater._go(Updater.State.IDLE)
+	_check("slow_again_after_download", Engine.max_fps, FrameLimit.BACKGROUND_FPS)
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _frames(2)
+	_check("paused_menu_with_focus", Engine.max_fps, Shell.MENU_FPS)
+	_shell.act("resume")
+	_check("back_to_driving", Engine.max_fps, 60)
+
+
+## Đếm khung hình trong 2 giây đồng hồ thật. Máy bận thì chậm hơn giới hạn, nhưng không được nhanh hơn.
+func _check_fps(what: String, limit: int) -> void:
+	await _frames(3)
+	var from := Engine.get_process_frames()
+	var start := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - start < 2000000:
+		await get_tree().process_frame
+	var fps := (Engine.get_process_frames() - from) * 1e6 / (Time.get_ticks_usec() - start)
+	_check("limit_" + what, Engine.max_fps, limit)
+	_check("measured_%s (%.1f FPS, giới hạn %d)" % [what, fps, limit], fps > 1.0 and fps <= limit * 1.05, true)
+
+
 # --- Menu
 
 func _open_shell() -> void:
+	if not is_instance_valid(FrameLimit._active):
+		add_child(FrameLimit.new())
 	_shell = Shell.new()
 	add_child(_shell)
 	while _shell.world == null or not get_tree().paused:
@@ -225,19 +349,17 @@ func _test_buttons() -> void:
 	await _press_all("settings", func() -> void:
 		if _shell.screens.is_empty() or _shell.screens[-1] is not Shell.SettingsMenu:
 			_shell.act("settings"))
-	_check("settings_show_gpu", _shell.screens[-1].find_child("gpu", true, false).text != "", true)
+	var info := GpuInfo.read()
+	var card: String = _shell.screens[-1].find_child("gpu", true, false).text
+	_check("settings_show_gpu", [info.name in card, info.kind_text in card, info.driver_text in card], [true, true, true])
+	_check("gpu_line", Shell.SettingsMenu.gpu_text(LONG_CARD), "NVIDIA GeForce RTX 3050 Laptop GPU (card rời)\nDirect3D 12 12_2")
 	_check("settings_reach_driver", [_shell.world.car.driver.steer_sensitivity, _shell.world.car.driver.gear_assist], [Settings.value("steer_sensitivity"), Settings.value("gear_assist")])
 	_shell.act("back")
-	if ResourceLoader.exists(Shell.KEY_GUIDE):
-		# Bảng phím của V01-08 không có nút, đóng bằng Esc.
-		_shell.act("keys")
-		_check("key_guide_opens", _shell.key_guide != null and _shell.key_guide.visible, true)
-		await _press_escape()
-		_check("key_guide_closes_back_to_menu", [_shell.key_guide == null, _shell.main_menu.visible, get_tree().paused], [true, true, true])
-	else:
-		await _press_all("keys", func() -> void:
-			if _shell.screens.size() == 1:
-				_shell.act("keys"))
+	# Bảng phím không có nút, đóng bằng Esc.
+	_shell.act("keys")
+	_check("key_guide_opens", _shell.key_guide != null and _shell.key_guide.visible, true)
+	await _press_escape()
+	_check("key_guide_closes_back_to_menu", [_shell.key_guide == null, _shell.main_menu.visible, get_tree().paused], [true, true, true])
 	_back_to_first()
 	_shell.act("start")
 	await _press_all("pause", func() -> void:
@@ -409,7 +531,8 @@ func _test_layout() -> void:
 		main.set_world_ready("một lỗi dài để thử xuống dòng trong cột nút bên trái của menu")
 		var hud := Hud.new()
 		var screens := {"main": main, "pause": Shell.PauseMenu.new(), "settings": Shell.SettingsMenu.new(updater, FakeDriver.new()), "hud": hud}
-		screens.keys = load(Shell.KEY_GUIDE).new() if ResourceLoader.exists(Shell.KEY_GUIDE) else Shell.KeyTable.new()
+		screens.keys = Shell.KeyGuide.new()
+		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)
 		for screen: String in screens:
 			window.add_child(screens[screen])
 			if screen == "hud":

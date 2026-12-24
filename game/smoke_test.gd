@@ -4,6 +4,7 @@ extends RefCounted
 
 const CORE_CLASS := "CarSmlCore"
 const CAR_CLASS := "CarSim"
+const GPU_CLASS := "CarSmlGpu"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
 
@@ -12,17 +13,28 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
 		_check("ms_to_kmh(25)", snappedf(core.call("ms_to_kmh", 25.0), 1e-6), 90.0)
 		_check("kmh_to_ms(-18)", snappedf(core.call("kmh_to_ms", -18.0), 1e-6), -5.0)
+		_check_gpu()
 		_check("launch_args", "--smoke-test" in core.call("launch_args"), true)
 		_check_updater()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
+
+
+## Hỏi Windows danh sách card phải không chết ở máy nào, kể cả máy không có card.
+func _check_gpu() -> void:
+	var gpu: Object = ClassDB.instantiate(GPU_CLASS)
+	var list: Array = gpu.call("adapters")
+	print("[SMOKE] cards=%s windows_prefers_integrated=%s" % [list, gpu.call("windows_prefers_integrated")])
+	_check("gpu_list_is_complete", list.all(func(a: Dictionary) -> bool: return a.has_all(["name", "dedicated_mb", "software", "discrete"])), true)
+	var fake: Array[Dictionary] = [{"name": "Card tích hợp", "dedicated_mb": 256, "software": false}, {"name": "Card rời", "dedicated_mb": 4096, "software": false}]
+	_check("gpu_better_index", gpu.call("better_index", "Card tích hợp", fake), 1)
 
 
 func _check_updater() -> void:

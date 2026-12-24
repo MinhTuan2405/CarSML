@@ -21,6 +21,7 @@ var _effects := {
 	"gear_d": _gear_works.bind("D", "N"), "lever_up": _gear_works.bind("R", "N"), "lever_down": _gear_works.bind("D", "N"),
 	"look_left": _look_works.bind(1.0), "look_right": _look_works.bind(-1.0), "look_back": _look_works.bind(0.0),
 	"change_camera": _camera_works, "pause": _pause_works, "restart": _restart_works, "key_guide": _guide_works,
+	"perf_overlay": _perf_overlay_works,
 }
 
 
@@ -165,6 +166,13 @@ func _guide_works(code: Key) -> bool:
 	var opened: bool = _main.key_guide.visible
 	await tap(code)
 	return opened and not _main.key_guide.visible
+
+
+func _perf_overlay_works(code: Key) -> bool:
+	await tap(code)
+	var opened: bool = _main.perf_overlay.info.visible
+	await tap(code)
+	return opened and not _main.perf_overlay.info.visible
 
 
 func _drive_to(kmh: float) -> void:

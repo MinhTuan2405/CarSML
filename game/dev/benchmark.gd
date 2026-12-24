@@ -25,6 +25,8 @@ var _start_s := 0.0
 
 
 func _ready() -> void:
+	# Đo sức của card, không đo tần số màn hình.
+	Engine.max_fps = 0
 	_main = Main.instantiate()
 	add_child(_main)
 	if _main.error != "" or _main.car.model == null or _main.mirrors.viewports.size() != 3:

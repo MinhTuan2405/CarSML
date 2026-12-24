@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07, V01-08, V01-09, V01-10, V01-11 và V01-14.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-11, V01-14 và V01-16.
 
 ## Đã kiểm chứng
 
@@ -24,6 +24,17 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Hình ở góc ngoài, lúc đổi góc, nhìn trái, phải, sau, bảng phím | `--shot <thư mục> camera`, đã mở ảnh xem | Đúng; ba gương vẫn chạy khi nhìn từ ngoài |
 | Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
 | `CarSim` với hộ lan mỏng 2 cm và 30 cm, vào ở 132 km/h | Script tạm, Godot headless, cả Jolt và GodotPhysics | Không xuyên, lấn sâu nhất 1.5 mm |
+| Luật chọn card: tích hợp + rời, chỉ tích hợp, hai card rời, danh sách rỗng, chỉ có bộ vẽ phần mềm | `cargo test -p carsml-core gpu`; `--gpu-test logic` trên Linux và Wine | PASS |
+| Mở lại game bằng tiến trình mới: con chạy tốt, từ chối, chết, treo | `--gpu-test relaunch`, Linux và Wine | PASS: chỉ khi con chạy tốt thì tiến trình cũ mới thoát |
+| Chuyển card trọn vẹn trên RTX 3060, giả vờ đang ở card tích hợp; rồi với driver không tồn tại | `--gpu-test switch`, Linux và bản Windows trong Wine có GPU | PASS: lên RTX 3060; driver hỏng thì chơi tiếp, có câu báo, lần sau không thử lại |
+| FPS đúng giới hạn ở menu (30), lúc lái (theo màn hình, 30, 120, không giới hạn), mất focus (20), đang tải bản mới; chỉ `frame_limit.gd` quyết định | `--menu-test fps`, đếm khung hình theo đồng hồ thật, Linux và Wine headless | PASS |
+| Cài đặt đã lưu, F11, Alt+Enter, bấm trong menu và Khôi phục mặc định không đè được `--safe-mode`; file cài đặt còn nguyên | `--menu-test safe`, Linux và Wine headless; thêm một lần có cửa sổ thật, từ Vulkan mở lại thành OpenGL (Xvfb, openbox) | PASS |
+| Tự mở lại game thì giữ `--windowed`, `--update-test <địa chỉ>` và mọi tham số sau `--`, kể cả có dấu, khoảng trắng, `&` | `--gpu-test relaunch` (tiến trình con tự kiểm tham số nhận được), Linux và Wine | PASS |
+| Cài đặt hiện tên card, card rời hay tích hợp, driver | `--menu-test buttons`; `scripts/shoot-menus.sh` trên RTX 3060, đã mở ảnh xem | Đúng: `NVIDIA GeForce RTX 3060 (card rời)`, `Vulkan 1.4.357` |
+| Lớp F3, bảng F1 có dòng F3 | `--gpu-test shot <thư mục>` trên RTX 3060, đã mở ảnh xem | Đúng: `NVIDIA GeForce RTX 3060 (card rời)`, `Vulkan 1.4.357` |
+| `--safe-mode` tự mở lại bằng OpenGL 1280x720 và vào được cảnh lái | Linux (Xvfb) và bản Windows trong Wine | PASS; trên server OpenGL chạy bằng CPU nên chưa biết tốc độ thật |
+| Bản Windows ghi log của người chơi, có tên card | `scripts/test-windows.sh` | PASS |
+| `CarSmlGpu` hỏi được Windows danh sách card, trùng card số 0 của driver D3D12 trong Godot | Smoke test của bản Windows trong Wine có GPU | PASS; mới thử với danh sách một card |
 | Menu chính, tạm dừng, cài đặt: bấm từng nút và thanh trượt, Esc, dừng thật | `scripts/test.sh` (`--menu-test buttons`), chuột giả trong Godot headless; lặp lại dưới Wine | PASS |
 | Cài đặt giữ qua lần mở sau, tác động thật lên RenderingServer, AudioServer, Viewport | `--menu-test write` rồi `read` ở tiến trình khác, Linux và Wine (thư mục có dấu và khoảng trắng) | PASS |
 | File cài đặt hỏng hoặc sai kiểu thì về mặc định | `--menu-test broken`, Linux và Wine | PASS |
@@ -33,15 +44,14 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Cập nhật lỗi: checksum sai, ZIP có `../`, hết đĩa (tmpfs nhỏ), JSON hỏng, không có mạng | `scripts/test-update.sh`, Wine | PASS: báo lỗi hoặc im lặng, bản cũ còn nguyên |
 | Đang thay file mà lỗi thì trả lại bản cũ | `scripts/test-update.sh`: chạy `apply.cmd` với gói thiếu một file | PASS |
 | Đứt mạng giữa chừng, hủy, máy chủ đứng, bản mới thấp hơn, địa chỉ ngoài danh sách | `--menu-test update`, Godot headless trên Linux | PASS |
-
-Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
-
 | Bảng đồng hồ khớp lõi: kim, số tốc độ, vòng tua, số đang gài, xăng, quãng đường | `scripts/test.sh` (`gauge_test`): 0, 60, 100 km/h, phanh, lùi, N, P; so mọi khung hình với `CarSim.get_state()` | PASS: kim lệch 0, chữ số tốc độ lệch nhất 0.6 km/h, xăng lệch 0 |
 | Kim và số vẽ ra đúng, đọc được từ ghế lái ở 1080p | `tools/shoot.sh gauges`, mở ảnh so với số in ra | Khớp ở 0, 60, 100 km/h và lúc lùi |
 | Vô lăng quay đúng chiều và tỉ lệ | Ảnh `lai_phai` của `tools/shoot.sh gauges` | Lái phải thì quay theo chiều kim đồng hồ, vô lăng 136° khi bánh 8.4° |
 | Tiếng xe trong cảnh chơi | `gauge_test`, driver Dummy | PASS: máy nổ khi vào cảnh, không khung nào câm |
 | Mô-đun tiếng xe `game/audio/car_audio.gd` | `scripts/test.sh`, driver âm thanh Dummy | PASS |
 | Tiếng máy, lốp, gió khi nổ máy, tăng tốc, phanh gấp, trượt | `tools/record_car_audio.sh`: `CarSim` thật chạy 37 giây, thu ra WAV rồi đo bằng script | PASS, xem dưới |
+
+Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
 
 ### Số đo của sedan D (mô phỏng)
 
@@ -96,8 +106,26 @@ Mỗi khung hình: 3.32 triệu tam giác, khoảng 820 lượt vẽ, một gư�
 một gương. Trước V01-04, góc cabin đứng yên đo được 30.8 FPS với 31.9 triệu tam giác. Các số này gồm 5-6.5 ms mỗi khung do server không có màn hình (xem
 DECISIONS.md).
 
+## Xem game đang chạy trên card nào (chủ dự án làm trên laptop)
+
+Chưa kiểm chứng trên laptop hai card; server chỉ có một card. Cách xác nhận:
+
+1. Mở `CarSML.exe`, vào cảnh lái, nhấn **F3**. Dòng đầu phải là `Card: NVIDIA GeForce RTX 3050 Laptop GPU (card rời)`; dòng `Vsync` ghi giới hạn bằng tần số
+   màn hình, và số ở dòng `FPS` không vượt mức đó.
+2. Để game chạy, mở Task Manager, thẻ Hiệu suất, chọn RTX 3050: phải có tải. Nếu F3 ghi RTX mà biểu đồ vẫn 0 %, bấm vào tên biểu đồ (3D, Copy...) để
+   chọn loại tải khác. Bấm ra cửa sổ khác thì game tự giảm còn 20 FPS nên tải cũng tụt.
+3. Màn hình có thể hiện "Đang chuyển sang card rời" rồi cửa sổ game mở lại một lần. Đó là cách sửa đang hoạt động.
+4. Vẫn ghi card tích hợp thì đọc câu báo ở góc trái trên, và gửi các file `.log` trong thư mục log. Dòng `[GPU] Card trong máy` cho biết Windows
+   thấy những card nào.
+
+Thư mục log: gõ `%APPDATA%\CarSML\logs` vào thanh địa chỉ của File Explorer. Bản xem trước cũ ghi ở
+`%APPDATA%\Godot\app_userdata\CarSML\logs`: dòng `Using Device #` trong `godot.log` cho biết lần chơi báo 0 % thật ra dùng card nào.
+
+Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn tự chuyển card: `CarSML.exe --keep-gpu`.
+
 ## Chưa kiểm chứng
 
+- Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
 - Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
@@ -106,12 +134,11 @@ DECISIONS.md).
 - Tự cập nhật từ một bản phát hành thật trên GitHub (chưa có bản nào).
 - FPS ở mức đồ họa Thấp và Vừa. Mức Cao, đang là mặc định, chưa đo trên RTX 3050 Laptop.
 - Thanh âm lượng nghe có vừa tai không: mới kiểm giá trị trên AudioServer.
-- Mở cửa sổ và vẽ hình ở bản Windows (Vulkan, Direct3D), âm thanh, tay cầm. Wine mới chạy headless.
+- Direct3D 12 ở bản Windows (Wine 10 không đủ bản, game tự lùi về Vulkan), âm thanh, tay cầm. Vulkan đã vẽ được trong Wine có GPU.
 - Hình ảnh của bản Windows có kèm `game/models/`: đã xuất được (`.pck` 170 MB) và lái hết tuyến dưới Wine headless, chưa ai nhìn hình.
 
 ## Lỗi và hạn chế còn lại
 
-- `ui/key_table.gd` là bảng phím tạm, xóa được khi `ui/key_guide.gd` (V01-08) có mặt; menu tự dùng `key_guide.gd` nếu thấy file.
 - `build-windows.sh` không báo khi thiếu `game/models/`. V01-12 cần chặn trường hợp này trước khi đóng gói.
 - Tải máy của `CarAudio` đang lấy từ bàn đạp ga vì `CarSim` chưa trả
   mô-men máy, nên lúc hộp số cắt ga hay kiểm soát lực kéo can thiệp thì tiếng máy chưa đổi. Chưa có tiếng chuyển số, má phanh, đường ướt.
@@ -125,6 +152,8 @@ DECISIONS.md).
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
 - Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
+- Laptop phải chuyển card thì mỗi lần vào game là mở hai lần, thêm khoảng một lần khởi động.
+- Hộp báo lỗi khi mọi driver đều hỏng là tiếng Anh, vì nó nằm trong Godot.
 - Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
 - Model xe người chơi đổi dáng và đổi tên ở V01-15 (`player_sedan.glb`, `player_sedan_lod.glb`): checkout nào còn file tên cũ phải chạy lại
   `tools/build_models.sh player`, lệnh này xóa file cũ.

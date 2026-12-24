@@ -7,12 +7,13 @@ enum State { MENU, DRIVING, PAUSED }
 
 const MAIN_SCENE := "res://main.tscn"
 const MODELS := "res://models"
-const KEY_GUIDE := "res://ui/key_guide.gd"
 const Look := preload("res://ui/menu_theme.gd")
 const MainMenu := preload("res://ui/main_menu.gd")
 const PauseMenu := preload("res://ui/pause_menu.gd")
 const SettingsMenu := preload("res://ui/settings_menu.gd")
-const KeyTable := preload("res://ui/key_table.gd")
+const KeyGuide := preload("res://ui/key_guide.gd")
+const FrameLimit := preload("res://system/frame_limit.gd")
+const Relaunch := preload("res://system/relaunch.gd")
 const Updater := preload("res://update/updater.gd")
 const Layers := preload("res://world/layers.gd")
 
@@ -36,7 +37,7 @@ var main_menu: MainMenu
 var screens: Array[Node] = []
 
 ## Bảng phím của ui/key_guide.gd khi mở từ menu. Bảng này tự giữ phím và tự đóng bằng Esc.
-var key_guide: Node
+var key_guide: KeyGuide
 
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
@@ -63,17 +64,10 @@ func _ready() -> void:
 	_open(main_menu)
 	Settings.changed.connect(_apply_setting)
 
-	updater.setup(launch_args())
+	updater.setup(Relaunch.launch_args())
 	if Settings.value("check_updates") and updater.can_install():
 		updater.check(false)
 	_load_world()
-
-
-## Tham số lúc mở game, kể cả những cái Godot tự xử lý.
-static func launch_args() -> PackedStringArray:
-	if ClassDB.class_exists("CarSmlCore"):
-		return ClassDB.instantiate("CarSmlCore").call("launch_args")
-	return OS.get_cmdline_args() + OS.get_cmdline_user_args()
 
 
 ## Nạp model ở luồng nền để menu vẫn mượt, rồi mới dựng cảnh.
@@ -182,9 +176,11 @@ func _rest(on: bool) -> void:
 
 func _pace() -> void:
 	if state == State.DRIVING:
-		Engine.max_fps = Settings.fps_limit()
+		FrameLimit.ask(Settings.fps_limit())
+	elif updater.state == Updater.State.DOWNLOADING:
+		FrameLimit.ask(DOWNLOAD_FPS, true)
 	else:
-		Engine.max_fps = DOWNLOAD_FPS if updater.state == Updater.State.DOWNLOADING else MENU_FPS
+		FrameLimit.ask(MENU_FPS)
 
 
 ## Chuyển sang máy ảnh nền, nhớ máy ảnh đang lái để trả lại.
@@ -230,7 +226,7 @@ func _notification(what: int) -> void:
 ## Đóng màn hình trên cùng. Ở tạm dừng mà chỉ còn menu tạm dừng thì lái tiếp; menu chính thì không đóng.
 func _back() -> void:
 	if key_guide:
-		key_guide.call("close")
+		key_guide.close()
 	elif screens.size() > 1:
 		_close(screens.pop_back())
 		_focus_top()
@@ -245,20 +241,14 @@ func _open_settings() -> void:
 
 
 func _open_keys() -> void:
-	# Bảng phím đầy đủ là của V01-08; clone chưa có thì dùng bảng tạm.
-	if ResourceLoader.exists(KEY_GUIDE):
-		key_guide = load(KEY_GUIDE).new()
-		add_child(key_guide)
-		screens[-1].visible = false
-		key_guide.connect("closed", func() -> void:
-			key_guide.queue_free()
-			key_guide = null
-			_focus_top())
-		key_guide.call("open")
-		return
-	var table := KeyTable.new()
-	table.chosen.connect(act)
-	_open(table)
+	key_guide = KeyGuide.new()
+	add_child(key_guide)
+	screens[-1].visible = false
+	key_guide.closed.connect(func() -> void:
+		key_guide.queue_free()
+		key_guide = null
+		_focus_top())
+	key_guide.open()
 
 
 func _open(screen: Control) -> void:

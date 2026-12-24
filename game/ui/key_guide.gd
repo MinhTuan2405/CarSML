@@ -33,6 +33,7 @@ const GROUPS := [
 	}],
 	["Trò chơi", {
 		"pause": "Tạm dừng", "restart": "Về điểm đầu", "key_guide": "Mở, đóng hướng dẫn phím",
+		"perf_overlay": "Card đồ họa và FPS",
 	}],
 ]
 const KEY_NAMES := {

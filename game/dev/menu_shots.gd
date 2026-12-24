@@ -5,6 +5,8 @@ extends Node
 
 const Shell := preload("res://ui/shell.gd")
 const Updater := preload("res://update/updater.gd")
+const GpuSwitch := preload("res://system/gpu_switch.gd")
+const FrameLimit := preload("res://system/frame_limit.gd")
 const MB := 1048576
 
 var _shell: Node
@@ -17,6 +19,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--menu-shot") + 1]
 	Settings.start(PackedStringArray(["--reset-settings"]))
+	add_child(FrameLimit.new())
 	_shell = Shell.new()
 	add_child(_shell)
 	await _wait(0.3)
@@ -26,6 +29,7 @@ func _ready() -> void:
 	await _check_window()
 	await _screens()
 	await _levels()
+	await _notice_and_safe_mode()
 	print("[SHOT] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	get_tree().quit(1 if _failures else 0)
 
@@ -103,6 +107,21 @@ func _levels() -> void:
 		Settings.set_value("graphics", level)
 		await _wait(1.0)
 		await _save("cabin_" + level)
+
+
+## Câu báo dài nhất lúc mở game, ở menu và trong xe; rồi Cài đặt khi đang ở chế độ an toàn.
+func _notice_and_safe_mode() -> void:
+	var overlay: Node = _shell.world.perf_overlay
+	overlay.message.text = GpuSwitch.TEXT.failed % ["NVIDIA GeForce RTX 3050 Laptop GPU", "AMD Radeon(TM) Graphics"]
+	overlay.message.visible = true
+	overlay._notice_left = 60.0
+	await _save("cau_bao_trong_xe")
+	_shell.act("main_menu")
+	await _save("cau_bao_o_menu")
+	overlay.message.visible = false
+	Settings.start(PackedStringArray(["--safe-mode"]))
+	_shell.act("settings")
+	await _save("cai_dat_an_toan")
 
 
 func _wait(seconds: float) -> void:
