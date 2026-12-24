@@ -12,6 +12,7 @@ extends Node
 ##   --road-view [mã file]  xem mạng đường trong data/roads từ trên xuống
 ##   --benchmark [file.json]  đo FPS trong cabin; thêm --town để đo ở góc phố mẫu
 ##   --town-sample      lái thử ở ngã tư đô thị mẫu, xem dev/town_sample.gd
+##   --road <mã file> [--route <mã tuyến>]  mở mạng đường khác, xem world/home_road.gd
 ## Các bài thử chạy không vsync, không giới hạn FPS.
 
 const SmokeTest := preload("res://smoke_test.gd")

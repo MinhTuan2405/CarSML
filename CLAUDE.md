@@ -22,11 +22,12 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
-| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU). Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
-| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|town]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
+| `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive] [--at pho\|duong_dan\|cao_toc]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU), trên cao tốc mẫu; `--at` đo trên tuyến đang chơi. Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
+| `tools/shoot.sh [close\|drive\|gauges\|lights\|seat\|shifter\|camera\|chase\|body\|manual\|roads\|town\|route]` | Chụp ảnh trong game (cần GPU); từng chế độ chụp gì xem đầu file. Mỗi chế độ có danh sách ảnh phải ra: thiếu ảnh, bị cắt, có `ERROR` thì FAIL. Thêm ảnh thì thêm vào danh sách |
 | `godot --path game -- --road-view [file]` | Xem mạng đường trong `data/roads/` từ trên xuống: nút, làn, tốc độ, lỗi dữ liệu. R đọc lại file |
 | `tools/record_car_audio.sh [gearbox]` | Thu tiếng máy, lốp, gió theo kịch bản 37 giây, hoặc tiếng hộp số 20 giây, rồi đo bản thu. Kết quả không phụ thuộc tải máy |
 | `godot --path game -- --town-sample` | Lái thử ở ngã tư đô thị mẫu bằng bàn phím |
+| `godot --path game -- --road <mã file> [--route <mã tuyến>]` | Mở mạng đường khác tuyến mặc định, thí dụ `cao_toc_mau`; chuyến đi lưu ở thư mục riêng |
 | `tools/town/*.py` | Dựng ảnh của khu phố vào `game/world/town/tex/` (đã có trong git, chỉ chạy khi sửa): `fetch_sources.py` tải nguồn, rồi `make_surfaces.py`, `make_signs.py`, `bake_leaves.py` (Blender) |
 | `scripts/test-shoot.sh` | Thử phần báo lỗi của ba script chụp ảnh và thu âm bằng Godot giả (nằm trong `build-all.sh`) |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
@@ -64,6 +65,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | File | Việc |
 |---|---|
 | `world/road_path.gd` | Một tuyến đi nhìn như một con đường. Muốn đặt gì theo đường thì hỏi file này bằng (lý trình `s`, lệch ngang `x`); mặt cắt đổi theo `s` thì dùng `lane_x`, `edge_at`. `net` là cả mạng (`CarSmlRoads`) |
+| `world/home_road.gd` | Tuyến mặc định của chuyến mới, tham số `--road`, `--route`. Đổi tuyến mặc định thì sửa ở đây |
+| `world/route_scenery.gd` | Khu phố, góc phố, nền đất, dây điện dọc tuyến, sinh từ `zone` của mạng đường; `follow` đổi ánh sáng theo chỗ xe đang ở |
+| `world/suburb.gd` | Ngoại thành: nhà lẻ, xưởng, quán nước, ruộng, chuối, tre |
 | `world/road.gd` | Đưa lưới đường của lõi vào cảnh: vật liệu, cột hộ lan, thân va chạm `Ground` và `Barriers` |
 | `world/roadside.gd` | Biển, giá long môn, đèn, cọc, cây, nhà, đồng, núi. Thêm cột hay biển gần đường thì gọi `_solid_part`, `_block_pole` để camera tránh |
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
@@ -109,6 +113,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
 | `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng |
+| `dev/route_test.gd`, `dev/route_trip_test.gd`, `dev/route_pilot.gd`, `dev/route_shots.gd` | Tuyến đang chơi: test `hnhp_*` (lái hết tuyến, cảnh, mối nối, lưu chuyến), tài xế dừng ở vạch, chụp ảnh. Test cũ thì ghim vào `cao_toc_mau` |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.

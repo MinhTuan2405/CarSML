@@ -541,3 +541,16 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **File lưu ghi thêm mã tuyến và lý trình.** Vị trí xe vẫn là tọa độ thế giới. Lý trình chỉ để biết đang ở lượt nào khi tuyến qua một nút giao nhiều lần; nó không khớp chỗ xe
   đứng quá 5 m (dữ liệu đường đã đổi) thì bỏ qua và dò theo vị trí. Hai mục này không bắt buộc nên không tăng version của định dạng.
 - Xe giao thông ngược chiều không có làn trên đường một chiều thì nhảy tới chỗ kế tiếp có làn và còn trống. Tuyến có mặt cắt không đổi như cao tốc mẫu không đi qua nhánh này.
+
+## 2026-12-24: Tuyến Hà Nội - Hải Phòng, chặng 1 (V03-03)
+
+- **Hình học tự dựng theo đặc trưng của hành lang**, không chép đường có thật: `data_source` và `validation_status` trong file ghi rõ. Biển chỉ dùng "Hà Nội", "Hải Phòng";
+  tên phố là tên đặt ra.
+- **Cảnh hai bên sinh từ khóa `zone` của từng đoạn**, không đặt tay trong code. Đoạn phố dùng `TownStrip`, ngoại thành do `suburb.gd` rải, còn lại là `roadside.gd` như cũ.
+  Lưới sinh ở nhiều luồng: 1,9 giây cho phố và ngoại thành (tải máy khoảng 30), cả cảnh 2,8 giây ở bản headless; có GPU khoảng 4,7 giây khi tải máy 44.
+- **Bó vỉa trong phố do cảnh dựng** (`border: town`), lõi chỉ chừa chỗ, để góc phố bo tròn liền với vỉa hè. Đoạn có bãi đỗ thì lõi dựng, vì phải hạ bó vỉa ở cổng.
+- **Phố ngang tắt ở 300 m, phố trên tuyến ở 650 m** (`visibility_range`): phố ngang khuất sau dãy nhà nên không mất gì, mà bớt lệnh vẽ. Cây và cột tránh các chỗ dữ liệu đã
+  dành cho đèn, biển (`keep_clear`), để V03-04 đặt vào không bị tán lá che.
+- **Chuyến đang lưu quyết định mạng nào được mở** (`TripSave.peek` đọc trước khi dựng cảnh). Chuyến cũ ở cao tốc mẫu vẫn tiếp tục được; bấm "Chuyến mới" thì dựng lại tuyến mặc
+  định (`home_road.gd`). Các test cũ được ghim vào `cao_toc_mau` để số đo so được với trước.
+- **Xe giao thông chạy trên tuyến riêng** (`traffic_route`), dọc cả cao tốc, nên không lạc vào phố khi phố chưa có giao thông (v0.4).

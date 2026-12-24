@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-07.
 
 ## Đã kiểm chứng
 
@@ -110,6 +110,12 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Mặt va chạm dọc mọi làn, mọi đường rẽ | `--drive-test net_seams`: 518 nghìn tia dò | PASS: không chỗ hở, không gờ |
 | Màn hình xem mạng đường, hiện lỗi dữ liệu | `--drive-test net_view`; `tools/shoot.sh roads`, đã mở ảnh xem | PASS |
 | Cao tốc mẫu dựng từ dữ liệu mới giống bản cũ | `tools/shoot.sh`, `drive` trước và sau, đã mở ảnh so | Số lệnh vẽ ở năm góc bằng nhau: 556, 578, 354, 414, 640 |
+| Tuyến Hà Nội - Hải Phòng, chặng 1 (V03-03): tài xế máy lái từ ô đỗ tới bãi cuối, dừng ở cả 6 vạch dừng rồi đi tiếp | `--drive-test hnhp_drive`, Godot headless | PASS: 6774 m trong 394 s mô phỏng, cao nhất 100 km/h, đủ bốn bánh chạm đường, lệch làn nhiều nhất 0,54 m, vượt giới hạn nhiều nhất 2,8 km/h (lúc giảm tốc ở lối ra) |
+| Cảnh dọc tuyến: hai nhà cạnh nhau không giống nhau, không vật nào trong lòng đường, không gì che vạch dừng và chỗ đèn, chỗ biển còn trống, ánh sáng đổi dần khi ra khỏi phố | `--drive-test hnhp_scene` | PASS: dò 8396 chỗ trên 130 làn và đường rẽ |
+| Mặt va chạm của cả mạng tuyến mới | `--drive-test hnhp_seams`: 1,0 triệu tia dò | PASS: không chỗ hở, không gờ |
+| Lưu ở giữa phố, trong bãi đỗ, trên cao tốc của tuyến mới rồi mở lại | `--drive-test hnhp_trip` | PASS: đúng chỗ, đúng tốc độ, lái tiếp được |
+| Chuyến lưu ở cao tốc mẫu vẫn tiếp tục được khi game đã mở tuyến mới; "Chuyến mới" thì về tuyến mới | `--menu-test trip_roads` | PASS |
+| Hình dọc tuyến: 20 chỗ, mỗi chỗ một ảnh ghế lái và một ảnh trên cao | `tools/shoot.sh route`, đã mở từng ảnh xem | Đạt; chỗ còn yếu ghi ở mục hạn chế |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
@@ -290,8 +296,11 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
-- Người chơi vẫn chỉ vào được cao tốc mẫu; `thu_nut_giao.json` mới mở được từ test và `--road-view`. Chuyến lưu ở mạng khác với cảnh đang mở thì bị cất đi như file không dùng
-  được, nên khi cho chọn tuyến phải mở đúng mạng của chuyến trước khi gọi `trips.setup`.
+- Tuyến Hà Nội - Hải Phòng (V03-03): **chưa có xe trong phố** (v0.4), xe giao thông chỉ chạy trên cao tốc. Đèn tín hiệu và biển mới có chỗ đặt trong dữ liệu, chưa có hình
+  (V03-04). Giới hạn tốc độ là số ước, chưa đối chiếu với luật. Hình học tự dựng, không phải bản sao đường có thật.
+- Cảnh của tuyến mới còn yếu: nền đất sau dãy nhà nhìn từ trên cao giống ván gỗ; tường hông nhà ngoại thành trơn; bụi chuối thô khi đứng sát; núi đá vôi ở xa không
+  đúng với đồng bằng dọc hành lang này; chữ của `--road-view` chồng nhau khi xem cả tuyến.
+- Người chơi chưa chọn được tuyến (V03-05); `--road <mã file>` mở mạng khác khi phát triển.
 - Xe giao thông trên tuyến có đường một chiều: xe ngược chiều biến mất ở chỗ hết làn và hiện lại ở chỗ có làn kế tiếp, người chơi đứng gần thì thấy.
-- Ngã tư đô thị mẫu (V03-01) đứng riêng, chưa nối vào tuyến chơi; chưa có xe và người chạy trên phố, đèn tín hiệu mới có hình, màn hình giữa xe để trống vì chưa có bản đồ phố.
+- Khu phố (V03-01): chưa có xe và người chạy trên phố; ở cảnh ngã tư mẫu đèn tín hiệu mới có hình, màn hình giữa xe để trống.
   Lưới xe máy là hình đơn giản, nhìn gần dưới 1 m thì thấy cạnh. Nội thất cửa hàng là kệ hàng vẽ sẵn, giống nhau giữa các tiệm cùng loại.
