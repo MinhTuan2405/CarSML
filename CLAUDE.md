@@ -61,8 +61,11 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `world/environment.gd` | Trời, nắng, các tầng bóng đổ, hiệu ứng màn hình; bản nhẹ cho gương. `--night` là trời tối để thử đèn, chỉ trong dev |
 | `world/layers.gd` | Lớp vẽ nào camera chính thấy, lớp nào gương thấy |
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
-| `player/keyboard.gd` | Bàn phím: làm mượt, giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
-| `player/manual_feet.gd` | Phần số sàn của bàn phím: chân côn, phím lên xuống số, nút khởi động, câu nhắc về máy và số |
+| `player/keyboard.gd` | Bàn phím và tay cầm: làm mượt phím (cần, cò analog thì đi thẳng), giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
+| `input/bindings.gd` | Gán phím, nút: đổi chỗ khi trùng, về mặc định, lưu ở `user://controls.json`. Input Map là nơi giữ kết quả; mặc định là `[input]` của `project.godot` |
+| `input/gamepad.gd` | Tay cầm: vùng chết, đường cong lái, nút đang giữ, cắm rút; `Gamepad.in_use` là người chơi đang dùng tay cầm |
+| `input/rumble.gd` | Rung khi ABS, va chạm, cà hộ lan |
+| `player/manual_feet.gd` | Phần số sàn của bàn phím và tay cầm: chân côn, phím lên xuống số, nút khởi động, câu nhắc về máy và số |
 | `player/gearbox_setup.gd` | Đưa cài đặt hộp số và hỗ trợ vào xe, đổi file thông số khi người chơi đổi hộp số |
 | `player/car_camera.gd` | Camera duy nhất của người chơi, trượt giữa `driver_camera.gd` (ghế lái, nhìn quanh) và `chase_camera.gd` (sau xe, tránh vật cản); tự gọi `car.set_seen_from_inside` |
 | `player/seat.gd` | Tư thế ghế, hướng gương: giới hạn, lưu riêng từng xe ở `user://seat.json`. `EYE` là mắt mặc định |
@@ -79,6 +82,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
 | `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus. Nơi duy nhất gán `Engine.max_fps`; nơi khác gọi `FrameLimit.ask()` |
 | `system/safe_mode.gd` | `--safe-mode`; `SETTINGS` là các cài đặt mà `Settings` khóa lại trong lần chạy đó |
+| `ui/controls_menu.gd` | Màn hình Điều khiển: ô phím, ô tay cầm của mọi hành động, cài đặt tay cầm |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. Tải `main.tscn` một lần; ở menu thì cảnh đứng yên làm nền |
 | `ui/settings.gd` | Autoload `Settings`: cài đặt có lưu, bảng mức đồ họa, cửa sổ. Thêm cài đặt: xem đầu file |
@@ -86,7 +90,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/seat_menu.gd` | Màn hình chỉnh ghế và gương (F4 hoặc menu tạm dừng) |
 | `ui/texts.gd` | Mọi chữ của menu, cài đặt, cập nhật |
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
-| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), test menu, máy chủ phát hành giả, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), test tay cầm (`gamepad_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 
@@ -94,7 +98,8 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 
 - Đổi version thì sửa cả `Cargo.toml` và `config/version` trong `game/project.godot`; smoke test báo FAIL nếu lệch.
 - Thêm hàm vào cầu nối thì thêm một dòng kiểm tra trong `game/smoke_test.gd`.
-- Thêm phím: khai báo trong `[input]` của `project.godot`, xử lý ở `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
+- Hiện tên phím cho người chơi thì gọi `KeyGuide.keys_of(hành động)`, không viết tay: phím đổi được, và người chơi có thể đang dùng tay cầm.
+- Thêm phím: khai báo trong `[input]` của `project.godot` (nút tay cầm nếu còn nút trống), xử lý ở `_press` của `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
   `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
 - Chế độ thử trong `MODES` của `boot.gd` chạy không vsync, không giới hạn FPS; chỉ game mở bình thường mới qua `system/startup.gd`.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).

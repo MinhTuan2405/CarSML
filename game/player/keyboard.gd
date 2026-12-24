@@ -1,5 +1,6 @@
 extends Node
-## Bàn phím: đọc các hành động trong Input Map (mục [input] của project.godot), làm mượt rồi trả cho xe qua `drive`.
+## Bàn phím và tay cầm: đọc các hành động trong Input Map (mục [input] của project.godot), trả cho xe qua `drive`.
+## Phím và nút thì làm mượt; cần và cò của tay cầm (input/gamepad.gd) là analog nên đi thẳng, chỉ chịu giới hạn lái theo tốc độ.
 ## Tên hiển thị của từng hành động nằm ở ui/key_guide.gd. Thêm hành động thì thêm ở cả ba nơi: Input Map, xử lý ở đây,
 ## tên ở key_guide.gd; `--drive-test controls` báo FAIL nếu thiếu.
 
@@ -8,12 +9,15 @@ signal restart_pressed
 signal camera_pressed
 signal guide_pressed
 signal seat_pressed
+signal overlay_pressed
 ## Câu nhắc cho người lái, ví dụ khi cần số không gạt được. ui/hint.gd hiện nó vài giây.
 signal hint(text: String)
 
 const DriverCamera := preload("res://player/driver_camera.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 const ManualFeet := preload("res://player/manual_feet.gd")
+const Gamepad := preload("res://input/gamepad.gd")
+const Rumble := preload("res://input/rumble.gd")
 
 ## Mỗi giây chân ga, chân phanh đi được bao nhiêu phần hành trình khi nhấn và khi nhả.
 const PEDAL_PRESS := 2.5
@@ -52,10 +56,14 @@ var gear_assist := true
 
 ## Chân côn, phím lên xuống số, nút khởi động.
 var feet := ManualFeet.new()
+var pad := Gamepad.new()
+var rumble := Rumble.new()
 
 var _throttle := 0.0
 var _brake := 0.0
 var _steer := 0.0
+## Đang lái bằng cần: thả cần là vô lăng về giữa ngay, không qua phần làm mượt của phím.
+var _on_stick := false
 var _gear := ""
 var _gear_wait := 0.0
 ## Vừa nhấn phím D: đang ở D sẵn thì đổi sang S.
@@ -74,33 +82,44 @@ var _reminded := false
 
 func _init() -> void:
 	feet.hint.connect(hint.emit)
+	pad.pressed.connect(_press)
+	add_child(pad)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
 		return
-	for action: String in GEARS:
-		if event.is_action(action):
-			_ask_gear(GEARS[action])
-			_pressed_drive = action == "gear_d"
-	feet.press(event)
-	for action: String in SWITCHES:
-		if event.is_action(action):
-			_presses.append(SWITCHES[action])
-	if event.is_action("lever_up"):
-		_lever -= 1
-	elif event.is_action("lever_down"):
-		_lever += 1
-	elif event.is_action("change_camera"):
-		camera_pressed.emit()
-	elif event.is_action("restart"):
-		restart_pressed.emit()
-	elif event.is_action("key_guide"):
-		guide_pressed.emit()
-	elif event.is_action("adjust_seat"):
-		seat_pressed.emit()
-	elif event.is_action("pause"):
-		pause_pressed.emit()
+	for action in KeyGuide.actions():
+		# Lớp F3 tự nghe phím của mình để dùng được cả khi tạm dừng.
+		if action != "perf_overlay" and event.is_action(action):
+			_press(action)
+
+
+## Vừa nhấn phím hay nút gán cho hành động này.
+func _press(action: String) -> void:
+	if GEARS.has(action):
+		_ask_gear(GEARS[action])
+		_pressed_drive = action == "gear_d"
+	elif SWITCHES.has(action):
+		_presses.append(SWITCHES[action])
+	feet.press(action)
+	match action:
+		"lever_up":
+			_lever -= 1
+		"lever_down":
+			_lever += 1
+		"change_camera":
+			camera_pressed.emit()
+		"restart":
+			restart_pressed.emit()
+		"key_guide":
+			guide_pressed.emit()
+		"adjust_seat":
+			seat_pressed.emit()
+		"pause":
+			pause_pressed.emit()
+		"perf_overlay":
+			overlay_pressed.emit()
 
 
 ## Thả hết bàn đạp, trả lái, bỏ yêu cầu gạt số. Gọi khi đưa xe về điểm đầu.
@@ -114,48 +133,77 @@ func release() -> void:
 	_by_hand = false
 	_held_still = 0.0
 	feet.release()
+	rumble.release()
 
 
 func drive(car: Node3D, delta: float) -> Dictionary:
-	var gas := Input.get_action_strength("throttle")
-	var stop := Input.get_action_strength("brake")
+	# Phần của phím được làm mượt trong _throttle, _brake; phần của cò cộng vào sau cùng.
+	var gas_key := _key("throttle")
+	var stop_key := _key("brake")
+	var gas_axis := pad.axis("throttle")
+	var stop_axis := pad.axis("brake")
+	var gas := maxf(gas_key, gas_axis)
+	var stop := maxf(stop_key, stop_axis)
 	var shift := _assisted_gear(car.state, gas, stop, delta) if gear_assist and not car.state.needs_shifting else ""
 	if not gear_assist or car.state.needs_shifting or car.state.selector != "R":
 		_swapped = false
-	_throttle = _pedal(_throttle, stop if _swapped else gas, delta)
-	_brake = _pedal(_brake, gas if _swapped else stop, delta)
+	_throttle = _pedal(_throttle, stop_key if _swapped else gas_key, delta)
+	_brake = _pedal(_brake, gas_key if _swapped else stop_key, delta)
+	var throttle := maxf(_throttle, stop_axis if _swapped else gas_axis)
+	var brake := maxf(_brake, gas_axis if _swapped else stop_axis)
 	if shift != "":
 		# Gạt số thì chân phải ở phanh, như người lái thật.
 		_throttle = 0.0
 		_brake = maxf(_brake, SHIFT_BRAKE)
+		throttle = 0.0
+		brake = maxf(brake, SHIFT_BRAKE)
 		_swapped = shift == "R"
 	else:
 		shift = _wanted_gear(car.state, delta)
 		if not car.state.needs_shifting:
 			_remind_gear(car.state.selector, gas)
-	var manual := feet.drive(car.state, Input.get_action_strength("throttle"), delta)
+	var manual := feet.drive(car.state, gas, _held("clutch"), delta)
 	_throttle = minf(_throttle, manual.gas_limit)
+	throttle = minf(throttle, manual.gas_limit)
 	if shift == "":
 		shift = manual.gear
 	var most := steer_limit(car.state.speed)
-	var want := Input.get_axis("steer_left", "steer_right") * most
-	var outward := want * _steer >= 0.0 and absf(want) > absf(_steer)
-	_steer = move_toward(_steer, want, most / (STEER_SECONDS if outward else CENTER_SECONDS) * steer_sensitivity * delta)
+	var stick := pad.steer()
+	if stick != 0.0 or _on_stick:
+		_steer = stick * most
+		_on_stick = stick != 0.0
+	else:
+		var want := (_key("steer_right") - _key("steer_left")) * most
+		var outward := want * _steer >= 0.0 and absf(want) > absf(_steer)
+		_steer = move_toward(_steer, want, most / (STEER_SECONDS if outward else CENTER_SECONDS) * steer_sensitivity * delta)
+	rumble.update(pad, car, delta)
 	var presses := _presses
 	_presses = []
-	return {"throttle": _throttle, "brake": _brake, "steer": _steer, "handbrake": Input.get_action_strength("handbrake"), "gear": shift,
+	return {"throttle": throttle, "brake": brake, "steer": _steer, "handbrake": maxf(_key("handbrake"), pad.axis("handbrake")), "gear": shift,
 		"clutch": manual.clutch, "start": manual.start,
-		"presses": presses, "flash": Input.is_action_pressed("flash"), "horn": Input.is_action_pressed("horn")}
+		"presses": presses, "flash": _held("flash"), "horn": _held("horn")}
 
 
 ## Hướng nhìn đang giữ, camera đọc mỗi khung hình.
 func look() -> DriverCamera.Look:
-	if Input.is_action_pressed("look_back"):
+	if _held("look_back"):
 		return DriverCamera.Look.BACK
-	var side := Input.get_axis("look_left", "look_right")
-	if side == 0.0:
+	var left := _held("look_left")
+	if left == _held("look_right"):
 		return DriverCamera.Look.AHEAD
-	return DriverCamera.Look.LEFT if side < 0.0 else DriverCamera.Look.RIGHT
+	return DriverCamera.Look.LEFT if left else DriverCamera.Look.RIGHT
+
+
+## Phím, hoặc nút tay cầm, gán cho hành động đang được giữ: 0 hoặc 1. Trục của tay cầm hỏi riêng ở `pad.axis`.
+func _key(action: String) -> float:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey and Input.is_physical_key_pressed(event.physical_keycode):
+			return 1.0
+	return 1.0 if pad.button(action) else 0.0
+
+
+func _held(action: String) -> bool:
+	return _key(action) > 0.0 or pad.held(action)
 
 
 ## Phần góc lái được dùng ở tốc độ này (m/s), 0..1.

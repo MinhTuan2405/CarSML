@@ -34,6 +34,7 @@ func _ready() -> void:
 	_car = _main.car
 	_place()
 	check("settings_choose_the_manual_car", [_car.vehicle, _car.state.manual, _car.state.engine], ["sedan_d_mt", true, "off"])
+	check("hud_line_is_for_the_manual_car", _main.hud._keys.text.contains("Ctrl: côn") and not _main.hud._keys.text.contains("P R N D"), true)
 	await _check_start_and_move_off()
 	await _check_stall_and_recover()
 	await _check_shifting()
@@ -204,6 +205,7 @@ func _check_automatic() -> void:
 	Settings.set_value("gearbox", "auto")
 	await frames(2)
 	check("switching_gearbox_stops_in_place", [_car.vehicle, _car.state.manual, _car.state.selector, _car.position.distance_to(at) < 1.0, absf(_car.state.speed) < 0.1], ["sedan_d", false, "P", true, true])
+	check("hud_line_is_for_the_automatic_car", _main.hud._keys.text.contains("1 2 3 4: P R N D"), true)
 	key(BRAKE, true)
 	await seconds(0.6)
 	await tap(KEY_4)

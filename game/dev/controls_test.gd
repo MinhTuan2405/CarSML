@@ -7,12 +7,19 @@ const PlayerCar := preload("res://player/player_car.gd")
 const Keyboard := preload("res://player/keyboard.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 
+const Bindings := preload("res://input/bindings.gd")
+const ControlsMenu := preload("res://ui/controls_menu.gd")
+
+## Cò và cần lái là analog, không làm mượt như phím: thử ở gamepad_test.gd.
+const ANALOG := ["throttle", "brake", "steer_left", "steer_right"]
 const FIELD := Vector3(0, 400, 0)
 ## Góc lớn nhất giữa hướng đầu xe và hướng chạy, độ. Cua gắt bình thường chỉ vài độ; quay đầu thì vượt xa.
 const MAX_DRIFT := 8.0
 
 var _main: Node3D
 var _car: Node3D
+## Đang thử một nút tay cầm: các hàm kiểm gọi `key(KEY_NONE, ...)` thì gửi sự kiện này thay cho phím.
+var _pad_event: InputEvent
 ## Hành động -> hàm kiểm một phím của nó, trả true khi phím có tác dụng.
 var _effects := {
 	"throttle": _pedal_works.bind("throttle"), "brake": _pedal_works.bind("brake"),
@@ -63,7 +70,7 @@ func _check_every_key() -> void:
 	for action in actions:
 		if not _effects.has(action):
 			continue
-		var events := InputMap.action_get_events(action)
+		var events := Bindings.codes(action, false).map(Bindings.event_of)
 		check(action + "_has_key", events.is_empty(), false)
 		for event: InputEventKey in events:
 			var code := event.physical_keycode
@@ -72,6 +79,26 @@ func _check_every_key() -> void:
 			check("%s_%s_works" % [action, KeyGuide.key_name(event)], await _effects[action].call(code), true)
 			_main.restart()
 			await frames(30)
+		for code: Variant in Bindings.codes(action, true):
+			if action in ANALOG:
+				continue
+			_pad_event = Bindings.event_of(code)
+			_pad_event.device = 0
+			check("%s_%s_works" % [action, KeyGuide.key_name(_pad_event)], await _effects[action].call(KEY_NONE), true)
+			_main.restart()
+			await frames(30)
+
+
+func key(code: Key, pressed: bool) -> void:
+	if code != KEY_NONE:
+		super(code, pressed)
+		return
+	var e: InputEvent = _pad_event.duplicate()
+	if e is InputEventJoypadButton:
+		e.pressed = pressed
+	elif not pressed:
+		e.axis_value = 0.0
+	Input.parse_input_event(e)
 
 
 func _input_now() -> Dictionary:
@@ -273,12 +300,16 @@ func _check_guide_lists_keys() -> void:
 	var unnamed := []
 	for action in KeyGuide.actions():
 		var keys := []
-		for event in InputMap.action_get_events(action):
-			keys.append(KeyGuide.key_name(event))
+		for code: Variant in Bindings.codes(action, false):
+			keys.append(KeyGuide.key_name(Bindings.event_of(code)))
 		expected[KeyGuide.title_of(action)] = keys
 		if KeyGuide.title_of(action) == action:
 			unnamed.append(action)
 	check("every_action_has_a_name", unnamed, [])
+	var screen := ControlsMenu.new()
+	var rows := KeyGuide.actions().filter(func(a: String) -> bool: return screen.find_child(a + "_keys", true, false) == null or screen.find_child(a + "_pad", true, false) == null)
+	screen.free()
+	check("every_action_has_a_row_in_the_controls_screen", rows, [] as Array[String])
 	check("guide_shows_exactly_the_input_map", shown, expected)
 	# Đổi phím thì bảng phải đổi theo.
 	_main.key_guide.close()

@@ -88,14 +88,14 @@ func _init(updater: Updater, driver: Object) -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 20)
 	foot.alignment = BoxContainer.ALIGNMENT_END
-	for item: String in ["reset", "back"]:
+	for item: String in ["controls", "reset", "back"]:
 		var button := Button.new()
 		button.name = item
-		button.text = Texts.t(item)
+		button.text = Texts.t("controls_open" if item == "controls" else item)
 		button.custom_minimum_size.x = 220
 		foot.add_child(button)
-		if item == "back":
-			button.theme_type_variation = "PrimaryButton"
+		if item != "reset":
+			button.theme_type_variation = "PrimaryButton" if item == "back" else "Button"
 			button.pressed.connect(chosen.emit.bind(item))
 		else:
 			button.pressed.connect(Settings.reset)

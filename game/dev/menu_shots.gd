@@ -62,6 +62,9 @@ func _screens() -> void:
 		await _save("menu_chinh" + tag)
 		_shell.act("settings")
 		await _save("cai_dat" + tag)
+		_shell.act("controls")
+		await _save("dieu_khien" + tag)
+		_shell.act("back")
 		_shell.act("back")
 		_shell.act("start")
 		await _wait(0.5)
@@ -71,6 +74,7 @@ func _screens() -> void:
 		_shell.act("main_menu")
 		if tag != "":
 			continue
+		await _controls_states()
 		_shell.act("keys")
 		await _save("huong_dan_phim")
 		_shell.act("back")
@@ -89,6 +93,22 @@ func _screens() -> void:
 		u.version = ""
 		u._go(Updater.State.IDLE)
 	get_window().size = Vector2i(1920, 1080)
+
+
+## Màn hình Điều khiển khi đang chờ phím và khi hỏi đổi chỗ.
+func _controls_states() -> void:
+	_shell.act("controls")
+	await _wait(0.2)
+	var screen: Control = _shell.screens[-1]
+	screen.find_child("horn_keys", true, false).pressed.emit()
+	await _save("dieu_khien_cho_phim")
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_K
+	k.pressed = true
+	get_viewport().push_input(k)
+	await _save("dieu_khien_trung_phim")
+	screen._close_dialog()
+	_shell.act("back")
 
 
 ## Đứng thay lớp Rust để thẻ cập nhật hiện như ở bản đã đóng gói.

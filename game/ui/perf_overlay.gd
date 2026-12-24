@@ -37,9 +37,13 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed(ACTION):
-		info.visible = not info.visible
-		info.text = "\n".join(GpuInfo.lines())
-		_restart()
+		toggle()
+
+
+func toggle() -> void:
+	info.visible = not info.visible
+	info.text = "\n".join(GpuInfo.lines())
+	_restart()
 
 
 ## Đo bằng đồng hồ thật, `delta` bị Godot làm mượt.
