@@ -17,7 +17,8 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe` |
 | `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container, chạy smoke test và lái hết tuyến |
 | `scripts/benchmark.sh [số lần]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU) |
-| `tools/shoot.sh [close\|drive]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, hoặc dọc tuyến (cần GPU) |
+| `tools/shoot.sh [close\|drive\|gauges]` | Chụp ảnh trong game: góc mẫu và ba gương, cận cảnh xe, dọc tuyến, hoặc bảng đồng hồ ở vài tốc độ kèm số của lõi (cần GPU) |
+| `tools/record_car_audio.sh` | Thu tiếng xe theo kịch bản 37 giây rồi đo bản thu |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `scripts/setup-windows-target.sh` | Giải nén export template, dựng image MinGW + Wine (hai lệnh trên tự gọi) |
 
@@ -50,10 +51,12 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/player_car.gd` | Xe: chạy `CarSim`, bánh và vô lăng quay, vật liệu. `state` là trạng thái mới nhất cho đồng hồ, âm thanh |
 | `player/keyboard.gd` | Bàn phím. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
 | `player/driver_camera.gd` | Góc ghế lái. Camera ngoài phải gọi `car.set_seen_from_inside(false)` |
+| `player/dashboard.gd` | Bảng đồng hồ sau vô lăng; `reading()` trả điều bảng đang hiện |
+| `audio/car_audio.gd` | Tiếng máy, lốp, gió; `player_car.gd` tạo và cập nhật |
 | `player/mirrors.gd`, `player/gps.gd` | Ba gương; bản đồ trên màn hình giữa |
 | `traffic/traffic.gd` | Vài xe chạy đều theo làn |
 | `ui/hud.gd` | Chữ trên màn hình |
-| `dev/` | Tài xế máy, test lái, chụp ảnh, đo FPS |
+| `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
 
