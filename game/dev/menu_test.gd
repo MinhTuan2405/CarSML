@@ -7,6 +7,7 @@ extends Node
 ##   fps           chỉ FrameLimit quyết định FPS: menu, lái, đổi cài đặt, mất focus, đang tải; đo bằng đồng hồ thật
 ##   controls      màn hình Điều khiển: gán phím, trùng phím, về mặc định, file hỏng, lái bằng phím mới, tay cầm trong menu
 ##   trip, trip_back  chuyến đang lưu: tiếp tục, hỏi lại, đóng cửa sổ, thoát giữa đường; tiến trình sau mở lại đúng chỗ, file hỏng
+##   routes        màn hình chọn tuyến: chọn, đổi đường, bản đồ, bắt đầu; tiếp tục chuyến ở mạng khác và chuyến đã tính lại đường
 ##   offer         thẻ báo bản mới trong menu chính: Cập nhật, Hủy
 ##   quit          nút Thoát phải kết thúc tiến trình
 ##   layout        mọi phần của menu nằm trong màn hình ở nhiều cỡ cửa sổ
@@ -19,6 +20,7 @@ const Click := preload("res://dev/click.gd")
 const Seat := preload("res://player/seat.gd")
 const RebindTest := preload("res://dev/rebind_test.gd")
 const TripMenuTest := preload("res://dev/trip_menu_test.gd")
+const RouteMenuTest := preload("res://dev/route_menu_test.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Hud := preload("res://ui/hud.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
@@ -327,7 +329,7 @@ func _test_fps() -> void:
 	await _open_shell()
 	var screen := FrameLimit.target(FrameLimit.FOLLOW_SCREEN, DisplayServer.screen_get_refresh_rate(), true, false)
 	await _check_fps("menu", Shell.MENU_FPS)
-	_shell.act("start")
+	_shell.act("new_trip")
 	await _check_fps("driving_follows_screen", screen)
 	Settings.set_value("fps_limit", "30")
 	await _check_fps("driving_30", 30)
@@ -415,15 +417,15 @@ func _test_buttons() -> void:
 	await _press_escape()
 	_check("key_guide_closes_back_to_menu", [_shell.key_guide == null, _shell.main_menu.visible, get_tree().paused], [true, true, true])
 	_back_to_first()
-	_shell.act("start")
+	_shell.act("new_trip")
 	await _press_all("pause", func() -> void:
 		if _shell.state == Shell.State.MENU:
-			_shell.act("start")
+			_shell.act("new_trip")
 		_back_to_first()
 		_shell.pause())
 	await _press_all("seat", func() -> void:
 		if _shell.state == Shell.State.MENU:
-			_shell.act("start")
+			_shell.act("new_trip")
 		if _shell.screens.is_empty() or _shell.screens[-1] is not Shell.SeatMenu:
 			_shell.act("seat"))
 	await _check_seat_screen()
@@ -478,7 +480,12 @@ func _back_to_first() -> void:
 ## Trạng thái nhìn thấy được. Bấm một nút mà không có gì ở đây đổi thì nút đó không hoạt động.
 func _fingerprint() -> Array:
 	var car: Node3D = _shell.world.car
-	return [_shell.state, get_tree().paused, _shell.screens.duplicate(), _values(), _shell.updater.state, _shell.key_guide != null, _shell.seat.values.duplicate(), car.position.snappedf(0.01), get_child_count(), _shell.get_child_count()]
+	return [_shell.state, get_tree().paused, _shell.screens.duplicate(), _values(), _shell.updater.state, _shell.key_guide != null, _shell.seat.values.duplicate(), car.position.snappedf(0.01), get_child_count(), _shell.get_child_count(), _route_picture()]
+
+
+func _route_picture() -> Array:
+	var top: Node = _shell.screens[-1] if not _shell.screens.is_empty() else null
+	return [top.selected, top.way, top.map.view] if top is Shell.RouteMenu else []
 
 
 ## Bấm lần lượt mọi nút và thanh trượt đang hiện ở màn hình do `open` mở. `open` được gọi lại trước mỗi lần bấm.
@@ -508,10 +515,19 @@ func _press_all(screen: String, open: Callable) -> void:
 		if c.name == "reset":
 			Settings.set_value("vsync", false)
 			_shell.seat.set_value("head_tilt", 3.0)
+		if c.name == "map_fit":
+			_shell.screens[-1].map.zoom_by(2.0)
+		# Danh sách dài thì cuộn tới nút, như người chơi.
+		for scroll: ScrollContainer in _shell.screens[-1].find_children("*", "ScrollContainer", true, false):
+			if scroll.is_ancestor_of(c):
+				scroll.ensure_control_visible(c)
+				await _frames(2)
 		var before := _fingerprint()
 		Click.on(c, Vector2(0.3, 0.5) if c is HSlider else Vector2(0.5, 0.5))
 		await _frames(1)
-		_check("%s_button_works: %s" % [screen, label], _fingerprint() != before, true)
+		while _shell._cover:
+			await get_tree().process_frame
+		_check("%s_button_works: %s" % [screen, label.replace("\n", ", ")], _fingerprint() != before, true)
 		while _shell.updater.state == Updater.State.CHECKING:
 			await get_tree().process_frame
 
@@ -525,7 +541,7 @@ func _controls() -> Array[Node]:
 
 func _check_pause_is_real() -> void:
 	if _shell.state == Shell.State.MENU:
-		_shell.act("start")
+		_shell.act("new_trip")
 	_back_to_first()
 	if _shell.state == Shell.State.PAUSED:
 		_shell.act("resume")
@@ -597,6 +613,12 @@ func _test_controls() -> void:
 	await RebindTest.new(self, _shell).run()
 
 
+func _test_routes() -> void:
+	Settings.start(PackedStringArray(["--reset-settings"]))
+	await _open_shell()
+	await RouteMenuTest.new(self, _shell).run()
+
+
 func _test_trip() -> void:
 	Settings.start(PackedStringArray(["--reset-settings"]))
 	await _open_shell()
@@ -666,6 +688,7 @@ func _test_layout() -> void:
 		screens.main_broken.set_world_ready("")
 		screens.confirm = Shell.ConfirmBox.new(Texts.t("trip_ask"), Texts.t("trip_ask_text") % Shell.MainMenu.trip_text(trip), "new_trip")
 		screens.controls = Shell.ControlsMenu.new()
+		screens.routes = Shell.RouteMenu.new("thu_chi_duong", "toi_pho_dich")
 		screens.seat = Shell.SeatMenu.new(_shell.seat, _shell.world)
 		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)
 		for screen: String in screens:

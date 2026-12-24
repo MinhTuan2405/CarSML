@@ -69,7 +69,7 @@ func _screens() -> void:
 		await _save("dieu_khien" + tag)
 		_shell.act("back")
 		_shell.act("back")
-		_shell.act("start")
+		_shell.act("new_trip")
 		await _wait(0.5)
 		await _save("dang_lai" + tag)
 		_shell.world.perf_overlay.toggle()
@@ -109,13 +109,34 @@ func _trip_states(tag: String) -> void:
 	_shell.main_menu.focus_first()
 	await _save("menu_co_chuyen" + tag)
 	_shell.act("start")
+	await _save("chon_tuyen_mot_duong" + tag)
+	for route: Array in [["chon_tuyen", "Phố Nam tới Phố Đích"], ["chon_tuyen_khac", "Phố Nam tới Phố Đích"]]:
+		_pick(route[1], 1 if route[0] == "chon_tuyen_khac" else 0)
+		await _save(route[0] + tag)
+	_shell.act("begin")
 	await _save("hoi_bo_chuyen" + tag)
+	_shell.act("back")
 	_shell.act("back")
 	_shell.trips.saved = {}
 	_shell.main_menu.set_trip({}, true)
 	if tag == "":
 		await _save("menu_chuyen_hong")
 	_shell.main_menu.set_trip({}, false)
+
+
+## Chọn tuyến theo tên và đường thứ mấy của nó, như người chơi bấm.
+func _pick(route: String, way: int) -> void:
+	var menu: Control = _shell.screens[-1]
+	for i in menu.cards.size():
+		if menu.cards[i].get("name") == route:
+			var button: Button = menu.find_child("route_%d" % i, true, false)
+			button.button_pressed = true
+			button.pressed.emit()
+			button.grab_focus()
+	if way > 0:
+		var other: Button = menu.find_child("way_%d" % way, true, false)
+		other.button_pressed = true
+		other.pressed.emit()
 
 
 ## Màn hình Điều khiển khi đang chờ phím và khi hỏi đổi chỗ.
@@ -144,7 +165,8 @@ class _PackagedCore:
 
 
 func _levels() -> void:
-	_shell.act("start")
+	_shell._picked = {}
+	_shell.act("new_trip")
 	_shell.world.traffic.running = false
 	for level: String in ["low", "medium", "high"]:
 		Settings.set_value("graphics", level)
