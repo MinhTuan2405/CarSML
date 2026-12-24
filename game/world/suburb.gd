@@ -2,11 +2,15 @@ extends Node3D
 ## Ngoại thành: hai bên các đoạn đường có khu `ngoai_thanh`. Nhà lẻ có sân, xưởng mái tôn, quán nước, ruộng chia thửa, bụi chuối, bụi tre, hàng cột điện.
 ## Sinh từ dữ liệu đường và seed. Gần phố thì nhà dày, càng xa càng thưa, để phố không đứt đột ngột thành đồng.
 ##
-## `prepare()` hỏi lõi Rust về mép đường nên chỉ gọi ở luồng chính.
+## `plan()` hỏi lõi Rust về mép đường nên chỉ gọi ở luồng chính; nó chọn chỗ cho mọi thứ và ghi lại việc dựng lưới của từng ô. Các việc đó
+## (`pieces`) chạy ở luồng phụ, chỉ dùng số đã ghi và seed riêng, nên một ô dựng lại lần nào cũng y như nhau.
 
 const RoadPath := preload("res://world/road_path.gd")
 const Mat := preload("res://world/materials.gd")
 const Layers := preload("res://world/layers.gd")
+const Lod := preload("res://world/lod.gd")
+const Solids := preload("res://world/solids.gd")
+const Stream := preload("res://world/stream.gd")
 const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
 const House := preload("res://world/town/house.gd")
@@ -29,16 +33,18 @@ const PLANT_END := 450.0
 const LOW_ROAD := 1.0
 const PADDIES := [Color(0.36, 0.5, 0.13), Color(0.46, 0.55, 0.16), Color(0.28, 0.42, 0.12), Color(0.58, 0.56, 0.2), Color(0.32, 0.47, 0.17)]
 const EARTH := Color(0.5, 0.42, 0.32)
+const STALL_WIDE := 6.4
+const STALL_DEEP := 4.6
 
 var path: RoadPath
-var solids: Array[Array] = []
 
 var _segments: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
+## Ô -> {jobs: [hàm(các Kit của ô)], solids}.
 var _chunks := {}
-var _wires: Array[Kit] = []
-## [lưới, chỗ đặt] của chuối và tre, theo ô.
+## Ô 120 m -> {dáng: [Transform3D]} của chuối, tre, cây.
 var _plants := {}
+var _plant_meshes := {}
 var _banana: Array[Kit] = []
 var _bamboo: Array[Array] = []
 
@@ -53,7 +59,7 @@ func _init(road_path: RoadPath, segments: Array, seed_value: int) -> void:
 			_segments.append(seg)
 
 
-func prepare() -> void:
+func plan() -> void:
 	for i in 3:
 		_banana.append(_make_banana())
 		_bamboo.append(_make_bamboo())
@@ -65,63 +71,93 @@ func prepare() -> void:
 		for side: int in [1, -1]:
 			_green(seg, side)
 			_paddies(seg, side)
-
-
-func _ready() -> void:
-	for key: Vector2i in _chunks:
-		var c: Dictionary = _chunks[key]
-		for part: Array in [["base", Materials.surface(), VIEW_END, true], ["detail", Materials.surface(), DETAIL_END, true], ["pictures", Materials.sign_board(), 220.0, false],
-				["leaves", Materials.foliage(), DETAIL_END, true], ["land", Materials.surface(), VIEW_END, false]]:
-			var k: Kit = c[part[0]]
-			if k.is_empty():
-				continue
-			var node := MeshInstance3D.new()
-			node.name = "%s_%d_%d" % [part[0].capitalize(), key.x, key.y]
-			node.mesh = k.commit(part[1])
-			node.visibility_range_end = part[2]
-			if not part[3]:
-				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if part[0] in ["detail", "leaves"]:
-				node.layers = Layers.DETAIL
-			add_child(node)
-	for wires in _wires:
-		var node := MeshInstance3D.new()
-		node.name = "Wires"
-		node.mesh = wires.commit(Materials.wire())
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end = 200.0
-		add_child(node)
-	var meshes := {}
 	for i in 3:
-		meshes["banana%d" % i] = _banana[i].commit(Materials.surface())
-		meshes["bamboo%d" % i] = _bamboo[i][1].commit(Materials.surface(), _bamboo[i][0].commit(Materials.foliage()))
+		_plant_meshes["banana%d" % i] = _banana[i].commit(Materials.surface())
+		_plant_meshes["bamboo%d" % i] = _bamboo[i][1].commit(Materials.surface(), _bamboo[i][0].commit(Materials.foliage()))
 	for kind in Trees.KINDS:
-		meshes["tree%d" % kind] = Trees.get_meshes(kind)[1]
-	for key: Array in _plants:
-		var node := Strip.scatter(self, meshes[key[0]], _plants[key])
-		node.name = "Plants"
-		node.visibility_range_end = PLANT_END
-	var body := StaticBody3D.new()
-	body.name = "Solid"
-	body.collision_layer = Layers.SOLID
-	body.collision_mask = 0
-	for s in solids:
-		var id := body.create_shape_owner(body)
-		body.shape_owner_set_transform(id, s[1])
-		body.shape_owner_add_shape(id, s[0])
-	add_child(body)
+		_plant_meshes["tree%d" % kind] = Trees.get_meshes(kind)[1]
+
+
+func pieces() -> Array:
+	var out := []
+	for key: Vector2i in _chunks:
+		var p := Stream.Piece.new()
+		p.label = "Suburb_%d_%d" % [key.x, key.y]
+		p.parent = self
+		p.area = Rect2(Vector2(key) * CHUNK, Vector2.ONE * CHUNK).grow(12.0)
+		p.end = VIEW_END
+		p.make = func(_none: Variant) -> Array: return _make_chunk(_chunks[key])
+		out.append(p)
+	for cell: Vector2i in _plants:
+		var p := Stream.Piece.new()
+		p.label = "Plants_%d_%d" % [cell.x, cell.y]
+		p.parent = self
+		p.area = Rect2(Vector2(cell) * CHUNK * 1.5, Vector2.ONE * CHUNK * 1.5)
+		p.end = PLANT_END
+		var kinds: Dictionary = _plants[cell]
+		for kind: String in kinds:
+			_shuffle(kinds[kind], hash([cell, kind]))
+		p.make = func(_none: Variant) -> Array: return kinds.keys().map(func(kind: String) -> Callable: return _show_plants.bind(kind, kinds[kind]))
+		out.append(p)
+	return out
+
+
+## Xếp lẫn, để mức thấp bỏ bớt phần cuối (Lod.thin) thì cả ô thưa đều.
+static func _shuffle(places: Array, seed_value: int) -> void:
+	var rng := Strip._seeded(seed_value)
+	for i in range(places.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var was: Variant = places[i]
+		places[i] = places[j]
+		places[j] = was
+
+
+func _show_plants(root: Node3D, kind: String, places: Array) -> void:
+	var node := Strip.scatter(root, _plant_meshes[kind], places)
+	node.name = "Plants"
+	Lod.give(node, PLANT_END)
+	# Cây bóng mát và tre có thân chắn xe nên mức nào cũng vẽ đủ; chuối thì mức thấp thưa bớt.
+	if kind.begins_with("banana"):
+		Lod.thin(node)
+
+
+## Chạy các việc đã ghi của một ô rồi trả các bước gắn vào cảnh.
+func _make_chunk(c: Dictionary) -> Array:
+	var kits := {"base": Kit.new(), "detail": Kit.new(), "pictures": Kit.new(), "leaves": Kit.new(), "land": Kit.new(), "wires": Kit.new()}
+	for job: Callable in c.jobs:
+		job.call(kits)
+	var steps := []
+	for part: Array in [["base", Materials.surface(), VIEW_END, true, Lod.FAR], ["detail", Materials.surface(), DETAIL_END, true, Lod.NEAR], ["pictures", Materials.sign_board(), 220.0, false, Lod.FAR],
+			["leaves", Materials.foliage(), DETAIL_END, true, Lod.NEAR], ["land", Materials.surface(), VIEW_END, false, Lod.FAR], ["wires", Materials.wire(), 200.0, false, Lod.FAR]]:
+		if not kits[part[0]].is_empty():
+			steps.append(_show_part.bind(part, kits[part[0]].commit(part[1])))
+	var solids: Array = c.solids
+	steps.append(func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID))
+	return steps
+
+
+func _show_part(root: Node3D, part: Array, mesh: ArrayMesh) -> void:
+	var node := MeshInstance3D.new()
+	node.name = part[0].capitalize()
+	node.mesh = mesh
+	Lod.give(node, part[2], part[4])
+	if not part[3]:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if part[0] in ["detail", "leaves"]:
+		node.layers = Layers.DETAIL
+	root.add_child(node)
 
 
 func _chunk(p: Vector3) -> Dictionary:
 	var key := Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK))
 	if not _chunks.has(key):
-		_chunks[key] = {"base": Kit.new(), "detail": Kit.new(), "pictures": Kit.new(), "leaves": Kit.new(), "land": Kit.new()}
+		_chunks[key] = {"jobs": [], "solids": []}
 	return _chunks[key]
 
 
 func _plant(kind: String, at: Transform3D) -> void:
 	var o := at.origin
-	_plants.get_or_add([kind, floori(o.x / CHUNK / 1.5), floori(o.z / CHUNK / 1.5)], []).append(at)
+	_plants.get_or_add(Vector2i(floori(o.x / CHUNK / 1.5), floori(o.z / CHUNK / 1.5)), {}).get_or_add(kind, []).append(at)
 
 
 ## Khung ở mép đường tại lý trình `s` của đoạn: x dọc đường, z hướng ra giữa đường, gốc cách mép nhựa `out` mét, đứng trên đồng.
@@ -137,12 +173,6 @@ func _road_level(seg: Dictionary, side: int, s: float) -> float:
 	return path.net.call("side_line", seg.id, side, s, s, 1.0, 0.0)[0].y
 
 
-func _solid_box(at: Transform3D, center: Vector3, size: Vector3) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	solids.append([shape, at.translated_local(center)])
-
-
 ## Chỗ này chưa có đường, chưa có nhà.
 func _free(p: Vector3, radius: float) -> bool:
 	return path.is_clear(p, radius)
@@ -154,25 +184,19 @@ func _poles(seg: Dictionary) -> void:
 	var to: float = seg.range.y - 8.0
 	var count := maxi(1, roundi((to - from) / POLE_SPACING))
 	var last := {}
-	var wires := Kit.new()
 	for i in count + 1:
 		var s := lerpf(from, to, float(i) / count)
 		var at := _frame(seg, -1, s, 1.9)
 		var c := _chunk(at.origin)
-		var pole := Poles.add_pole(c.base, c.detail, c.pictures, wires, at, _rng, i % 2 == 0)
-		var shape := CylinderShape3D.new()
-		shape.radius = Poles.FOOT
-		shape.height = Poles.HEIGHT
-		solids.append([shape, at.translated_local(Vector3.UP * Poles.HEIGHT / 2)])
+		var seed_value := _rng.randi()
+		var ends := Poles.sockets(at, Strip._seeded(seed_value))
+		c.jobs.append(func(k: Dictionary) -> void: Poles.add_pole(k.base, k.detail, k.pictures, k.wires, at, Strip._seeded(seed_value), i % 2 == 0))
+		c.solids.append(Solids.pole(Poles.FOOT, Poles.HEIGHT, at))
 		path.occupy(at.origin, 1.0)
 		if not last.is_empty():
-			Poles.link(wires, last, pole, _rng, c.detail)
-		last = pole
-		if i % 3 == 2:
-			_wires.append(wires)
-			wires = Kit.new()
-	if not wires.is_empty():
-		_wires.append(wires)
+			var before := last
+			c.jobs.append(func(k: Dictionary) -> void: Poles.link(k.wires, before, ends, Strip._seeded(seed_value + 1), k.detail))
+		last = ends
 
 
 ## Dãy nhà, xưởng, quán ven đường: thưa dần khi xa phố.
@@ -235,8 +259,28 @@ func _yard_house(seg: Dictionary, side: int, s: float, seen: Dictionary) -> floa
 	# Nền nhà ngang mặt đường, sân dốc nhẹ ra lề.
 	var floor_level := 0.25
 	var place := at.translated_local(Vector3(-h.width / 2, floor_level, -yard - 1.6))
-	var numbers := Materials.signs("number")
 	h.number = _rng.randi_range(1, 60)
+	var half := lot / 2
+	if h.shop == "":
+		for d: float in [-1.0, 1.0]:
+			c.solids.append(Solids.box(at, Vector3((1.7 * d + half * d) / 2, 0.7, -1.68), Vector3(absf(half - 1.7), 1.5, 0.2)))
+	var tall: float = h.ground_height + (h.floors - 1) * h.floor_height
+	c.solids.append(Solids.box(place, Vector3(h.width / 2, tall / 2, -h.depth / 2), Vector3(h.width, tall, h.depth)))
+	var edge_level := _road_level(seg, side, s + lot / 2) - path.field_level - 0.015
+	c.jobs.append(_build_yard_house.bind({"h": h, "at": at, "place": place, "half": half, "yard": yard, "floor": floor_level, "edge": edge_level, "seed": _rng.randi()}))
+	return lot
+
+
+static func _build_yard_house(c: Dictionary, w: Dictionary) -> void:
+	var rng := Strip._seeded(w.seed)
+	var h: Dictionary = w.h
+	var at: Transform3D = w.at
+	var place: Transform3D = w.place
+	var half: float = w.half
+	var yard: float = w.yard
+	var floor_level: float = w.floor
+	var edge_level: float = w.edge
+	var numbers := Materials.signs("number")
 	var made := House.new(h, "", numbers[(int(h.number) - 1) % numbers.size()])
 	c.base.stamp(made.base, place)
 	c.detail.stamp(made.detail, place)
@@ -244,26 +288,20 @@ func _yard_house(seg: Dictionary, side: int, s: float, seen: Dictionary) -> floa
 	c.leaves.stamp(made.leaves, place)
 	var k := Kit.new()
 	k.box(Vector3(-h.width / 2, -0.1, -yard - 1.6 - h.depth), Vector3(h.width / 2, floor_level, -yard - 1.6 + 0.02), S.CONCRETE, Color(0.7, 0.68, 0.63), F.MATTE, Kit.ENDS | Kit.BACK)
-	var half := lot / 2
-	var edge_level := _road_level(seg, side, s + lot / 2) - path.field_level - 0.015
 	k.quad(Vector3(-half, floor_level - 0.04, -1.6), Vector3(half, floor_level - 0.04, -1.6), Vector3(half, floor_level - 0.01, -yard - 1.6), Vector3(-half, floor_level - 0.01, -yard - 1.6), S.CONCRETE, Color(0.66, 0.64, 0.58))
 	k.quad(Vector3(-2.2, edge_level, 0.05), Vector3(2.2, edge_level, 0.05), Vector3(2.4, floor_level - 0.04, -1.6), Vector3(-2.4, floor_level - 0.04, -1.6), S.CONCRETE, Color(0.6, 0.58, 0.53))
 	if h.shop == "":
-		var wall: Color = HousePlan.WALLS[_rng.randi() % HousePlan.WALLS.size()]
+		var wall: Color = HousePlan.WALLS[rng.randi() % HousePlan.WALLS.size()]
 		for d: float in [-1.0, 1.0]:
 			var inner := 1.7 * d
 			k.box(Vector3(minf(inner, half * d), -0.1, -1.75), Vector3(maxf(inner, half * d), 1.45, -1.6), S.OLD_PLASTER, wall, F.MATTE, Kit.BOTTOM)
 			k.box(Vector3(inner - 0.16, -0.1, -1.84), Vector3(inner + 0.16, 2.0, -1.52), S.OLD_PLASTER, wall.darkened(0.1), F.MATTE, Kit.BOTTOM)
 			k.box(Vector3(half * d - 0.07, -0.1, -yard - 1.6), Vector3(half * d + 0.07, 1.35, -1.7), S.BRICK, Color(0.8, 0.66, 0.56), F.MATTE, Kit.BOTTOM)
-			_solid_box(at, Vector3((inner + half * d) / 2, 0.7, -1.68), Vector3(absf(half - 1.7), 1.5, 0.2))
 	c.base.stamp(k, at)
-	for i in _rng.randi_range(1, 4):
-		var p := Vector3(_rng.randf_range(-half + 0.5, half - 0.5), floor_level, _rng.randf_range(-yard - 1.0, -2.4))
-		c.detail.stamp(Props.get_kit("pot", _rng.randi() % 5), at.translated_local(p).scaled_local(Vector3.ONE * 1.6))
-		Props.plant(c.leaves, at * (p + Vector3.UP * 0.35), _rng.randf_range(0.8, 1.3), _rng.randi() % 3, _rng.randf() * TAU)
-	var tall: float = h.ground_height + (h.floors - 1) * h.floor_height
-	_solid_box(place, Vector3(h.width / 2, tall / 2, -h.depth / 2), Vector3(h.width, tall, h.depth))
-	return lot
+	for i in rng.randi_range(1, 4):
+		var p := Vector3(rng.randf_range(-half + 0.5, half - 0.5), floor_level, rng.randf_range(-yard - 1.0, -2.4))
+		c.detail.stamp(Props.get_kit("pot", rng.randi() % 5), at.translated_local(p).scaled_local(Vector3.ONE * 1.6))
+		Props.plant(c.leaves, at * (p + Vector3.UP * 0.35), rng.randf_range(0.8, 1.3), rng.randi() % 3, rng.randf() * TAU)
 
 
 ## Nhà xưởng khung thép, tường tôn, mái hai dốc.
@@ -275,16 +313,29 @@ func _workshop(seg: Dictionary, side: int, s: float) -> float:
 		return 0.0
 	var at := _frame(seg, side, s + wide / 2, 0.0)
 	var c := _chunk(at.origin)
-	var k := Kit.new()
-	var tin: Color = HousePlan.TINS[_rng.randi() % HousePlan.TINS.size()]
-	var half := wide / 2
-	var z := -yard - 1.6
 	var eaves := _rng.randf_range(4.8, 6.0)
+	c.solids.append(Solids.box(at, Vector3(0, eaves / 2, -yard - 1.6 - deep / 2), Vector3(wide, eaves, deep)))
+	var edge_level := _road_level(seg, side, s) - path.field_level - 0.015
+	c.jobs.append(_build_workshop.bind({"at": at, "wide": wide, "deep": deep, "yard": yard, "eaves": eaves, "edge": edge_level, "seed": _rng.randi()}))
+	return wide
+
+
+static func _build_workshop(c: Dictionary, w: Dictionary) -> void:
+	var rng := Strip._seeded(w.seed)
+	var at: Transform3D = w.at
+	var wide: float = w.wide
+	var deep: float = w.deep
+	var eaves: float = w.eaves
+	var edge_level: float = w.edge
+	var k := Kit.new()
+	var tin: Color = HousePlan.TINS[rng.randi() % HousePlan.TINS.size()]
+	var half := wide / 2
+	var z: float = -w.yard - 1.6
 	var ridge := eaves + half * 0.22
 	var door := 2.6
 	var top := 4.0
 	k.quad(Vector3(-half, 0.12, -1.6), Vector3(half, 0.12, -1.6), Vector3(half, 0.2, z), Vector3(-half, 0.2, z), S.CONCRETE, Color(0.62, 0.6, 0.55))
-	k.quad(Vector3(-4, _road_level(seg, side, s) - path.field_level - 0.015, 0.05), Vector3(4, _road_level(seg, side, s) - path.field_level - 0.015, 0.05), Vector3(4.4, 0.12, -1.6), Vector3(-4.4, 0.12, -1.6), S.CONCRETE, Color(0.58, 0.56, 0.5))
+	k.quad(Vector3(-4, edge_level, 0.05), Vector3(4, edge_level, 0.05), Vector3(4.4, 0.12, -1.6), Vector3(-4.4, 0.12, -1.6), S.CONCRETE, Color(0.58, 0.56, 0.5))
 	# Mặt tiền chừa cửa lớn, chân tường gạch.
 	for d: float in [-1.0, 1.0]:
 		var x0 := minf(door * d, half * d)
@@ -315,34 +366,39 @@ func _workshop(seg: Dictionary, side: int, s: float) -> float:
 	k.box(Vector3(-door - 0.12, 0, z), Vector3(-door, top + 0.15, z + 0.12), S.PLAIN, Color(0.35, 0.37, 0.4), F.METAL)
 	k.box(Vector3(door, 0, z), Vector3(door + 0.12, top + 0.15, z + 0.12), S.PLAIN, Color(0.35, 0.37, 0.4), F.METAL)
 	# Vật liệu chất ngoài sân.
-	for i in _rng.randi_range(2, 5):
-		var p := Vector3(_rng.randf_range(-half + 1, half - 1), 0.12, _rng.randf_range(z + 1.0, -3.2))
+	for i in rng.randi_range(2, 5):
+		var p := Vector3(rng.randf_range(-half + 1, half - 1), 0.12, rng.randf_range(z + 1.0, -3.2))
 		if absf(p.x) < 3.4:
 			continue
-		var tall := _rng.randf_range(0.5, 1.2)
+		var tall := rng.randf_range(0.5, 1.2)
 		k.box(p - Vector3(0.9, 0, 0.6), p + Vector3(0.9, tall, 0.6), S.BRICK if i % 2 else S.CONCRETE, Color(0.85, 0.7, 0.6) if i % 2 else Color(0.7, 0.69, 0.66), F.MATTE, Kit.BOTTOM)
 	c.base.stamp(k, at)
 	var boards := Materials.signs("board").filter(func(b: Dictionary) -> bool: return b.shop in ["vat_lieu", "sua_xe"])
-	var rect: Rect2 = boards[_rng.randi() % boards.size()].rect
-	var w := 2.6
+	var rect: Rect2 = boards[rng.randi() % boards.size()].rect
+	var reach := 2.6
 	var y := (top + eaves) / 2 + 0.15
 	var tall := 0.42
-	c.pictures.picture(at * Vector3(-w, y - tall, z + 0.06), at * Vector3(w, y - tall, z + 0.06), at * Vector3(w, y + tall, z + 0.06), at * Vector3(-w, y + tall, z + 0.06), rect)
-	_solid_box(at, Vector3(0, eaves / 2, z - deep / 2), Vector3(wide, eaves, deep))
-	return wide
+	c.pictures.picture(at * Vector3(-reach, y - tall, z + 0.06), at * Vector3(reach, y - tall, z + 0.06), at * Vector3(reach, y + tall, z + 0.06), at * Vector3(-reach, y + tall, z + 0.06), rect)
 
 
 ## Quán nước ven đường: bạt căng trên bốn cọc, bàn ghế nhựa, tủ kính, thùng xốp.
 func _drink_stall(seg: Dictionary, side: int, s: float) -> float:
-	const WIDE := 6.4
-	const DEEP := 4.6
-	if not _claim(seg, side, s, WIDE, 2.4, DEEP):
+	if not _claim(seg, side, s, STALL_WIDE, 2.4, STALL_DEEP):
 		return 0.0
-	var at := _frame(seg, side, s + WIDE / 2, 0.0).translated_local(Vector3(0, 0.12, -2.4))
+	var at := _frame(seg, side, s + STALL_WIDE / 2, 0.0).translated_local(Vector3(0, 0.12, -2.4))
 	var c := _chunk(at.origin)
+	c.solids.append(Solids.box(at, Vector3(0, 1.0, -STALL_DEEP / 2), Vector3(STALL_WIDE, 2.0, STALL_DEEP - 0.6)))
+	c.jobs.append(_build_drink_stall.bind(at, _rng.randi()))
+	return STALL_WIDE
+
+
+static func _build_drink_stall(c: Dictionary, at: Transform3D, seed_value: int) -> void:
+	const WIDE := STALL_WIDE
+	const DEEP := STALL_DEEP
+	var rng := Strip._seeded(seed_value)
 	var k := Kit.new()
 	k.box(Vector3(-WIDE / 2, -0.2, -DEEP), Vector3(WIDE / 2, 0.02, 0), S.CONCRETE, Color(0.55, 0.5, 0.43), F.MATTE, Kit.BOTTOM)
-	var cloth: Color = HousePlan.AWNINGS[_rng.randi() % HousePlan.AWNINGS.size()]
+	var cloth: Color = HousePlan.AWNINGS[rng.randi() % HousePlan.AWNINGS.size()]
 	var h := WIDE / 2 - 0.3
 	for x: float in [-h, h]:
 		k.bar(Vector3(x, 0, -0.3), Vector3(x, 2.35, -0.3), 0.06, Color(0.5, 0.42, 0.3))
@@ -350,23 +406,21 @@ func _drink_stall(seg: Dictionary, side: int, s: float) -> float:
 	k.sheet(Vector3(-h - 0.4, 2.3, 0.2), Vector3(h + 0.4, 2.3, 0.2), Vector3(h + 0.4, 2.78, -DEEP + 0.1), Vector3(-h - 0.4, 2.78, -DEEP + 0.1), S.CANVAS, cloth)
 	k.sheet(Vector3(-h - 0.4, 2.05, 0.21), Vector3(h + 0.4, 2.05, 0.21), Vector3(h + 0.4, 2.3, 0.2), Vector3(-h - 0.4, 2.3, 0.2), S.CANVAS, cloth.darkened(0.12))
 	# Vách sau bằng tôn cũ.
-	k.sheet(Vector3(-h, 0, -DEEP + 0.25), Vector3(h, 0, -DEEP + 0.25), Vector3(h, 1.9, -DEEP + 0.25), Vector3(-h, 1.9, -DEEP + 0.25), S.TIN, HousePlan.TINS[_rng.randi() % HousePlan.TINS.size()])
+	k.sheet(Vector3(-h, 0, -DEEP + 0.25), Vector3(h, 0, -DEEP + 0.25), Vector3(h, 1.9, -DEEP + 0.25), Vector3(-h, 1.9, -DEEP + 0.25), S.TIN, HousePlan.TINS[rng.randi() % HousePlan.TINS.size()])
 	k.box(Vector3(-h + 0.2, 0, -DEEP + 0.6), Vector3(-h + 1.6, 0.85, -DEEP + 1.2), S.PLAIN, Color(0.75, 0.77, 0.78), F.METAL, Kit.BOTTOM)
 	k.box(Vector3(-h + 0.25, 0.85, -DEEP + 0.65), Vector3(-h + 1.55, 1.35, -DEEP + 1.15), S.PLAIN, Color(0.6, 0.72, 0.74), F.GLASS, Kit.BOTTOM)
 	k.box(Vector3(-h + 1.8, 0, -DEEP + 0.7), Vector3(-h + 2.4, 0.42, -DEEP + 1.1), S.PLAIN, Color(0.88, 0.88, 0.85), F.MATTE, Kit.BOTTOM)
 	c.base.stamp(k, at)
 	for x: float in [-1.2, 1.4]:
-		var table := Vector3(x, 0.02, -1.7 + _rng.randf_range(-0.3, 0.3))
+		var table := Vector3(x, 0.02, -1.7 + rng.randf_range(-0.3, 0.3))
 		c.detail.stamp(Props.get_kit("table"), at.translated_local(table))
 		for i in 4:
-			var a := TAU * i / 4 + _rng.randf_range(-0.3, 0.3)
-			c.detail.stamp(Props.get_kit("stool", _rng.randi() % 3), at.translated_local(table + Vector3(cos(a) * 0.62, 0, sin(a) * 0.55)))
+			var a := TAU * i / 4 + rng.randf_range(-0.3, 0.3)
+			c.detail.stamp(Props.get_kit("stool", rng.randi() % 3), at.translated_local(table + Vector3(cos(a) * 0.62, 0, sin(a) * 0.55)))
 	c.detail.stamp(Props.get_kit("bottles"), at.translated_local(Vector3(-h + 2.1, 0.44, -DEEP + 0.9)))
 	var boards := Materials.signs("board").filter(func(b: Dictionary) -> bool: return b.shop in ["ca_phe", "an"])
-	var rect: Rect2 = boards[_rng.randi() % boards.size()].rect
+	var rect: Rect2 = boards[rng.randi() % boards.size()].rect
 	c.pictures.picture(at * Vector3(-1.5, 1.55, 0.26), at * Vector3(1.5, 1.55, 0.26), at * Vector3(1.5, 2.03, 0.26), at * Vector3(-1.5, 2.03, 0.26), rect)
-	_solid_box(at, Vector3(0, 1.0, -DEEP / 2), Vector3(WIDE, 2.0, DEEP - 0.6))
-	return WIDE
 
 
 ## Chuối, tre, cây bóng mát ven đường và sau nhà.
@@ -385,10 +439,7 @@ func _green(seg: Dictionary, side: int) -> void:
 			_plant("%s%d" % [kind, _rng.randi() % (Trees.KINDS if kind == "tree" else 3)], turned)
 			path.occupy(at.origin, 1.6)
 			if kind != "banana":
-				var shape := CylinderShape3D.new()
-				shape.radius = 0.9 if kind == "bamboo" else Trees.TRUNK_RADIUS
-				shape.height = 3.0
-				solids.append([shape, at.translated_local(Vector3.UP * 1.5)])
+				_chunk(at.origin).solids.append(Solids.pole(0.9 if kind == "bamboo" else Trees.TRUNK_RADIUS, 3.0, at))
 			if kind == "banana":
 				# Chuối mọc thành khóm vài bụi.
 				for i in _rng.randi_range(0, 3):
@@ -415,17 +466,17 @@ func _paddies(seg: Dictionary, side: int) -> void:
 			var middle := (a.origin + b.origin) / 2 - a.basis.z * DEEP / 2
 			if not path.net.call("is_clear", middle, DEEP / 2 + 2.0):
 				continue
-			var k: Kit = _chunk(middle).land
 			var up := Vector3.UP * (0.03 + 0.012 * row)
 			var c: Color = PADDIES[_rng.randi() % PADDIES.size()]
 			var corners := [a.origin + up, b.origin + up, b.origin - b.basis.z * DEEP + up, a.origin - a.basis.z * DEEP + up]
-			k.quad(corners[0], corners[1], corners[2], corners[3], S.CANVAS, c)
-			for i in 4:
-				_bund(k, corners[i], corners[(i + 1) % 4])
+			_chunk(middle).jobs.append(func(kits: Dictionary) -> void:
+				kits.land.quad(corners[0], corners[1], corners[2], corners[3], S.CANVAS, c)
+				for i in 4:
+					_bund(kits.land, corners[i], corners[(i + 1) % 4]))
 		s += LONG
 
 
-func _bund(k: Kit, a: Vector3, b: Vector3) -> void:
+static func _bund(k: Kit, a: Vector3, b: Vector3) -> void:
 	var along := (b - a).normalized()
 	var side := along.cross(Vector3.UP) * 0.38
 	var top := Vector3.UP * 0.22

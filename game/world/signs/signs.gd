@@ -1,12 +1,16 @@
 extends Node3D
 ## Dựng mọi biển báo của một mạng đường từ các chỗ `sign`, `speed` của lõi (`CarSmlRoads.spots`): cột, tấm biển, biển phụ, giá long môn.
 ## Chạy với file đường nào cũng được; cách khai biển ở data/signs/README.md. Độ cao, khoảng cách tới mép đường lấy từ `mounting` của
-## thư viện biển. Mỗi chỗ là một lưới, một lệnh vẽ; ngoài `RANGE` thì không vẽ.
+## thư viện biển. Mỗi chỗ là một lưới, một lệnh vẽ; ngoài `RANGE` thì không vẽ. Lúc vào cảnh chỉ tính chỗ đứng của từng tấm (`plates`);
+## lưới do bộ tải (`stream`) dựng quanh xe, không có thì dựng hết ngay.
 
 const Library := preload("res://world/signs/library.gd")
 const SignKit := preload("res://world/signs/sign_kit.gd")
 const Face := preload("res://world/signs/face.gd")
 const Layers := preload("res://world/layers.gd")
+const Lod := preload("res://world/lod.gd")
+const Solids := preload("res://world/solids.gd")
+const Stream := preload("res://world/stream.gd")
 
 const RANGE := {"do_thi": 260.0, "thong_thuong": 350.0, "duong_doi": 450.0, "cao_toc": 600.0}
 const GANTRY_RANGE := 1000.0
@@ -18,25 +22,30 @@ const TWO_POSTS := 1.7
 var plates: Array[Dictionary] = []
 
 var _net: RefCounted
-var _blocks := StaticBody3D.new()
+var _stream: Stream
 var _car: Node3D
 var _sun: DirectionalLight3D
 var _sights: Array[PackedVector2Array] = []
 
 
-func _init(net: RefCounted) -> void:
+func _init(net: RefCounted, loader: Stream = null) -> void:
 	_net = net
+	_stream = loader
 	name = "Signs"
 
 
 func _ready() -> void:
-	_blocks.name = "CameraBlocks"
-	_blocks.collision_layer = Layers.CAMERA_ONLY
-	_blocks.collision_mask = 0
+	# Nạp sẵn các bảng tra và vật liệu, để luồng phụ chỉ đọc.
+	Library.tile("marks", "white")
+	Library.material()
+	var pieces := []
 	for spot: Dictionary in _net.call("spots"):
 		if not spot.signs.is_empty():
-			_build(spot)
-	add_child(_blocks)
+			pieces.append(_plan(spot))
+	if _stream:
+		_stream.add(pieces)
+	else:
+		Stream.build_all(pieces)
 
 
 ## Xe và mặt trời để tính màng phản quang ban đêm, xem `_process`.
@@ -73,11 +82,18 @@ static func sorted(signs: Array) -> Array:
 
 
 ## Chừa hàng cây của một dãy phố (`town/strip.gd`) ở những chỗ cắt ngang tầm mắt từ làn xe tới biển. Gọi sau `TownStrip.create/along`,
-## trước `prepare()` hay `add_child`.
+## trước `plan()` hay `add_child`.
 func keep_clear(strip: Node3D) -> void:
 	const ROW := 0.8
 	const REACH := 0.9
-	var lines := _sight_lines()
+	var around := Rect2()
+	for p: Vector3 in strip._points:
+		var q := strip.transform * p
+		around = Rect2(q.x, q.z, 0, 0) if around == Rect2() else around.expand(Vector2(q.x, q.z))
+	around = around.grow(ROW + REACH + 1.0)
+	var lines := _sight_lines().filter(func(l: PackedVector2Array) -> bool: return around.intersects(Rect2(l[0], Vector2.ZERO).expand(l[1]).grow(0.1)))
+	if lines.is_empty():
+		return
 	var s := 0.0
 	while s < strip._length:
 		var at: Vector3 = strip.transform * strip.frame(s) * Vector3(0, 0, -ROW)
@@ -109,41 +125,65 @@ func _sight_lines() -> Array[PackedVector2Array]:
 	return _sights
 
 
-func _build(spot: Dictionary) -> void:
+## Chọn chỗ đứng cho biển ở `spot`, ghi vào `plates`; trả phần để bộ tải dựng lưới.
+func _plan(spot: Dictionary) -> Stream.Piece:
 	var items := []
 	for item: Dictionary in sorted(spot.signs):
 		items.append(item)
 		if item.extra != "":
 			items.append({"code": item.extra, "extra_text": item.extra_text})
 	var mount: String = spot.mount if spot.mount != "" else Library.sign_of(items[0].code).placement.mount
-	var kit := SignKit.new()
 	var wide := 0.0
 	for item: Dictionary in items:
 		wide = maxf(wide, Face.size_of(item, spot.size).x)
 	var place: Transform3D = spot.transform
 	var rules: Dictionary = Library.data().mounting
-	if mount == "gantry":
-		_gantry(kit, spot, items, rules)
-	else:
+	if mount != "gantry":
 		# Mép gần của biển cách mép đường ít nhất edge_min_m.
 		var out: float = signf(spot.x) * spot.lane_sign
 		var gap: float = absf(spot.x) - spot.edge - wide / 2
 		place = place.translated_local(Vector3(out * maxf(0.0, rules.edge_min_m - gap), 0, 0))
 		spot.transform = place
-		_post(kit, spot, items, wide, rules)
-	var node := MeshInstance3D.new()
-	node.name = String(spot.id).validate_node_name()
-	node.mesh = kit.commit()
-	node.transform = place
-	node.visibility_range_end = GANTRY_RANGE if mount == "gantry" else RANGE[spot.size]
-	add_child(node)
+	_stand(null, [], spot, items, mount, wide)
+	var p := Stream.Piece.new()
+	p.label = String(spot.id).validate_node_name()
+	p.parent = self
+	p.area = Rect2(place.origin.x, place.origin.z, 0, 0)
+	p.end = GANTRY_RANGE if mount == "gantry" else RANGE[spot.size]
+	p.kind = Lod.FIXED
+	var view_end := p.end
+	p.make = func(_none: Variant) -> Array:
+		var kit := SignKit.new()
+		var solids := []
+		_stand(kit, solids, spot, items, mount, wide)
+		var mesh := kit.commit()
+		return [func(root: Node3D) -> void:
+			var node := MeshInstance3D.new()
+			node.name = "Sign"
+			node.mesh = mesh
+			node.transform = place
+			Lod.give(node, view_end, Lod.FIXED)
+			root.add_child(node)
+			Solids.body(root, solids, Layers.CAMERA_ONLY, "CameraBlocks")]
+	return p
 
 
-func _post(kit: SignKit, spot: Dictionary, items: Array, wide: float, rules: Dictionary) -> void:
+## `kit` null là chỉ tính chỗ của các tấm biển, không vẽ.
+func _stand(kit: SignKit, solids: Array, spot: Dictionary, items: Array, mount: String, wide: float) -> void:
+	var rules: Dictionary = Library.data().mounting
+	if mount == "gantry":
+		_gantry(kit, solids, spot, items, rules)
+	else:
+		_post(kit, solids, spot, items, wide, rules)
+
+
+func _post(kit: SignKit, solids: Array, spot: Dictionary, items: Array, wide: float, rules: Dictionary) -> void:
 	var bottom: float = rules.bottom_m[spot.size]
 	var y := bottom
 	for i in range(items.size() - 1, -1, -1):
-		y = _plate(kit, spot, items[i], 0.0, y, "post") + rules.gap_m
+		y = _plate(kit, solids, spot, items[i], 0.0, y, "post") + rules.gap_m
+	if kit == null:
+		return
 	var top: float = y - rules.gap_m
 	var radius: float = rules.post_diameter_m / 2
 	var feet := [0.0]
@@ -154,24 +194,21 @@ func _post(kit: SignKit, spot: Dictionary, items: Array, wide: float, rules: Dic
 		# Cột đứng sau lưng biển; mũi tam giác hẹp dần nên cột dừng thấp hơn đỉnh biển.
 		var back := -0.024 - radius
 		kit.tube(Vector3(x, -0.1, back), Vector3(x, top - 0.12, back), radius)
-		var pole := CylinderShape3D.new()
-		pole.radius = radius
-		pole.height = top
-		_block(pole, spot.transform.translated_local(Vector3(x, top / 2, back)))
+		solids.append([Vector2(radius, top), spot.transform.translated_local(Vector3(x, top / 2, back))])
 
 
 ## Một tấm biển, mép dưới ở độ cao `bottom`; trả độ cao mép trên.
-func _plate(kit: SignKit, spot: Dictionary, item: Dictionary, x: float, bottom: float, mount: String) -> float:
+func _plate(kit: SignKit, solids: Array, spot: Dictionary, item: Dictionary, x: float, bottom: float, mount: String) -> float:
 	var reach := Face.reach_of(item, spot.size)
 	var size := Face.size_of(item, spot.size)
 	var center := Vector3(x, bottom + reach.x, 0)
-	kit.frame = Transform3D(Basis(), center)
-	Face.draw(kit, item, spot.size, spot.min_kmh)
-	kit.frame = Transform3D.IDENTITY
-	var box := BoxShape3D.new()
-	box.size = Vector3(size.x, reach.x + reach.y, 0.03)
 	var middle := center + Vector3(0, (reach.y - reach.x) / 2, 0)
-	_block(box, spot.transform.translated_local(middle + Vector3(0, 0, -0.01)))
+	if kit:
+		kit.frame = Transform3D(Basis(), center)
+		Face.draw(kit, item, spot.size, spot.min_kmh)
+		kit.frame = Transform3D.IDENTITY
+		solids.append([Vector3(size.x, reach.x + reach.y, 0.03), spot.transform.translated_local(middle + Vector3(0, 0, -0.01))])
+		return bottom + reach.x + reach.y
 	plates.append({
 		"slot": spot.id, "code": item.code, "segment": spot.segment, "s": spot.s, "lane_sign": spot.lane_sign,
 		"transform": spot.transform.translated_local(middle), "size": Vector2(size.x, reach.x + reach.y), "bottom": bottom, "mount": mount,
@@ -180,7 +217,7 @@ func _plate(kit: SignKit, spot: Dictionary, item: Dictionary, x: float, bottom: 
 
 
 ## Giá long môn qua các làn cùng chiều. Đường có dải phân cách rộng thì chân trong đứng ở giữa dải.
-func _gantry(kit: SignKit, spot: Dictionary, items: Array, rules: Dictionary) -> void:
+func _gantry(kit: SignKit, solids: Array, spot: Dictionary, items: Array, rules: Dictionary) -> void:
 	const LEG := 0.14
 	var way: float = spot.lane_sign
 	var local := func(x: float) -> float: return (x - spot.x) * way
@@ -191,16 +228,18 @@ func _gantry(kit: SignKit, spot: Dictionary, items: Array, rules: Dictionary) ->
 	var center: float = local.call((spot.lanes.x + spot.lanes.y) / 2)
 	var y := bottom
 	for i in range(items.size() - 1, -1, -1):
-		y = _plate(kit, spot, items[i], center, y, "gantry") + rules.gap_m
+		y = _plate(kit, solids, spot, items[i], center, y, "gantry") + rules.gap_m
+	if kit == null:
+		return
 	var top := maxf(y, bottom + 2.4)
 	var back := -0.32
 	for x: float in [inner, outer]:
 		kit.tube(Vector3(x, -0.2, back), Vector3(x, top, back), LEG, 12)
-		_bar(spot, Vector3(x, 0, back), Vector3(x, top, back), LEG)
+		_bar(solids, spot, Vector3(x, 0, back), Vector3(x, top, back), LEG)
 	var levels := [bottom + 0.5, top - 0.35]
 	for level: float in levels:
 		kit.tube(Vector3(inner, level, back), Vector3(outer, level, back), 0.08, 8)
-		_bar(spot, Vector3(inner, level, back), Vector3(outer, level, back), 0.08)
+		_bar(solids, spot, Vector3(inner, level, back), Vector3(outer, level, back), 0.08)
 	var n := maxi(2, roundi(absf(outer - inner) / 1.3))
 	for i in n:
 		var a := lerpf(inner, outer, float(i) / n)
@@ -208,13 +247,5 @@ func _gantry(kit: SignKit, spot: Dictionary, items: Array, rules: Dictionary) ->
 		kit.tube(Vector3(a, levels[i % 2], back), Vector3(b, levels[1 - i % 2], back), 0.035, 6)
 
 
-func _bar(spot: Dictionary, a: Vector3, b: Vector3, radius: float) -> void:
-	var box := BoxShape3D.new()
-	box.size = (b - a).abs() + Vector3.ONE * radius * 2
-	_block(box, spot.transform.translated_local((a + b) / 2))
-
-
-func _block(shape: Shape3D, at: Transform3D) -> void:
-	var id := _blocks.create_shape_owner(_blocks)
-	_blocks.shape_owner_set_transform(id, at)
-	_blocks.shape_owner_add_shape(id, shape)
+func _bar(solids: Array, spot: Dictionary, a: Vector3, b: Vector3, radius: float) -> void:
+	solids.append([(b - a).abs() + Vector3.ONE * radius * 2, spot.transform.translated_local((a + b) / 2)])

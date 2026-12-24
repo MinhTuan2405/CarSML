@@ -31,7 +31,7 @@ impl CarSmlTrip {
 
     /// Đọc chuyến đang lưu; bản chính hỏng thì lấy bản dự phòng. `road` là file đường và `route_id` là mã tuyến mà cảnh chơi đang
     /// mở: chuyến ở chỗ khác, hay dùng xe không còn trong `data/`, coi như không dùng được. `road` rỗng: chưa mở cảnh nào, nhận chuyến ở mọi file đường còn có tuyến đó. Trả `problems` (lý do các file bị bỏ), và khi có chuyến thì thêm
-    /// `road`, `route_id`, `segments` (các đoạn đang đi khi khác tuyến trong file), `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `signal_seconds`, `saved_at` (giây Unix), `moving` (lúc lưu xe đang chạy).
+    /// `road`, `route_id`, `segments` (các đoạn đang đi khi khác tuyến trong file), `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `signal_seconds`, `saved_at` (giây Unix), `position` (xe đứng ở đâu), `moving` (lúc lưu xe đang chạy).
     #[func]
     fn look(&mut self, road: GString, route_id: GString) -> VarDictionary {
         self.found = None;
@@ -58,6 +58,11 @@ impl CarSmlTrip {
             out.set("seconds", t.seconds);
             out.set("signal_seconds", t.signal_seconds.unwrap_or(0.0));
             out.set("saved_at", t.saved_at as i64);
+            let at = t.car.state().pose.position;
+            out.set(
+                "position",
+                Vector3::new(at.x as f32, at.y as f32, at.z as f32),
+            );
             out.set("moving", t.car.state().velocity.length() > STANDING);
         }
         self.found = trip;

@@ -149,6 +149,8 @@ func _scene() -> void:
 	for c in main.traffic._cars:
 		c.body.free()
 	main.traffic._cars.clear()
+	# Dò khắp mạng nên cần mọi đoạn cùng có mặt.
+	main.stream.load_everything()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check_lanes_free(path, space)

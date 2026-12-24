@@ -40,21 +40,27 @@ const SCHEMA := {
 
 ## Mức đồ họa. "high" là đúng cấu hình trong project.godot và world/environment.gd, cũng là mức mà benchmark đo.
 ## shadow_distance, view_distance: mét. scale: phần độ phân giải mà cảnh 3D được vẽ, giao diện luôn vẽ đủ nét.
+## detail, far: nhân tầm vẽ của chi tiết nhỏ và của vật ở xa; plants: phần cây xa và chuối được vẽ (world/lod.gd). Biển báo, đèn tín hiệu,
+## vạch kẻ đường không nằm trong các số này: mức nào cũng như nhau. mirror_scale, mirror_period, mirror_msaa: cỡ, số khung hình giữa hai
+## lần vẽ một gương, khử răng cưa của gương (player/mirrors.gd).
 const GRAPHICS := {
 	"low": {
 		"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "scale": 0.67,
 		"shadow_size": 2048, "shadow_filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "shadow_distance": 90.0,
 		"ssao": false, "ssil": false, "glow": false, "view_distance": 1100.0,
+		"detail": 0.5, "far": 0.6, "plants": 0.45, "mirror_scale": 0.6, "mirror_period": 4, "mirror_msaa": Viewport.MSAA_DISABLED,
 	},
 	"medium": {
 		"msaa": Viewport.MSAA_2X, "fxaa": false, "scale": 0.85,
 		"shadow_size": 4096, "shadow_filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "shadow_distance": 150.0,
 		"ssao": true, "ssil": false, "glow": true, "view_distance": 1700.0,
+		"detail": 0.75, "far": 0.8, "plants": 0.75, "mirror_scale": 0.8, "mirror_period": 3, "mirror_msaa": Viewport.MSAA_2X,
 	},
 	"high": {
 		"msaa": Viewport.MSAA_4X, "fxaa": false, "scale": 1.0,
 		"shadow_size": 4096, "shadow_filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "shadow_distance": 220.0,
 		"ssao": true, "ssil": true, "glow": true, "view_distance": 2500.0,
+		"detail": 1.0, "far": 1.0, "plants": 1.0, "mirror_scale": 1.0, "mirror_period": 3, "mirror_msaa": Viewport.MSAA_2X,
 	},
 }
 

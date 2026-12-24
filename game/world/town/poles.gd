@@ -17,9 +17,24 @@ const POWER := 4
 const TELECOM := 13
 
 
-## Một cột tại `at` (gốc ở mặt vỉa hè, +z ra đường). Trả các điểm mắc dây trong hệ của `at`:
-## {power: [Vector3], telecom: [Vector3]}, đã đổi sang hệ ngoài.
+## Điểm mắc dây của cột tại `at`, trong hệ ngoài: {power: [Vector3], telecom: [Vector3]}. Lấy số ngẫu nhiên trước mọi thứ khác của cột, nên gọi
+## riêng với cùng seed thì ra đúng các điểm mà `add_pole` dùng.
+static func sockets(at: Transform3D, rng: RandomNumberGenerator) -> Dictionary:
+	var power := []
+	for i in POWER:
+		power.append(at * Vector3(0, HEIGHT - 0.35 + 0.05 + 0.12, -0.65 + i * 0.43))
+	# Bó dây viễn thông mắc quanh cột, cao thấp lộn xộn.
+	var telecom := []
+	for i in TELECOM:
+		var a := rng.randf_range(-1.3, 1.3)
+		telecom.append(at * (Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(5.35, 6.7), 0.0) + Vector3(sin(a) * 0.05, 0, cos(a) * 0.2)))
+	return {"power": power, "telecom": telecom}
+
+
+## Một cột tại `at` (gốc ở mặt vỉa hè, +z ra đường). Trả các điểm mắc dây như `sockets`.
 static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Transform3D, rng: RandomNumberGenerator, lamp := true) -> Dictionary:
+	var ends := sockets(at, rng)
+	var telecom: Array = ends.telecom
 	var k := Kit.new()
 	k.tube(PackedVector3Array([Vector3(0, -0.05, 0), Vector3(0, HEIGHT * 0.5, 0), Vector3(0, HEIGHT, 0)]), PackedFloat32Array([FOOT, (FOOT + TIP) / 2, TIP]), 12, S.CONCRETE, CONCRETE)
 	k.box(Vector3(-0.33, 0, -0.33), Vector3(0.33, 0.12, 0.33), S.KERB, CONCRETE.darkened(0.1), F.MATTE, Kit.BOTTOM)
@@ -30,16 +45,9 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 		k.bar(Vector3(0, y - 0.45, -0.1), Vector3(0, y, -0.6), 0.04, Color(0.42, 0.43, 0.43), F.METAL)
 	base.stamp(k, at)
 	var fine := Kit.new()
-	var power := []
 	for i in POWER:
 		var p := Vector3(0, HEIGHT - 0.35 + 0.05, -0.65 + i * 0.43)
 		fine.lathe([[0.03, 0.0], [0.05, 0.03], [0.035, 0.06], [0.05, 0.09], [0.03, 0.13], [0.0, 0.14]], 7, Transform3D(Basis(), p), S.PLAIN, Color(0.45, 0.2, 0.12), F.GLOSS)
-		power.append(p + Vector3.UP * 0.12)
-	# Bó dây viễn thông mắc quanh cột, cao thấp lộn xộn.
-	var telecom := []
-	for i in TELECOM:
-		var a := rng.randf_range(-1.3, 1.3)
-		telecom.append(Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(5.35, 6.7), 0.0) + Vector3(sin(a) * 0.05, 0, cos(a) * 0.2))
 	if rng.randf() < 0.75:
 		fine.stamp(Props.get_kit("meters"), Transform3D(Basis(Vector3.UP, PI * 0.5 * (1 if rng.randf() < 0.5 else -1)), Vector3(0, rng.randf_range(2.35, 2.9), 0)).translated_local(Vector3(0, 0, FOOT - 0.02)))
 	# Ống luồn cáp ngầm chạy dọc thân cột, đai thép.
@@ -79,7 +87,7 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 		var path := PackedVector3Array()
 		for n in 9:
 			var t := n / 8.0
-			path.append(at * (from.lerp(foot, t) + Vector3(sin(t * 5.0 + i) * 0.09, 0, sin(t * PI) * 0.12)))
+			path.append(from.lerp(at * foot, t) + at.basis * (Vector3(sin(t * 5.0 + i) * 0.09, 0, sin(t * PI) * 0.12)))
 		add_wire(wires, path, rng.randf_range(0.006, 0.011))
 	# Tờ rơi quảng cáo dán ngang tầm mắt.
 	var posters := Materials.signs("poster")
@@ -89,7 +97,7 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 		var w := 0.13
 		var turn := at * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.9, 0.9)), Vector3.ZERO)
 		pictures.picture(turn * Vector3(-w, y, z), turn * Vector3(w, y, z), turn * Vector3(w, y + 0.18, z), turn * Vector3(-w, y + 0.18, z), posters[rng.randi() % posters.size()].rect)
-	return {"power": power.map(func(p: Vector3) -> Vector3: return at * p), "telecom": telecom.map(func(p: Vector3) -> Vector3: return at * p)}
+	return ends
 
 
 ## Mắc dây giữa hai cột: dây điện căng, dây viễn thông mỗi sợi chùng một kiểu, vài sợi xoắn vào nhau.

@@ -103,8 +103,8 @@ func _ready() -> void:
 		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	_parts = FrameParts.new(views)
 	var car: Node3D = _main.car
-	_parts.take([["main", _main], ["traffic", _main.traffic], ["car", car], ["audio", car.audio], ["camera", _main.camera],
-		["mirrors", _main.mirrors], ["keyboard", _main.keyboard]].filter(func(n: Array) -> bool: return n[1].has_method("_process") and n[1].is_processing()))
+	_parts.take([["main", _main], ["stream", _main.get("stream")], ["traffic", _main.traffic], ["car", car], ["audio", car.audio], ["camera", _main.camera],
+		["mirrors", _main.mirrors], ["keyboard", _main.keyboard]].filter(func(n: Array) -> bool: return n[1] != null and n[1].has_method("_process") and n[1].is_processing()))
 
 
 ## Chạy với mức đồ họa này mà không đọc, không ghi cài đặt của người chơi.

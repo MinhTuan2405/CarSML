@@ -447,12 +447,7 @@ func _apply_setting(key: String) -> void:
 		return
 	if key == "graphics":
 		var g := Settings.graphics()
-		world.surroundings.apply_quality(g)
+		world.apply_quality(g)
 		_backdrop.far = g.view_distance
-		for camera: Camera3D in world.find_children("*", "Camera3D", true, false):
-			# Gương đã có tầm nhìn riêng, chỉ rút ngắn chứ không nới ra.
-			var own: float = camera.get_meta("own_far", camera.far)
-			camera.set_meta("own_far", own)
-			camera.far = minf(own, g.view_distance)
 	elif key in ["steer_sensitivity", "gear_assist"] and world.car.driver != null and key in world.car.driver:
 		world.car.driver.set(key, Settings.value(key))

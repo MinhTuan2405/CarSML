@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, HashMap};
 const CHUNK: f64 = 400.0;
 /// Cột hộ lan tắt theo tầm nhìn nên chia ngắn hơn.
 const POST_CHUNK: f64 = 200.0;
+/// Cạnh ô vuông chia lưới va chạm, để game chỉ giữ phần quanh xe.
+pub const SOLID_CELL: f64 = 120.0;
 const STEP: f64 = 4.0;
 const POST_SPACING: f64 = 4.0;
 /// Vạch cao hơn mặt đường chừng này.
@@ -100,6 +102,59 @@ pub struct Model {
     pub ground: Vec<Vec3>,
     /// Va chạm: hộ lan, dải phân cách có hộ lan.
     pub walls: Vec<Vec3>,
+}
+
+/// Va chạm của một ô `SOLID_CELL`. Tam giác thuộc ô chứa trọng tâm của nó nên có thể thò ra ngoài ô.
+#[derive(Clone, Debug, Default)]
+pub struct SolidCell {
+    pub ground: Vec<Vec3>,
+    pub walls: Vec<Vec3>,
+}
+
+/// Hình chữ nhật trên mặt bằng: góc nhỏ, góc lớn (x, z).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bounds {
+    pub low: [f64; 2],
+    pub high: [f64; 2],
+}
+
+impl Bounds {
+    /// Khung bao các điểm; không có điểm nào thì trả None.
+    pub fn of(points: &[Vec3]) -> Option<Self> {
+        let first = points.first()?;
+        let mut b = Self {
+            low: [first.x, first.z],
+            high: [first.x, first.z],
+        };
+        for p in points {
+            for (i, v) in [p.x, p.z].into_iter().enumerate() {
+                b.low[i] = b.low[i].min(v);
+                b.high[i] = b.high[i].max(v);
+            }
+        }
+        Some(b)
+    }
+}
+
+impl Model {
+    /// Chia `ground` và `walls` theo ô. Gộp mọi ô lại thì được đúng các tam giác ban đầu, không thiếu, không trùng.
+    pub fn solid_cells(&self) -> BTreeMap<(i64, i64), SolidCell> {
+        let mut cells: BTreeMap<(i64, i64), SolidCell> = BTreeMap::new();
+        for t in self.ground.as_chunks::<3>().0 {
+            cells.entry(cell_of(t)).or_default().ground.extend(t);
+        }
+        for t in self.walls.as_chunks::<3>().0 {
+            cells.entry(cell_of(t)).or_default().walls.extend(t);
+        }
+        cells
+    }
+}
+
+fn cell_of(t: &[Vec3]) -> (i64, i64) {
+    let axis = |f: fn(&Vec3) -> f64| {
+        (t.iter().map(f).sum::<f64>() / t.len() as f64 / SOLID_CELL).floor() as i64
+    };
+    (axis(|p| p.x), axis(|p| p.z))
 }
 
 /// Một hàng của dải lưới. `right` có thể khác 1 mét ở hàng chéo.

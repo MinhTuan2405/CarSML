@@ -15,6 +15,7 @@ const Hint := preload("res://ui/hint.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
 const Layers := preload("res://world/layers.gd")
+const Solids := preload("res://world/solids.gd")
 const Kit := preload("res://world/town/kit.gd")
 const Strip := preload("res://world/town/strip.gd")
 const Junction := preload("res://world/town/junction.gd")
@@ -127,7 +128,7 @@ func build_town() -> void:
 	Strip.warm_up()
 	_plan_strips()
 	# Mỗi dãy tính lưới ở một luồng, xong hết mới đưa vào cảnh.
-	var job := WorkerThreadPool.add_group_task(func(i: int) -> void: strips[i].prepare(), strips.size())
+	var job := WorkerThreadPool.add_group_task(func(i: int) -> void: strips[i].plan(), strips.size())
 	WorkerThreadPool.wait_for_group_task_completion(job)
 	for s in strips:
 		add_child(s)
@@ -229,10 +230,7 @@ func _corners() -> void:
 		var across := arm * Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(half + 0.75, Strip.CURB, -before + 1.2))
 		Junction.add_repeater(k, across, "red" if main else "green")
 		for at: Transform3D in [foot, across]:
-			var pole := CylinderShape3D.new()
-			pole.radius = 0.11
-			pole.height = 4.0
-			_solids.append([pole, at.translated_local(Vector3.UP * 2)])
+			_solids.append(Solids.pole(0.11, 4.0, at))
 	for way: float in [-1.0, 1.0]:
 		var at := Transform3D(Basis(Vector3.UP, 0.0 if way > 0 else PI), Vector3(way * (MAIN + 1.9), Strip.CURB, way * (CROSS + 1.9)))
 		Junction.add_street_names(k, pictures, at, "PHỐ BẾN GẠO", "PHỐ CÂY SẤU")
@@ -253,9 +251,7 @@ func _corners() -> void:
 
 func _fence(k: Kit, a: Vector3, b: Vector3) -> void:
 	k.sheet(a, b, b + Vector3.UP * 2.2, a + Vector3.UP * 2.2, Kit.Surface.TIN, Color("3f6f9c"), Kit.Finish.GLOSS, 1.0)
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(maxf(0.3, absf(a.x - b.x)), 2.2, maxf(0.3, absf(a.z - b.z)))
-	_solids.append([shape, Transform3D(Basis(), (a + b) / 2 + Vector3.UP * 1.1)])
+	_solids.append([Vector3(maxf(0.3, absf(a.x - b.x)), 2.2, maxf(0.3, absf(a.z - b.z))), Transform3D(Basis(), (a + b) / 2 + Vector3.UP * 1.1)])
 
 
 ## Dây vắt qua ngã tư: nối cột cuối nhánh này với cột đầu nhánh kia.
@@ -282,15 +278,5 @@ func _link_poles() -> void:
 
 
 func _collision() -> void:
-	var slab := BoxShape3D.new()
-	slab.size = Vector3(400, 2, 400)
-	_solids.append([slab, Transform3D(Basis(), Vector3.DOWN)])
-	var body := StaticBody3D.new()
-	body.name = "Ground"
-	body.collision_layer = Layers.SOLID
-	body.collision_mask = 0
-	for s in _solids:
-		var id := body.create_shape_owner(body)
-		body.shape_owner_set_transform(id, s[1])
-		body.shape_owner_add_shape(id, s[0])
-	add_child(body)
+	_solids.append([Vector3(400, 2, 400), Transform3D(Basis(), Vector3.DOWN)])
+	Solids.body(self, _solids, Layers.SOLID, "Ground")

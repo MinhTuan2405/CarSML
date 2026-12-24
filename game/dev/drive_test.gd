@@ -120,6 +120,8 @@ func _ready() -> void:
 	elif _mode == "crash":
 		_main.traffic.free()
 		_main.set_process(false)
+		# Mỗi xe đâm ở một chỗ, xa xe người chơi.
+		_main.stream.load_everything()
 		for c: Array in CRASHES:
 			_add_crash(c)
 	else:
