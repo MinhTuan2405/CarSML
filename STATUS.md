@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-06, V01-04 và V01-10.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau V01-08 và V01-09.
 
 ## Đã kiểm chứng
 
@@ -16,6 +16,12 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-24, sau 
 | Lái hết đoạn cao tốc mẫu (2.6 km) | `scripts/test.sh`: tài xế máy lái bằng `CarSim.set_input`, có xe giao thông | PASS: 111 s, cao nhất 90 km/h, không nhịp nào ra khỏi mặt đường hay hẫng bánh, không khựng (giảm tốc mạnh nhất 0.4 m/s²) |
 | Đâm chéo vào hộ lan ngoài và dải phân cách | `scripts/test.sh`: 12 lần, 45-125 km/h, nhiều góc | PASS: không xuyên, không rơi, lấn sâu nhất 1.6 cm; cà nhẹ thì xe vẫn trượt đi tiếp |
 | Bàn phím: ga, phanh, lái, P R N D, phanh tay | `scripts/test.sh`: gửi phím giả vào game | PASS |
+| Mọi phím trong Input Map có tác dụng và có trong bảng F1 | `--drive-test controls`: gửi phím giả cho từng phím, đọc chữ trên bảng | PASS |
+| Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
+| Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
+| Đổi camera ở 80 km/h, bấm dồn dập, vừa đổi vừa nhìn quanh | `--drive-test camera` | PASS: đổi góc dời nhiều nhất 0.29 m mỗi khung hình, không nhảy |
+| Camera ngoài với hộ lan, dải phân cách, xe buýt, khi đỗ sát ở 10 góc và khi đâm | `--drive-test camera` | PASS: không khung hình nào ở trong hay sau vật cản |
+| Hình ở góc ngoài, lúc đổi góc, nhìn trái, phải, sau, bảng phím | `--shot <thư mục> camera`, đã mở ảnh xem | Đúng; ba gương vẫn chạy khi nhìn từ ngoài |
 | Hình ở góc cabin, dọc tuyến và trong ba gương | `tools/shoot.sh`, `close`, `drive`, đã mở ảnh xem | Không còn bóng gợn sóng; gương khớp vỏ, thấy xe phía sau và hông xe mình |
 | `CarSim` với hộ lan mỏng 2 cm và 30 cm, vào ở 132 km/h | Script tạm, Godot headless, cả Jolt và GodotPhysics | Không xuyên, lấn sâu nhất 1.5 mm |
 
@@ -79,7 +85,7 @@ DECISIONS.md).
 ## Chưa kiểm chứng
 
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
-- Cảm giác lái: mới có tài xế máy và phím giả, chưa có người ngồi lái.
+- Cảm giác lái với bộ phím mới, hỗ trợ sang số và camera ngoài: mới thử bằng phím giả, chưa có người ngồi lái.
 - Xe giao thông húc xe người chơi vào hộ lan.
 - FPS trên máy có màn hình thật.
 - Chạy trên Windows thật.
@@ -99,6 +105,7 @@ DECISIONS.md).
 - Xe giao thông chỉ giữ làn, giữ khoảng cách và phanh; chưa chuyển làn.
 - Jolt có lần in cảnh báo "exceeded the maximum number of jobs" khi chạy test lái; kết quả test không đổi.
 - `volvo.glb` dựng trước V01-06 thiếu mặt kính gương tách riêng: checkout khác phải chạy lại `tools/build_models.sh volvo`.
-- Góc lái không tự giảm theo tốc độ: giữ phím lái hết cỡ ở tốc độ cao thì xe trượt đầu. V01-08 lo phần này cho bàn phím.
+- Camera ngoài chỉ tránh vật có va chạm. Cột đèn, giá long môn, biển, cây chưa có va chạm nên camera vẫn có thể đi qua.
+- Hỗ trợ sang số: dừng rồi vẫn giữ S quá 0.4 giây là vào R, kể cả khi chỉ định đứng chờ.
 - Chưa có hệ thống treo, lắc thân xe, lật xe, đường ướt (V02-01); chưa có tắt nổ máy. Tốc độ tối đa mô phỏng khoảng 267 km/h, cao hơn 230 km/h của
   xe tham chiếu.
