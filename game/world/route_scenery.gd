@@ -37,7 +37,8 @@ const SIDE_STREET_END := 300.0
 const CLOSING_LEAD := 15.0
 ## Sâu của một dãy nhà kể từ mép trong vỉa hè, để cây và nhà khác tránh ra.
 const ROW_DEPTH := 14.5
-const YARD_DEPTH := 45.0
+## Nền đất sau vỉa hè: nông hơn nhà nông nhất, để mép của nó khuất dưới nhà.
+const YARD_DEPTH := 10.4
 ## Sân giữa đuôi ô đỗ và dãy nhà sau bãi: đủ chỗ cho camera sau xe.
 const PARKING_YARD := 4.4
 ## Cây cách chỗ đặt đèn tín hiệu, biển báo ít nhất chừng này để tán không che.
