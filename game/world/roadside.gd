@@ -13,6 +13,12 @@ const TREE_KINDS := 4
 ## Quá tầm này thì cây chuyển sang lưới ít tam giác.
 const TREE_NEAR := 150.0
 const TREE_FAR := 900.0
+## Cây ở xa đường gộp theo khu dài chừng này cho đỡ lệnh vẽ. Khu dài hơn khúc nên tâm lệch thêm tối đa TREE_AREA / 4.
+const TREE_AREA := 400.0
+const BARK := Color(0.25, 0.19, 0.14)
+## Nửa trái của ảnh lá là cụm lá, giữa nửa phải là ô trắng đục cho thân cây.
+const LEAF_SHARE := 0.5
+const BARK_UV := Vector2(0.75, 0.5)
 
 var path: RoadPath
 var _rng := RandomNumberGenerator.new()
@@ -43,24 +49,26 @@ func _ready() -> void:
 
 
 func _lamps() -> void:
-	var pole := Mat.cylinder(0.13, 0.07, 10.0, _steel, 10)
-	var arm := Mat.cylinder(0.05, 0.045, 2.6, _steel)
+	# Cột và hai cần là một lưới, để mỗi cụm đèn chỉ còn hai lệnh vẽ.
+	var st := SurfaceTool.new()
+	st.append_from(Mat.cylinder(0.13, 0.07, 10.0, null, 10), 0, Transform3D(Basis(), Vector3(0, 5, 0)))
+	for d: float in [-1.0, 1.0]:
+		st.append_from(Mat.cylinder(0.05, 0.045, 2.6, null), 0, Transform3D(Basis(Vector3.BACK, d * -1.25), Vector3(d * 1.2, 10.25, 0)))
+	st.set_material(_steel)
+	var pole := st.commit()
 	var head := Mat.box(Vector3(0.75, 0.09, 0.26), Mat.flat(Color(0.3, 0.32, 0.34)))
 	var s := LAMP_SPACING / 2
 	while s < path.length:
 		var poles := []
-		var arms := []
 		var heads := []
 		for i in 5:
 			var at := path.upright(minf(s, path.length), 0)
-			poles.append(at.translated_local(Vector3(0, 5, 0)))
+			poles.append(at)
 			for d: float in [-1.0, 1.0]:
-				arms.append(at.translated_local(Vector3(d * 1.2, 10.25, 0)) * Transform3D(Basis(Vector3.BACK, d * -1.25), Vector3.ZERO))
 				heads.append(at.translated_local(Vector3(d * 2.5, 10.6, 0)))
 			s += LAMP_SPACING
 		Mat.many(self, pole, poles)
-		for n in [Mat.many(self, arm, arms), Mat.many(self, head, heads)]:
-			n.visibility_range_end = 600.0
+		Mat.many(self, head, heads).visibility_range_end = 600.0
 
 
 ## Giá long môn vắt qua chiều đi của người chơi, biển xanh ở giữa.
@@ -185,7 +193,8 @@ func _fields() -> void:
 
 func _trees() -> void:
 	var leaves := _leaf_material()
-	var bark := Mat.flat(Color(0.25, 0.19, 0.14), 0.95)
+	var bark := Mat.flat(BARK, 0.95)
+	var areas := {}
 	var near := []
 	var far := []
 	for k in TREE_KINDS:
@@ -220,8 +229,11 @@ func _trees() -> void:
 			var low := Mat.many(self, far[kind], close)
 			low.visibility_range_begin = TREE_NEAR
 			low.visibility_range_end = TREE_FAR
-			Mat.many(self, far[kind], distant).visibility_range_end = TREE_FAR
+			var area := Vector2i(int(s / TREE_AREA), kind)
+			areas.get_or_add(area, []).append_array(distant)
 		s += TREE_CHUNK
+	for area: Vector2i in areas:
+		Mat.many(self, far[area.y], areas[area]).visibility_range_end = TREE_FAR + TREE_AREA / 4
 
 
 func _tree_at(s: float, x: float) -> Transform3D:
@@ -231,12 +243,13 @@ func _tree_at(s: float, x: float) -> Transform3D:
 
 
 ## Một dáng cây ở hai mức chi tiết: cùng các cụm lá, mức xa ít phiến lá hơn và phiến to hơn.
+## Mức xa gộp thân vào lưới lá (thân lấy màu từ ô trắng của ảnh lá) để mỗi cụm cây chỉ tốn một lệnh vẽ.
 func _tree_meshes(leaves: Material, bark: Material) -> Array:
 	var clumps := []
 	for b in 9:
 		clumps.append([Vector3(_rng.randf_range(-1.6, 1.6), _rng.randf_range(3.0, 5.8), _rng.randf_range(-1.6, 1.6)), _rng.randf_range(0.9, 1.5)])
 	var out := []
-	for level: Array in [[80, 0.36, 8], [16, 0.75, 4]]:
+	for level: Array in [[80, 0.36, 8, false], [16, 0.75, 4, true]]:
 		var half: float = level[1]
 		var mesh := ArrayMesh.new()
 		var st := SurfaceTool.new()
@@ -257,17 +270,33 @@ func _tree_meshes(leaves: Material, bark: Material) -> Array:
 				st.set_color(Color.WHITE * lerpf(0.4, 1.0, depth * depth))
 				for q: Array in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
 					st.set_normal(n)
-					st.set_uv(Vector2(q[0] + 1, q[1] + 1) / 2.0)
+					st.set_uv(Vector2((q[0] + 1) * LEAF_SHARE, q[1] + 1) / 2.0)
 					st.add_vertex(p + u * q[0] + w * q[1])
+		var trunk := Mat.cylinder(0.17, 0.08, 4.4, null, level[2])
+		if level[3]:
+			_add_trunk(st, trunk)
+			st.commit(mesh)
+			mesh.surface_set_material(0, leaves)
+			out.append(mesh)
+			continue
 		st.commit(mesh)
 		mesh.surface_set_material(0, leaves)
-		var trunk := Mat.cylinder(0.17, 0.08, 4.4, null, level[2])
 		st.clear()
 		st.append_from(trunk, 0, Transform3D(Basis(), Vector3(0, 2.2, 0)))
 		st.commit(mesh)
 		mesh.surface_set_material(1, bark)
 		out.append(mesh)
 	return out
+
+
+func _add_trunk(st: SurfaceTool, trunk: Mesh) -> void:
+	var a := trunk.surface_get_arrays(0)
+	# Màu đỉnh là màu tuyến tính, khác albedo_color.
+	st.set_color(BARK.srgb_to_linear())
+	st.set_uv(BARK_UV)
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+		st.add_vertex(a[Mesh.ARRAY_VERTEX][i] + Vector3(0, 2.2, 0))
 
 
 func _random_vector() -> Vector3:
@@ -277,8 +306,9 @@ func _random_vector() -> Vector3:
 ## Ảnh cụm lá vẽ bằng code, nền trong suốt.
 func _leaf_material() -> StandardMaterial3D:
 	const SIZE := 256
-	var im := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var im := Image.create(SIZE * 2, SIZE, false, Image.FORMAT_RGBA8)
 	im.fill(Color(0.2, 0.3, 0.08, 0))
+	im.fill_rect(Rect2i(SIZE * 3 / 2 - 8, SIZE / 2 - 8, 16, 16), Color.WHITE)
 	for i in 330:
 		var c := Vector2(SIZE, SIZE) / 2 + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf() * 118
 		var turn := _rng.randf() * TAU

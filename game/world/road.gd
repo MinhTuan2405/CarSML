@@ -5,7 +5,10 @@ const RoadPath := preload("res://world/road_path.gd")
 const Mat := preload("res://world/materials.gd")
 const Layers := preload("res://world/layers.gd")
 
-const CHUNK := 200.0
+## Chiều dài một đoạn lưới. Dài hơn thì ít lệnh vẽ hơn nhưng vẽ thừa nhiều hơn phần khuất.
+const CHUNK := 400.0
+## Cột hộ lan tắt theo tầm nhìn nên chia ngắn hơn.
+const POST_CHUNK := 200.0
 const STEP := 4.0
 const POST_SPACING := 4.0
 ## Vạch đứt: dài 6 m, nhịp 15 m.
@@ -61,26 +64,34 @@ func _ready() -> void:
 			_verge(tool, side, s, end)
 		_commit(tool, grass, false)
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var posts := []
 		for r: Array in _rails():
 			var profile := []
 			for q: Array in W_BEAM:
 				profile.append([r[0] - r[1] * q[0], q[1]])
 			_ribbon(tool, profile, s, end)
-			var at := s
-			while at < end - 0.1:
-				posts.append(p.upright(at, r[0] + r[1] * 0.06, RAIL_TOP - 0.03 - 0.475))
-				at += POST_SPACING
 		_commit(tool, steel, false)
 		# Tôn sóng tự đổ bóng lên gân của nó thì mép bóng răng cưa. Bóng do một dải phẳng nằm sau lưng tôn đổ thay.
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for r: Array in _rails():
 			_ribbon(tool, [[r[0] + r[1] * 0.03, 0.5], [r[0] + r[1] * 0.03, 0.75]], s, end)
 		_commit(tool, shade, true, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-		var n := Mat.many(self, post, posts)
-		n.visibility_range_end = 260.0
 		s = end
+	_posts(post)
 	_collision()
+
+
+func _posts(post: Mesh) -> void:
+	var s := 0.0
+	while s < path.length - 1.0:
+		var end := minf(s + POST_CHUNK, path.length)
+		var posts := []
+		for r: Array in _rails():
+			var at := s
+			while at < end - 0.1:
+				posts.append(path.upright(at, r[0] + r[1] * 0.06, RAIL_TOP - 0.03 - 0.475))
+				at += POST_SPACING
+		Mat.many(self, post, posts).visibility_range_end = 260.0
+		s = end
 
 
 ## Bốn hàng hộ lan: [vị trí ngang của mặt tôn, chiều từ làn xe ra lan can].

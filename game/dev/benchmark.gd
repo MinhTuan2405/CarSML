@@ -6,6 +6,7 @@ extends Node
 
 const Main := preload("res://main.tscn")
 const Autopilot := preload("res://dev/autopilot.gd")
+const FrameParts := preload("res://dev/frame_parts.gd")
 
 const WARMUP_FRAMES := 600
 const FRAMES := 1800
@@ -22,6 +23,7 @@ var _mirror_ms := {}
 var _mirror_renders := 0
 var _mirror_period := 0
 var _start_s := 0.0
+var _parts: FrameParts
 
 
 func _ready() -> void:
@@ -35,17 +37,30 @@ func _ready() -> void:
 		return
 	_main.car.driver = Autopilot.new(_main.path, _main.traffic)
 	_mirror_period = _main.mirrors.period
-	for v: Viewport in [get_viewport()] + _main.mirrors.viewports:
+	var views: Array[Viewport] = [get_viewport()]
+	views.append_array(_main.mirrors.viewports)
+	for v in views:
 		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+	_parts = FrameParts.new(views)
+	var car: Node3D = _main.car
+	_parts.take([["main", _main], ["traffic", _main.traffic], ["car", car], ["audio", car.audio], ["camera", _main.camera],
+		["mirrors", _main.mirrors], ["keyboard", _main.keyboard]].filter(func(n: Array) -> bool: return n[1].has_method("_process") and n[1].is_processing()))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_measure()
+	_parts.run(delta)
+
+
+func _measure() -> void:
 	var now := Time.get_ticks_usec()
 	_frame += 1
 	if _frame == WARMUP_FRAMES:
 		_start_s = _main.place.x
 		_mirror_renders = _main.mirrors.renders
 		_main.mirrors.period = _mirror_period
+		_parts.recording = true
+		_parts.begin()
 	elif _frame > WARMUP_FRAMES - MIRROR_FRAMES and _frame < WARMUP_FRAMES:
 		# Godot chỉ trả thời gian GPU của khung nhìn được vẽ liên tục, nên lúc khởi động cho cả ba gương vẽ mọi khung hình
 		# một lúc để biết giá của từng gương.
@@ -54,6 +69,7 @@ func _process(_delta: float) -> void:
 			for v: Viewport in _main.mirrors.viewports:
 				_mirror_ms[v.name] = _mirror_ms.get(v.name, 0.0) + RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid()) / (MIRROR_FRAMES - 11)
 	elif _frame > WARMUP_FRAMES:
+		_parts.begin()
 		_times.append((now - _last) / 1000.0)
 		_triangles += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 		_draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -93,6 +109,8 @@ func _report() -> void:
 		"mirrors": _main.mirrors.viewports.size(),
 		"mirror_updates_per_frame": snappedf(float(_main.mirrors.renders - _mirror_renders) / FRAMES, 0.01),
 		"video_memory_mb": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0),
+		"objects_in_scene": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"cpu_parts_ms_average_median": _parts.summary(),
 		"road_from_to": [int(_start_s), int(_main.place.x)],
 	}
 	print("[BENCH] ", JSON.stringify(result))
