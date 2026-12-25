@@ -11,9 +11,11 @@ use carsml_core::vehicle::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// Đứng một chỗ quá chừng này giây thì là kẹt, vì bất kỳ lý do gì: hơn ba chu kỳ đèn dài nhất của các mạng.
+/// "Kẹt vĩnh viễn" (Xong khi của v0.4 và V04-01) nghĩa là: một xe không dời khỏi chỗ quá nửa mét trong suốt chừng này giây, vì bất kỳ lý do
+/// gì. Hơn ba chu kỳ của nút có đèn dài nhất (`stuck_is_longer_than_three_light_cycles`), nên đứng chờ đèn, chờ lượt, kể cả lỡ một hai lượt đều chưa
+/// phải kẹt. Không đòi thêm "nút không có xe nào qua": một làn đứng mãi trong khi các hướng khác vẫn đi cũng là kẹt (lỗi seed 9113).
 pub const STUCK: f64 = 240.0;
-/// Không xe nào ở trên mạng lâu hơn mức này, giây.
+/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt.
 const LONGEST_TRIP: f64 = 1500.0;
 
 pub fn spec() -> Spec {
@@ -52,7 +54,7 @@ struct Seen {
     signal: (i32, f64),
 }
 
-/// Xi nhan phải bật trước khi bắt đầu sang làn ít nhất chừng này giây: ô tô, xe máy.
+/// Xi nhan phải bật trước khi bắt đầu sang làn ít nhất chừng này giây: ô tô, xe máy `[ước]`, đúng bằng luật chạy đã chốt (DECISIONS.md, V04-02).
 pub const SIGNAL_FIRST: [f64; 2] = [3.0, 1.5];
 
 impl Default for Audit {
@@ -61,6 +63,7 @@ impl Default for Audit {
             seen: BTreeMap::new(),
             problems: Vec::new(),
             count: 0,
+            slow: Vec::new(),
             longest_wait: (0.0, String::new()),
             hardest_brake: 0.0,
             hard: Vec::new(),
@@ -83,6 +86,9 @@ pub struct Audit {
     /// Tối đa vài chục lỗi đầu, đủ để tìm nguyên nhân.
     pub problems: Vec<String>,
     pub count: usize,
+    /// Xe đứng quá 60 giây mà không phải vì đèn đỏ (sự kiện `Event::Stuck` của lõi). Đáng xem khi sửa luật chạy, nhưng chưa phải kẹt vĩnh viễn nên
+    /// không tính là lỗi.
+    pub slow: Vec<String>,
     /// Mọi xe từng đứng lâu nhất bao lâu, và vì sao.
     pub longest_wait: (f64, String),
     pub hardest_brake: f64,
@@ -124,7 +130,7 @@ impl Audit {
             match event {
                 Event::Stuck { id, why, seconds } => {
                     let place = t.car(id).map(|c| place(t, c)).unwrap_or_default();
-                    self.blame(format!(
+                    self.slow.push(format!(
                         "{time:.1}s: xe {id} đứng {seconds:.0} s vì {why:?}, {place}"
                     ));
                 }
@@ -415,6 +421,15 @@ pub fn player(at: Vec3, heading: f64, v: f64) -> Player {
         },
         velocity: carsml_core::road::curve::direction(heading) * v,
     }
+}
+
+/// Người chơi trên làn (mã đoạn, làn, lý trình), lệch `x` khỏi tim làn, chạy dọc làn.
+pub fn player_on(net: &Network, at: (&str, i32, f64), x: f64, v: f64) -> Player {
+    let seg = &net.segments[net.segment_index(at.0).unwrap()];
+    let way = f64::from(at.1.signum());
+    let center = seg.curve.at(at.2, seg.lane_center(at.2, at.1) + x * way);
+    let turn = if at.1 < 0 { std::f64::consts::PI } else { 0.0 };
+    player(center, seg.curve.heading(at.2) + turn, v)
 }
 
 pub fn run(t: &mut Traffic, seconds: f64, audit: &mut Audit) {
