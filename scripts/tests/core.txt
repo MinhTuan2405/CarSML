@@ -3,3 +3,4 @@ traffic_long             290
 traffic                   20
 traffic_bikes             20
 traffic_walkers           20
+carsml_core               45

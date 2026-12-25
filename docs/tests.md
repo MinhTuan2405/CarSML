@@ -111,7 +111,9 @@ Bài tên `long::` là mô phỏng dài, tầng nhanh bỏ qua.
 
 ### `carsml_core`
 
-Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dưới 1 giây CPU. Cả file: 0,5 giây thật, 0,8 giây CPU.
+Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả file: 5 giây thật, 22 giây CPU (ngày 2026-12-26).
+
+Ở V04-08 cả file tốn 0,8 giây CPU. Phần thêm là của V04-04, V04-09: mỗi lỗi mà dải sâu tìm ra có một ca nhỏ dựng lại đúng chỗ ấy trên mạng thật, vài ca thử nhiều chỗ đứng. Ca nhỏ thay cho lượt 30 phút khi tìm lại lỗi cũ.
 
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
