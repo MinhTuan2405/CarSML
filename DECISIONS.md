@@ -833,7 +833,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Người và xe rẽ thay phiên nhau theo chu kỳ đèn.** Hai bên được đi cùng một lúc, và phố ngang chỉ xanh 18 giây, nên người qua đại lộ không ngớt thì xe rẽ không bao giờ đi được (tầng sâu, seed 43003: hơn 240
   giây). Xe đã đứng cộng lại quá 8 giây `[ước]` vì người thì một chu kỳ người ở lại trên vỉa hè trong lúc xe ấy xanh, chu kỳ sau người đi. Đã cân nhắc "ai chờ lâu hơn đi trước": dòng người đều thì lúc nào cũng có
   người chờ lâu, xe lại đứng mãi.
-- **Quyền bước xuống được hỏi lại mỗi nhịp khi còn trên bờ**, vì đám đông có thể chắn người ta tới khi đèn đã đổi.
+- **Quyền bước xuống được hỏi lại mỗi nhịp khi còn trên bờ**, vì đám đông có thể chắn người ta tới khi đèn đã đổi. Trả lượt rồi thì đồng hồ chờ chạy tiếp chứ không
+  về 0: người đi chậm chỉ có vài giây mỗi chu kỳ để bước xuống, bị chắn vài lần liền là đứng hơn 240 giây (tầng sâu, seed 61023); chờ đủ 150 giây thì đi đường khác.
 - **Xe thấy người bằng một chỗ bị chiếm ngang cả làn** ở chỗ qua đường, đúng cách V04-02 đã chừa sẵn, cộng một lần nhìn cuối (`someone_before`) cho người đứng ngay trước thân xe. Người đứng trên vỉa hè không chiếm chỗ, nên xe
   không phanh vô cớ.
 - **Chạm người chỉ ghi sự kiện** (`Event::Struck`, tín hiệu `struck` của `traffic.gd`): ai, ở đâu, tốc độ xe, có trên vạch không, đèn đang màu gì. Không kết luận lỗi, không có hiệu ứng thương tích (mục 27); v0.5 dùng sự

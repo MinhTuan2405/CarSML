@@ -162,6 +162,7 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::junction::tests::three_vehicles_waiting_in_a_circle_change_turns` | 0,1 | chắn lỗi cũ | V04-02: ô tô, xe máy và xe hướng khác chờ nhau thành vòng trong nút thì đổi lượt (V04-08 thêm: lỗi cấy cho thấy chưa bài bắt buộc nào giữ) |
 | `traffic::walkers::cross::tests::people_and_a_turning_car_take_turns` | 0,6 | chắn lỗi cũ | V04-03, seed 43003: phố ngang chỉ xanh 18 giây, đúng lúc đó ai cũng qua đại lộ, xe rẽ đứng quá 240 giây; nay thay phiên từng chu kỳ |
 | `traffic::walkers::cross::tests::someone_held_up_at_the_kerb_asks_the_lights_again` | 0,5 | chắn lỗi cũ | V04-03, seed 43004: bị đám đông chắn ở mép bờ, tới lúc trống lối thì bước ra khi xe đang xanh |
+| `traffic::walkers::cross::tests::someone_turned_back_at_the_kerb_every_time_goes_another_way` | <1 | chắn lỗi cũ | "Không kẹt": người bị chắn ở mép bờ mỗi lần được bước xuống từng đứng quá 240 giây, vì đồng hồ chờ về 0 mỗi lần trả lượt (seed sâu 61023) |
 | `traffic::sim::tests::a_car_does_not_keep_an_older_grant_than_the_one_ahead` | 0,5 | chắn lỗi cũ | V04-01: chờ vòng tròn ở nút giao, DECISIONS "Ô tô, xe tải, xe buýt tự chạy" |
 | `traffic::sim::tests::a_long_vehicle_swings_out_no_more_than_expected` | 0,1 | chắn lỗi cũ | V04-01: xe buýt vượt xe dừng giữa lúc đổi làn quẹt đuôi |
 | `traffic::spawn::tests::random_numbers_follow_the_weights_and_the_seed` | <0,1 | yêu cầu | Mục 25: tỉ lệ loại xe; tất định theo seed |
