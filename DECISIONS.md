@@ -679,6 +679,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   Cách bó vỉa ít nhất 0,15 m, cách hộ lan 0,35 m.
 - **Gỡ kẹt bằng đổi lượt**: xe máy vượt lên trước mặt xe được cấp quyền vào nút sớm hơn, rồi dừng nhường xe hướng khác có lượt ở giữa, là ba bên chờ vòng tròn. Khi tất cả đã đứng yên thì xe đầu hàng và xe
   kẹt sau nó (qua bao nhiêu xe cũng được) đổi lượt cho nhau, miễn là không ai đang đứng trên đường nó sẽ quét.
+- **Ô tô chờ quá 8 giây thì được đi trước xe máy cùng làn, trừ khi nó đang đứng sau một xe cũng đang đứng.** Bản đầu trừ cả khi xe trước đang chạy đi: ô tô vừa được quyền là nối theo xe ấy nên mất
+  quyền ngay, nhịp sau lại được. Hai xe đầu làn đổi vai mỗi nhịp, luật giữ chỗ cho người chờ lâu cũng đổi hướng theo, dòng ngược chiều lọt qua mãi và cả làn đứng hơn 60 giây.
 - **Ô tô bật xi nhan 3,0 giây rồi mới sang làn, xe máy 1,5 giây** `[ước]`. Xe máy dời ngang chậm, từ sát lề còn hơn hai giây nữa bánh mới tới vạch. Lõi chưa có kiểu tránh gấp nào sang làn sớm hơn mức này
   nên chưa có sự kiện cho việc đó; V04-05 thêm tình huống gấp thì phải kèm sự kiện.
 - **Điểm mù chỉ được ghi lại** (`Event::BlindSpot`, tín hiệu `blind_spot` của `traffic.gd`), chưa ai dùng: cho V04-05 và v0.5.
