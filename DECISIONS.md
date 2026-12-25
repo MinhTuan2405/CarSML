@@ -803,3 +803,16 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Câu báo nằm ở menu chính, không phải hộp thoại**, và mất khi bắt đầu lái: người chơi cần biết nhưng không có gì phải chọn.
 - **`--reset-settings` chỉ đưa cài đặt về mặc định**, không đụng phím, cân chỉnh vô lăng, ghế và chuyến đi: các phần đó có nút về mặc định riêng.
 - **`scripts/tests/run.py` giữ đối tượng `Popen` tới khi đọc xong mã thoát.** Bỏ nó đi thì lần `Popen` sau tự dọn tiến trình đã xong, và bộ chạy sập với `ChildProcessError` khi có bài kết thúc rất nhanh.
+
+## 2026-12-25: Game sập hiếm ở luồng dựng nhà phố (V04-10)
+
+- **Không việc nào ở luồng phụ chạm vào cây cảnh.** Dòng `propagate_notification` trên `/root` là hệ quả, như ở V02-09: trình bắt sập của Godot (`crash_handler_linuxbsd.cpp`) gửi
+  `NOTIFICATION_CRASH` từ luồng vừa sập. Thấy dòng đó thì tìm lỗi bộ nhớ, đừng tìm lời gọi node.
+- **Nguyên nhân: bảng chỉ số dùng chung `Kit._pattern` bị thay mà không giữ khóa.** Mọi lưới của phố, ngoại thành, góc phố, đèn đều lấy bảng này ở luồng phụ. Gặp lưới lớn hơn thì luồng đó
+  gán bảng mới, và Godot xóa bảng cũ ngay; luồng khác đang lấy đúng bảng đó thì tăng, giảm số đếm trên vùng nhớ đã xóa. Bộ nhớ hỏng rồi mới sập ở chỗ bất kỳ, nên ngăn xếp chỉ vào một vòng lặp
+  số học trong `house.gd`. Chú thích cũ "thay cả mảng một lần nên luồng khác đang đọc bản cũ không sao" là sai: gán một mảng trong GDScript không phải một bước.
+- **Hiếm vì bảng chỉ dài ra trong vài giây đầu sau khi mở game**, và chỗ hở chỉ là vài lệnh máy. Bảng đã đủ dài thì không ai thay nó nữa, nên mở lại cảnh trong cùng tiến trình hầu như không gặp.
+- **Lần sập gốc không có core dump**: nói nó do đúng lỗi này là suy ra từ chỗ hỏng (`house.gd _window_bay`), thời điểm và thí nghiệm đối chứng, không phải thấy tận mắt.
+- **Sửa bằng một `Mutex` quanh chỗ đọc và thay bảng**, chép phần cần dùng ở ngoài khóa. Không nạp sẵn bảng ở `warm_up`: không biết trước lưới lớn nhất, đoán thiếu thì lỗi cũ còn nguyên.
+  Không để mỗi luồng tự tính: vòng lặp GDScript đó chậm. Một khúc phố 27 m xin khóa 5 lần (0,8 lần mỗi nhà), mỗi lần khoảng 0,3 µs khi bảng đã đủ dài; chưa đo FPS.
+- **Bài `kit-threads` đưa bảng về rỗng nhiều lượt** để cửa sổ vài giây đầu lặp lại hơn nghìn lần; mã cũ sập ở cả 8 lần chạy. 200 lượt mở, rời cảnh cũng đưa bảng về rỗng trước mỗi lượt.

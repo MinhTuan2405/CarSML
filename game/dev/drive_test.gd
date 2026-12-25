@@ -21,6 +21,7 @@ extends Node
 ## poles, poles_ct  Đâm vào từng loại cột, cây ven đường: pole_test.gd.
 ## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
 ## lessons  Năm bài ở sân tập: đạt, trượt, tập lại: lesson_test.gd.
+## open_leave  Mở và rời cảnh lái nhiều lượt, chạy tay bằng scripts/test-open-leave.sh: open_leave.gd.
 ## trip  Lưu giữa tuyến, dựng lại cảnh từ file, chạy tiếp tới đích; số sàn; file hỏng: trip_test.gd.
 
 const Main := preload("res://main.tscn")
@@ -45,7 +46,7 @@ const OTHER_TESTS := {
 	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
 	"guide_no_way": "res://dev/guide_test.gd",
 	"stream_fast": "res://dev/stream_test.gd", "stream_lanes": "res://dev/stream_test.gd", "stream_rebuild": "res://dev/stream_test.gd",
-	"stream_quit": "res://dev/stream_test.gd",
+	"stream_quit": "res://dev/stream_test.gd", "open_leave": "res://dev/open_leave.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
 	"hnhp_traffic": "res://dev/traffic_test.gd", "hnhp_queue": "res://dev/traffic_test.gd", "hnhp_lamps": "res://dev/traffic_lamps_test.gd",
