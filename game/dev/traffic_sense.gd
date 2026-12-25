@@ -23,6 +23,10 @@ const PEOPLE_GAP := 2.5
 const PEOPLE_ROOM := 0.9
 const PEOPLE_TIME := 2.0
 const PEOPLE_LOOK := 70.0
+## Nhìn xe chạy cạnh mình trước chừng này giây khi rẽ hay sang làn, chỗ hở quanh thân xe lúc đó, m, và chậm hơn nó chừng này để nó qua trước, m/s [ước].
+const BESIDE_TIME := 3.0
+const BESIDE_ROOM := 0.3
+const BESIDE_SLOWER := 3.0
 
 var _path: RoadPath
 var _traffic: Node3D
@@ -47,7 +51,8 @@ func speed_behind(s: float, x: float, v: float) -> float:
 			continue
 		var at := _path.locate(body.position, s)
 		var along := at.x - s
-		if along <= 0.0:
+		# Xe trên cầu vượt hay dưới hầm chui không phải xe trước.
+		if along <= 0.0 or absf(body.position.y - _path.at(at.x, 0.0).y) > 2.0:
 			continue
 		var size: Vector3 = _traffic.size_of(id)
 		var way := _path.upright(at.x, 0.0).basis.inverse() * -body.basis.z
@@ -60,7 +65,36 @@ func speed_behind(s: float, x: float, v: float) -> float:
 		var gap := along - deep - GAP
 		best = minf(best, maxf(0.0, speed + (gap - HEADWAY * v) * 0.35) if gap > 0.0 else 0.0)
 		needed = maxf(needed, pow(maxf(0.0, v - speed), 2) / 2.0 / maxf(gap + GAP / 2, 0.2))
+	best = minf(best, _speed_beside(s, x, v))
 	return minf(best, _speed_for_people(s, x, v, best))
+
+
+## Đường mình sắp đi (rẽ, sang làn) cắt vào xe đang chạy cùng chiều ở bên cạnh thì chậm lại cho nó qua, như người lái nhìn gương trước khi tạt ngang.
+func _speed_beside(s: float, x: float, v: float) -> float:
+	var best := INF
+	var here := _path.upright(s, x)
+	for id: int in _traffic.cars():
+		var body: Node3D = _traffic.cars()[id]
+		var to := here.affine_inverse() * body.position
+		var size: Vector3 = _traffic.size_of(id)
+		# Chỉ xe ở bên cạnh: xe cùng hàng dọc với mình là xe trước hoặc xe sau, xe trước đã xét ở trên.
+		if absf(to.x) < HALF.x + size.x / 2 or absf(to.x) > 6.0 or absf(to.z) > HALF.y + size.z / 2 + 6.0 or absf(to.y) > 2.0:
+			continue
+		var forward := -body.basis.z
+		if forward.dot(-here.basis.z) < 0.8:
+			continue
+		var fast := _speed(id)
+		for i in range(1, int(BESIDE_TIME * 4) + 1):
+			var at := s + maxf(v, 2.0) * i / 4.0
+			# Đang lệch khỏi làn định đi thì về dần, không nhảy ngay sang.
+			var mine := _path.upright(at, lerpf(x, _path.drive_x(at), i / (BESIDE_TIME * 4)))
+			var off := body.basis.inverse() * (mine.origin - (body.position + forward * fast * i / 4.0))
+			var turn := absf((body.basis.inverse() * -mine.basis.z).x)
+			if absf(off.x) < size.x / 2 + lerpf(HALF.x, HALF.y, turn) + BESIDE_ROOM and absf(off.z) < size.z / 2 + lerpf(HALF.y, HALF.x, turn) + BESIDE_ROOM:
+				best = minf(best, maxf(0.0, fast - BESIDE_SLOWER))
+				needed = maxf(needed, 2.0)
+				break
+	return best
 
 
 ## Có người ngay trước mũi xe đang ở `at`, hay sắp bước tới đó. Cho lúc xe từ bãi băng qua vỉa hè, chưa vào làn nào.
