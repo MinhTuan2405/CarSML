@@ -189,7 +189,7 @@ impl CarSmlUpdater {
         }
         let path = data_dir().join("update.json");
         let text = std::fs::read_to_string(&path)
-            .map_err(|e| UpdateError::Config(format!("{path:?}: {e}")))?;
+            .map_err(|e| UpdateError::Config(format!("data/update.json: {e}")))?;
         let mut source = Source::from_json(&text, &self.policy)?;
         if !origin.is_empty() {
             source.release_url = format!("{origin}/releases/latest");
