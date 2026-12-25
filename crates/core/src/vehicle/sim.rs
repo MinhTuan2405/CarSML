@@ -355,6 +355,20 @@ impl VehicleSim {
         &self.state
     }
 
+    /// Mô-men tự trả lái mà lực ngang của hai bánh trước đặt lên vành vô lăng, N·m, dương là kéo sang trái (V06-04). Chưa tính trợ
+    /// lực lái. Chỉ để đưa ra ngoài cho phản hồi lực, không tác động lại xe.
+    pub fn steering_torque(&self) -> f64 {
+        /// Điểm đặt lực ngang của lốp nằm sau trục lái chừng này, m `[ước]`.
+        const TRAIL: f64 = 0.04;
+        let side: f64 = self
+            .wheels
+            .iter()
+            .filter(|w| w.front && w.touching)
+            .map(|w| w.side_force)
+            .sum();
+        -side * TRAIL / self.spec.steering.ratio
+    }
+
     /// Giá trị ngoài khoảng bị kẹp lại; NaN coi như 0.
     pub fn set_controls(&mut self, c: Controls) {
         let fix = |v: f64, lo: f64| if v.is_nan() { 0.0 } else { v.clamp(lo, 1.0) };

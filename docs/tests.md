@@ -58,6 +58,8 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `drive-manual` | 13 | 13 | 15 | yêu cầu | V02-02: lái hết đoạn mẫu bằng số sàn, không hỗ trợ | Giữ |
 | `drive-gamepad` | 15 | 15 | 17 | yêu cầu | V02-05 "lái hết đoạn mẫu bằng tay cầm" | Giữ |
 | `drive-gamepad_parts` | 7 | 7 | 8 | yêu cầu | V02-05: vùng chết, đường cong, rung, rút tay cầm | Giữ |
+| `drive-wheel` | 11 | 11 | – | yêu cầu | V06-04 "kiểm tra bằng thiết bị giả lập": lái hết đoạn mẫu bằng vô lăng, ba bàn đạp, cần chữ H của xe số sàn, không hỗ trợ | Mới (V06-04). Dài vì phải đi hết đoạn mẫu; gộp luôn đề-pa và lên số bằng cần H |
+| `drive-wheel_parts` | 5 | 5 | – | yêu cầu | V06-04, mục 24: tự nhận trục và chiều, bỏ dở, lưu, file hỏng, góc khớp, nghiến số, rút, trùng tên | Mới (V06-04) |
 | `drive-chase` | 13 | 13 | 15 | yêu cầu | V02-08 "lái hết tuyến ở camera sau xe, không khung hình nào camera nằm trong vật cản" | Giữ |
 | `drive-chase_blocks` | 9 | 9 | 11 | yêu cầu | V02-08: camera tránh cột, biển, giá long môn | Giữ |
 | `drive-trip` | 15 | 14 | 16 | yêu cầu | V03-07: chạy tiếp trùng với xe không dừng, tới đích thì xóa file, file hỏng, số sàn | Giữ |
@@ -85,7 +87,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `menu-trip_roads` | 15 | 35 | 39 | yêu cầu | V03-05, V03-07: chuyến ở mạng khác, chuyến đã tính lại đường | Giữ |
 | `menu-routes` | 10 | 19 | 16 | yêu cầu | V03-05, mục 12: màn hình chọn tuyến | Giữ |
 | `menu-buttons` | 6 | 19 | 17 | yêu cầu | V01-11 "không có nút bấm nào không hoạt động" | Giữ |
-| `menu-controls` | 7 | 18 | 15 | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng | Giữ |
+| `menu-controls` | 7 | 18 | 15 | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng; V06-04: vô lăng đã cân chỉnh không bấm hộ menu, rút thì dừng và báo | Giữ |
 | `menu-layout` | 14 | 17 | 13 | yêu cầu | V01-11, mục 46: menu nằm trong màn hình ở mọi cỡ cửa sổ | Giữ |
 | `menu-fps` | 14 | 16 | 13 | yêu cầu | V01-16: giới hạn FPS lúc lái, đổi cài đặt, mất focus | Giữ |
 | `menu-write` | 1 | <1 | <1 | yêu cầu | V01-11 "tắt mở lại game vẫn giữ cài đặt", nửa đầu | Giữ |
@@ -593,4 +595,5 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
+| V06-04 | Kiểm tra bằng thiết bị giả lập | `drive-wheel`, `drive-wheel_parts`, `menu-controls`, `menu-layout`. Thiết bị thật: chưa có test |
 | V04-08 | Bảng này, ba tầng, không mất lớp bảo vệ | `test-runner.sh`, bước so `docs/tests.md` |

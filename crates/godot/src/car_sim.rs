@@ -261,6 +261,9 @@ impl CarSim {
             "wheel_steer" => &four(s.wheel_steer),
             // rad, dương là trái.
             "steering_wheel" => s.steering_wheel,
+            // Góc vô lăng khi đánh hết lái, rad; mô-men tự trả lái trên vành vô lăng, N·m, dương là kéo sang trái.
+            "steering_wheel_max" => sim.spec().steering.max_angle_deg.to_radians() * sim.spec().steering.ratio,
+            "steering_torque" => sim.steering_torque(),
             // rad/s, dương khi xe tiến.
             "wheel_speed" => &four(s.wheel_speed),
             // rad, 0..2π.

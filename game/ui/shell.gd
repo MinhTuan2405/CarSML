@@ -14,6 +14,8 @@ const SettingsMenu := preload("res://ui/settings_menu.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 const ControlsMenu := preload("res://ui/controls_menu.gd")
 const Bindings := preload("res://input/bindings.gd")
+const WheelMenu := preload("res://ui/wheel_menu.gd")
+const WheelProfiles := preload("res://input/wheel_profiles.gd")
 const Texts := preload("res://ui/texts.gd")
 const SeatMenu := preload("res://ui/seat_menu.gd")
 const Seat := preload("res://player/seat.gd")
@@ -75,6 +77,7 @@ func _ready() -> void:
 		esc.physical_keycode = KEY_ESCAPE
 		InputMap.action_add_event("pause", esc)
 	Bindings.start(Relaunch.launch_args())
+	WheelProfiles.start(Relaunch.launch_args())
 	# Godot có sẵn D-pad và cần trái để đi giữa các nút, chỉ thiếu A để chọn và B để quay lại.
 	for pair: Array in [["ui_accept", "b0"], ["ui_cancel", "b1"]]:
 		if not InputMap.action_has_event(pair[0], Bindings.event_of(pair[1])):
@@ -157,6 +160,7 @@ func open_route(road := "", route := "", way := PackedStringArray()) -> void:
 		world.mirrors.seat = seat
 		world.keyboard.seat_pressed.connect(_open_seat)
 		world.keyboard.pad.lost.connect(func() -> void: pause(Texts.t("pad_lost")))
+		world.keyboard.wheel.lost.connect(func(title: String) -> void: pause(Texts.t("wheel_lost") % title))
 		_backdrop.fov = BACKDROP_FOV
 		_backdrop.near = 0.1
 		_backdrop.cull_mask = Layers.MAIN_CAMERA
@@ -211,6 +215,10 @@ func act(action: String) -> void:
 			_open_settings()
 		"controls":
 			var menu := ControlsMenu.new()
+			menu.chosen.connect(act)
+			_open(menu)
+		"wheel":
+			var menu := WheelMenu.new()
 			menu.chosen.connect(act)
 			_open(menu)
 		"seat":

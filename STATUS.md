@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V06-04.
 
 ## Đã kiểm chứng
 
@@ -125,6 +125,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Lái hết đoạn cao tốc mẫu chỉ bằng sự kiện tay cầm giả (cần, cò analog), có đoạn phanh xuống 40 km/h, đổi camera, xi nhan | `--drive-test gamepad`, Godot headless | PASS: 119 s, không nhịp nào ra khỏi mặt đường, không phím nào được nhấn |
 | Vùng chết, đường cong, hết cần ở 100 km/h, rút và cắm lại, số sàn bằng LB, rung khi ABS, đụng và cà hộ lan, dòng phím ở HUD theo hộp số | `--drive-test gamepad_parts` | PASS: đầu xe lệch nhiều nhất 1,7 độ. Rung mới kiểm lệnh gửi tới Godot |
 | Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
+| Vô lăng, bàn đạp rời, cần chữ H **giả lập** (V06-04): lái hết đoạn cao tốc mẫu bằng xe số sàn không hỗ trợ, tự đề-pa, gạt cần H lên tới số 5 | `--drive-test wheel`, Godot headless | PASS: 110 s, không ra khỏi mặt đường, không nghiến số, không chết máy |
+| Cân chỉnh vô lăng giả lập: tự nhận trục, chiều, trục đảo, trục nghỉ ở -1; bỏ dở không lưu gì; file hỏng bỏ từng phần; góc trong cabin lệch dưới 0,5 độ ở bảy góc từ -450 tới 450 độ; chưa đạp côn thì nghiến số một lần và có câu nhắc; rút giữa chừng thì lái tiếp bằng phím; hai vô lăng cùng tên và GUID giữ cân chỉnh riêng | `--drive-test wheel_parts`; phần menu: `--menu-test controls`, `layout` | PASS |
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 | Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
@@ -350,6 +352,12 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Vì sao ban đêm lệnh vẽ lên 2530: bóng của đèn cốt và quầng sáng là suy đoán, chưa đo tách riêng.
 - FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
 - Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
+- **Vô lăng, bàn đạp, cần số (V06-04): đã thử bằng thiết bị giả lập, chưa thử thiết bị thật nào.** Chưa biết Godot báo trục, nút, tên, GUID của thiết bị thật ra sao, nhất là trên Windows. Khi có thiết bị thì thử năm bước:
+  1. Cắm thiết bị, mở game, vào Cài đặt, Điều khiển, "Vô lăng, bàn đạp, cần số": dòng "Đang cắm" phải có tên thiết bị.
+  2. Cân chỉnh vô lăng (thẳng, hết trái, Tiếp, hết phải, Tiếp), đặt Góc quay đúng số độ của vô lăng; rồi ga, phanh, côn (đạp hết, nhả). Thanh phải chạy đúng chiều và về 0 khi nhả.
+  3. Có cần chữ H thì bấm từng ô R, 1 tới 6 rồi gạt cần. Cần tuần tự: gán hai nút ở màn hình Điều khiển.
+  4. Lái: vô lăng trong xe phải ở cùng góc với tay, cả khi xoay nhanh. Đổi sang số sàn, tắt Tự côn, thử đề-pa bằng côn thật.
+  5. Rút vô lăng khi đang chạy: game dừng và báo; cắm lại thì lái tiếp, không phải cân chỉnh lại. Tắt mở lại game: cân chỉnh còn nguyên.
 - GPS với người thật ngồi lái: chữ có đủ to trên màn hình 15 inch không, báo làn có đủ sớm không.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - Tiếng hộp số (vào số, rít, máy chết): chưa ai nghe bằng tai. Mới đo lúc máy không tải, chưa đo có bị tiếng máy át ở vòng tua cao không.
@@ -385,6 +393,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe vẫn đi xuyên qua cọc tiêu, cột kilomet, cây ở xa đường, bụi chuối, chậu cây và bàn ghế vỉa hè (V04-07 chỉ làm cột, thân cây gần đường, thùng rác).
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
   P R N D chưa có nút mặc định vì hết nút; gán được trong màn hình Điều khiển.
+- **Vô lăng (V06-04): chưa hỗ trợ phản hồi lực**, vì Godot 4.8 chỉ có rung kiểu tay cầm; mô-men để nối sau này là `steering_torque` của `CarSim.get_state()`. Bánh xe trong lõi quay nhiều nhất 32 độ mỗi giây (khoảng 500 độ mỗi giây
+  ở vành vô lăng; trả lái lúc đứng yên bằng nửa mức đó), nên đánh lái nhanh hơn thì vô lăng trong xe theo sau tay một chút. Xe số tự động bật "Tự vào D, R" thì khi lùi hai bàn đạp ga và phanh đổi việc cho nhau, như phím; tắt mục đó để có bàn đạp như xe thật.
+  Trục của thiết bị đã cân chỉnh chỉ dùng cho lái, ga, phanh, côn: chưa có phanh tay analog. Hai thiết bị giống hệt nhau (cùng tên, cùng GUID) phân biệt theo thứ tự Godot thấy, đổi cổng cắm thì có thể đổi chỗ.
 - Màn hình Điều khiển chỉ đổi phím chính của mỗi hành động; phím phụ (mũi tên, phím số) chỉ đổi khi việc khác lấy mất.
 - Laptop phải chuyển card thì mỗi lần vào game là mở hai lần, thêm khoảng một lần khởi động.
 - Hộp báo lỗi khi mọi driver đều hỏng là tiếng Anh, vì nó nằm trong Godot.

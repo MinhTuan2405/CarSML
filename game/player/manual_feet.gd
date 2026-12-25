@@ -3,6 +3,7 @@ extends RefCounted
 ## - Nhấn giữ phím côn: đạp hết côn. Nhả phím mà đang giữ ga: nhả côn tới điểm bám, chờ xe bắt kịp máy rồi mới nhả hết.
 ## - Nhả phím mà không giữ ga: chân bật khỏi côn. Xe đang đứng thì chết máy, đúng như nhả côn đột ngột.
 ## - Côn chưa dính thì chân ga chỉ giữ vòng tua vừa đủ, không rú máy.
+## Bàn đạp côn thật và cần chữ H của bộ vô lăng (V06-04) thì đi thẳng vào xe, không ai làm thay: `pedal`, `lever`.
 ## keyboard.gd gọi `press`, `drive` và nghe `hint`.
 
 signal hint(text: String)
@@ -31,6 +32,9 @@ const OVER_REV := 300.0
 
 ## Bàn đạp côn, 1 là đạp hết.
 var clutch := 0.0
+## Bàn đạp côn thật, -1 là không có. Số mà cần chữ H đang ở, "N" là ở giữa, rỗng là không có cần.
+var pedal := -1.0
+var lever := ""
 
 var _shift := 0
 var _shift_left := 0.0
@@ -38,6 +42,12 @@ var _start := false
 var _last_engine := ""
 var _reminded := false
 var _screaming := false
+## Chỗ cần chữ H đã thấy lần trước, số còn đang xin vào, và đã nói vì sao không vào được.
+var _lever_at := ""
+var _lever_wants := ""
+var _lever_asked := ""
+var _lever_told := false
+var _shifts_itself := false
 
 
 func press(action: String) -> void:
@@ -55,15 +65,19 @@ func release() -> void:
 	_shift = 0
 	_start = false
 	_last_engine = ""
+	# Xe được đặt lại ở mo mà cần thật còn ở số nào thì xin vào lại số đó.
+	_lever_at = ""
 
 
 ## Trả {clutch, gear, start} của khung hình này và phần ga tối đa `gas_limit`. `gas` là ga đang nhấn, 0..1; `pressing` là đang giữ côn.
 func drive(state: Dictionary, gas: float, pressing: bool, delta: float) -> Dictionary:
 	_move_clutch(state, gas, pressing, delta)
 	_explain(state, gas)
-	var out := {"clutch": clutch, "gear": _wanted_shift(state, delta), "start": _start, "gas_limit": 1.0}
+	var by_lever := _wanted_by_lever(state)
+	var by_key := _wanted_shift(state, delta)
+	var out := {"clutch": clutch, "gear": by_key if by_key != "" else by_lever, "start": _start, "gas_limit": 1.0}
 	_start = false
-	if state.needs_clutch and state.clutch_grip < 0.98 and state.gear != 0:
+	if pedal < 0.0 and state.needs_clutch and state.clutch_grip < 0.98 and state.gear != 0:
 		out.gas_limit = clampf((maxf(LAUNCH_RPM, state.input_rpm + 200.0) - state.rpm) / LAUNCH_BAND, 0.0, 1.0)
 	return out
 
@@ -76,6 +90,9 @@ func _ask(step: int) -> void:
 func _move_clutch(state: Dictionary, gas: float, pressing: bool, delta: float) -> void:
 	if not state.manual:
 		clutch = 0.0
+		return
+	if pedal >= 0.0:
+		clutch = maxf(pedal, 1.0 if pressing else 0.0)
 		return
 	if pressing:
 		clutch = move_toward(clutch, 1.0, PRESS * delta)
@@ -102,6 +119,28 @@ func _wanted_shift(state: Dictionary, delta: float) -> String:
 		return ""
 	_shift_left -= delta
 	return "+" if _shift > 0 else "-"
+
+
+## Cần chữ H: mỗi lần cần sang chỗ khác thì xin đúng số đó tới khi vào được. Chưa đạp đủ côn thì lõi cho nghiến số và từ chối; giữ cần ở đó
+## rồi đạp thêm côn là vào. Người chơi vẫn sang số bằng phím được, cần thật không giành lại tới khi nó dời chỗ.
+func _wanted_by_lever(state: Dictionary) -> String:
+	if state.needs_shifting == _shifts_itself:
+		_shifts_itself = not state.needs_shifting
+		_lever_at = ""
+	if lever != _lever_at:
+		_lever_at = lever
+		_lever_wants = lever
+		_lever_told = false
+		if _shifts_itself and lever not in ["", "N"]:
+			hint.emit(KeyGuide.TEXT.lever_unused_auto if not state.manual else KeyGuide.TEXT.lever_unused_aid)
+	if _shifts_itself or _lever_wants == _name(state.gear):
+		_lever_wants = ""
+	elif _lever_wants != "":
+		if state.refusal != "" and not _lever_told and _lever_asked == _lever_wants:
+			_lever_told = true
+			hint.emit(refusal_text(state, _lever_wants))
+	_lever_asked = _lever_wants
+	return _lever_wants
 
 
 ## Câu giải thích cho lần từ chối gần nhất. `to` là số người lái muốn vào.

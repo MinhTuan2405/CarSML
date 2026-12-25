@@ -6,6 +6,7 @@ signal closed
 
 const Bindings := preload("res://input/bindings.gd")
 const Gamepad := preload("res://input/gamepad.gd")
+const Profiles := preload("res://input/wheel_profiles.gd")
 
 ## Mọi chữ của màn hình này và các câu nhắc của bàn phím, để sau thêm tiếng Anh.
 const TEXT := {
@@ -35,6 +36,11 @@ const TEXT := {
 	"choose_drive": "Đang ở số %s: giữ phanh (%s) rồi chọn D (phím %s)",
 	"close": "%s hoặc %s để đóng",
 	"unbound": "chưa gán",
+	"wheel_lost": "%s đã bị rút. Lái tiếp bằng bàn phím",
+	"wheel_new": "Có thiết bị mới: %s. Nếu là vô lăng, bàn đạp hay cần số thì cân chỉnh ở Cài đặt, Điều khiển",
+	"lever_unused_auto": "Xe số tự động nên cần số chữ H không có tác dụng",
+	"lever_unused_aid": "Đang bật Tự sang số nên cần số chữ H không có tác dụng",
+	"pad_button": "Nút %d",
 	"numpad": "Số %s (phím phụ)",
 }
 ## [tên nhóm, {hành động trong Input Map: tên hiển thị}]
@@ -68,6 +74,8 @@ const GROUPS := [
 		"gps_guidance": "Bật, tắt chỉ đường", "gps_power": "Bật, tắt màn hình GPS",
 	}],
 ]
+## Bàn đạp thật đã cân chỉnh thì câu nhắc gọi tên nó thay cho phím.
+const PEDALS := {"throttle": "bàn đạp ga", "brake": "bàn đạp phanh", "clutch": "bàn đạp côn"}
 const KEY_NAMES := {
 	KEY_UP: "↑", KEY_DOWN: "↓", KEY_LEFT: "←", KEY_RIGHT: "→", KEY_ESCAPE: "Esc", KEY_SPACE: "Phím cách",
 	KEY_CTRL: "Ctrl", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter (phím phụ)", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
@@ -165,6 +173,8 @@ static func names_of(action: String, pad: bool) -> PackedStringArray:
 
 ## Tên để hiện cho người chơi: theo thiết bị đang dùng; tay cầm chưa có nút cho việc này thì ghi phím. Luôn có ít nhất một tên.
 static func keys_of(action: String) -> PackedStringArray:
+	if PEDALS.has(action) and Profiles.holder(action) >= 0:
+		return PackedStringArray([PEDALS[action]])
 	var names := names_of(action, Gamepad.in_use)
 	if names.is_empty() and Gamepad.in_use:
 		names = names_of(action, false)
@@ -174,8 +184,10 @@ static func keys_of(action: String) -> PackedStringArray:
 
 
 static func key_name(event: InputEvent) -> String:
-	if event is InputEventJoypadButton and PAD_BUTTONS.has(event.button_index):
-		return PAD_BUTTONS[event.button_index]
+	if event is InputEventJoypadButton:
+		# Đang có vô lăng thì chữ A, B của tay cầm Xbox không nói lên nút nào.
+		var on_wheel := not Gamepad.in_use and Profiles.connected().any(Profiles.owns)
+		return PAD_BUTTONS[event.button_index] if PAD_BUTTONS.has(event.button_index) and not on_wheel else TEXT.pad_button % (event.button_index + 1)
 	if event is InputEventJoypadMotion and PAD_AXES.has(event.axis):
 		return PAD_AXES[event.axis][0 if event.axis_value < 0.0 else 1]
 	var key := event as InputEventKey
