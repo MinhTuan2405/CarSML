@@ -722,3 +722,18 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Phím giành lái khi được nhấn, vô lăng giành lại khi xoay quá 3 độ** `[ước]`, để người cắm sẵn vô lăng vẫn chơi được bằng bàn phím.
 - **Khóa của thiết bị là GUID và tên**, cái thứ hai giống hệt có thêm `#2` và giữ khóa đó tới khi rút.
 - **Không làm giả phản hồi lực.** Godot 4.8 (`--dump-extension-api`) chỉ có `Input.start_joy_vibration`. Lõi đưa ra `steering_torque` tính từ lực ngang hai bánh trước có sẵn và khoảng lệch 0,04 m `[ước]`; chỉ đọc, không vào file lưu.
+
+## 2026-12-25: Đối chiếu văn bản luật (V05-01)
+
+- **Chỉ trích từ toàn văn tải ở nguồn chính thức** (Công báo, Cổng thông tin điện tử Chính phủ); báo và trang tra cứu chỉ dùng để biết số hiệu. Câu trích, mức tiền, điểm trừ do script cắt và đọc từ văn bản đã tải rồi so lại,
+  không gõ tay, vì gõ lại một bảng 54 mức phạt thế nào cũng lệch một số.
+- **File tải về và toàn văn không vào repo**: `data/` được chép ra cạnh exe, và `scripts/package.sh` chỉ nhận `.json`, `.toml`, `README.md` trong `data/`. `sources.json` giữ URL, giờ tải, SHA-256 để tải lại và so.
+  Cũng vì thế script dựng bảng nằm ở `.scratch/V05-01/tools/`, chưa có chỗ trong repo: muốn giữ lâu dài thì chuyển vào `tools/laws/` ở một ticket được sửa `tools/`.
+- **Mỗi mức phạt một dòng có khoảng hiệu lực riêng**. Điểm bị Nghị định 238/2026 thêm cụm từ có hai dòng (đến 14/08/2026 và từ 15/08/2026) dù mức tiền không đổi, để V05-02 chọn theo ngày mà không phải biết lịch sử sửa đổi.
+  Dòng sau giữ câu gốc và thêm câu sửa nguyên văn (`amendment`): không có văn bản hợp nhất chính thức của hai nghị định, và tự ghép câu rồi gọi là trích dẫn là bịa nguồn.
+- **`da_doi_chieu` chỉ khi đã đọc đúng điều khoản đó**. Thứ đã tìm mà không thấy (sai số thiết bị đo tốc độ) cũng là một dòng `chua_doi_chieu`, để người làm V05-03 không tự đặt một số rồi coi là luật.
+- **`evidence` (bằng chứng cần) là điều dự án suy ra** từ cấu thành của điều khoản, ghi rõ như vậy trong README; văn bản không có mục này.
+- **Luật 36/2024 trích từ bản gốc, rồi kiểm rằng câu đó còn nguyên trong Văn bản hợp nhất 55/VBHN-VPQH** (trường `consolidated`): bản gốc có ngày hiệu lực rõ ràng, bản hợp nhất cho biết Luật 118/2025 không đụng tới câu ấy.
+- **Biển báo: chỉ sửa trường đối chiếu**. Tám mã lên `da_doi_chieu` sau khi so màu và hình với bản màu của quy chuẩn. `R.301g`, `R.301h` theo Phụ lục D, vì Phụ lục M của chính quy chuẩn ghi lệch tên hai hình này. `R.122` giữ
+  `chua_doi_chieu` vì Bảng 1 Điều 12 (600 mm) và hình ở Phụ lục M (700 mm) của quy chuẩn không khớp nhau; game theo Bảng 1.
+- **Không sửa số nào trong game ở ticket này**. Chỗ game khác luật ghi ở `data/laws/vietnam/game_numbers.json` và STATUS để mở ticket.

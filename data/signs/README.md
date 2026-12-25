@@ -4,21 +4,26 @@
 game vẽ bằng `game/world/signs/`. Hình biển do `tools/signs/draw_atlas.py` vẽ từ số đo, không chép ảnh của ai.
 
 Nguồn: **QCVN 41:2024/BGTVT**, ban hành kèm Thông tư 51/2024/TT-BGTVT (hiệu lực 01/01/2025), đọc ngày 2026-12-24 từ
-[bản Công báo](https://congbao.chinhphu.vn/noi-dung-van-ban-so-51-2024-tt-bgtvt-43387?cbid=53148) số 1359+1360 đến 1367+1368 (I.408, IE.464a, IE.467b đọc ngày 2026-12-25). Lúc đọc có một bản
-**dự thảo** QCVN 41:2026/BXD sẽ thay nó; chưa thấy bản ban hành. Có bản mới thì phải đối chiếu lại.
+[bản Công báo](https://congbao.chinhphu.vn/noi-dung-van-ban-so-51-2024-tt-bgtvt-43387?cbid=53148) số 1359+1360 đến 1367+1368 (I.408, IE.464a, IE.467b đọc ngày 2026-12-25). Bản Công báo in hình xám, nên
+màu được đối chiếu ngày 2026-12-25 (ticket V05-01) với **bản màu** kèm Thông tư trên
+[Cổng thông tin điện tử Chính phủ](https://vanban.chinhphu.vn/?pageid=27160&docid=211908) (file `51-bgtvt-kem.pdf`, 403 trang; "bản màu trang" trong
+`legal_reference.figure` là trang của file này). URL, ngày tải và SHA-256 của các file đã đọc nằm ở [`data/laws/vietnam/sources.json`](../laws/vietnam/sources.json).
+Ngày 2026-12-25 tìm trên Công báo các văn bản ban hành từ 01/11/2024 không thấy văn bản nào sửa hay thay QCVN 41:2024/BGTVT; QCVN 41:2026/BXD
+vẫn là **dự thảo**. Có bản mới thì phải đối chiếu lại.
 
 ## Mã biển
 
-CÓ là mọi trường đã đối chiếu với bản Công báo. CHƯA là còn ít nhất một trường chưa đối chiếu, ghi ở `unverified` của biển.
+CÓ là mọi trường đã đối chiếu với văn bản gốc. CHƯA là còn ít nhất một trường chưa đối chiếu hoặc game làm khác quy chuẩn, ghi ở `unverified` của biển
+(32 CÓ, 14 CHƯA sau lần đối chiếu 2026-12-25).
 
 | Mã | Tên | Đối chiếu |
 |---|---|---|
-| `P.102` | Cấm đi ngược chiều | CHƯA |
+| `P.102` | Cấm đi ngược chiều | CÓ |
 | `P.123a` | Cấm rẽ trái | CÓ |
 | `P.123b` | Cấm rẽ phải | CÓ |
 | `P.124a` | Cấm quay đầu xe | CÓ |
 | `P.127` | Tốc độ tối đa cho phép | CÓ |
-| `P.130` | Cấm dừng xe và đỗ xe | CHƯA |
+| `P.130` | Cấm dừng xe và đỗ xe | CÓ |
 | `DP.134` | Hết tốc độ tối đa cho phép | CHƯA |
 | `DP.135` | Hết tất cả các lệnh cấm | CHƯA |
 | `R.122` | Dừng lại | CHƯA |
@@ -28,17 +33,17 @@ CÓ là mọi trường đã đối chiếu với bản Công báo. CHƯA là c�
 | `R.301d` | Hướng đi phải theo: chỉ được rẽ phải | CÓ |
 | `R.301e` | Hướng đi phải theo: chỉ được rẽ trái | CÓ |
 | `R.301f` | Hướng đi phải theo: chỉ được đi thẳng và rẽ phải | CÓ |
-| `R.301g` | Hướng đi phải theo: chỉ được đi thẳng và rẽ trái | CHƯA |
-| `R.301h` | Hướng đi phải theo: chỉ được rẽ trái và rẽ phải | CHƯA |
+| `R.301g` | Hướng đi phải theo: chỉ được đi thẳng và rẽ trái | CÓ |
+| `R.301h` | Hướng đi phải theo: chỉ được rẽ trái và rẽ phải | CÓ |
 | `W.201a` | Chỗ ngoặt nguy hiểm vòng bên trái | CÓ |
 | `W.201b` | Chỗ ngoặt nguy hiểm vòng bên phải | CÓ |
 | `W.203a` | Đường bị thu hẹp cả hai bên | CÓ |
 | `W.203b` | Đường bị thu hẹp về phía trái | CÓ |
 | `W.203c` | Đường bị thu hẹp về phía phải | CÓ |
-| `W.209` | Giao nhau có tín hiệu đèn | CHƯA |
+| `W.209` | Giao nhau có tín hiệu đèn | CÓ |
 | `W.224` | Đường người đi bộ cắt ngang | CHƯA |
 | `W.208` | Giao nhau với đường ưu tiên | CÓ |
-| `I.401` | Bắt đầu đường ưu tiên | CHƯA |
+| `I.401` | Bắt đầu đường ưu tiên | CÓ |
 | `I.408` | Nơi đỗ xe | CHƯA |
 | `I.414c` | Chỉ hướng đường: hai hướng, nhiều địa danh | CÓ |
 | `I.414d` | Chỉ hướng đường: ba hướng, nhiều địa danh | CÓ |
@@ -47,7 +52,7 @@ CÓ là mọi trường đã đối chiếu với bản Công báo. CHƯA là c�
 | `I.449` | Biển tên đường (tuyến đối ngoại) | CÓ |
 | `TEN_PHO` | Tên phố (biển đô thị, không có mã trong quy chuẩn) | CHƯA |
 | `IE.452` | Bắt đầu đường cao tốc | CHƯA |
-| `IE.453c` | Hết đường cao tốc | CHƯA |
+| `IE.453c` | Hết đường cao tốc | CÓ |
 | `IE.454` | Khoảng cách đến lối ra phía trước | CHƯA |
 | `IE.464a` | Địa điểm và phương hướng trước lối ra | CHƯA |
 | `IE.464b` | Hướng ra tại lối ra | CHƯA |
@@ -58,9 +63,9 @@ CÓ là mọi trường đã đối chiếu với bản Công báo. CHƯA là c�
 | `S.503a` | Hướng tác dụng của biển | CÓ |
 | `S.506a` | Hướng đường ưu tiên | CÓ |
 | `S.506b` | Hướng đường ưu tiên | CÓ |
-| `S.509b` | Thuyết minh biển chính | CHƯA |
+| `S.509b` | Thuyết minh biển chính | CÓ |
 
-Mã màu RGB của mọi biển là số [ước]: quy chuẩn chỉ gọi tên màu, và bản Công báo in xám. Chữ dùng phông Be Vietnam Pro nén ngang, không phải phông
+Mã màu RGB của mọi biển là số [ước]: quy chuẩn chỉ gọi tên màu (tên màu của từng biển thì đã đối chiếu với bản màu). Chữ dùng phông Be Vietnam Pro nén ngang, không phải phông
 gt1, gt2 của quy chuẩn. Thư viện không ghi mức phạt.
 
 ## Đặt biển lên đường
