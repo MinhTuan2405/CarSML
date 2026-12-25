@@ -15,6 +15,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test.sh --quick` | Tầng nhanh, trong lúc sửa: fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test. Khoảng 20 giây khi đã dựng sẵn, ngân sách 2 phút. `--only <bài>...` chỉ build rồi chạy vài bài Godot, thí dụ `--only hnhp_queue menu-buttons` |
 | `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. Khoảng 2,5 phút. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
 | `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: 300 lượt giao thông 30 phút, có mật độ ngoài mức game. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** Khoảng 6 phút. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>` |
+| `scripts/test-open-leave.sh [số lượt] [số tiến trình]` | Chạy tay: mở và rời cảnh lái 200 lượt trong lúc luồng phụ đang dựng. Khoảng 3 phút. Chạy khi sửa `stream.gd` hay mã chạy ở luồng phụ |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
@@ -170,6 +171,7 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 - Test mới: đầu file ghi bảo vệ dòng **Xong khi** hay mục đặc tả nào; ngưỡng lấy từ câu chữ yêu cầu, số tự chọn ghi `[ước]` kèm lý do; ticket không đòi thì không viết. Bài Godot mới thêm một dòng vào `scripts/tests/godot.txt`.
 - Bài làm tầng đầy đủ thêm quá 10 giây CPU phải có lý do trong `docs/tests.md`. Quét nhiều seed, mật độ ngoài mức game thì vào tầng sâu.
 - Log của test không được có `ERROR`, `WARNING`. Ca âm cố ý gây cảnh báo thì khai trong `expected_warnings` của `scripts/lib.sh`.
+- Mã chạy ở luồng phụ (`make` của `Piece`, `WorkerThreadPool`): biến `static` nào có luồng gán thì cả đọc lẫn ghi phải giữ `Mutex` (xem `_indices` của `kit.gd`), hoặc nạp xong ở luồng chính trước (`warm_up`). Gán một mảng, từ điển trong GDScript không phải một bước.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Sửa `tools/prep_traffic.py` thì chạy lại `tools/build_models.sh traffic` ở mọi worktree; model xe giao thông thiếu lưới `Lamps` thì game cảnh báo trong log và xe đó không có đèn.

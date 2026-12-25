@@ -750,3 +750,15 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Học lái không phải một chuyến**: không gọi `trips.begin()`, chuyến đang lưu còn nguyên. GPS và phần theo dõi tuyến đứng yên vì sân không có đích.
 - **Tập lại là `world.restart()`**, cùng đường với phím về điểm đầu, nên không dựng lại cảnh. Esc ở màn kết quả cũng là tập lại, vì lượt đó đã xong.
 - **Khung hướng dẫn lệch trái** để không che gương trong, thứ phải nhìn khi lùi.
+
+## 2026-12-25: Game sập hiếm ở luồng dựng nhà phố (V04-10)
+
+- **Không việc nào ở luồng phụ chạm vào cây cảnh.** Dòng `propagate_notification` trên `/root` là hệ quả, như ở V02-09: trình bắt sập của Godot (`crash_handler_linuxbsd.cpp`) gửi
+  `NOTIFICATION_CRASH` từ luồng vừa sập. Thấy dòng đó thì tìm lỗi bộ nhớ, đừng tìm lời gọi node.
+- **Nguyên nhân: bảng chỉ số dùng chung `Kit._pattern` bị thay mà không giữ khóa.** Mọi lưới của phố, ngoại thành, góc phố, đèn đều lấy bảng này ở luồng phụ. Gặp lưới lớn hơn thì luồng đó
+  gán bảng mới, và Godot xóa bảng cũ ngay; luồng khác đang lấy đúng bảng đó thì tăng, giảm số đếm trên vùng nhớ đã xóa. Bộ nhớ hỏng rồi mới sập ở chỗ bất kỳ, nên ngăn xếp chỉ vào một vòng lặp
+  số học trong `house.gd`. Chú thích cũ "thay cả mảng một lần nên luồng khác đang đọc bản cũ không sao" là sai: gán một mảng trong GDScript không phải một bước.
+- **Hiếm vì bảng chỉ dài ra trong vài giây đầu sau khi mở game**, và chỗ hở chỉ là vài lệnh máy. Mở lại cảnh trong cùng tiến trình không gặp nữa.
+- **Sửa bằng một `Mutex` quanh chỗ đọc và thay bảng**, chép phần cần dùng ở ngoài khóa. Không nạp sẵn bảng ở `warm_up`: không biết trước lưới lớn nhất, đoán thiếu thì lỗi cũ còn nguyên.
+  Không để mỗi luồng tự tính: vòng lặp GDScript đó chậm.
+- **Bài `kit-threads` đưa bảng về rỗng nhiều lượt** để cửa sổ vài giây đầu lặp lại hơn nghìn lần; mã cũ sập ở cả 8 lần chạy. 200 lượt mở, rời cảnh cũng đưa bảng về rỗng trước mỗi lượt.

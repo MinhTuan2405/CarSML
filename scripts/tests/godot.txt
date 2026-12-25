@@ -64,6 +64,9 @@ people                     5  0.3  170  -           @ -- --people test
 gauges                    10  0.9  170  -           mute 60 @ res://dev/gauge_test.tscn
 car-audio                  5  0.2   60  -           mute @ --script res://audio/car_audio_test.gd
 
+# Nhiều luồng phụ cùng dựng lưới phố (V04-10); mã cũ sập trong chưa tới một giây.
+kit-threads               10  0.2   60  -           @ --script res://dev/kit_threads_test.gd
+
 # Chọn card, giới hạn FPS. plain-game là game mở như người chơi mở, scripts/test.sh xét bằng check_frame_limit
 gpu-logic                  5  0.3  280  gpu-logic   mute @ -- --gpu-test logic
 gpu-relaunch              10  0.3  280  gpu-relaunch mute @ -- --gpu-test relaunch

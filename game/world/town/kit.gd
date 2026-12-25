@@ -18,7 +18,9 @@ const BACK := 16
 const FRONT := 32
 const ENDS := BOTTOM | TOP
 
+## Bảng chỉ số dùng chung của mọi lưới, mọi luồng. Chỉ đụng tới khi giữ `_pattern_lock`.
 static var _pattern := PackedInt32Array()
+static var _pattern_lock := Mutex.new()
 
 var points := PackedVector3Array()
 var normals := PackedVector3Array()
@@ -235,16 +237,22 @@ func commit(material: Material, mesh: ArrayMesh = null) -> ArrayMesh:
 
 
 ## Mọi lưới đều là tứ giác nên dãy chỉ số luôn giống nhau, chỉ khác độ dài.
+##
+## Gọi từ nhiều luồng phụ cùng lúc nên phải khóa, cả khi chỉ đọc: gán `_pattern` là xóa bảng cũ, luồng khác đang lấy đúng bảng đó thì đụng vùng
+## nhớ đã xóa và game sập ở chỗ bất kỳ (V04-10). Lấy được `whole` rồi thì bảng còn sống tới khi trả xong, nên chép ngoài khóa.
 static func _indices(quads: int) -> PackedInt32Array:
+	_pattern_lock.lock()
 	var have := _pattern.size() / 6
 	if have < quads:
-		# Nhân đôi để gọi nhiều lần vẫn rẻ. Thay cả mảng một lần nên luồng khác đang đọc bản cũ không sao.
+		# Nhân đôi để gọi nhiều lần vẫn rẻ.
 		var more := _pattern.duplicate()
 		for q in range(have, maxi(quads, have * 2)):
 			var o := q * 4
 			more.append_array(PackedInt32Array([o, o + 2, o + 1, o, o + 3, o + 2]))
 		_pattern = more
-	return _pattern.slice(0, quads * 6)
+	var whole := _pattern
+	_pattern_lock.unlock()
+	return whole.slice(0, quads * 6)
 
 
 func _add(corners: PackedVector3Array, around: PackedVector3Array, uv: PackedVector2Array, surface: int, color: Color, finish: int) -> void:

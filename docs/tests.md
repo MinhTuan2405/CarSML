@@ -79,6 +79,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `people` | 2 | 2 | 2 | yêu cầu | V04-02, V04-03: model người và xe máy khớp bảng | Giữ |
 | `gauges` | 5 | 5 | 6 | yêu cầu | V01-07 "số trên đồng hồ khớp giá trị trong lõi"; V01-10 | Giữ |
 | `car-audio` | 1 | <1 | <1 | yêu cầu | V01-10: tiếng máy, lốp, gió | Giữ |
+| `kit-threads` | 2 | 3 | mới | yêu cầu | V04-10 "một bài test đỏ với mã cũ": 16 việc cùng đòi bảng chỉ số chung của lưới lúc bảng còn đang dài ra; hỏng thì sập hoặc bảng sai | Mới (V04-10) |
 | `gpu-logic` | 2 | 1 | 1 | yêu cầu | V01-16: luật chọn card, giới hạn FPS | Giữ |
 | `gpu-relaunch` | 14 | 4 | 3 | yêu cầu | V01-16: mở lại game trên card rời, có đường lùi | Giữ |
 | `gpu-cap` | 12 | 5 | 5 | yêu cầu | V01-16 "FPS không vượt tần số màn hình khi để mặc định" | Giữ |
@@ -558,6 +559,7 @@ Các bước này nằm ngoài bảng `scripts/tests/godot.txt`, chạy trong co
 | `test-package.sh`: ZIP, checksum, version, model, đường dẫn máy dựng, lái hết tuyến, tự cập nhật; ca âm | chạy lúc phát hành | yêu cầu | V01-12, V01-14, V02-12 | Giữ, ngoài `build-all.sh` vì cần `game/models/` |
 | `test-update-live.sh` | chạy sau phát hành | yêu cầu | V01-14 qua HTTPS thật | Giữ, ngoài `build-all.sh` vì cần mạng và một bản đã phát hành |
 | `test-deep.sh traffic` | 6 phút | hạ tầng | Dò ca hiếm của luật chạy | Tầng sâu, chạy tay |
+| `test-open-leave.sh` | 200 lượt khoảng 3 phút, chạy tay | yêu cầu | V04-10: mở và rời cảnh lái 200 lượt trong lúc luồng phụ đang dựng, không sập, log sạch | Chạy khi sửa `world/stream.gd` hay mã chạy ở luồng phụ |
 | `benchmark.sh`, `shoot-menus.sh`, `tools/shoot.sh`, `record_car_audio.sh` | chạy tay, cần GPU | yêu cầu | Số đo FPS và ảnh mà ticket đòi (V01-03, V01-04, V01-15, V03-01, V03-06, V04-06) | Giữ, chạy tay |
 
 ## Đã gộp, rút hoặc chuyển tầng ở V04-08
@@ -624,4 +626,5 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
 | V06-04 | Kiểm tra bằng thiết bị giả lập | `drive-wheel`, `drive-wheel_parts`, `menu-controls`, `menu-layout`. Thiết bị thật: chưa có test |
 | V04-08 | Bảng này, ba tầng, không mất lớp bảo vệ | `test-runner.sh`, bước so `docs/tests.md` |
+| V04-10 | Test đỏ với mã cũ; mở và rời cảnh lái 200 lượt không sập | `kit-threads`; 200 lượt chạy tay: `scripts/test-open-leave.sh` |
 | V06-01 | Năm bài đều đạt được, trượt được, tập lại được | `drive-lessons`, `lesson`; menu: `menu-lessons`; ảnh: `tools/shoot.sh lessons`, `scripts/shoot-menus.sh` |
