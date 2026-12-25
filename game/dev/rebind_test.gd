@@ -201,6 +201,9 @@ func _check_drives_with_new_key() -> void:
 	shell.act("new_trip")
 	await t._frames(3)
 	var car: Node3D = shell.world.car
+	# Đạp ga thẳng từ ô đỗ ra phố, nên đường phải trống.
+	shell.world.traffic.amount = 0
+	shell.world.traffic.restart()
 	await _hold(KEY_W, 90)
 	t._check("old_key_does_nothing", [car.state.selector, absf(car.state.speed_kmh) < 0.1], ["P", true])
 	await _hold(KEY_I, 180)

@@ -396,6 +396,31 @@ fn records_a_motorbike_in_the_blind_spot_once() {
     assert_eq!(seen(25.0), []);
 }
 
+/// Người chơi lao từ bên phải ra, mũi chỉ chạm đuôi xe máy đang lướt qua: giữa hai nhịp xe máy đã đi khỏi chỗ đó.
+#[test]
+fn notices_the_player_clipping_the_tail_of_a_passing_motorbike() {
+    let hits = |deep: f64| {
+        let mut t = on(network(HNHP));
+        let bike = put(&mut t, "xe_ga", ("pho_2", 1, 40.0), 11.0, "nc_dong");
+        t.step(TICK, None);
+        let b = t.body(t.car(bike).unwrap());
+        let along = direction(b.heading);
+        let side = right_of(b.heading);
+        let half = player(b.at, 0.0, 0.0).body;
+        let at = b.at + along * (deep - b.half_length - half.half_width) + side * half.half_length;
+        let me = player(at, b.heading - std::f64::consts::FRAC_PI_2, 10.0);
+        t.step(2.0 * TICK, Some(me));
+        let gone = t.body(t.car(bike).unwrap());
+        assert!(!gone.grown(0.12).overlaps(&me.body));
+        t.events()
+            .iter()
+            .filter(|e| matches!(e, Event::Hit { id, .. } if *id == bike))
+            .count()
+    };
+    assert_eq!(hits(0.2), 1);
+    assert_eq!(hits(-0.3), 0);
+}
+
 #[test]
 fn the_same_seed_gives_the_same_motorbikes_to_the_last_bit() {
     let bits = |seed: u64| {

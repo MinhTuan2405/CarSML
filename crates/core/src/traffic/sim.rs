@@ -122,6 +122,8 @@ pub struct Car {
     pub(super) held_up: f64,
     pub(super) hit_until: f64,
     touching: bool,
+    /// Thân xe ở nhịp trước.
+    was: Option<Body>,
     /// Đã đứng bao lâu mà gốc không phải đèn đỏ.
     pub(super) blocked: f64,
     /// Đã nhích được bao xa từ lúc bị chặn, m.
@@ -319,6 +321,9 @@ impl Traffic {
         self.choose_lanes();
         self.choose_sides();
         self.find_helpers();
+        for i in 0..self.cars.len() {
+            self.cars[i].was = player.map(|_| self.body(&self.cars[i]));
+        }
         let speeds: Vec<(f64, Why)> = (0..self.cars.len()).map(|i| self.next_speed(i)).collect();
         for (i, (v, why)) in speeds.into_iter().enumerate() {
             self.cars[i].why = why;
@@ -851,7 +856,11 @@ impl Traffic {
                 self.events.push(Event::BlindSpot { id, side });
             }
             let car = &self.cars[i];
-            let touching = self.body(car).grown(TOUCH).overlaps(&player.body);
+            // Cảnh vẽ xe đi từ chỗ cũ tới chỗ mới trong nhịp này, nên lúc này thân va chạm còn ở chỗ cũ. Xe máy đi 0,5 m mỗi nhịp mà chỉ dài
+            // 1,9 m: chỉ xét chỗ mới thì húc trúng đuôi nó cũng không biết.
+            let touching = std::iter::once(self.body(car))
+                .chain(car.was)
+                .any(|b| b.grown(TOUCH).overlaps(&player.body));
             if touching && !car.touching {
                 let own = crate::road::curve::direction(car.trail.heading) * car.v;
                 let was = self.player_was.unwrap_or(player.velocity);
@@ -906,6 +915,7 @@ impl Traffic {
             held_up: 0.0,
             hit_until: f64::NEG_INFINITY,
             touching: false,
+            was: None,
             blocked: 0.0,
             crept: 0.0,
             ride: None,
