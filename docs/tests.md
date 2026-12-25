@@ -34,7 +34,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `drive-hnhp_queue` | 69 | 79 | 47 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
 | `drive-hnhp_trip` | 40 | 70 | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
 | `drive-hnhp_scene` | 32 | 60 | 48 | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
-| `drive-hnhp_signs` | 12 | 56 | 41 | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
+| `drive-hnhp_signs` | 12 | 56 | 41 | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển; V05-06 biển khu đông dân cư, tốc độ tối thiểu và IE.474 đúng chỗ, đúng chiều | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
 | `drive-hnhp_lamps` | 19 | 31 | 35 | yêu cầu | V04-06 đèn phanh, xi nhan trước khi đổi làn, đèn lúc trời tối | Giữ |
 | `drive-hnhp_seams` | 6 | 4 | 5 | yêu cầu | V03-03: mặt va chạm dưới mọi làn, mọi đường rẽ không hở, không gờ | Giữ |
 | `drive-stream_lanes` | 46 | 63 | 89 | yêu cầu | V03-06 "không khựng khi tải", cả khi đi sai tuyến: 230 km/h qua mọi đoạn, mặt đường luôn có trước xe | Rút ngắn: mỗi chiều của mỗi đoạn chạy một làn thay cho mọi làn. Đoạn cảnh tải theo khoảng cách nên các làn cạnh nhau tải như nhau; mặt đường dưới từng làn đã có `hnhp_seams` |
@@ -419,11 +419,11 @@ V03-04 "biển và đèn đúng vị trí", mục 28. Cả file: 0,2 giây thậ
 | `a_reserved_place_without_a_code_is_fine` | <0,1 | chắn lỗi cũ | V03-04: chỗ chừa sẵn chưa có mã làm hỏng cả file (commit "Accept sign places without a code") |
 | `crossing_ways_are_never_open_together` | 0,1 | yêu cầu | Hai hướng cắt nhau không cùng xanh |
 | `every_road_file_passes` | <0,1 | yêu cầu | Mọi mạng đường đang có đều hợp lệ |
-| `library_has_every_required_sign` | <0,1 | yêu cầu | Mục 28: đủ biển |
+| `library_has_every_required_sign` | <0,1 | yêu cầu | Mục 28: đủ biển; V05-06: bốn mã mới đọc được, IE.474 không ở mũi tách |
 | `library_problems_are_reported` | <0,1 | yêu cầu | Thư viện sai thì báo |
 | `signal_data_problems` | <0,1 | yêu cầu | Đèn khai sai thì báo |
 | `signalled_arm_without_stop_line` | <0,1 | yêu cầu | Nhánh có đèn phải có vạch dừng |
-| `speed_sign_must_match_the_limit` | <0,1 | yêu cầu | Biển tốc độ khớp giới hạn thật |
+| `speed_sign_must_match_the_limit` | <0,1 | yêu cầu | Biển tốc độ khớp giới hạn thật; V05-06: R.306 khớp `min_kmh` |
 | `unknown_codes` | <0,1 | yêu cầu | Mã lạ thì báo |
 
 ### `suspension`
@@ -622,6 +622,7 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
+| V05-06 | Bốn biển có trong thư viện và đứng đúng chỗ; IE.474 theo Điều 47.25; đọc được từ ghế lái | `signs`; `drive-hnhp_signs`; `draw_atlas.py --check`; ảnh: `tools/shoot.sh signs` |
 | V06-04 | Kiểm tra bằng thiết bị giả lập | `drive-wheel`, `drive-wheel_parts`, `menu-controls`, `menu-layout`. Thiết bị thật: chưa có test |
 | V04-08 | Bảng này, ba tầng, không mất lớp bảo vệ | `test-runner.sh`, bước so `docs/tests.md` |
 | V06-01 | Năm bài đều đạt được, trượt được, tập lại được | `drive-lessons`, `lesson`; menu: `menu-lessons`; ảnh: `tools/shoot.sh lessons`, `scripts/shoot-menus.sh` |

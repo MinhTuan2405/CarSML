@@ -153,6 +153,52 @@ def speed(sign, value):
     return t
 
 
+def circle_number(sign, value):
+    """R.306: số cao 6,1 z, rộng 5,6 z, giữa đĩa xanh."""
+    t = circle(sign)
+    t.text(str(value), (0, 0), 5.6, 6.1, "white")
+    return t
+
+
+def two_cars(sign, value):
+    """P.121: hai xe đo theo lưới của phụ lục M (bản màu trang 224), nằm từ -1 z tới 1 z, hai đầu chạm vòng đỏ. Số cao 1,5 z, chân ở 1 z."""
+    t = circle(sign)
+    t.poly([(-3.7, 1.0), (-2.09, 1.0), (-1.55, 0.3), (-1.42, 0.22), (-1.42, -0.24), (-2.05, -0.55), (-2.2, -0.9), (-2.33, -1.0), (-2.75, -1.0), (-3.02, -0.77), (-3.7, -0.77)], "black")
+    t.poly([(-2.65, 0.82), (-2.29, 0.78), (-1.98, 0.47), (-2.65, 0.47)], "white")
+    t.poly([(-3.7, 0.82), (-2.85, 0.82), (-2.85, 0.47), (-3.7, 0.47)], "white")
+    t.poly([(0.58, -0.67), (0.58, -0.3), (0.82, 0.13), (2.4, 0.46), (3.22, 0.9), (3.7, 0.9), (3.7, 0.72), (3.3, 0.72), (2.73, 0.36), (3.7, 0.36), (3.7, -0.78),
+            (2.03, -0.78), (1.8, -1.0), (1.44, -1.0), (1.1, -0.67)], "black")
+    r = 5 * t.k
+    t.draw.ellipse((t.n / 2 - r, t.n / 2 - r, t.n / 2 + r, t.n / 2 + r), outline=COLORS["red"], width=round(1.43 * t.k))
+    # Một chữ số: cả cụm "8 m" rộng 2,25 z, lệch trái như hình; nhiều chữ số thì đặt giữa.
+    digits = 0.75 * len(str(value))
+    whole = digits + 0.55 + 0.95
+    left = (-0.58 if value < 10 else 0.0) - whole / 2
+    t.text(str(value), (left + digits / 2, 1.75), digits, 1.5, "black")
+    t.text("m", (left + whole - 0.475, 1.475), 0.95, 0.95, "black")
+    return t
+
+
+# Dãy nhà của R.420, R.421: đỉnh đo theo lưới 24 z x 20 z của phụ lục M (bản màu trang 288), gốc ở góc dưới trái của biển.
+HOUSES = [(1, 5), (1, 8.4), (2.95, 10.4), (4.85, 8.5), (4.85, 7), (5.42, 7), (5.42, 10.5), (5.86, 11), (5.86, 14.6), (7.05, 17), (8.08, 14.6), (8.08, 11), (8.35, 10.75),
+          (8.35, 9.1), (9.68, 9.75), (12.15, 8.4), (12.15, 6.15), (12.88, 6.15), (12.88, 11.5), (13.18, 11.5), (13.18, 13.8), (13.33, 13.8), (13.33, 16.1), (15.67, 16.1),
+          (15.67, 13), (15.96, 13), (15.96, 9.3), (16.85, 9.3), (16.85, 7), (17.15, 7), (17.15, 10.75), (18.75, 12.05), (20.5, 10.5), (20.5, 8.75), (21.83, 9.75), (23, 8.6), (23, 5)]
+
+
+def town(ends):
+    def make(sign, _):
+        t = Tile(12.0, "blue")
+        frame(t, 12, 10, 0.1, 0.2)
+        t.poly([(x - 12, y - 10) for x, y in HOUSES], "white")
+        if ends:
+            # Vạch đỏ rộng 1,2 z theo đường chéo, nằm trong viền trắng.
+            w, h = 11.7, 9.7
+            dx, dy = (0.6 * math.hypot(w, h) / v for v in (h, w))
+            t.poly([(-w, -h), (-w + dx, -h), (w, h - dy), (w, h), (w - dx, h), (-w, -h + dy)], "red")
+        return t
+    return make
+
+
 def stripes(t):
     k = 8.57 / 2 / math.sqrt(2)
     t.band((-k, -k), (k, k), 1.29, "white")
@@ -396,6 +442,7 @@ def either_way(sign, _):
 FACES = {
     "R.301h": either_way,
     "P.102": no_entry, "P.123a": no_turn(False), "P.123b": no_turn(True), "P.124a": no_u_turn, "P.127": speed, "P.130": no_stopping,
+    "P.121": two_cars, "R.306": circle_number, "R.420": town(False), "R.421": town(True),
     "DP.134": end_speed, "DP.135": end_all, "R.122": stop,
     "R.301a": go(((0, -4), (0, 4))), "R.301b": go(((-4, 0), (4, 0))), "R.301c": go(((4, 0), (-4, 0))),
     "R.301d": go(((-2.5, -3), (-2.5, 2.5), (3.73, 2.5))), "R.301e": go(((2.5, -3), (2.5, 2.5), (-3.73, 2.5))),

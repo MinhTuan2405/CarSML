@@ -101,6 +101,8 @@ case $mode in
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}
       lai_{nhap_lan_30,loi_ra_gan_60,bai_do_20,gieng_da_can_canh,nhap_lan_can_canh,bai_do_can_canh}
+      lai_{vao,het}_dan_cu_{40,can_canh} lai_{toi_thieu,loi_ra_day}_can_canh ba_muc_{vao_dan_cu_xa_40,toi_thieu_60,loi_ra_day_80}
+      dem_vao_dan_cu_xa_40 dem_pha_{het_dan_cu_40,toi_thieu_60,loi_ra_day_80}
       den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
     [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
   people)
