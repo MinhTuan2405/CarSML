@@ -1,4 +1,5 @@
 extends SceneTree
+## Bảo vệ: V01-10 "nghe đúng khi nổ máy, tăng tốc, phanh gấp".
 ## Test nhẹ cho CarAudio, không cần loa hay lõi Rust: `godot --headless --path game --script res://audio/car_audio_test.gd`.
 ## Bản thu và phép đo tần số nằm ở tools/record_car_audio.sh.
 

@@ -1,3 +1,4 @@
+//! Bảo vệ: V03-03 "lái được từ bãi đỗ đến lối ra"; mục 14, 16.
 //! Tuyến Hà Nội - Hải Phòng chặng 1: đủ thành phần, đủ hồ sơ, và các phần định dạng mà nó dùng (ô đỗ đầu tuyến, khu, cầu vượt).
 
 mod road_common;

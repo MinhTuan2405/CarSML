@@ -636,7 +636,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   model gốc, có sẵn các mức lưới thưa.
 - **Thân va chạm chỉ bật trong 150 m quanh người chơi**, và được tạo sẵn đủ số lúc mở cảnh, vì camera chỉ hỏi danh sách xe một lần.
 - **Bài lái hết tuyến cũ (`hnhp_drive`) chạy trên đường trống** (`traffic.amount = 0`) để số đo mặt đường không lẫn với việc nhường xe; `hnhp_traffic` là bài lái giữa dòng xe.
-- **Lõi không biết cột và cây trong cảnh**, nên bài `hnhp_posts` dò thay: nó hỏi lõi đường thân xe qua mọi chỗ rẽ (`turns`). Đặt vật mới sát đường mà bài này FAIL thì dời vật hoặc nới góc
+- **Lõi không biết cột và cây trong cảnh**, nên bài `hnhp_scene` (trước V04-08 là `hnhp_posts`) dò thay: nó hỏi lõi đường thân xe qua mọi chỗ rẽ (`turns`). Đặt vật mới sát đường mà bài này FAIL thì dời vật hoặc nới góc
   cua, không cho xe né. Góc `nga_ba_cuoi` vì thế nới từ 9 lên 14 m: xe buýt từ lối ra cao tốc rẽ trái từng thò đầu qua bó vỉa, xuyên thùng rác.
 - **Xe dài tính cả phần đầu văng ra ngoài ở khúc cong** khi xét xe đang sang làn dở bên cạnh (`swing` trong `sim.rs`); trước đó xe buýt quệt xe đứng chéo, 2 trong 300 lượt 30 phút ở `thu_nut_giao`. Phép thử lách qua xe trước khi sang làn (`passes`)
   cũng đi theo đường cong thật, không duỗi thẳng làn.
@@ -691,3 +691,20 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   kho chung và mỗi khung hình ráp thêm nhiều nhất một. Kiểu xe, người, màu áo lấy từ seed của chuyến và số của xe.
 - **Đèn trước xe máy luôn bật, cả ban ngày**; đèn của bản gần và quầng sáng dùng lại `car_lamps.gd`.
 - **`traffic.gd` giữ sẵn hình và hình va chạm của từng xe trong thân xe (`Shell`)** thay vì hỏi cây node ở mỗi khung hình: phần đặt 220 xe giảm từ 0,8 xuống khoảng 0,3 ms.
+
+## 2026-12-25: Bộ test gọn, bám yêu cầu (V04-08)
+
+- **"Kẹt vĩnh viễn" là một xe không dời khỏi chỗ quá nửa mét suốt 240 giây, vì bất kỳ lý do gì**, hoặc một hướng rẽ có xe chờ mà cả lượt 30 phút không xe nào qua được. 240 giây là hơn ba chu kỳ của nút có
+  đèn dài nhất (khoảng 74 giây, có test giữ), nên chờ đèn, chờ lượt, lỡ một hai lượt chưa phải kẹt. Đã cân nhắc thêm điều kiện "và không xe nào qua nút trong khoảng đó" rồi bỏ: một làn đứng mãi trong khi các
+  hướng khác vẫn đi (lỗi seed 9113) sẽ lọt. Xe đứng quá 60 giây (`Event::Stuck` của lõi) trước đây làm hỏng test; nay chỉ in "đáng xem", vì không ticket nào đòi mức đó.
+- **Bài bắt buộc chạy ở mật độ game dùng**, đọc từ `traffic` của file mạng đường, nên đổi mật độ thì bài đổi theo. Thêm đúng một mức đông hơn (130 ô tô, 210 xe máy, 15 phút), vì các ca chờ vòng tròn của V04-01 và
+  V04-02 chỉ hiện khi hàng chờ dài. Mật độ khác và nhiều seed nằm ở tầng sâu, bảng `DEEP`; V04-04 khai mức mật độ thành dữ liệu thì thêm vào đó.
+- **Ba tầng**: `test.sh --quick`, `test.sh` (và `build-all.sh`), `test-deep.sh`. Mô phỏng dài nhận ra bằng tên `long::`, nên thêm bài dài không phải sửa script.
+- **Một bảng cho mọi bài Godot** (`scripts/tests/godot.txt`) thay cho hai danh sách viết hai lần trong `test.sh`. `run.py` xếp bài nặng chạy trước, nhiều nhất 24 bài và 22 GB RAM cùng lúc, bài hết hạn thì dừng cả nhóm
+  tiến trình. Log chỉ in của bài hỏng.
+- **So thời gian bằng giây CPU, không bằng giây đồng hồ**: máy dùng chung nên cùng một bài có thể lâu gấp đôi. Vượt ngân sách thì chỉ cảnh báo: CPU của cùng một bài vẫn chênh gần hai lần giữa máy rảnh và máy bận (`hnhp_traffic`: 88 tới 165 giây)
+  (hai luồng chung một nhân), nên FAIL theo số này sẽ làm test chập chờn. Đề xuất: khi nào ba lần `build-all.sh` liền nhau cùng cảnh báo một bài thì mở ticket cho bài đó, chưa cho FAIL.
+- **Gộp bài khi chúng cần cùng một cảnh**, vì dựng cảnh tuyến đang chơi tốn khoảng 10 giây CPU, dựng hết mạng khoảng 45. Không gộp `hnhp_drive` với `hnhp_traffic`: một bài đo mặt đường khi đường trống, bài kia
+  nhường xe nên chạy khác hẳn.
+- **Không đổi mức tối ưu của lõi trong bản dev**: `opt-level` 3 chỉ bớt khoảng 14% CPU của bài giao thông, trong khi mỗi lần sửa lõi phải dịch lâu hơn.
+- **`docs/tests.md` là bảng kiểm kê sống**: `test.sh` so nó với danh sách bài có thật, lệch thì FAIL. Thời gian trong bảng là số lúc làm ticket, không cập nhật từng lần.

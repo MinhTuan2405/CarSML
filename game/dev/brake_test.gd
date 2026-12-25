@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V02-01 "test mục 18 phần treo và lốp đạt": khi phanh gấp tải trọng chuyển về phía trước.
 ## Phanh gấp từ 100 km/h trong cảnh chơi, trên bãi phẳng: thân xe chúi, bánh trước lên hốc, bánh sau thòng xuống, và quãng phanh khớp
 ## test lõi. Hình xe (node của cảnh) phải chúi thật chứ không chỉ con số trong CarSim.
 

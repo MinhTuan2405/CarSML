@@ -1,3 +1,4 @@
+//! Bảo vệ: V01-05, V01-06; mục 18 "va chạm với vật thể".
 //! Xe đụng lan can thì dừng, bật ra hoặc trượt dọc theo, không bao giờ xuyên qua.
 
 mod common;

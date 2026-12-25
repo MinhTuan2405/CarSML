@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08.
 
 ## Đã kiểm chứng
 
@@ -14,22 +14,22 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Gói hỏng hoặc thiếu model bị chặn | `test-package.sh` (checksum sai, thiếu `data/`); đổi tên `game/models/` hoặc một model rồi chạy `package.sh` | FAIL đúng, câu báo nói chạy `tools/build_models.sh` |
 | Xuất `CarSML.exe`, `CarSML.pck`, `carsml_godot.dll` | `scripts/build-windows.sh` | Đạt; DLL chỉ cần thư viện có sẵn của Windows |
 | Bản Windows mở được, hàm Rust chạy đúng, tài xế máy lái hết tuyến | `scripts/test-windows.sh`, Wine 10.0 headless, thư mục có dấu và khoảng trắng | PASS, số đo trùng bản Linux |
-| Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 104 giây (máy đang bận) |
+| Một lệnh từ clone mới | `scripts/build-all.sh` trong bản `git clone`, không có `game/models/` | Thoát 0, 485 giây lúc V04-08 (2026-12-25, tải máy 20 tới 25; trước ticket đó là 503 và 515 giây) |
 | Lưu chuyến đi trong lõi: chụp trạng thái, nạp vào xe khác, chạy tiếp 10 giây | `cargo test -p carsml-core --test save`: số tự động, số sàn đang nửa côn, máy chết | Đạt, trùng từng bit. Số đo của xe trước và sau thay đổi giống hệt |
 | Lưu giữa tuyến, bỏ cảnh, dựng lại từ file, lái tới đích | `--drive-test trip` | PASS: lệch 0,000 mm lúc mở lại và cả sau 2 giây chạy tiếp; tới đích thì file lưu bị xóa |
 | Lưu ngay sau khi rẽ ở ngã tư của mạng thử, dựng lại cảnh, lái tới lối ra; lưu giữa ngã tư ở lượt qua thứ hai của tuyến; chuyến của tuyến khác bị từ chối | `--drive-test net_trip` | PASS: lệch 0,000 mm, đúng lượt. Bỏ phần nhớ lý trình thì FAIL ở lượt hai |
 | Xe do máy lái trong lõi (V04-01): 30 phút mô phỏng trên ba mạng, ba seed, hai mật độ; ca âm: đặt sẵn hai xe đè nhau, xe vượt đỏ, nút bị khóa thì bộ kiểm phải báo | `cargo test -p carsml-core --test traffic --test traffic_long` | PASS: không xe nào đè nhau, vượt đèn đỏ hay kẹt; cả bài chạy khoảng 6 giây |
-| Như trên với 25 seed khác, 150 lượt | `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | PASS ở năm khoảng seed đã thử; đứng lâu nhất 99 giây, là hàng chờ đèn đỏ |
+| Như trên với 25 seed khác, 150 lượt | `many_more_seeds`, nay là `scripts/test-deep.sh traffic 700` | PASS ở năm khoảng seed đã thử; đứng lâu nhất 99 giây, là hàng chờ đèn đỏ |
 | Xe máy đi chung với ô tô (V04-02): 30 phút mô phỏng trên ba mạng, ba seed, hai mật độ (tuyến đang chơi 80 ô tô và 130 xe máy, 130 và 210); hộp thân xe có hướng của ô tô, xe máy, người chơi đứng yên | `cargo test -p carsml-core --test traffic_long --test traffic`; bộ kiểm có ca âm cho hộp hẹp và cho xi nhan | PASS: không chồng nhau, không vượt đỏ, không kẹt, không xe máy nào lên đường dẫn hay cao tốc |
-| Như trên với 28 seed khác, 308 lượt mỗi dải (nửa ít nửa đông, có và không có xe máy) | `FIRST=9100 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture`, rồi `FIRST=12000` | PASS cả 616 lượt; đứng lâu nhất 122 giây, phanh gấp nhất 9,5 m/s²; ô tô sang làn 485.045 lần, xi nhan trước ít nhất 3,0 giây; xe máy 143.541 lần, ít nhất 1,6 giây. Dải 9100 từng bắt được một làn đứng 60 giây (seed 9113), đã sửa, ca nhỏ ở `traffic_bikes.rs` |
+| Như trên với 28 seed khác, 308 lượt mỗi dải (nửa ít nửa đông, có và không có xe máy) | `many_more_seeds`, nay là `scripts/test-deep.sh traffic 9100`, rồi `12000` | PASS cả 616 lượt; đứng lâu nhất 122 giây, phanh gấp nhất 9,5 m/s²; ô tô sang làn 485.045 lần, xi nhan trước ít nhất 3,0 giây; xe máy 143.541 lần, ít nhất 1,6 giây. Dải 9100 từng bắt được một làn đứng 60 giây (seed 9113), đã sửa, ca nhỏ ở `traffic_bikes.rs` |
 | Từng thói quen của xe máy: vượt ô tô bò ở làn rộng, không vượt ở làn hẹp; đi song song; luồn lên vạch ở lề và giữa hai hàng xe, đứng lại khi khe hẹp; dồn ở vạch rồi đi trước ô tô; ô tô rẽ phải nhường xe máy bên phải, còn xe máy ở sau đuôi ô tô đang xi nhan phải thì không len vào; rẽ trái từ lề; không chui vào khe hẹp bên phải người chơi; ghi điểm mù một lần; người chơi quệt đuôi xe máy đang lướt qua thì được báo là va chạm | `cargo test -p carsml-core --test traffic_bikes` | PASS |
 | Trong game: xe máy có trên phố, đại lộ, ngoại thành, không có trên đường dẫn và cao tốc; đứng ở vạch khi đèn đỏ tại ba ngã tư; hình nằm đúng chỗ lõi nói; tài xế máy đi hết tuyến không chạm ai | `--drive-test hnhp_traffic`, `hnhp_queue` | PASS: hình lệch lõi nhiều nhất 4 cm; 25 lần xe máy ở điểm mù quá một giây được báo |
 | Hình xe máy: chờ đèn đỏ với xe máy hai bên và phía trước, gương trái, sát lề phố, hàng chờ từ trên cao, chở hai người | `tools/shoot.sh traffic` (`TRAFFIC_VIEWS=xe_may_den_do,...`), đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
 | Tài xế máy đi hết tuyến đang chơi giữa 90 ô tô và 130 xe máy; gặp xe trên phố, đại lộ, ngoại thành, đường dẫn, cao tốc, cả hai chiều | `--drive-test hnhp_traffic` | PASS: không chạm xe nào, không vượt đèn đỏ, 608 giây |
 | Xe dừng ở vạch khi đèn đỏ tại ba ngã tư của tuyến, hình trong cảnh nằm đúng chỗ lõi nói | `--drive-test hnhp_queue`, nhìn 170 giây | PASS: không xe nào qua vạch lúc đỏ |
-| Xe do máy lái không lấn vào cột, thân cây, thùng rác, hộ lan: mọi loại xe quét qua mọi đường rẽ của tuyến, rồi 150 ô tô và 120 xe máy chạy 20 phút, đều phải hở trên 0,1 m; có ca âm dựng cột giữa làn | `--drive-test hnhp_posts` | PASS: 504 lượt rẽ, 3,2 triệu lần dò (cả xe máy, V04-02), không lần nào vướng |
+| Xe do máy lái không lấn vào cột, thân cây, thùng rác, hộ lan: mọi loại xe quét qua mọi đường rẽ của tuyến, rồi 150 ô tô và 120 xe máy chạy 20 phút, đều phải hở trên 0,1 m; có ca âm dựng cột giữa làn | Bài `hnhp_posts`; từ V04-08 là cuối `--drive-test hnhp_scene`, 90 ô tô và 130 xe máy, 10 phút | PASS: 504 lượt rẽ, 3,2 triệu lần dò (cả xe máy, V04-02), không lần nào vướng |
 | Tài xế máy lái hết tuyến giữa dòng xe không cạ vào vật ven đường | `--drive-test hnhp_traffic` | PASS: chỗ sát nhất còn hở trên 1 m |
-| Người chơi đạp hết ga húc vào đuôi xe đang đứng | `--drive-test hnhp_hit` | PASS: không xuyên qua, xe kia đứng lại một lúc rồi đi tiếp |
+| Người chơi đạp hết ga húc vào đuôi xe đang đứng | Cuối `--drive-test hnhp_queue` | PASS: không xuyên qua, xe kia đứng lại một lúc rồi đi tiếp |
 | Hình xe do máy lái: chờ đèn đỏ, ngược chiều, đổi làn, nhập làn, ngã tư từ trên cao, cận cảnh bánh | `tools/shoot.sh traffic`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
 | Đèn xe do máy lái (V04-06): đèn phanh sáng trong một nhịp lõi, tắt sau 0,55 giây (trễ 0,6 trừ sai số một nhịp), đứng chờ vẫn sáng; xi nhan đúng bên từ trước khi dịch ngang, 90 lần/phút; trời tối thì mọi xe bật đèn gần và đèn hậu, nhiều nhất 4 xe rọi mặt đường | `--drive-test hnhp_lamps`; ngưỡng và trễ: `cargo test -p carsml-godot` | PASS |
 | Hình đèn của bảy loại xe, trước và sau; đèn phanh ở đèn đỏ, xi nhan trên cao tốc, đêm trong phố, trên cao tốc, trong ba gương | `tools/shoot.sh traffic`, đã mở ảnh xem | Đạt |
@@ -38,12 +38,13 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Bấm nút X của cửa sổ thật khi xe đang chạy | Game mở bình thường trên Xvfb có GPU, gửi `WM_DELETE_WINDOW` | Thoát mã 0 sau 0,9 giây, mở lại đúng quãng đường |
 | Cập nhật game không đụng chuyến đang lưu | `scripts/test-update.sh`, Wine headless | PASS: file giống từng byte, cả bản cũ và bản mới đều đọc được |
 | Một lần tự lưu | `--drive-test trip`, bản dev, Linux | Luồng chính bận khoảng 0,3 ms, file 7 KB |
-| Tải cảnh theo đoạn (V03-06): vật dò chạy 230 km/h theo tuyến và theo mọi làn của mạng, dưới bánh luôn có va chạm; biển và đèn kịp hiện; dựng lại một đoạn giống hệt; mở chuyến lưu giữa tuyến chỉ dựng quanh xe; thoát giữa lúc đang dựng | `--drive-test stream_fast`, `stream_lanes`, `stream_rebuild`, `stream_trip`, `stream_quit` | PASS: 25.428 và 133.504 lần dò, không hụt lần nào; không lần nào phải dựng vội mặt đường |
-| Đổi mức đồ họa 20 lần khi đang chạy | `--drive-test stream_levels` | PASS: số node, object, bộ nhớ không tăng; biển, đèn, vạch, gương, đồng hồ có ở mọi mức |
+| Tải cảnh theo đoạn (V03-06): vật dò chạy 230 km/h theo tuyến và theo mọi làn của mạng, dưới bánh luôn có va chạm; biển và đèn kịp hiện; dựng lại một đoạn giống hệt; mở chuyến lưu giữa tuyến chỉ dựng quanh xe; thoát giữa lúc đang dựng | `--drive-test stream_fast`, `stream_lanes`, `stream_rebuild`, `stream_quit`; mở chuyến lưu: `hnhp_trip` | PASS: 25.428 và 133.504 lần dò, không hụt lần nào; không lần nào phải dựng vội mặt đường |
+| Đổi mức đồ họa 20 lần khi đang chạy | Cuối `--drive-test stream_rebuild` | PASS: số node, object, bộ nhớ không tăng; biển, đèn, vạch, gương, đồng hồ có ở mọi mức |
 | Hình ba mức đồ họa ở ngã tư phố và cao tốc | `tools/shoot.sh quality`, đã mở ảnh xem | Đạt. Mức Thấp: chữ nhỏ trên GPS hơi nhòe, không thấy núi ở xa |
 | Mạng thử không hiện ở màn hình chọn tuyến khi mở game bình thường | `--menu-test routes` | PASS |
 | Model người và xe máy (V04-03a): 6 người đi bộ, 2 người lái, 2 xe; đủ node, clip, vật liệu, tam giác trong ngân sách; cổ chân trôi dưới 12 mm lúc đặt chân, đế giày sát đất; tay người lái ở tay cầm khi lái hết hai bên | `--people test` (trong `scripts/test.sh`), Godot headless. Chưa dựng model thì bỏ qua phần file | PASS. Chưa có hành vi: chưa ai đi trên phố trong game |
 | Hình người và xe máy trên phố mẫu | `tools/shoot.sh people`, 24 ảnh (có cận mặt đủ 8 người), đã mở xem và đặt cạnh `concept-01.png` | Đạt; nhìn sát thì tóc còn là khối cứng |
+| Bộ test gọn, bám yêu cầu (V04-08): mỗi bài ghi yêu cầu nó bảo vệ, ba tầng, bảng thời gian ở cuối | `scripts/test.sh` đo xen kẽ ba lượt với bản trước; số giữa. Lỗi cấy: báo cáo của ticket | PASS: `test.sh` từ 1.985 xuống 1.505 giây CPU, 209 xuống 157 giây thật; `cargo test` từ 485 xuống 110 giây CPU; `--quick` 17 giây. Lỗi cấy nào cũng có bài đỏ |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -362,6 +363,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
+- **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
+  cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
+  cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt.
 - Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.

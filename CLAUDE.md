@@ -10,12 +10,13 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 
 | Lệnh | Việc |
 |---|---|
-| `scripts/build-all.sh` | Build và test toàn bộ, chạy được từ clone mới. Chạy trước khi merge |
+| `scripts/build-all.sh` | Build và test toàn bộ, chạy được từ clone mới. Chạy trước khi merge. Khoảng 5 phút khi đã dựng sẵn |
 | `scripts/check-environment.sh` | Báo công cụ còn thiếu |
-| `scripts/test.sh` | fmt, clippy, test lõi, build `.so`, smoke test, test lái và test menu trong Godot headless trên Linux |
+| `scripts/test.sh --quick` | Tầng nhanh, trong lúc sửa: fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test. Khoảng 20 giây khi đã dựng sẵn, ngân sách 2 phút. `--only <bài>...` chỉ build rồi chạy vài bài Godot, thí dụ `--only hnhp_queue menu-buttons` |
+| `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. Khoảng 2,5 phút. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
+| `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: 300 lượt giao thông 30 phút, có mật độ ngoài mức game. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** Khoảng 6 phút. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>` |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
-| `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | 308 lượt giao thông 30 phút (có và không có xe máy) với seed từ 700, 5 tới 7 phút; chạy khi sửa `crates/core/src/traffic`. `SEEDS=7` là 77 lượt. Lượt nào hỏng thì chạy lại riêng nó: `ONE="ha_noi_hai_phong_01 80 130 727"` với bài `one_run` |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
 | `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. File FPS phải có dòng `Cách đo:`. Không đưa lên mạng |
 | `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, rồi cho bản 0.0.1 tự cập nhật lên đúng ZIP đó; kèm ca âm |
@@ -63,7 +64,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
   định dạng ở [README](data/roads/README.md). `data/signs/signs.json`: biển báo, căn cứ và phần chưa đối chiếu của từng mã ([README](data/signs/README.md)). `data/traffic/vehicles.toml`: xe do máy lái và kiểu tài xế. `data/people/`: bảng mô tả người và xe máy (node, clip, tốc độ bước, cách ghép; [README](data/people/README.md)). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
-- `scripts/`: build và test. `tools/`: tải và xử lý model, chụp ảnh.
+- `scripts/`: build và test; `scripts/tests/`: bảng bài Godot, ngân sách CPU, bộ chạy (`run.py`), ca âm của nó ở `scripts/test-runner.sh`. `tools/`: tải và xử lý model, chụp ảnh.
 
 ### Cảnh chơi trong `game/`
 
@@ -140,7 +141,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
 | `dev/route_test.gd`, `dev/route_trip_test.gd`, `dev/route_guide_test.gd`, `dev/route_signs_test.gd`, `dev/route_pilot.gd`, `dev/route_shots.gd` | Tuyến đang chơi: test `hnhp_*` (lái hết tuyến, cảnh, mối nối, lưu chuyến, rẽ sai rồi theo GPS, biển và đèn nhìn thấy được), tài xế theo đèn, chụp ảnh. Test cũ thì ghim vào `cao_toc_mau` |
 | `dev/traffic_lamps_test.gd` | Test đèn của xe do máy lái (`hnhp_lamps`): đèn phanh, xi nhan, đèn ban đêm, xi nhan bật sớm bao lâu |
-| `dev/traffic_test.gd`, `dev/traffic_sense.gd`, `dev/traffic_shots.gd` | Xe do máy lái: test `hnhp_traffic` (lái hết tuyến giữa dòng xe), `hnhp_queue` (dừng đèn đỏ), `hnhp_hit` (bị húc), `hnhp_posts` (không lấn vào cột, cây); mắt nhìn xe khác của tài xế máy (`NetPilot`, `RoutePilot` nhận `traffic`); chụp ảnh |
+| `dev/traffic_test.gd`, `dev/traffic_sense.gd`, `dev/traffic_shots.gd` | Xe do máy lái: test `hnhp_traffic` (lái hết tuyến giữa dòng xe), `hnhp_queue` (dừng đèn đỏ, bị húc); xe không lấn vào cột, cây ở `hnhp_scene`; mắt nhìn xe khác của tài xế máy (`NetPilot`, `RoutePilot` nhận `traffic`); chụp ảnh |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
 Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`, `game/.godot/`, `.scratch/`.
@@ -154,6 +155,9 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 - Thêm phím: khai báo trong `[input]` của `project.godot` (nút tay cầm nếu còn nút trống), xử lý ở `_press` của `keyboard.gd`, đặt tên ở `key_guide.gd`, thêm cách thử ở
   `dev/controls_test.gd`. Thiếu tên hoặc thiếu cách thử thì test báo FAIL.
 - Chế độ thử trong `MODES` của `boot.gd` chạy không vsync, không giới hạn FPS; chỉ game mở bình thường mới qua `system/startup.gd`.
+- [docs/tests.md](docs/tests.md) ghi mỗi bài test bảo vệ yêu cầu nào; thêm, đổi tên, bỏ bài thì sửa file đó trong cùng commit (`test.sh` báo FAIL khi lệch).
+- Test mới: đầu file ghi bảo vệ dòng **Xong khi** hay mục đặc tả nào; ngưỡng lấy từ câu chữ yêu cầu, số tự chọn ghi `[ước]` kèm lý do; ticket không đòi thì không viết. Bài Godot mới thêm một dòng vào `scripts/tests/godot.txt`.
+- Bài làm tầng đầy đủ thêm quá 10 giây CPU phải có lý do trong `docs/tests.md`. Quét nhiều seed, mật độ ngoài mức game thì vào tầng sâu.
 - Log của test không được có `ERROR`, `WARNING`. Ca âm cố ý gây cảnh báo thì khai trong `expected_warnings` của `scripts/lib.sh`.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.

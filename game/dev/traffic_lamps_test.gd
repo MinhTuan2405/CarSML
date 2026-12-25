@@ -1,4 +1,5 @@
 extends "res://dev/net_test.gd"
+## Bảo vệ: V04-06 "sáng đèn phanh lúc phanh, nháy xi nhan trước khi đổi làn, bật đèn lúc trời tối".
 ## Test đèn của xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test hnhp_lamps`; không cần game/models/.
 ## - Xe đang chạy phải phanh: đèn phanh của hình bật trong một nhịp lõi, tắt sau khi hết phanh đúng thời gian trễ; đứng yên thì vẫn sáng.
 ## - Xe đổi làn trên cao tốc: xi nhan đúng bên từ trước khi dịch ngang, nháy đúng nhịp, xong thì tắt.

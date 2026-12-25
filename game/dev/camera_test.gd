@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V01-09 "đổi góc không giật, camera ngoài không xuyên vật"; V02-04 "chỉnh xong đổi đúng góc nhìn".
 ## Test camera: đổi góc khi đang chạy 80 km/h chỉ dời camera lúc màn hình tối hẳn; camera ngoài không nằm trong hay sau hộ lan, dải phân cách,
 ## xe khác, mặt đất, cũng không nằm trong thân xe mình. Chỉnh ghế, gương: đúng chiều, đúng lượng, đúng giới hạn.
 

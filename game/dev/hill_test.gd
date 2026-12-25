@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V02-07 "test trong game đề-pa lên dốc đạt".
 ## Đề-pa lên dốc bằng xe số sàn trong cảnh chơi, có và không có hỗ trợ khởi hành ngang dốc, tài xế nhả phanh rồi mới nhả côn.
 ## Hai dốc: chỗ dốc nhất của tuyến mẫu, và một dốc 10 % dựng riêng vì tuyến mẫu quá thoải để hỗ trợ có việc làm.
 ## Test dùng chính xe người chơi nên đếm luôn được tiếng đề, vào số, nghiến số, chết máy.

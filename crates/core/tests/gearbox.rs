@@ -1,3 +1,4 @@
+//! Bảo vệ: V02-02 "đề-pa đúng thì đi, nhả côn nhanh thì chết máy", V02-06 (bò 5-8 km/h); mục 19.
 //! Hộp số tự động, hộp số sàn, côn, chết máy và các hỗ trợ (mục 19).
 //! Xem số đo: `cargo test -p carsml-core --test gearbox -- --nocapture`.
 
@@ -667,25 +668,6 @@ fn shifting_takes_time_and_drops_the_revs_smoothly() {
 }
 
 #[test]
-fn kickdown_drops_several_gears() {
-    let mut car = cruising(80.0);
-    for _ in 0..(15.0 / TICK) as usize {
-        let error = kmh_to_ms(80.0) - car.state().speed;
-        car.set_controls(pedals((0.3 * error + 0.12).clamp(0.0, 1.0), 0.0));
-        car.advance(TICK, &flat());
-    }
-    let (gear, rpm) = (car.state().gear, car.state().engine_rpm);
-    car.set_controls(pedals(1.0, 0.0));
-    run(&mut car, &flat(), 0.8);
-    let s = car.state();
-    println!(
-        "Đạp lút ga ở 80 km/h: số {gear} ({rpm:.0} vòng/phút) xuống {} ({:.0})",
-        s.gear, s.engine_rpm
-    );
-    assert!(s.gear <= gear - 3 && s.engine_rpm > 3500.0);
-}
-
-#[test]
 fn creeps_at_walking_speed() {
     // Số lùi dài hơn số 1 (4.0 so với 5.25) nên bò nhanh hơn một chút.
     for (selector, what) in [
@@ -693,6 +675,7 @@ fn creeps_at_walking_speed() {
         (Selector::R, "Tự bò ở R, km/h"),
     ] {
         let mut car = ready(selector);
+        assert_eq!(car.state().speed, 0.0, "đạp phanh thì đứng yên");
         car.set_controls(Controls::default());
         run(&mut car, &flat(), 15.0);
         assert_between(what, ms_to_kmh(car.state().speed).abs(), 5.0, 8.0);

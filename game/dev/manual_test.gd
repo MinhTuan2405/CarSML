@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V02-02 "đề-pa đúng thì đi, nhả côn nhanh thì chết máy".
 ## Xe số sàn lái bằng phím thật, trên bãi phẳng: đề-pa đúng thì đi, nhả côn nhanh thì chết máy, đề lại rồi đi tiếp. Cả đồng hồ, tiếng
 ## máy và câu nhắc phải theo trạng thái máy. Rồi tới các hỗ trợ và việc đổi hộp số trong cài đặt.
 

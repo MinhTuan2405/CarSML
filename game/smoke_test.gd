@@ -1,4 +1,5 @@
 extends RefCounted
+## Bảo vệ: V01-01 "một hàm Rust chạy được trong Godot trên Linux; bản Windows mở được bằng Wine".
 ## Kiểm tra lõi Rust nạp được và tính đúng. Không dùng model, chạy được với --headless.
 ## Lớp Rust gọi qua ClassDB: nếu thiếu thư viện thì báo FAIL thay vì hỏng cả script.
 

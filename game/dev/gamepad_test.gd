@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V02-05 "lái hết đoạn mẫu bằng tay cầm".
 ## Test tay cầm bằng sự kiện giả, không cần tay cầm thật. Chưa nói gì về thiết bị thật: thứ tự nút, độ trôi của cần, rung.
 ## gamepad        lái HẾT tuyến mẫu chỉ bằng cần và cò, có giao thông; giữa đường phanh chậm lại, đổi camera, bật xi nhan
 ## gamepad_parts  vùng chết, đường cong, giới hạn lái theo tốc độ, số sàn, rung, rút tay cầm, dòng phím ở HUD

@@ -34,7 +34,41 @@ TOOLCHAIN_IMAGE=carsml-toolchain:$(sha256sum "$ROOT/scripts/docker/Dockerfile" |
 LOG_DIR=$ROOT/.scratch/logs
 mkdir -p "$LOG_DIR"
 
-step() { printf '\n==> %s\n' "$*"; }
+step() {
+  end_step
+  printf '\n==> %s\n' "$*"
+  [[ -z ${TIME_STEPS:-} ]] || STEP=$* STEP_AT=$(now)
+}
+
+# Giờ giấc. build-all.sh và test.sh ghi thời gian từng phần vào $TIMES rồi script ngoài cùng in bảng (`print_times`). Script đặt TIME_STEPS=1 thì mỗi
+# `step` là một phần; `timed` đo cả một script con. Giây CPU không gồm việc trong container docker.
+start_times() { # script ngoài cùng tạo file, script được nó gọi thì dùng chung
+  [[ -z ${TIMES:-} ]] || return 0
+  export TIMES=$LOG_DIR/times.tsv
+  : >"$TIMES"
+  OWNS_TIMES=1
+}
+# Giây đồng hồ và giây CPU của mọi tiến trình con đã xong.
+now() { awk -v wall="$EPOCHREALTIME" '{ print wall, ($16 + $17) / 100 }' "/proc/$$/stat"; }
+record_time() { # <loại> <tên> <lúc bắt đầu, từ now>
+  awk -v kind="$1" -v name="$2" -v a="$3" -v b="$(now)" 'BEGIN { split(a, x, " "); split(b, y, " ")
+    printf "%s\t%s\t%.1f\t%.1f\t0\n", kind, name, y[1] - x[1], y[2] - x[2] }' >>"$TIMES"
+}
+end_step() {
+  [[ -n ${STEP:-} ]] || return 0
+  record_time step "$STEP" "$STEP_AT"
+  STEP=
+}
+timed() { # <tên> <lệnh...>
+  local name=$1 at; at=$(now); shift
+  "$@"
+  record_time script "$name" "$at"
+}
+print_times() {
+  [[ -n ${OWNS_TIMES:-} ]] || return 0
+  step "Thời gian (tải máy lúc xong: $(cut -d' ' -f1-3 /proc/loadavg))"
+  python3 "$ROOT/scripts/tests/run.py" report | tee "$LOG_DIR/times.txt"
+}
 die() { printf 'LỖI: %s\n' "$*" >&2; exit 1; }
 
 app_version() { sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1; }
@@ -143,9 +177,33 @@ odd_warnings() { # <log>
 check_result() { # <mã thoát> <log>
   show_log "$2"
   if odd_warnings "$2" >/dev/null; then die "Có ERROR hoặc WARNING không mong đợi trong $2: $(odd_warnings "$2" | sort -u | head -5)"; fi
-  if [[ $1 -ne 0 ]] || ! tr -d '\r' <"$2" | grep -qE '^\[(SMOKE|DRIVE|MENU)\] RESULT PASS$' || grep -q 'SCRIPT ERROR' "$2"; then
+  if [[ $1 -ne 0 ]] || ! tr -d '\r' <"$2" | grep -qE '^\[(SMOKE|DRIVE|MENU|AUDIO)\] RESULT PASS$' || grep -q 'SCRIPT ERROR' "$2"; then
     die "Test FAIL (mã thoát $1), xem $2"
   fi
+}
+
+# Chạy các bài trong scripts/tests/godot.txt (không ghi tên là tất cả) rồi chấm từng log. Mỗi bài một dòng, bài hỏng thì in cả log.
+run_godot_tests() { # [tên bài...]
+  local names name rc out bad=() users
+  names=$(python3 "$ROOT/scripts/tests/run.py" names "$@") || return 1
+  # user:// của mỗi bài nằm ở thư mục tạm, không đụng cài đặt của người đang dùng máy.
+  users=$(mktemp -d)
+  for name in $names; do rm -f "$LOG_DIR/$name".{log,rc}; done
+  rc=0
+  GODOT=$GODOT LOG_DIR=$LOG_DIR TEST_USERS=$users python3 "$ROOT/scripts/tests/run.py" godot "$@" || rc=$?
+  rm -rf "${users:?}"
+  [[ $rc -eq 0 ]] || die "Không chạy hết được các bài Godot"
+  for name in $names; do
+    rc=$(cat "$LOG_DIR/$name.rc")
+    if [[ $name == plain-game ]]; then
+      out=$([[ $rc -eq 0 ]] || die "Game thường thoát với mã $rc"; check_frame_limit "$LOG_DIR/$name.log") 2>&1 && echo "PASS $name: $out" && continue
+    else
+      out=$(check_result "$rc" "$LOG_DIR/$name.log" 2>&1) && echo "PASS $name" && continue
+    fi
+    printf '%s\n' "$out"
+    bad+=("$name")
+  done
+  ((${#bad[@]} == 0)) || die "Bài Godot không đạt: ${bad[*]}. Chạy lại riêng: scripts/test.sh --only ${bad[*]}"
 }
 
 # Nhận ảnh vừa chụp ở <mới> vào <đích>: phải đủ và đúng danh sách, game thoát 0, log không có lỗi. In mọi lý do hỏng rồi mới thoát.

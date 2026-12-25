@@ -1,4 +1,5 @@
 extends Node
+## Bảo vệ: V01-07 "số trên đồng hồ khớp giá trị trong lõi mô phỏng"; V01-10 (tiếng xe theo trạng thái máy).
 ## Test đồng hồ và tiếng xe trong cảnh chơi, chạy headless, không cần model:
 ##   godot --headless --audio-driver Dummy --fixed-fps 60 --path game res://dev/gauge_test.tscn
 ## Mỗi khung hình so điều bảng đồng hồ đang hiện (`Dashboard.reading()`) với `CarSim.get_state()` hỏi thẳng lõi.

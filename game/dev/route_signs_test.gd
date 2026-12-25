@@ -1,4 +1,5 @@
 extends "res://dev/signs_test.gd"
+## Bảo vệ: V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 (ba chỗ trống trên tuyến có biển).
 ## `--drive-test hnhp_signs`: biển và đèn của tuyến đang chơi, dựng cùng phố, ngoại thành và cây như trong game. Các phép kiểm ở signs_test.gd.
 
 const RouteScenery := preload("res://world/route_scenery.gd")

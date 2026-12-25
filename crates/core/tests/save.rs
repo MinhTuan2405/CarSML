@@ -1,3 +1,4 @@
+//! Bảo vệ: V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe"; mục 44.
 //! Lưu chuyến đi: chụp xe giữa chừng, qua file, nạp vào một xe mới rồi chạy tiếp phải trùng khít từng nhịp với xe không dừng.
 
 mod common;

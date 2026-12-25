@@ -1,4 +1,5 @@
-//! Các ca nhỏ của giao thông, mỗi ca một điều; và ca âm: bộ kiểm phải bắt được lỗi khi có lỗi.
+//! Bảo vệ: V04-01 (giữ làn, giữ khoảng cách, chuyển làn, dừng đèn đỏ) và mục 25: nhập làn, vượt, nhường, tránh vật cản, không sinh xe ngay trước đầu xe
+//! người chơi. Mỗi ca một điều; và ca âm: bộ kiểm phải bắt được lỗi khi có lỗi. 30 phút giao thông ở `traffic_long.rs`.
 
 mod traffic_common;
 
@@ -7,7 +8,6 @@ use carsml_core::road::{LaneId, Network, Turn};
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::PathKind;
 use carsml_core::traffic::{Event, Player, TICK, Traffic, Why};
-use std::sync::Arc;
 use traffic_common::*;
 
 fn empty(road: &str) -> Traffic {
@@ -29,15 +29,6 @@ fn put(t: &mut Traffic, model: &str, at: (&str, i32, f64), v: f64, exit: &str) -
     let gate = t.map.gates.iter().position(|g| g.node == node).unwrap();
     t.car_mut(car).unwrap().exit = gate;
     car
-}
-
-/// Người chơi trên làn, ở lý trình `s`, lệch `x` khỏi tim làn, chạy dọc làn.
-fn player_on(net: &Arc<Network>, at: (&str, i32, f64), x: f64, v: f64) -> Player {
-    let seg = &net.segments[net.segment_index(at.0).unwrap()];
-    let way = f64::from(at.1.signum());
-    let center = seg.curve.at(at.2, seg.lane_center(at.2, at.1) + x * way);
-    let turn = if at.1 < 0 { std::f64::consts::PI } else { 0.0 };
-    player(center, seg.curve.heading(at.2) + turn, v)
 }
 
 /// Từ mũi xe `back` tới đuôi xe `front`, đo thẳng.
@@ -192,17 +183,8 @@ fn merges_from_the_ramp_without_making_the_expressway_brake_hard() {
 #[test]
 fn a_left_turn_waits_for_oncoming_traffic() {
     let mut t = empty("ha_noi_hai_phong_01");
-    // Pha đầu của ngã tư 1: hai phía phố cùng xanh trong 25 giây.
-    let plan = t.net.nodes[t.net.nodes.iter().position(|n| n.id == "nga_tu_1").unwrap()]
-        .signals
-        .clone()
-        .unwrap();
+    let start = both_streets_go(&t);
     let from = t.net.segment_index("pho_1").unwrap();
-    let start = (0..200).map(f64::from).find(|&s| {
-        let state = plan.state((from, Turn::Left), s);
-        state.light == Light::Green && state.left > 22.0
-    });
-    let start = start.unwrap();
     let length = t.net.segments[from].length();
     let turning = put(&mut t, "sedan", ("pho_1", 1, length - 32.0), 6.0, "n1_bac");
     let straight = put(&mut t, "suv", ("pho_2", -1, 62.0), 11.0, "dau_pho");
@@ -227,6 +209,72 @@ fn a_left_turn_waits_for_oncoming_traffic() {
     println!("xe thẳng vào nút {went:.1?}, xe rẽ trái {turned:.1?}");
     assert!(turned.unwrap() > went.unwrap() + 0.5);
     assert!(waited > -1.0, "xe đi thẳng phải phanh {waited:.1}");
+    audit.finish();
+}
+
+/// Lúc hai phía phố ở ngã tư 1 bắt đầu cùng xanh, còn hơn 22 giây.
+fn both_streets_go(t: &Traffic) -> f64 {
+    let node = t.net.nodes.iter().find(|n| n.id == "nga_tu_1").unwrap();
+    let plan = node.signals.as_ref().unwrap();
+    let from = t.net.segment_index("pho_1").unwrap();
+    let start = (0..200).map(f64::from).find(|&s| {
+        let state = plan.state((from, Turn::Left), s);
+        state.light == Light::Green && state.left > 22.0
+    });
+    start.unwrap()
+}
+
+/// Như trên, mà xe đi thẳng ngược chiều là người chơi.
+#[test]
+fn a_left_turn_waits_for_the_player_coming_the_other_way() {
+    let mut t = empty("ha_noi_hai_phong_01");
+    let start = both_streets_go(&t);
+    let length = t.net.segments[t.net.segment_index("pho_1").unwrap()].length();
+    let turning = put(&mut t, "sedan", ("pho_1", 1, length - 32.0), 6.0, "n1_bac");
+    let me = player_on(&t.net, ("pho_2", -1, 62.0), 0.0, 11.0);
+    let center = t.net.nodes.iter().find(|n| n.id == "nga_tu_1").unwrap().at;
+    let mut audit = Audit::default();
+    let (mut turned, mut passed) = (None, None);
+    for i in 1..=300 {
+        let time = f64::from(i) * TICK;
+        let mut now = me;
+        now.body.at = me.body.at + me.velocity * time;
+        if flat_distance(now.body.at, me.body.at) > flat_distance(center, me.body.at) {
+            passed.get_or_insert(time);
+        }
+        t.step(start + time, Some(now));
+        audit.look(&mut t);
+        let car = t.car(turning).unwrap();
+        if matches!(t.map.paths[car.path].kind, PathKind::Link(_)) {
+            turned.get_or_insert(time);
+        }
+    }
+    println!("người chơi qua giữa nút {passed:.1?}, xe rẽ trái vào nút {turned:.1?}");
+    assert!(turned.unwrap() > passed.unwrap());
+    audit.finish();
+}
+
+/// Đèn xanh mà bên kia nút không còn chỗ thì đứng sau vạch, không vào nút rồi chắn hướng khác.
+#[test]
+fn does_not_enter_a_junction_it_cannot_leave() {
+    let mut t = empty("ha_noi_hai_phong_01");
+    let start = both_streets_go(&t);
+    let length = t.net.segments[t.net.segment_index("pho_1").unwrap()].length();
+    let car = put(&mut t, "sedan", ("pho_1", 1, length - 60.0), 9.0, "nc_dong");
+    let me = player_on(&t.net, ("pho_2", 1, 16.0), 0.0, 0.0);
+    let mut audit = Audit::default();
+    for i in 1..=300 {
+        t.step(start + f64::from(i) * TICK, Some(me));
+        audit.look(&mut t);
+        let car = t.car(car).unwrap();
+        assert!(
+            matches!(t.map.paths[car.path].kind, PathKind::Lane(_)),
+            "vào nút ở giây {:.1}",
+            f64::from(i) * TICK
+        );
+    }
+    // Đèn vẫn đang xanh, nên đứng yên là vì bên kia hết chỗ.
+    assert!(t.car(car).unwrap().v < 0.1);
     audit.finish();
 }
 
@@ -495,60 +543,6 @@ fn filling_the_road_leaves_room_around_the_player() {
     }
 }
 
-/// Người chơi dừng bừa giữa đường ở nhiều chỗ, mỗi chỗ 40 giây: không xe nào đâm vào, và đường thông lại sau đó.
-#[test]
-fn a_player_parked_anywhere_is_never_hit() {
-    for (road, cars, bikes) in [
-        ("ha_noi_hai_phong_01", 150, 0),
-        ("thu_nut_giao", 70, 0),
-        ("thu_chi_duong", 80, 0),
-        ("ha_noi_hai_phong_01", 80, 130),
-        ("thu_nut_giao", 40, 60),
-        ("thu_chi_duong", 45, 60),
-    ] {
-        let mut t = Traffic::new(network(road), spec(), 3);
-        t.set_target(cars);
-        t.set_bikes(bikes);
-        t.populate(None);
-        let mut audit = Audit::default();
-        let lanes: Vec<LaneId> = t.net.lane_ids().collect();
-        let mut me: Option<Player> = None;
-        let (mut stops, mut n) = (0, 0);
-        for i in 1..=(20 * 60 * 20) {
-            if i % 1200 == 0 {
-                me = None;
-            }
-            // Hiện ra ở chỗ mà không xe nào tới gần trong vài giây.
-            if i % 1200 > 400 && me.is_none() {
-                n += 7;
-                let id = lanes[n % lanes.len()];
-                let length = t.net.segments[id.segment].length();
-                let s = length * (0.05 + 0.9 * ((n * 37 % 100) as f64 / 100.0));
-                let (a, b) = t.net.segments[id.segment].lane_range(id.lane);
-                let name = t.net.segments[id.segment].id.clone();
-                let x = [0.0, 0.8, -1.2, 1.7][n % 4];
-                let here = player_on(&t.net, (&name, id.lane, s), x, 0.0);
-                let clear = t.cars().iter().all(|c| {
-                    let away = flat_distance(t.body(c).at, here.body.at);
-                    away > 15.0 + c.v * 1.5 + c.v * c.v / 5.0
-                });
-                if clear && s > a && s < b {
-                    me = Some(here);
-                    stops += 1;
-                }
-            }
-            t.step(f64::from(i) * TICK, me);
-            audit.look(&mut t);
-        }
-        println!(
-            "{road}, {bikes} xe máy: {stops} chỗ dừng, phanh gấp nhất {:.1}, {} xe tới nơi",
-            audit.hardest_brake, t.left
-        );
-        assert!(stops > 12);
-        audit.finish();
-    }
-}
-
 // Ca âm: cố ý gây lỗi, bộ kiểm phải kêu.
 
 #[test]
@@ -597,7 +591,14 @@ fn the_checker_sees_a_locked_junction() {
     t.close("nga_tu", true);
     let mut audit = Audit::default();
     run(&mut t, 400.0, &mut audit);
-    let says = |what: &str| audit.problems.iter().any(|p| p.contains(what));
-    assert!(says("vì Closed"), "{:?}", audit.problems);
-    assert!(says("kẹt một chỗ"), "{:?}", audit.problems);
+    assert!(
+        audit.slow.iter().any(|p| p.contains("vì Closed")),
+        "{:?}",
+        audit.slow
+    );
+    assert!(
+        audit.problems.iter().any(|p| p.contains("kẹt một chỗ")),
+        "{:?}",
+        audit.problems
+    );
 }

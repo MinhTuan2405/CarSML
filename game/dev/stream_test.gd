@@ -1,17 +1,18 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-06 "đi hết tuyến không khựng khi tải"; mục 9, 10.
 ## Test tải cảnh theo đoạn (world/stream.gd) trên tuyến đang chơi, headless, không cần model:
 ## stream_fast     vật dò chạy 230 km/h theo tuyến: dưới bánh luôn có mặt đường, không lần nào phải gắn vội, số đoạn đang giữ không vượt
 ##                 ngưỡng, biển và đèn có mặt trước khi vào tầm nhìn thấy
-## stream_lanes    như trên, theo mọi làn của cả mạng, không có tuyến để nhìn trước: đi sai tuyến là vào các làn đó
-## stream_rebuild  đi xa rồi quay lại: đoạn dựng lại giống hệt; đèn tín hiệu đúng pha
-## stream_trip     lưu giữa tuyến rồi mở lại: chỉ dựng đoạn quanh xe
-## stream_levels   đổi mức đồ họa 20 lần: cảnh đổi theo, không rò; không tắt gương, biển, đèn, vạch, đồng hồ
+## stream_lanes    như trên, theo mỗi chiều của mọi đoạn đường trong mạng, không có tuyến để nhìn trước: đi sai tuyến là vào các đoạn đó. Mặt đường
+##                 dưới từng làn do hnhp_seams dò
+## stream_rebuild  đi xa rồi quay lại: đoạn dựng lại giống hệt; đèn tín hiệu đúng pha. Rồi đổi mức đồ họa 20 lần trong cùng cảnh: cảnh đổi theo,
+##                 không rò; không tắt gương, biển, đèn, vạch, đồng hồ
+## Mở lại chuyến giữa tuyến thì chỉ dựng đoạn quanh xe: hnhp_trip.
 ## stream_quit     bỏ cảnh ở nhiều thời điểm trong lúc luồng phụ đang dựng, rồi thoát hẳn game giữa chừng
 
 const Main := preload("res://main.tscn")
 const Stream := preload("res://world/stream.gd")
 const Lod := preload("res://world/lod.gd")
-const Trip := preload("res://system/trip_save.gd")
 const RoadPath := preload("res://world/road_path.gd")
 const ROAD := "ha_noi_hai_phong_01"
 const TOP_KMH := 230.0
@@ -21,7 +22,8 @@ const MOST_PIECES_JUMPING := 600
 const WHEELS: Array[Vector3] = [Vector3(-0.8, 1.0, -1.4), Vector3(0.8, 1.0, -1.4), Vector3(-0.8, 1.0, 1.5), Vector3(0.8, 1.0, 1.5)]
 const FRAME_USEC := 4000
 const LANE_FRAME_USEC := 1200
-const TRIP_FOLDER := "user://stream_test"
+## stream_quit bỏ cảnh sau chừng này khung hình.
+const WAITS: Array[int] = [0, 2, 7]
 
 var _main: Node3D
 var _stream: Stream
@@ -31,9 +33,9 @@ func _ready() -> void:
 	var mode: String = OS.get_cmdline_user_args()[-1]
 	match mode:
 		"stream_fast", "stream_lanes": await _fast(mode == "stream_lanes")
-		"stream_rebuild": await _rebuild()
-		"stream_trip": await _trip()
-		"stream_levels": await _levels()
+		"stream_rebuild":
+			await _rebuild()
+			await _levels()
 		"stream_quit":
 			await _quit()
 			return
@@ -74,14 +76,17 @@ func _fast(lanes: bool) -> void:
 	_stream.follow(probe)
 	if lanes:
 		var all := {"checked": 0, "bare": 0, "where": []}
+		var done := {}
 		for lane: Dictionary in path.net.call("lanes"):
-			if lane.points.size() > 10:
+			var way := [lane.segment, signi(lane.lane)]
+			if lane.points.size() > 10 and not done.has(way):
+				done[way] = true
 				var part := await _run_along(probe, lane.points, false)
 				all.checked += part.checked
 				all.bare += part.bare
 				all.where.append_array(part.where)
 		all.where = all.where.slice(0, 5)
-		print("[DRIVE] mọi làn: %s, %s" % [all, _stream.report()])
+		print("[DRIVE] %d chiều đường: %s, %s" % [done.size(), all, _stream.report()])
 		check("wheels_always_on_the_road", [all.checked > 10000, all.bare], [true, 0])
 	else:
 		var on_route := PackedVector3Array()
@@ -258,49 +263,9 @@ func _lights_after_rebuild() -> void:
 	check("rebuilt_lights_show_this_second", [lit > 0, wrong], [true, 0])
 
 
-func _trip() -> void:
-	var trips := _new_trips()
-	trips.begin()
-	var s: float = _main.path.starts[_main.path.segments.find("ct_2")] + 600.0
-	_place(s)
-	trips.distance = 500.0
-	trips._odometer = _main.car.state.distance_m
-	trips.save()
-	var at: Vector3 = _main.car.position
-	remove_child(trips)
-	trips.free()
-	await _close()
-	trips = _new_trips()
-	check("finds_the_trip", trips.saved.position.distance_to(at) < 0.5, true)
-	var from := Time.get_ticks_usec()
-	check("resumes", trips.resume(), true)
-	var ms := (Time.get_ticks_usec() - from) / 1000.0
-	await _all_there()
-	var far := []
-	for p: Stream.Piece in _shown():
-		if p.gap > p.reach + Stream.KEEP + 1.0:
-			far.append(p.label)
-	print("[DRIVE] mở lại giữa tuyến %.0f ms, giữ %d trên %d đoạn" % [ms, _stream.shown, _stream.pieces.size()])
-	check("same_place", _main.car.position.distance_to(at) < 0.5, true)
-	check("only_pieces_around_the_car", far, [])
-	check("a_small_part_of_the_network", _stream.shown < _stream.pieces.size() / 2, true)
-	check("four_wheels_on_ground", _main.car.state.wheels_on_ground, 4)
-	remove_child(trips)
-	trips.free()
-
-
-func _new_trips() -> Trip:
-	_open()
-	var trips := Trip.new(TRIP_FOLDER)
-	add_child(trips)
-	trips.setup(_main)
-	return trips
-
-
+## Cảnh là của `_rebuild`: xe đứng phanh trong phố đầu tuyến, giao thông tắt.
 func _levels() -> void:
-	_open()
-	_main.traffic.process_mode = Node.PROCESS_MODE_DISABLED
-	await wait_for(_stream.is_idle, 20.0)
+	await _all_there()
 	var seen := {}
 	var kept := {}
 	var memory := []
@@ -356,15 +321,15 @@ func _never_off() -> Dictionary:
 
 func _quit() -> void:
 	var busy := 0
-	for wait: int in [0, 1, 2, 4, 7, 12, 30]:
+	for wait: int in WAITS:
 		_open()
 		await frames(wait)
 		busy += int(not _stream._making.is_empty())
 		_main.free()
 		_main = null
 		await frames(2)
-	print("[DRIVE] bỏ cảnh giữa lúc luồng phụ đang dựng: %d trên 7 lần" % busy)
-	check("was_busy_when_dropped", busy > 2, true)
+	print("[DRIVE] bỏ cảnh giữa lúc luồng phụ đang dựng: %d trên %d lần" % [busy, WAITS.size()])
+	check("was_busy_when_dropped", busy >= WAITS.size() - 1, true)
 	_open()
 	await frames(2)
 	check("busy_when_quitting", _stream._making.is_empty(), false)

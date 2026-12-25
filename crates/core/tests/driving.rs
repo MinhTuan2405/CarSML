@@ -1,9 +1,10 @@
+//! Bảo vệ: V01-05 (tăng tốc, phanh, rẽ, lùi), V02-06 (0-100, phanh 100-0); mục 18.
 //! Kiểm tra cảm giác lái cơ bản của sedan cỡ D so với số của hãng và mức hợp lý cho xe cùng cỡ.
 //! Xem số đo: `cargo test -p carsml-core --test driving -- --nocapture`.
 
 mod common;
 
-use carsml_core::units::{kmh_to_ms, ms_to_kmh};
+use carsml_core::units::kmh_to_ms;
 use carsml_core::vehicle::{Controls, Selector, TICK, VehicleSim};
 use common::*;
 
@@ -241,15 +242,6 @@ fn stays_straight_and_stable_at_high_speed() {
         println!("{kmh} km/h sau khi giật lái: {:.5} rad/s", s.yaw_rate);
         assert!(s.yaw_rate.abs() < 1e-3 && sideways(&car).abs() < 0.02);
     }
-}
-
-#[test]
-fn creeps_from_standstill_and_brake_holds_it() {
-    let mut car = ready(Selector::D);
-    assert_eq!(car.state().speed, 0.0, "đạp phanh ở D thì đứng yên");
-    car.set_controls(Controls::default());
-    run(&mut car, &flat(), 15.0);
-    assert_between("Tốc độ bò, km/h", ms_to_kmh(car.state().speed), 5.0, 8.0);
 }
 
 #[test]

@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V02-07 "cần số ở đúng vị trí từng số", tiếng vào số và nghiến số.
 ## Tiếng hộp số và cần số trong cabin, lái bằng phím thật trên bãi phẳng: mỗi sự kiện của lõi phát đúng một tiếng, đúng khung hình đó;
 ## cần số đi theo rãnh tới đúng ô. Đếm số lần phát, không đo âm thanh (tools/record_car_audio.sh gearbox đo).
 

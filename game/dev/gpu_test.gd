@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V01-16 (chạy trên card rời, FPS không vượt tần số màn hình khi để mặc định).
 ## Chọn card, mở lại game, giới hạn FPS, lớp F3. Chạy: godot [--headless] --path game -- --gpu-test <bài>
 ##   logic     luật chọn card với danh sách giả, tham số mở lại, giới hạn FPS theo màn hình và focus (headless)
 ##   relaunch  mở tiến trình con thật: con trả lời được, từ chối, chết, treo (headless)

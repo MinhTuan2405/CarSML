@@ -1,4 +1,5 @@
 extends RefCounted
+## Bảo vệ: V02-05 (gán lại phím); V01-08.
 ## Bài `--menu-test controls`: màn hình "Điều khiển" bấm bằng chuột, phím và tay cầm giả, trong game mở bằng ui/shell.gd.
 ## `t` là menu_test.gd, cho mượn `_check`, `_frames`, `_press`.
 

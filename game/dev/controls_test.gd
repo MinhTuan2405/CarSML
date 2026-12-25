@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V01-08 "mọi phím hoạt động và có trong màn hình hướng dẫn phím".
 ## Test bàn phím: hỗ trợ sang số bật và tắt, từng phím trong Input Map phải có tác dụng, bảng hướng dẫn phải liệt kê đúng các phím đó, và giữ hết lái
 ## ở tốc độ cao không làm xe quay đầu.
 

@@ -1,3 +1,4 @@
+//! Bảo vệ: V03-04 "biển và đèn đúng vị trí"; mục 28.
 //! Thư viện biển, chỗ đặt biển và đèn tín hiệu của các mạng đường trong `data/roads/`.
 
 mod road_common;

@@ -1,4 +1,5 @@
 extends "res://dev/camera_test.gd"
+## Bảo vệ: V02-08 "không khung hình nào camera nằm trong vật cản hay trong thân xe; tốc độ và số đọc được".
 ## Camera sau xe, dùng cách xem từng khung hình của camera_test.gd.
 ## chase         tài xế máy lái hết tuyến có giao thông, đổi góc 20 lần ở cạnh cột đèn, dưới giá long môn, sát hộ lan;
 ##               tốc độ và số ở góc màn hình so với lõi ở mọi khung hình.
