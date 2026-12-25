@@ -167,7 +167,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Mặt va chạm của cả mạng tuyến mới | `--drive-test hnhp_seams`: 1,0 triệu tia dò | PASS: không chỗ hở, không gờ |
 | Lưu ở giữa phố, trong bãi đỗ, trên cao tốc của tuyến mới rồi mở lại | `--drive-test hnhp_trip` | PASS: đúng chỗ, đúng tốc độ, đúng pha đèn, lái tiếp được |
 | Chuyến lưu ở cao tốc mẫu vẫn tiếp tục được khi game đã mở tuyến mới; "Chuyến mới" thì về tuyến mới | `--menu-test trip_roads` | PASS |
-| Rẽ phải nhầm ở ngã tư thứ hai trong phố, GPS tính lại một lần rồi dẫn tới đích | `--drive-test hnhp_guide` | PASS. Thời gian tính lại ở luồng phụ: 4,4 ms lúc lái; từ 58 chỗ khắp mạng 7 km thì giữa 0,4 ms, lâu nhất 5,2 ms (lúc máy bận từng đo 28 ms). Luồng chính bận 0,23 ms |
+| Rẽ phải nhầm ở ngã tư thứ hai trong phố, GPS tính lại một lần rồi dẫn tới đích | `--drive-test hnhp_guide` | PASS. Thời gian tính lại ở luồng phụ: 4,4 ms lúc lái; từ 58 chỗ khắp mạng 7 km thì giữa 0,4 ms, lâu nhất 5,2 ms (lúc máy bận từng đo 28 ms). Luồng chính bận 0,23 ms. Tới đích sau 382 giây ở cả mười lượt liền, có người đi bộ; đổi seed thì chặng tới chỗ rẽ sai mất 158 đến 383 giây tùy hàng chờ đèn, hạn 600 |
 | Hình dọc tuyến: 20 chỗ, mỗi chỗ một ảnh ghế lái và một ảnh trên cao | `tools/shoot.sh route`, đã mở từng ảnh xem | Đạt; chỗ còn yếu ghi ở mục hạn chế |
 | Dọn thư mục build ở worktree đã gộp (V02-10) | `scripts/test-clean-worktrees.sh` trên repo git tạm; `scripts/clean-worktrees.sh` (chỉ liệt kê) trên repo thật | PASS 17 ca. `--apply` chưa chạy trên repo thật |
 | Chỉ đường trong lõi (V03-05) | `cargo test -p carsml-core --test road_guidance` | PASS: chỉ dẫn, đếm ngược tới 0 trên mọi tuyến, rẽ sai, lỡ lối ra, ngõ cụt, ngược chiều; mọi làn mỗi 20 m của hai mạng thử đều ra đường không quay đầu hoặc báo không có |
@@ -415,7 +415,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
   cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
   cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt. Có thêm người đi bộ (V04-03) thì dải 52000 gặp
-  3 trên 25 lượt ở 130 ô tô, 210 xe máy, 250 người, 0 trên 25 khi không có người; ở mật độ game cả 25 seed từ 52000 vẫn đạt. V04-09 đã sửa ở nhánh riêng, chưa vào main.
+  3 trên 25 lượt ở 130 ô tô, 210 xe máy, 250 người, 0 trên 25 khi không có người; ở mật độ game cả 25 seed từ 52000 vẫn đạt. Dải 61000 hỏng 11 trên 425 lượt, **ba lượt ở mật độ game**: 61012 (không người, ô tô chạm xe máy rẽ phải ở `nga_tu_3`),
+  61019 (150 người, nút giữa `pho_2` và `dai_lo_1` khóa cứng từ giây thứ bảy), 61023 (150 người, một người đi chậm đứng chờ ở bờ quá 240 giây, đã sửa). Dải 71000, chỉ 125 lượt có người, sau lần sửa đó: 4 lượt hỏng, đều xe với xe ở 130 ô tô, 210 xe máy.
+  V04-09 đã sửa ở nhánh riêng, chưa vào main; gộp thử thì sạch cả bốn lượt đó và 9 trên 11 lượt của dải 61000, còn `ha_noi_hai_phong_01 130 210 0 61024` và `thu_chi_duong 90 130 0 61019` vẫn khóa nút.
 - Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
