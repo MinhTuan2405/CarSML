@@ -147,8 +147,16 @@ func back() -> void:
 
 
 ## Lái bằng tài xế máy, rồi trả tay lái cho bàn phím.
+## Tài xế máy ở đây lái thẳng từ ô đỗ ra phố mà không nhìn hai bên, dễ quệt vào xe máy đi sát lề. Bài này thử việc lưu chuyến nên chỉ để ô tô.
+func _without_bikes(world: Node3D) -> void:
+	if world.traffic.bikes != 0:
+		world.traffic.bikes = 0
+		world.traffic.restart()
+
+
 func _drive(seconds: float) -> void:
 	var world: Node3D = _shell.world
+	_without_bikes(world)
 	world.car.driver = Autopilot.new(world.path, world.traffic)
 	await _test._frames(roundi(seconds * 60))
 	world.car.driver = world.keyboard
@@ -257,6 +265,7 @@ func roads(then: Dictionary) -> void:
 	_check("old_trip_is_gone", [FileAccess.file_exists(FILE), _shell.trips.distance], [false, 0.0])
 	_check("player_camera_is_back", _shell.get_viewport().get_camera_3d(), _shell.world.camera)
 	var world: Node3D = _shell.world
+	_without_bikes(world)
 	world.car.driver = load("res://dev/route_pilot.gd").new(world.path)
 	await _test._frames(20 * 60)
 	world.car.driver = world.keyboard
