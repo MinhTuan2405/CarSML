@@ -693,3 +693,74 @@ impl Traffic {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::road::Network;
+    use crate::traffic::map::PathKind;
+    use crate::traffic::spec::Spec;
+    use std::sync::Arc;
+
+    fn read(path: &str) -> String {
+        let root = env!("CARGO_MANIFEST_DIR");
+        std::fs::read_to_string(format!("{root}/../../data/{path}")).unwrap()
+    }
+
+    /// Lỗi V04-02: trong nút, ô tô đứng sau xe máy có lượt muộn hơn, xe máy nhường xe hướng khác có lượt ở giữa, xe ấy lại nhường ô tô.
+    /// Đứng yên cả thì xe máy phải được lượt của ô tô, còn một xe đang chạy thì chưa ai đổi lượt.
+    #[test]
+    fn three_vehicles_waiting_in_a_circle_change_turns() {
+        let net = Arc::new(Network::from_json(&read("roads/thu_chi_duong.json")).unwrap());
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        let mut t = Traffic::new(net, spec, 1);
+        let map = t.map.clone();
+        // Hai đường rẽ cắt nhau đủ xa đầu đường, để cả ba xe đứng trong nút mà chưa ai nằm trên đường của ai.
+        let found = map.junctions.iter().enumerate().find_map(|(j, junction)| {
+            let pairs = junction
+                .links
+                .iter()
+                .flat_map(|&a| junction.links.iter().map(move |&b| (a, b)));
+            let mut far = pairs.filter(|&(a, b)| {
+                matches!(junction.meeting_of((a, false), (b, false)),
+                    Some(Meeting::Cross { mine, theirs }) if mine.0 > 10.0 && theirs.0 > 4.0)
+            });
+            far.next().map(|(a, b)| (j, a, b))
+        });
+        let (junction, link, across) = found.unwrap();
+        let lane = map.junctions[junction].lanes[0];
+        let PathKind::Lane(lane) = map.paths[lane].kind else {
+            unreachable!()
+        };
+        for model in ["sedan", "sedan", "xe_so"] {
+            t.place(model, lane, 40.0, 0.0).unwrap();
+        }
+        let (car, other, bike) = (0, 1, 2);
+        let bike_id = t.cars[bike].id;
+        let places = [
+            (car, link, 3.0, 1, Why::Behind(bike_id)),
+            (other, across, 1.0, 2, Why::Yield),
+            (bike, link, 7.0, 3, Why::Yield),
+        ];
+        for moving in [true, false] {
+            for (i, path, u, order, why) in places {
+                let c = &mut t.cars[i];
+                (c.path, c.u, c.v, c.why) = (path, u, 0.0, why);
+                c.grant = Some(Grant {
+                    junction,
+                    link: path,
+                    order,
+                    since: 0.0,
+                    waited: 0.0,
+                });
+            }
+            if moving {
+                t.cars[other].v = 1.0;
+            }
+            t.fill_slots();
+            t.grant_junctions();
+            let orders = [car, other, bike].map(|i| t.cars[i].grant.unwrap().order);
+            assert_eq!(orders, if moving { [1, 2, 3] } else { [3, 2, 1] });
+        }
+    }
+}

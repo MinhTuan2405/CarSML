@@ -25,8 +25,8 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | Bài | Giây thật | Giây CPU | CPU trước | Loại | Bảo vệ | Quyết định |
 |---|---|---|---|---|---|---|
 | `smoke-linux` | ? | ? | 1 | yêu cầu | V01-01 "một hàm Rust chạy được trong Godot trên Linux"; mỗi hàm của cầu nối một dòng kiểm | Giữ; chạy cả ở tầng nhanh |
-| `drive-hnhp_traffic` | ? | ? | - | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm ai, không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03 | Giữ, dài vì phải đi hết tuyến. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
-| `drive-hnhp_guide` | ? | ? | - | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive` |
+| `drive-hnhp_traffic` | ? | ? | 132 | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm ai, không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03 | Giữ, dài vì phải đi hết tuyến. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
+| `drive-hnhp_guide` | ? | ? | 79 | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive` |
 | `drive-hnhp_drive` | ? | ? | 46 | yêu cầu | V03-03 "lái được từ bãi đỗ đến lối ra": đúng làn, dừng đèn đỏ, không vấp, không rời đường | Giữ, dài vì phải đi hết tuyến |
 | `drive-hnhp_queue` | ? | ? | 54 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
 | `drive-hnhp_trip` | ? | ? | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
@@ -77,21 +77,21 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `gpu-relaunch` | ? | ? | 4 | yêu cầu | V01-16: mở lại game trên card rời, có đường lùi | Giữ |
 | `gpu-cap` | ? | ? | 5 | yêu cầu | V01-16 "FPS không vượt tần số màn hình khi để mặc định" | Giữ |
 | `plain-game` | ? | ? | 13 | yêu cầu | V01-16: game mở như người chơi mở, menu không vượt giới hạn FPS; log sạch (V02-09) | Giữ |
-| `menu-trip` | ? | ? | - | yêu cầu | V03-07, mục 44: tiếp tục, hỏi lại, thoát giữa đường | Giữ |
+| `menu-trip` | ? | ? | 18 | yêu cầu | V03-07, mục 44: tiếp tục, hỏi lại, thoát giữa đường | Giữ |
 | `menu-trip_back` | ? | ? | - | yêu cầu | V03-07 "thoát giữa đường, mở lại": tiến trình khác mở lại đúng chỗ, file hỏng | Giữ; dài vì mỗi ca file hỏng phải mở lại vỏ game |
 | `menu-trip_roads` | ? | ? | - | yêu cầu | V03-05, V03-07: chuyến ở mạng khác, chuyến đã tính lại đường | Giữ |
-| `menu-routes` | ? | ? | - | yêu cầu | V03-05, mục 12: màn hình chọn tuyến | Giữ |
-| `menu-buttons` | ? | ? | - | yêu cầu | V01-11 "không có nút bấm nào không hoạt động" | Giữ |
-| `menu-controls` | ? | ? | - | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng | Giữ |
+| `menu-routes` | ? | ? | 19 | yêu cầu | V03-05, mục 12: màn hình chọn tuyến | Giữ |
+| `menu-buttons` | ? | ? | 18 | yêu cầu | V01-11 "không có nút bấm nào không hoạt động" | Giữ |
+| `menu-controls` | ? | ? | 15 | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng | Giữ |
 | `menu-layout` | ? | ? | - | yêu cầu | V01-11, mục 46: menu nằm trong màn hình ở mọi cỡ cửa sổ | Giữ |
 | `menu-fps` | ? | ? | - | yêu cầu | V01-16: giới hạn FPS lúc lái, đổi cài đặt, mất focus | Giữ |
-| `menu-write` | ? | ? | - | yêu cầu | V01-11 "tắt mở lại game vẫn giữ cài đặt", nửa đầu | Giữ |
-| `menu-read` | ? | ? | - | yêu cầu | V01-11, nửa sau: tiến trình khác đọc lại | Giữ |
-| `menu-offer` | ? | ? | - | yêu cầu | V01-14 "thấy báo có bản mới" | Giữ |
-| `menu-quit` | ? | ? | - | yêu cầu | V01-11: nút Thoát kết thúc tiến trình | Giữ |
-| `menu-safe` | ? | ? | - | yêu cầu | V01-16, mục 50: chế độ an toàn | Giữ |
-| `menu-broken` | ? | ? | - | yêu cầu | Mục 50: file cài đặt hỏng | Giữ |
-| `menu-update` | ? | ? | - | yêu cầu | V01-14: hỏi, tải, kiểm, giải nén với máy chủ giả, các ca lỗi | Giữ |
+| `menu-write` | ? | ? | <1 | yêu cầu | V01-11 "tắt mở lại game vẫn giữ cài đặt", nửa đầu | Giữ |
+| `menu-read` | ? | ? | 8 | yêu cầu | V01-11, nửa sau: tiến trình khác đọc lại | Giữ |
+| `menu-offer` | ? | ? | 10 | yêu cầu | V01-14 "thấy báo có bản mới" | Giữ |
+| `menu-quit` | ? | ? | 10 | yêu cầu | V01-11: nút Thoát kết thúc tiến trình | Giữ |
+| `menu-safe` | ? | ? | 11 | yêu cầu | V01-16, mục 50: chế độ an toàn | Giữ |
+| `menu-broken` | ? | ? | <1 | yêu cầu | Mục 50: file cài đặt hỏng | Giữ |
+| `menu-update` | ? | ? | <1 | yêu cầu | V01-14: hỏi, tải, kiểm, giải nén với máy chủ giả, các ca lỗi | Giữ |
 
 ## Test Rust
 
@@ -148,6 +148,7 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::follow::tests::settles_behind_a_slower_car_without_touching_it` | - | yêu cầu | V04-01: giữ khoảng cách |
 | `traffic::follow::tests::stops_exactly_where_asked_with_gentle_braking` | - | yêu cầu | V04-01: dừng trước vạch, phanh êm |
 | `traffic::follow::tests::travel_time_matches_a_simulation` | - | yêu cầu | V04-01: thời gian dự tính dùng để nhường |
+| `traffic::junction::tests::three_vehicles_waiting_in_a_circle_change_turns` | - | chắn lỗi cũ | V04-02: ô tô, xe máy và xe hướng khác chờ nhau thành vòng trong nút thì đổi lượt (V04-08 thêm: lỗi cấy cho thấy chưa bài bắt buộc nào giữ) |
 | `traffic::sim::tests::a_car_does_not_keep_an_older_grant_than_the_one_ahead` | - | chắn lỗi cũ | V04-01: chờ vòng tròn ở nút giao, DECISIONS "Ô tô, xe tải, xe buýt tự chạy" |
 | `traffic::sim::tests::a_long_vehicle_swings_out_no_more_than_expected` | - | chắn lỗi cũ | V04-01: xe buýt vượt xe dừng giữa lúc đổi làn quẹt đuôi |
 | `traffic::spawn::tests::random_numbers_follow_the_weights_and_the_seed` | - | yêu cầu | Mục 25: tỉ lệ loại xe; tất định theo seed |
