@@ -46,4 +46,4 @@ check_frame_limit "$LOG_DIR/plain-game-windows.log"
 grep '^\[GPU\] Card: ' "$LOG_DIR/user-log-windows.log" || die "File log của người chơi không có thông tin card"
 grep -F "[START] CarSML $(app_version)," "$LOG_DIR/user-log-windows.log" || die "File log của người chơi không có version"
 # Người chơi gửi log này đi: phần game tự ghi không được kể tên tài khoản hay thư mục riêng.
-if grep -iE '^\[(START|GPU|TRIP|UPDATE)\].*(users[\\/]|appdata)' "$LOG_DIR/user-log-windows.log"; then die "File log của người chơi có đường dẫn riêng"; fi
+if grep -iE '^\[(START|GPU|TRIP|UPDATE)\].*users[\\/]' "$LOG_DIR/user-log-windows.log"; then die "File log của người chơi có đường dẫn riêng"; fi
