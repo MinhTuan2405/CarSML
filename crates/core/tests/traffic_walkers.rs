@@ -206,6 +206,37 @@ fn turning_cars_yield_to_people_on_the_side_road() {
     }
 }
 
+/// Góc phố đông tới mức người qua xong không lên hẳn được vỉa hè: họ và người chờ qua đều không được thò chân xuống lòng đường lúc xe xanh.
+#[test]
+fn a_crowded_corner_does_not_spill_onto_the_road() {
+    let mut t = empty(HNHP);
+    let c = zebra(&t, "dai_lo_2", "nga_tu_2");
+    let mut crowd = Crowd::new();
+    for i in 0..(100.0 / TICK) as usize {
+        if i % 80 == 0 {
+            for side in [-1, 1] {
+                let from = ("dai_lo_2", side, c.s + 12.0);
+                let id = person(
+                    &mut t,
+                    "nguoi_ba",
+                    from,
+                    1.0,
+                    ("dai_lo_2", -side, c.s + 60.0),
+                );
+                let at = t.walker(id).unwrap().at;
+                let taken = |w: &Walker| w.id != id && flat_distance(w.at, at) < 1.0;
+                if t.walkers().iter().any(taken) {
+                    t.remove_walker(id);
+                }
+            }
+        }
+        t.step((i + 1) as f64 * TICK, None);
+        crowd.look(&t, None);
+    }
+    assert_eq!(crowd.problems, Vec::<String>::new());
+    assert!(crowd.crossings[0] > 10, "{:?}", crowd.crossings);
+}
+
 /// Vạch không đèn: xe tới gần thì người chờ, chờ lâu thì xe từ xa dừng êm để nhường.
 #[test]
 fn cars_stop_for_someone_waiting_where_no_lights_are() {

@@ -360,6 +360,11 @@ impl Traffic {
         found
     }
 
+    /// Bỏ người này khỏi mạng.
+    pub fn remove_walker(&mut self, id: u32) {
+        self.people.list.retain(|w| w.id != id);
+    }
+
     /// Đặt người này đứng đúng chỗ `at`, hướng về `heading`, để thử bộ kiểm.
     pub fn move_walker(&mut self, id: u32, at: Vec3, heading: f64) {
         if let Some(w) = self.people.list.iter_mut().find(|w| w.id == id) {

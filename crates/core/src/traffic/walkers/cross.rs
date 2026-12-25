@@ -118,7 +118,7 @@ impl Traffic {
         w.asks = c.zebra.is_some()
             && w.waited > ask
             && self.lights_let(c, 0.0)
-            && !self.lets_a_car_go(c);
+            && !self.lets_a_car_go(c, 0.0);
         let patience = if c.zebra.is_some() {
             GIVE_UP_AT_ZEBRA
         } else {
@@ -127,6 +127,30 @@ impl Traffic {
         if w.waited > patience {
             (w.waited, w.asks) = (0.0, false);
             self.choose_other_way(ways, people, w, Avoid::Crossing(crossing));
+        }
+    }
+
+    /// Người bị đám đông chắn ở mép bờ. Bờ bên này: được bước xuống rồi mà đèn không còn đủ lâu nữa thì ở lại; phải hỏi mỗi nhịp, vì người bị chặn
+    /// vẫn giữ ô kế đã chọn từ trước. Bờ bên kia: đã lên bờ là tới nơi, kẻo lách qua lách lại thì chân lại thò xuống lòng đường.
+    pub(super) fn held_up_at_the_kerb(&self, ways: &Ways, people: &People, w: &mut Walker) {
+        let (Some(go), Some(&(_, from))) = (w.go, w.legs.first()) else {
+            return;
+        };
+        let c = &ways.crossings[go.crossing];
+        let Some(until) = go.until.filter(|_| !c.guards.is_empty()) else {
+            return;
+        };
+        let x = c.x_of(&ways.ways[c.way], w.at);
+        let last = if from == 0 { c.stages.len() - 1 } else { 0 };
+        if until_far_side(c, x, dir_from(from), last) < 0.0 {
+            if w.blocked > 0.0 {
+                arrive(ways, c, w);
+            }
+            return;
+        }
+        let time = until_far_side(c, x, dir_from(from), until) / crossing_speed(people, w, c);
+        if !self.lights_let(c, time + SPARE / 2.0) {
+            self.step_back_from_kerb(ways, w);
         }
     }
 
@@ -208,12 +232,7 @@ impl Traffic {
         let x = way.rows[w.cell.0].s * f64::from(dir);
         let left = ((kerb + 0.6 - x) / ALONG).ceil();
         if left <= 0.0 {
-            let landing = c.landings[1 - from].0;
-            if let Some(cell) = ways.join(landing, w.at) {
-                (w.way, w.cell, w.next, w.go) = (landing, cell, Some(cell), None);
-                (w.doing, w.waited, w.hurry) = (Doing::Walk, 0.0, false);
-                w.legs.remove(0);
-            }
+            arrive(ways, c, w);
             return;
         }
         let soon = way.rows[w.cell.0].s + f64::from(dir) * 2.0 * ALONG;
@@ -380,9 +399,6 @@ impl Traffic {
         let way = &ways.ways[c.way];
         let last = if dir > 0 { c.stages.len() - 1 } else { 0 };
         let first = from.unwrap_or(c.stages.len() - 1 - last);
-        if from.is_none() && self.lets_a_car_go(c) {
-            return None;
-        }
         // Chỗ qua giữa đoạn hẹp: đợi người đi ngược lên bờ đã.
         let against = |o: &Walker| {
             o.go.is_some_and(|g| g.crossing == crossing)
@@ -394,6 +410,9 @@ impl Traffic {
         let speed = crossing_speed(people, w, c);
         let x = c.x_of(way, w.at);
         let need = |until: usize| until_far_side(c, x, dir, until) / speed + SPARE;
+        if from.is_none() && self.lets_a_car_go(c, need(last)) {
+            return None;
+        }
         let try_until = |until: usize| {
             if !c.guards.is_empty() {
                 // Đợi được một lần đỏ đủ dài để qua hết thì không dừng giữa chừng.
@@ -591,19 +610,54 @@ impl Traffic {
         gaps.min_by(f64::total_cmp)
     }
 
-    /// Có xe đứng ở vạch đã lâu chỉ vì hết người này tới người khác qua chỗ này: để nó đi trước.
-    fn lets_a_car_go(&self, c: &Crossing) -> bool {
-        let long = |k: &usize| {
-            let car = &self.cars[*k];
-            car.why == Why::Walker && car.blocked > LET_CARS_GO
-        };
-        (0..self.cars.len()).filter(long).any(|k| {
+    /// Có xe đứng đã lâu chỉ vì hết người này tới người khác qua chỗ này: để nó đi trước. Ở chỗ có đèn, xe rẽ và người qua đường được đi cùng một
+    /// lúc trong chu kỳ, nên hai bên thay phiên: một chu kỳ người giữ lại cho xe, chu kỳ sau người đi. `need` là giây mình cần để qua hết.
+    fn lets_a_car_go(&self, c: &Crossing, need: f64) -> bool {
+        let leads_here = |k: usize| {
             let path = self.cars[k].path;
             let next = self.next_path(k, path);
-            c.lanes
+            let over = c
+                .lanes
                 .iter()
-                .any(|l| l.path == path || next.is_some_and(|n| self.leads(n, l.path)))
-        })
+                .any(|l| l.path == path || next.is_some_and(|n| self.leads(n, l.path)));
+            over.then_some((path, next))
+        };
+        let Some(&guard) = c.guards.first() else {
+            return (0..self.cars.len()).any(|k| {
+                let car = &self.cars[k];
+                car.why == Why::Walker && car.blocked > LET_CARS_GO && leads_here(k).is_some()
+            });
+        };
+        let plan = c.zebra.and_then(|n| self.net.nodes[n].signals.as_ref());
+        // Đèn xe chạy thẳng ra vạch đỏ tới lúc nào thì không đổi trong suốt lượt này, nên đánh số lượt theo lúc đó.
+        let turn = plan.map_or(0, |p| {
+            (self.lights[guard].1 / p.cycle() + 1e-6).floor() as i64
+        });
+        turn % 2 == 0
+            && (0..self.cars.len()).any(|k| {
+                let kept = self.cars[k].kept > LET_CARS_GO;
+                kept && leads_here(k).is_some_and(|(path, next)| {
+                    // Xe đang đỏ ở chính vạch này thì người qua trước mũi nó không làm nó chậm thêm.
+                    if c.lanes.iter().any(|l| l.path == path) {
+                        return false;
+                    }
+                    next.is_none_or(|n| match self.lights[n] {
+                        (Light::Green, _) => true,
+                        (Light::Red, until) => until - self.time < need,
+                        (Light::Yellow, _) => false,
+                    })
+                })
+            })
+    }
+}
+
+/// Đã lên bờ bên kia: đi tiếp trên vỉa hè.
+fn arrive(ways: &Ways, c: &Crossing, w: &mut Walker) {
+    let landing = c.landings[1 - w.legs[0].1].0;
+    if let Some(cell) = ways.join(landing, w.at) {
+        (w.way, w.cell, w.next, w.go) = (landing, cell, Some(cell), None);
+        (w.doing, w.waited, w.hurry) = (Doing::Walk, 0.0, false);
+        w.legs.remove(0);
     }
 }
 
@@ -631,4 +685,118 @@ pub(super) fn crossing_speed(people: &People, w: &Walker, c: &Crossing) -> f64 {
 pub(super) fn usable(people: &People, w: &Walker, c: &Crossing) -> bool {
     let longest = c.stages.iter().map(|s| s.1 - s.0 + 1.0).fold(0.0, f64::max);
     c.window > longest / crossing_speed(people, w, c) + SPARE + 1.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::road::Network;
+    use crate::traffic::spec::Spec;
+    use crate::traffic::walkers::WalkerKind;
+    use std::sync::Arc;
+
+    /// Tuyến đang chơi, không có ai; trả chỗ qua đường của `segment` ở nút `node`.
+    fn empty(segment: &str, node: &str) -> (Traffic, usize) {
+        let read = |path: &str| {
+            let root = env!("CARGO_MANIFEST_DIR");
+            std::fs::read_to_string(format!("{root}/../../data/{path}")).unwrap()
+        };
+        let net = Network::from_json(&read("roads/ha_noi_hai_phong_01.json")).unwrap();
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        let mut t = Traffic::new(Arc::new(net), spec, 1);
+        t.open_sidewalks(WalkerKind::read(&read("people/models.json")).unwrap(), &[]);
+        t.set_people(0);
+        let segment = t.net.segment_index(segment).unwrap();
+        let node = t.net.nodes.iter().position(|n| n.id == node);
+        let here = |c: &Crossing| c.segment == segment && c.zebra == node;
+        let crossing = t.people.ways.crossings.iter().position(here).unwrap();
+        (t, crossing)
+    }
+
+    /// Một người đứng cạnh chỗ qua đường này, sắp sang bờ bên kia.
+    fn someone_at(t: &mut Traffic, crossing: usize) {
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        let id = t
+            .place_walker("nguoi_nam_tre", (c.segment, 1, c.s), 0.5)
+            .unwrap();
+        let there = if c.s > 60.0 { c.s - 40.0 } else { c.s + 40.0 };
+        assert!(t.send_walker(id, (c.segment, -1, there)));
+    }
+
+    /// Lỗi seed 43003: phố ngang chỉ có 18 giây xanh mỗi chu kỳ, đúng lúc ấy ai chờ qua đại lộ cũng bước xuống, nên xe rẽ đứng mãi. Xe đã đứng lâu vì
+    /// người thì một chu kỳ người ở lại, chu kỳ sau người đi, dù xe còn đó.
+    #[test]
+    fn people_and_a_turning_car_take_turns() {
+        let (mut t, crossing) = empty("dai_lo_2", "nga_tu_2");
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        let side = t.net.segment_index("ngang_2_bac").unwrap();
+        let lane = crate::road::LaneId {
+            segment: side,
+            lane: -1,
+        };
+        t.place("postvan", lane, 60.0, 0.0).unwrap();
+        // Đầu cụt mà từ phố ngang phải rẽ vào đại lộ mới tới.
+        let turns = |t: &Traffic| {
+            let next = t.next_path(0, t.cars[0].path);
+            next.is_some_and(|n| c.lanes.iter().any(|l| t.leads(n, l.path)))
+        };
+        let exit = (0..t.map.gates.len()).find(|&e| {
+            t.cars[0].exit = e;
+            turns(&t)
+        });
+        t.cars[0].exit = exit.unwrap();
+        t.cars[0].limit = 0.0;
+        let node = c.zebra.unwrap();
+        let cycle = t.net.nodes[node].signals.as_ref().unwrap().cycle();
+        // Lượt nào có người bước xuống, khi xe cứ đứng đó mãi.
+        let mut stepped = Vec::new();
+        for i in 1..=(4.0 * cycle / TICK) as usize {
+            t.step(i as f64 * TICK, None);
+            t.cars[0].kept = LET_CARS_GO + 1.0;
+            if t.people.list.is_empty() {
+                someone_at(&mut t, crossing);
+            }
+            if t.people.list[0].go.is_some() {
+                stepped.push((t.lights[c.guards[0]].1 / cycle + 1e-6).floor() as i64);
+                t.people.list.clear();
+            }
+        }
+        stepped.dedup();
+        assert!(stepped.len() >= 2, "{stepped:?}");
+        assert!(stepped.iter().all(|turn| turn % 2 != 0), "{stepped:?}");
+    }
+
+    /// Lỗi seed 43004: được bước xuống lúc đèn cho đi, bị đám đông chắn ở mép bờ 17 giây, tới khi trống lối thì bước ra giữa lúc xe đang xanh.
+    #[test]
+    fn someone_held_up_at_the_kerb_asks_the_lights_again() {
+        let (mut t, crossing) = empty("pho_1", "nga_tu_1");
+        someone_at(&mut t, crossing);
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        let kerb = c.stages[c.stages.len() - 1].1;
+        let (mut held, mut released) = (None, false);
+        for i in 1..=2400 {
+            t.step(f64::from(i) * TICK, None);
+            let green = c.guards.iter().any(|&g| t.lights[g].0 == Light::Green);
+            let w = &mut t.people.list[0];
+            if held.is_none() && w.go.is_some() {
+                held = Some((w.at, w.cell));
+            }
+            if let Some((at, cell)) = held
+                && !released
+            {
+                // Có người chắn ngay trước mặt: không nhích được, tới lúc xe xanh lại thì lối mới trống.
+                if w.go.is_some() {
+                    (w.at, w.cell, w.next, w.v, w.blocked) = (at, cell, Some(cell), 0.0, 0.0);
+                }
+                released = green || w.go.is_none();
+            }
+            let x = c.x_of(&ways.ways[c.way], w.at);
+            let on_road = x > c.stages[0].0 && x < kerb;
+            assert!(!(released && green && on_road), "bước xuống lúc xe xanh");
+        }
+        assert!(released);
+    }
 }

@@ -45,6 +45,7 @@ fn own_speed(people: &People, w: &Walker) -> f64 {
 
 impl Traffic {
     pub(super) fn walk_one(&self, ways: &Ways, people: &People, w: &mut Walker) {
+        self.held_up_at_the_kerb(ways, people, w);
         if w.next.is_none() {
             self.decide(ways, people, w);
         }

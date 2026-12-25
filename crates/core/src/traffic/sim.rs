@@ -25,6 +25,8 @@ pub(super) const SIDE_ROOM: f64 = 0.25;
 const STUCK_AFTER: f64 = 60.0;
 /// Từ lúc bị chặn mà nhích được chừng này, m, thì đếm lại từ đầu.
 const CREEP: f64 = 2.0;
+/// Nhanh hơn mức này, m/s, là đã đi hẳn, không còn nhích trong hàng [ước].
+const UNDER_WAY: f64 = 3.0;
 /// Trộn vào seed để dãy ngẫu nhiên của xe máy khác dãy của ô tô.
 const BIKES: u64 = 0x6d6f_746f;
 /// Bị đâm thì đứng lại chừng này giây rồi mới đi tiếp.
@@ -146,6 +148,8 @@ pub struct Car {
     pub(super) blocked: f64,
     /// Đã nhích được bao xa từ lúc bị chặn, m.
     crept: f64,
+    /// Đã đứng tất cả bao lâu vì người qua đường, tính cho tới khi chạy hẳn đi: nhích lên một chỗ trong hàng thì chưa tính là đi.
+    pub(super) kept: f64,
     /// Chỉ xe máy mới có: chỗ đứng ngang trong làn.
     pub ride: Option<Ride>,
     /// Thân xe đang quay bao nhiêu trên mỗi mét, rad/m, dương là sang phải: cho góc lái và độ nghiêng lúc vẽ.
@@ -827,6 +831,9 @@ impl Traffic {
             car.still = 0.0;
             car.blocked = 0.0;
         }
+        if v > UNDER_WAY {
+            car.kept = 0.0;
+        }
         // Hàng dài nhích từng chút dưới mức trên vẫn là đang đi.
         car.crept = if car.blocked > 0.0 {
             car.crept + step
@@ -869,6 +876,10 @@ impl Traffic {
             let car = &self.cars[i];
             if car.v < 0.05 {
                 let why = self.root(car);
+                if why == Why::Walker {
+                    self.cars[i].kept += TICK;
+                }
+                let car = &self.cars[i];
                 // Xe đầu hàng đang chạy thì cả hàng sắp đi, chưa phải bị chặn.
                 if !matches!(why, Why::Light | Why::Free) {
                     let (id, before) = (car.id, car.blocked);
@@ -947,6 +958,7 @@ impl Traffic {
             was: None,
             blocked: 0.0,
             crept: 0.0,
+            kept: 0.0,
             ride: None,
             bend: 0.0,
         }
