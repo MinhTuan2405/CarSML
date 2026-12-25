@@ -16,7 +16,7 @@ Ba tầng:
 |---|---|---|---|
 | `scripts/test.sh --quick` | Trong lúc sửa. Sửa cảnh hay menu thì thêm `--only <bài>...` cho bài liên quan | fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test | 16 tới 21 giây khi chỉ dịch lại ít. Ngân sách 2 phút |
 | `scripts/test.sh`, `scripts/build-all.sh` | Trước khi báo xong; trước khi merge thì `build-all.sh` | Thêm mô phỏng 30 phút, mọi bài Godot; `build-all.sh` thêm bản Windows, Wine, cập nhật | `test.sh` 134 tới 170 giây, khoảng 1.500 giây CPU; `build-all.sh` 309 tới 326 giây khi đã dựng sẵn |
-| `scripts/test-deep.sh traffic <seed đầu>` | Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong | 485 lượt 30 phút: 17 bộ mạng và số xe cố định không có người chơi (5 bộ có người đi bộ, V04-03), mỗi bộ 25 seed; sáu mức mật độ của game có người đi bộ và người chơi lái dọc tuyến, mỗi mức 10 seed (V04-04) | @DEEP@ |
+| `scripts/test-deep.sh traffic <seed đầu>` | Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong | 485 lượt 30 phút: 17 bộ mạng và số xe cố định không có người chơi (5 bộ có người đi bộ, V04-03), mỗi bộ 25 seed; sáu mức mật độ của game có người đi bộ và người chơi lái dọc tuyến, mỗi mức 10 seed (V04-04) | Khoảng 30 phút với 8 luồng |
 
 Thêm test giao thông (V04-03 người đi bộ, V04-04 mật độ): ca nhỏ một điều vào `traffic.rs`, `traffic_bikes.rs` hoặc file riêng cho người đi bộ; lượt 30 phút
 chỉ thêm vào `mod long` của `traffic_long.rs` khi một dòng **Xong khi** đòi, còn mạng và mật độ khác thì thêm dòng vào bảng `DEEP` cùng file.
@@ -569,7 +569,7 @@ Phép đo của V04-04, không phải bài kiểm: `COST="mới" cargo test --lo
 
 ### `traffic_flow`
 
-V04-04: xe vào ra ở chỗ khuất, ba vùng cập nhật, các mức mật độ. Cả file: @F@.
+V04-04: xe vào ra ở chỗ khuất, ba vùng cập nhật, các mức mật độ. Cả file: khoảng 2,8 giây thật, 9 giây CPU.
 
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
@@ -593,8 +593,8 @@ v0.4 "chạy 30 phút không kẹt vĩnh viễn, không xuyên nhau", V04-01, V0
 | `long::player_parked_in_the_test_junctions` | 5,1 | yêu cầu | Như trên, 20 chỗ ở mạng thử có đèn |
 | `long::player_parked_on_the_route` | 6,1 | yêu cầu | Như trên, 10 chỗ khác trên tuyến đang chơi |
 | `long::player_parked_where_no_lights_are` | 4,1 | yêu cầu | Như trên, 20 chỗ ở mạng thử không đèn |
-| `long::playing_route_at_the_usual_level` | @U@ | yêu cầu | V04-04: 30 phút ở mức Bình thường, có 150 người đi bộ (V04-03 "tránh xe, không đi xuyên vật") và người chơi giả lái dọc tuyến để xe thật sự vào, ra và đổi vùng; không xe nào hiện ra hay biến mất ở chỗ thấy được |
-| `long::playing_route_at_rush_hour` | @R@ | yêu cầu | Như trên ở Giờ cao điểm, mức đông nhất chọn được trừ Ùn tắc. Thay cho hai lượt 90 ô tô, 130 xe máy và lượt 15 phút "gấp rưỡi" cũ, và lượt có người đi bộ của V04-03 |
+| `long::playing_route_at_the_usual_level` | 53 | yêu cầu | V04-04: 30 phút ở mức Bình thường, có 150 người đi bộ (V04-03 "tránh xe, không đi xuyên vật") và người chơi giả lái dọc tuyến để xe thật sự vào, ra và đổi vùng; không xe nào hiện ra hay biến mất ở chỗ thấy được |
+| `long::playing_route_at_rush_hour` | 102 | yêu cầu | Như trên ở Giờ cao điểm, mức đông nhất chọn được trừ Ùn tắc. Thay cho hai lượt 90 ô tô, 130 xe máy và lượt 15 phút "gấp rưỡi" cũ, và lượt có người đi bộ của V04-03 |
 | `one_run` | - | hạ tầng | Tầng sâu: chạy lại đúng một lượt, `scripts/test-deep.sh one` |
 | `paths_join_without_a_step` | 0,6 | yêu cầu | Mục 25 "không đổi làn tức thời": đường chạy nối liền nhau |
 | `stuck_is_longer_than_three_light_cycles` | <0,1 | hạ tầng | Giữ định nghĩa "kẹt vĩnh viễn" đúng khi đổi chu kỳ đèn |

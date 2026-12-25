@@ -746,6 +746,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Người lên bờ đúng chỗ có vật cản thì đi ngang tới ô có lối lên vỉa hè** (`way_ashore`).
 - **Xe máy không rẽ sát mũi người chơi đang đứng yên** (`room_before_standing_player`): đợi họ đi; đợi quá 15 giây `[ước]` thì bỏ rẽ, chọn hướng khác, để người chơi đỗ mãi ở vạch không làm kẹt đường.
 - **Người đang qua đường mà 8 giây không tiến được 0,8 m trước xe chắn thì quay về bờ**, kể cả khi còn nhích qua nhích lại.
+- **Tài xế máy của test nhìn sang bên trước khi rẽ hay sang làn** (`_speed_beside` trong `dev/traffic_sense.gd`). Các cú chạm nhẹ với xe máy ở `hnhp_guide` (seed 2, 16, 19) là do nó: xe máy giữ hàng, chạy thẳng, còn nó rẽ
+  phải đè vào. Xe máy không tạt đầu ở các cú này, nên không thêm luật nào cho xe máy. Nó cũng thôi coi xe trên cầu vượt là xe trước, thứ từng gây phanh 8,9 m/s² giữa cao tốc trống.
 - **Sửa hai chỗ của bộ kiểm dài, không nới ngưỡng nào**: người chơi giả dừng lố vài phân ở vạch rồi vượt đèn đỏ (hai lượt "chạm người chơi" là lỗi của nó); xe tới gần vạch mới đổi hướng thì không còn tính là "muốn đi hướng cũ".
 - **Xe không được thả vào làn ngay trước người đang qua đường** (`has_room`): chỗ chắn của người bị bỏ qua khi xe "không còn dừng kịp", mà xe vừa hiện ra thì luôn không kịp.
 - **Ở Giờ cao điểm và Ùn tắc, giới hạn 25 phút tính cho từng làn**, không cho cả chuyến: một chuyến dò được ở Giờ cao điểm (seed 10) sau 25 phút vẫn trên đường vì 7 phút trong hàng ở `pho_vong_nam` rồi 9 phút ở `ngang_2_nam`, và vẫn nhích đều. Giới hạn 240 giây đứng một chỗ (`STUCK`) giữ nguyên ở mọi mức.
