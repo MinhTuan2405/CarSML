@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Mở và rời cảnh lái nhiều lượt trong lúc luồng phụ còn đang dựng (V04-10). Chạy tay, không nằm trong test.sh.
-#   scripts/test-open-leave.sh [số lượt, mặc định 200] [số tiến trình cùng lúc, mặc định 5]
-# Mỗi tiến trình khoảng 1,5 GB RAM và 3 luồng CPU. Log: .scratch/logs/open-leave-<n>.log. Sập, FAIL hay có ERROR, WARNING lạ thì thoát 1.
+#   scripts/test-open-leave.sh [số lượt, mặc định 200] [số tiến trình cùng lúc, mặc định 3]
+# Mỗi tiến trình khoảng 1,8 GB RAM và 3 luồng CPU; máy dùng chung thì chạy qua `flock /tmp/carsml-test.lock`. Log: .scratch/logs/open-leave-<n>.log. Sập, FAIL hay có ERROR, WARNING lạ thì thoát 1.
 source "$(dirname "$0")/lib.sh"
-total=${1:-200} jobs=${2:-5}
+total=${1:-200} jobs=${2:-3}
 [[ -f $ROOT/game/bin/libcarsml_godot.so ]] || die "Chưa có libcarsml_godot.so, chạy scripts/test.sh --quick trước"
 rm -f "$LOG_DIR"/open-leave-*.log
 users=$(mktemp -d)
