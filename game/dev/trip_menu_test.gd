@@ -127,7 +127,7 @@ func back() -> void:
 	_test.get_tree().paused = false
 	await _test._open_shell()
 	_shell = _test._shell
-	_check("backup_offered", [_button("continue").visible, _shell.main_menu._notice.visible], [true, false])
+	_check("backup_offered", [_button("continue").visible, "chuyến đi nên đã dùng bản dự phòng" in _shell.main_menu._notice.text], [true, true])
 	# Hỏng cả hai: có câu báo, chuyến mới chạy được, file hỏng còn đó.
 	_store(FILE, "")
 	_store(BACKUP, "hỏng")

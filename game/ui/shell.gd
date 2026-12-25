@@ -22,6 +22,7 @@ const Seat := preload("res://player/seat.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
 const Relaunch := preload("res://system/relaunch.gd")
 const Updater := preload("res://update/updater.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const TripSave := preload("res://system/trip_save.gd")
 const ConfirmBox := preload("res://ui/confirm_box.gd")
 const RouteMenu := preload("res://ui/route_menu.gd")
@@ -281,6 +282,7 @@ func pause(note := "") -> void:
 
 
 func _drive() -> void:
+	PlayerFile.damaged.clear()
 	if is_instance_valid(_drive_camera):
 		_drive_camera.make_current()
 	world.car.set_seen_from_inside(_was_inside)

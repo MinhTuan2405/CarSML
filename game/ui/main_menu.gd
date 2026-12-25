@@ -7,6 +7,7 @@ const Look := preload("res://ui/menu_theme.gd")
 const MenuButton_ := preload("res://ui/menu_button.gd")
 const Logo := preload("res://ui/logo.gd")
 const Texts := preload("res://ui/texts.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const UpdateCard := preload("res://ui/update_card.gd")
 
 const WIDTH := 500
@@ -59,6 +60,7 @@ func _init(updater: Node) -> void:
 	for l: Label in [_trip_line, _notice]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.visible = false
+	_tell_damage(false)
 	_continue.visible = false
 	column.add_child(_notice)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -96,9 +98,19 @@ func set_trip(trip: Dictionary, broken: bool) -> void:
 	_trip_line.visible = _continue.visible
 	_trip_line.text = trip_text(trip) if _continue.visible else ""
 	_start.theme_type_variation = "" if _continue.visible else "PrimaryButton"
-	_notice.text = Texts.t("trip_broken") if broken else ""
-	_notice.visible = broken
+	_tell_damage(broken)
 	_refresh()
+
+
+## File nào của người chơi bị hỏng và game đã làm gì (V09-03).
+func _tell_damage(trip_broken: bool) -> void:
+	var lines := PlayerFile.told()
+	if trip_broken:
+		lines.append(Texts.t("trip_broken"))
+	if not lines.is_empty():
+		lines.append(Texts.t("damaged_kept"))
+	_notice.text = "\n".join(lines)
+	_notice.visible = not lines.is_empty()
 
 
 ## Một dòng tả chuyến đang lưu: tuyến, quãng đường đã đi, lúc lưu theo giờ của máy.

@@ -55,7 +55,8 @@ static func lines() -> PackedStringArray:
 static func log_all() -> void:
 	for line in lines():
 		print("[GPU] ", line)
-	print("[GPU] Thư mục log: ", OS.get_user_data_dir().path_join("logs"))
+	# Không in đường dẫn thật: nó chứa tên tài khoản, mà người chơi gửi file này khi báo lỗi.
+	print("[GPU] Thư mục log: ", "%APPDATA%\\CarSML\\logs" if OS.has_feature("windows") else "user://logs")
 
 
 ## Danh sách card Windows báo, mạnh nhất đứng đầu; rỗng trên hệ khác hoặc khi thiếu DLL.

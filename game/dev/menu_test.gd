@@ -3,6 +3,7 @@ extends Node
 ## Test menu, cài đặt, cập nhật; chạy headless: godot --headless --path game -- --menu-test <bài>
 ##   write, read   đổi mọi cài đặt rồi thoát; tiến trình sau mở lại phải thấy đúng giá trị và đã được áp
 ##   broken        file cài đặt hỏng, thiếu khóa, sai kiểu; --reset-settings, --windowed
+##   damaged       mọi file của người chơi hỏng theo từng kiểu: game vẫn mở, lái được, nói cho người chơi, giữ file hỏng
 ##   buttons       bấm chuột giả vào từng nút của từng màn hình, nút nào không có tác dụng là FAIL
 ##   safe          cài đặt đã lưu, F11 và menu không đè được chế độ an toàn; thêm --safe-mode trước --menu-test
 ##   fps           chỉ FrameLimit quyết định FPS: menu, lái, đổi cài đặt, mất focus, đang tải; đo bằng đồng hồ thật
@@ -21,6 +22,7 @@ const Click := preload("res://dev/click.gd")
 const Seat := preload("res://player/seat.gd")
 const RebindTest := preload("res://dev/rebind_test.gd")
 const TripMenuTest := preload("res://dev/trip_menu_test.gd")
+const DamagedTest := preload("res://dev/damaged_test.gd")
 const RouteMenuTest := preload("res://dev/route_menu_test.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Hud := preload("res://ui/hud.gd")
@@ -172,6 +174,10 @@ func _test_broken() -> void:
 	Settings.save()
 	Settings.start(PackedStringArray())
 	_check("windowed_flag_is_not_saved", [Settings.value("fullscreen"), Settings.value("vsync")], [true, true])
+	Settings.start(PackedStringArray(["--no-audio"]))
+	_check("no_audio_flag", AudioServer.is_bus_mute(0), true)
+	Settings.start(PackedStringArray())
+	_check("no_audio_flag_is_not_saved", [AudioServer.is_bus_mute(0), Settings.value("volume_master")], [false, OTHER.volume_master])
 	Settings.start(PackedStringArray(["--reset-settings"]))
 	_check("reset_flag", _values(), Settings.defaults())
 	Settings.start(PackedStringArray())
@@ -257,6 +263,10 @@ func _check_world_applied() -> void:
 	var sun: DirectionalLight3D = _shell.world.surroundings.sun
 	_check("world_%s" % Settings.value("graphics"), [e.ssao_enabled, e.ssil_enabled, e.glow_enabled, sun.directional_shadow_max_distance, _shell.world.camera.far],
 		[g.ssao, g.ssil, g.glow, g.shadow_distance, g.view_distance])
+
+
+func _test_damaged() -> void:
+	await DamagedTest.new(self).run()
 
 
 # --- Chế độ an toàn, giới hạn FPS

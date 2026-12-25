@@ -24,6 +24,7 @@ static func begin(host: Node) -> bool:
 func _run() -> bool:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(FrameLimit.new())
+	print("[START] CarSML %s, Godot %s, %s %s" % [ProjectSettings.get_setting("application/config/version"), Engine.get_version_info().string, OS.get_name(), OS.get_version()])
 	GpuInfo.log_all()
 	# Không màn hình thì không có card để chọn.
 	if DisplayServer.get_name() == "headless":

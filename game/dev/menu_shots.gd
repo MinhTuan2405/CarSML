@@ -8,6 +8,7 @@ const Updater := preload("res://update/updater.gd")
 const GpuSwitch := preload("res://system/gpu_switch.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
 const Profiles := preload("res://input/wheel_profiles.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const MB := 1048576
 
 var _shell: Node
@@ -154,6 +155,12 @@ func _trip_states(tag: String) -> void:
 	_shell.main_menu.set_trip({}, true)
 	if tag == "":
 		await _save("menu_chuyen_hong")
+	# Dài nhất: file nào cũng hỏng, một nửa có bản dự phòng.
+	for file: String in ["settings", "controls", "wheels", "seat"]:
+		PlayerFile.damaged[file + ".json"] = file in ["settings", "seat"]
+	_shell.main_menu.set_trip({}, true)
+	await _save("menu_file_hong" + tag)
+	PlayerFile.damaged.clear()
 	_shell.main_menu.set_trip({}, false)
 
 

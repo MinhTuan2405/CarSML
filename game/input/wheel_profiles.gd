@@ -48,8 +48,6 @@ static func start(args: PackedStringArray) -> void:
 static func load_file() -> void:
 	_saved = {}
 	var read := Settings._read(FILE)
-	if read.is_empty():
-		read = Settings._read(FILE + ".tmp")
 	for key: String in read:
 		var entry := _checked(read[key])
 		if not entry.is_empty() and _saved.size() < MOST_DEVICES:
