@@ -206,6 +206,7 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
         routes: Vec::new(),
         cars: file.traffic.as_ref().map(|t| t.cars),
         bikes: file.traffic.as_ref().map_or(0, |t| t.bikes),
+        yard: None,
         grid: Grid::default(),
         around: Vec::new(),
     };
@@ -223,6 +224,7 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
     network.grid = Grid::new(&network);
     let around = |seg: &Segment| Around::new(&seg.curve, network.field_level);
     network.around = network.segments.iter().map(around).collect();
+    super::yard::add(file, &mut network, problems);
     for (i, route) in file.routes.iter().enumerate() {
         if let Some(id) = &route.traffic_route
             && !file.routes.iter().any(|r| r.id == *id)

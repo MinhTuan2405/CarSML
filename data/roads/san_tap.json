@@ -1,0 +1,91 @@
+{
+  "format": "carsml-roads",
+  "version": 1,
+  "ghi_chu": [
+    "Sân tập lái của V06-01, mở từ mục Học lái. Mọi kích thước ô, vạch, làn là số [ước] chọn theo cỡ xe của người chơi (dài 4,96 m, rộng 1,88 m, bán kính quay của cầu sau khoảng 4,2 m); KHÔNG phải số đo của sân sát hạch.",
+    "Trục: x sang đông, z xuống nam. Sân là đoạn `san` rộng 64 m chạy lên bắc, nối vào dốc 9 % của đoạn `doc`.",
+    "Tây: dãy chuồng, đường hẹp để quay đầu. Giữa: làn tập côn. Đông: ô ghép xe song song. Tuyến `san_tap` là `internal` nên không hiện ở màn hình chọn tuyến."
+  ],
+  "name": "Sân tập lái",
+  "field_level": -0.3,
+  "sections": {
+    "san": {
+      "class": "street",
+      "speed_kmh": 20,
+      "right": {"lanes": 1, "lane_width": 3.5, "shoulder": 28.0, "strip": 0.5, "border": "none"},
+      "markings": {"center": "none", "lanes": "none", "edge": "none"}
+    },
+    "doc": {
+      "class": "street",
+      "speed_kmh": 20,
+      "right": {"lanes": 1, "lane_width": 3.6, "strip": 0.7, "border": "guardrail"},
+      "markings": {"center": "yellow_dashed"}
+    }
+  },
+  "nodes": [{"id": "san_nam", "at": [0, 55]}, {"id": "chan_doc", "at": [0, -55]}, {"id": "dinh", "at": [0, -145], "y": 3.33}],
+  "segments": [
+    {"id": "san", "name": "Sân tập", "from": "san_nam", "to": "chan_doc", "section": "san"},
+    {
+      "id": "doc",
+      "name": "Dốc tập",
+      "from": "chan_doc",
+      "to": "dinh",
+      "section": "doc",
+      "taper": 14,
+      "profile": [[16, 0], [24, 0.36, 9], [52, 2.88, 9], [62, 3.33]]
+    }
+  ],
+  "routes": [
+    {
+      "id": "san_tap",
+      "name": "Sân tập lái",
+      "destination": "Đỉnh dốc",
+      "segments": ["san", "doc"],
+      "start": 8,
+      "finish": 195,
+      "internal": true
+    }
+  ],
+  "yard": {
+    "stalls": [
+      {"id": "chuong_1", "at": [-26, 25.6], "heading_deg": 90, "size": [2.8, 5.8]},
+      {"id": "chuong_2", "at": [-26, 22.8], "heading_deg": 90, "size": [2.8, 5.8]},
+      {"id": "chuong_dich", "at": [-26, 20], "heading_deg": 90, "size": [2.8, 5.8]},
+      {"id": "chuong_4", "at": [-26, 17.2], "heading_deg": 90, "size": [2.8, 5.8]},
+      {"id": "chuong_5", "at": [-26, 14.4], "heading_deg": 90, "size": [2.8, 5.8]},
+      {"id": "o_ghep", "at": [26, 20], "size": [2.5, 8.0], "paint": "closed"},
+      {"id": "dung_1", "at": [1.75, 14], "size": [3.4, 9], "paint": "closed", "color": "yellow"},
+      {"id": "dung_2", "at": [1.75, -20], "size": [3.4, 9], "paint": "closed", "color": "yellow"},
+      {"id": "dung_doc", "at": [1.9, -94], "size": [3.2, 9], "paint": "closed", "color": "yellow"}
+    ],
+    "lines": [
+      {"id": "lan_con_trai", "points": [[-0.5, 48], [-0.5, -28]]},
+      {"id": "lan_con_phai", "points": [[4.0, 48], [4.0, -28]]},
+      {"id": "hep_trai", "points": [[-27, -6], [-27, -46]]},
+      {"id": "hep_phai", "points": [[-18, -6], [-18, -46]]},
+      {"id": "hep_cuoi", "points": [[-27, -46], [-18, -46]]}
+    ],
+    "cones": [
+      {"id": "coc_chuong", "points": [[-23.0, 18.42], [-23.0, 21.58], [-29.1, 18.42], [-29.1, 21.58]]},
+      {"id": "coc_loi_chuong", "points": [[-11, 36], [-11, 6]], "every": 6},
+      {"id": "coc_hep_trai", "points": [[-27.3, -6], [-27.3, -46.3]], "every": 5},
+      {"id": "coc_hep_phai", "points": [[-17.7, -6], [-17.7, -46.3]], "every": 5},
+      {"id": "coc_hep_cuoi", "points": [[-25, -46.3], [-22.5, -46.3], [-20, -46.3]]}
+    ],
+    "gates": [
+      {"id": "vao_hep", "at": [-22.5, -8], "heading_deg": 0, "width": 9},
+      {"id": "ra_hep", "at": [-22.5, -8], "heading_deg": 180, "width": 9},
+      {"id": "roi_o_1", "at": [1.75, 0], "width": 4.5},
+      {"id": "dinh_doc", "at": [1.75, -118], "heading_deg": 0, "width": 8}
+    ],
+    "cars": [
+      {"model": "hatchback", "at": [-26.3, 25.6], "heading_deg": 90, "size": [1.74, 1.35, 3.96]},
+      {"model": "suv", "at": [-26.1, 14.4], "heading_deg": 90, "size": [2.06, 1.73, 4.62]},
+      {"model": "sedan", "at": [26, 13.5], "heading_deg": 0, "size": [1.94, 1.34, 4.36]},
+      {"model": "hatchback", "at": [26, 26.3], "heading_deg": 0, "size": [1.74, 1.35, 3.96]}
+    ],
+    "fences": [[[-31.5, -54.5], [-31.5, 54.5], [31.5, 54.5], [31.5, -54.5]], [[-4, -143.5], [4, -143.5]]],
+    "buildings": [{"text": "NHÀ ĐIỀU HÀNH", "at": [-12, 64], "heading_deg": 0, "size": [18, 4.2, 8]}],
+    "houses": [{"from": [-42, 56], "to": [-42, -56]}]
+  }
+}

@@ -6,6 +6,7 @@ Mỗi file là một mạng đường: nút, đoạn, mặt cắt, bãi đỗ v�
 | File | Nội dung |
 |---|---|
 | `ha_noi_hai_phong_01.json` | Tuyến đang chơi: bãi đỗ, phố, đại lộ, ngoại thành, đường dẫn, cao tốc, lối ra, bãi đỗ cuối; 6,8 km. Hình học tự dựng theo đặc trưng hành lang, không phải bản sao đường có thật |
+| `san_tap.json` | Sân tập lái, mở từ mục Học lái: chuồng, ô ghép xe song song, làn tập côn, dốc 9 %, đường hẹp quay đầu. Kích thước `[ước]` theo cỡ xe trong game, không phải sa hình sát hạch |
 | `cao_toc_mau.json` | Đoạn cao tốc mẫu 4 km của v0.1; mở bằng `--road cao_toc_mau`, nhiều test còn dùng |
 | `thu_nut_giao.json` | Mạng thử: ngã tư, ngã ba, nhập, tách, đường dẫn, bãi đỗ. Dùng cho test, và làm ví dụ cho mọi khóa ở dưới |
 
@@ -27,7 +28,7 @@ Kiểm bằng lệnh: `cargo test -p carsml-core --test road_network --test road
 | `name`, `ghi_chu` | Tên, ghi chú (danh sách chuỗi) |
 | `field_level` | Cao độ mặt đất quanh đường, mặc định -1.5 |
 | `grip` | Độ bám so với nhựa khô, mặc định 1 |
-| `sections`, `nodes`, `segments`, `parkings`, `routes` | Xem dưới |
+| `sections`, `nodes`, `segments`, `parkings`, `yard`, `routes` | Xem dưới |
 
 ## `sections`: mặt cắt ngang
 
@@ -98,6 +99,20 @@ Vạch dừng, vạch người đi bộ, chỗ cột đèn ở mỗi vạch dừ
 ## `parkings`: bãi đỗ
 
 `{"id", "name", "segment", "side", "s": [đầu, cuối], "gate": [đầu, cuối], "depth": 12, "stall": [rộng, dài]}`. Bãi nằm sát mép ngoài của đoạn, cổng nằm trong bãi.
+
+## `yard`: vật của sân tập
+
+Chỉ mạng dùng cho bài tập lái (`data/lessons/`) mới có. Mọi chỗ là `[x, z]`, `heading_deg` 0 là bắc (-z), dương là quay phải; cao độ lấy theo mặt đường.
+Vạch vẽ sẵn vào lưới đường; cọc, xe đỗ, hàng rào, nhà do `game/world/yard.gd` dựng. Mã của ô, vạch, hàng cọc, cổng không được trùng nhau.
+
+| Khóa | Nghĩa |
+|---|---|
+| `stalls` | Ô đỗ, ô dừng: `id`, `at` (giữa ô), `heading_deg` (hướng đầu xe khi đỗ đúng), `size` [rộng, dài], `paint`: `open_front` (mặc định, hở phía đầu ô), `closed`, `none`; `color`: `white`, `yellow` |
+| `lines` | Vạch: `id`, `points`, `color` |
+| `cones` | Hàng cọc tiêu: `id`, `points`, `every` (có thì rải dọc đường gãy khúc, cách nhau nhiều nhất chừng đó mét) |
+| `gates` | Vạch ảo xe phải qua: `id`, `at`, `heading_deg` (chiều đi), `width` |
+| `cars` | Xe đang đỗ: `model` trong `data/traffic/vehicles.toml`, `at`, `heading_deg`, `size` [rộng, cao, dài] |
+| `fences`, `buildings`, `houses` | Hàng rào (các đường gãy khúc), nhà (`text` trên biển, `at`, `size` [rộng, cao, sâu], mặt tiền nhìn theo `heading_deg`), dãy nhà phố phía ngoài (`from`, `to`) |
 
 ## `routes`: tuyến đi
 
