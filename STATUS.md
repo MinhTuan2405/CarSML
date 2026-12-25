@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-06, V04-07, V04-08.
 
 ## Đã kiểm chứng
 
@@ -43,6 +43,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Hình ba mức đồ họa ở ngã tư phố và cao tốc | `tools/shoot.sh quality`, đã mở ảnh xem | Đạt. Mức Thấp: chữ nhỏ trên GPS hơi nhòe, không thấy núi ở xa |
 | Mạng thử không hiện ở màn hình chọn tuyến khi mở game bình thường | `--menu-test routes` | PASS |
 | Model người và xe máy (V04-03a): 6 người đi bộ, 2 người lái, 2 xe; đủ node, clip, vật liệu, tam giác trong ngân sách; cổ chân trôi dưới 12 mm lúc đặt chân, đế giày sát đất; tay người lái ở tay cầm khi lái hết hai bên | `--people test` (trong `scripts/test.sh`), Godot headless. Chưa dựng model thì bỏ qua phần file | PASS. Chưa có hành vi: chưa ai đi trên phố trong game |
+@@STATUS_ROW@@
 | Hình người và xe máy trên phố mẫu | `tools/shoot.sh people`, 24 ảnh (có cận mặt đủ 8 người), đã mở xem và đặt cạnh `concept-01.png` | Đạt; nhìn sát thì tóc còn là khối cứng |
 | Bộ test gọn, bám yêu cầu (V04-08): mỗi bài ghi yêu cầu nó bảo vệ, ba tầng, bảng thời gian ở cuối | `scripts/test.sh` đo xen kẽ ba lượt với bản trước; số giữa. Lỗi cấy: báo cáo của ticket | PASS: `test.sh` từ 1.985 xuống 1.505 giây CPU, 209 xuống 157 giây thật; `cargo test` từ 485 xuống 110 giây CPU; `--quick` 17 giây. Lỗi cấy nào cũng có bài đỏ |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
@@ -286,6 +287,8 @@ Có xe máy (V04-02: 90 ô tô và 130 xe máy, trước là 90 ô tô), cùng l
 nhiều hơn một phần vì tài xế máy ở trong phố lâu hơn (khoảng 475 giây so với 333 tới 390). Các đợt khung trên 33 ms nằm ở chỗ khác nhau mỗi lần, và mọi phần của khung cùng chậm, nên coi là do máy bận; chưa đo được loạt
 nào lúc máy rảnh suốt. Lệnh vẽ nhiều nhất 2026 lên 2130; phần giao thông ở luồng chính 0,24 lên khoảng 0,7 ms.
 
+@@FPS@@
+
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
 | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
@@ -381,6 +384,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe do máy lái (V04-01): mỗi loại xe chỉ có một màu. Xe vào và rời mạng ở các đầu cụt; đầu phố ngang chỉ cách ngã tư khoảng 100 m nên đứng gần có thể thấy xe hiện ra hay mất đi ở đó.
 - Xe máy (V04-02): bề rộng, khe hở, tốc độ luồn, tỉ lệ chở hai, số xe trên mạng đều là `[ước]`, chưa đối chiếu với số đo ngoài đường. Xe máy luôn đi đúng chiều, dừng đèn đỏ và ở trên mặt đường: chưa có
   người đi ngược chiều, leo vỉa hè. Muốn rẽ trái mà tới sát vạch vẫn không sang được làn trong thì đi thẳng, tìm đường khác. Trong gương, xe máy ở gần là bản rút gọn nên thân xe và người còn thấy mặt phẳng.
+- Người đi bộ (V04-03): số người theo khu, tốc độ, khoảng cách tránh nhau, thời gian nhường đều là `[ước]`. Chưa có đèn cho người đi bộ. Trên tuyến đang chơi vạch nào cũng có đèn nên cảnh xe
+  nhường người ở vạch không đèn chỉ mới thử ở mạng thử. Người vẫn đi xuyên phần tán lá thấp; ngoài phố (`ngoai_thanh`, cao tốc) không có ai. Chưa có người bán hàng, người ngồi quán, trẻ em.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet.
 - Xe vẫn đi xuyên qua cọc tiêu, cột kilomet, cây ở xa đường, bụi chuối, chậu cây và bàn ghế vỉa hè (V04-07 chỉ làm cột, thân cây gần đường, thùng rác).
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
