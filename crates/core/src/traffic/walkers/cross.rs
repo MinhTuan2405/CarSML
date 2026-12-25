@@ -775,6 +775,36 @@ mod tests {
         assert!(t.send_walker(id, (c.segment, -1, there)));
     }
 
+    /// Lỗi V04-04, mức Ùn tắc seed 14: xe được thả vào giữa làn khuất, 8,7 m/s, ngay trước người đang qua đường. Chỗ chắn của người ấy bị bỏ qua vì
+    /// "không còn dừng kịp".
+    #[test]
+    fn no_car_appears_right_before_someone_crossing() {
+        let (mut t, crossing) = empty("pho_1", "nga_tu_1");
+        someone_at(&mut t, crossing);
+        for i in 1..=2400 {
+            t.step(f64::from(i) * TICK, None);
+            if t.people.list[0].go.is_some() {
+                break;
+            }
+        }
+        t.fill_slots();
+        let ways = t.people.ways.clone();
+        let mut lanes = ways.crossings[crossing].lanes.iter();
+        let lane = lanes.find(|l| l.near > 60.0).unwrap();
+        let crate::traffic::map::PathKind::Lane(id) = t.map.paths[lane.path].kind else {
+            panic!("chỗ qua đường phải ở trên làn");
+        };
+        let mut room = |before: f64| {
+            let u = t.map.paths[lane.path].station(lane.near - before);
+            t.place("hatchback", id, u, 8.7).unwrap();
+            let room = t.has_room(0);
+            t.cars.clear();
+            room
+        };
+        assert!(!room(6.0), "ngay trước mũi xe");
+        assert!(room(50.0), "còn xa thì vẫn vào được");
+    }
+
     /// Lỗi seed 43003: phố ngang chỉ có 18 giây xanh mỗi chu kỳ, đúng lúc ấy ai chờ qua đại lộ cũng bước xuống, nên xe rẽ đứng mãi. Xe đã đứng lâu vì
     /// người thì một chu kỳ người ở lại, chu kỳ sau người đi, dù xe còn đó.
     #[test]

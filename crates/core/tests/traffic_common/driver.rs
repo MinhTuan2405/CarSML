@@ -1,9 +1,10 @@
-//! Người chơi giả lái xe thật sự dọc mạng đường: bám xe trước, dừng đèn đỏ, sang làn khi trống. Đủ để chỗ nhìn, chỗ khuất và ba vùng đổi liên tục trong
+//! Người chơi giả lái xe thật sự dọc mạng đường: bám xe trước, dừng đèn đỏ, chờ người qua đường, sang làn khi trống. Đủ để chỗ nhìn, chỗ khuất và ba vùng đổi liên tục trong
 //! các bài dài; không dùng luật nào của xe do máy lái, vì người chơi là vật cản đối với chúng.
 
-use carsml_core::road::curve::{flat_distance, wrap};
+use carsml_core::road::curve::{direction, flat_distance, wrap};
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::{Trail, before};
+use carsml_core::traffic::walkers::ways::RADIUS;
 use carsml_core::traffic::{Body, Player, TICK, Traffic, follow};
 use carsml_core::vehicle::Vec3;
 
@@ -135,7 +136,7 @@ impl Driver {
                 half_length: HALF.0,
                 half_width: HALF.1,
             },
-            velocity: carsml_core::road::curve::direction(self.trail.heading) * self.v,
+            velocity: direction(self.trail.heading) * self.v,
         }
     }
 
@@ -186,6 +187,12 @@ impl Driver {
             .filter(|c| flat_distance(t.body(c).at, self.trail.at) < reach + 40.0)
             .map(|c| (t.body(c), c.v))
             .collect();
+        let crossing: Vec<(Vec3, Vec3)> = t
+            .walkers()
+            .iter()
+            .filter(|w| w.is_crossing() && flat_distance(w.at, self.trail.at) < reach + 10.0)
+            .map(|w| (w.at, direction(w.heading) * w.v))
+            .collect();
         let mut d = 1.0_f64;
         while d < reach {
             while d - base > map.paths[path].length() {
@@ -221,6 +228,15 @@ impl Driver {
                 half_length: HALF.0,
                 half_width: HALF.1 + 0.35,
             };
+            // Người qua đường: chỗ họ đang đứng, và chỗ họ tới khi mình tới đó.
+            let soon = (d / self.v.max(3.0)).min(4.0);
+            let clear = |at: Vec3| mine.distance(at) > RADIUS + 0.5;
+            if crossing
+                .iter()
+                .any(|(at, v)| !clear(*at) || !clear(*at + *v * soon))
+            {
+                room = room.min(d - HALF.0 - 1.5);
+            }
             for (body, v) in &near {
                 // Đang rẽ thì xe chạy thẳng ngay bên cạnh cũng là xe cắt ngang.
                 let turning = matches!(p.kind, carsml_core::traffic::map::PathKind::Link(_));
@@ -233,7 +249,7 @@ impl Driver {
                     v * (d / self.v.max(3.0)).min(2.5)
                 };
                 let there = Body {
-                    at: body.at + carsml_core::road::curve::direction(body.heading) * ahead,
+                    at: body.at + direction(body.heading) * ahead,
                     ..*body
                 };
                 if mine.overlaps(body) || mine.overlaps(&there) {
@@ -276,7 +292,7 @@ impl Driver {
         let (at, heading) = (other.curve.point(u), other.curve.heading(u));
         let clear = t.cars().iter().all(|c| {
             let to = t.body(c).at - at;
-            let along = to.dot(carsml_core::road::curve::direction(heading));
+            let along = to.dot(direction(heading));
             let aside = to.dot(carsml_core::road::curve::right_of(heading));
             let behind = 12.0 + (c.v - self.v).max(0.0) * 4.0 + c.v;
             aside.abs() > 2.6 || along > 14.0 + (self.v - c.v).max(0.0) * 3.0 || along < -behind

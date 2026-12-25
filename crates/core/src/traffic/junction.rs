@@ -22,8 +22,12 @@ const HOPELESS: f64 = 3.0;
 const ASTRAY: f64 = 0.15;
 /// Khe hở khi tính lại chỗ chạm nhau với xe ấy, m.
 const ASTRAY_ROOM: f64 = 0.4;
-/// Đứng ở vạch lúc đèn xanh quá chừng này giây mà chưa vào được nút thì được chừa chỗ ở làn ra `[ước]`: khoảng một pha xanh.
-const SHUT_OUT: f64 = 20.0;
+/// Đứng ở vạch lúc đèn xanh quá chừng này giây mà chưa vào được nút thì được chừa chỗ ở làn ra `[ước]`: hai phần ba pha xanh ngắn nhất (18 giây), để
+/// chỗ ấy có sẵn ngay ở lượt xanh sau.
+const SHUT_OUT: f64 = 12.0;
+
+/// Nửa bề ngang mà ô tô cần ở làn ra, m `[ước]`: thân xe con cộng khe hở hai bên.
+const CAR_SIDE: f64 = 1.2;
 
 /// Quyền đi qua một nút theo một đường rẽ. Quyền cấp sau (`order` lớn hơn) nhường quyền cấp trước.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -604,15 +608,7 @@ impl Traffic {
             return None;
         }
         let free = free - owed;
-        let coming: f64 = granted
-            .iter()
-            .filter(|(g, i)| map.paths[g.link].next[0] == to && self.cars[*i].path != to)
-            .map(|(_, i)| {
-                let room = 2.0 * self.half(*i) + 2.5;
-                // Xe máy đi hai ba chiếc một hàng ngang.
-                if self.is_bike(*i) { room / 3.0 } else { room }
-            })
-            .sum();
+        let coming = self.coming(map, to, granted);
         let car = &self.cars[c.car];
         (free - coming < 2.0 * self.half(c.car) + car.style.gap + 0.5).then_some(match last.who {
             Who::Car(k) => Why::Room(self.cars[k].id),
@@ -655,11 +651,38 @@ impl Traffic {
             .map(|(_, i)| if self.is_bike(*i) { 1.0 } else { 6.0 })
             .sum();
         let last = last?;
-        (places < coming + 1.0).then_some(match last.who {
+        let mut full = (places < coming + 1.0).then_some(last);
+        if owed > 0.0 && full.is_none() {
+            // Hàng dọc bên trái còn trống không có nghĩa là chỗ của ô tô còn: xe máy vào nút xong lại đứng ở hàng bên phải. Phần chừa ra phải trống cả
+            // bề ngang.
+            let tail = self.slots[to]
+                .iter()
+                .filter(|s| s.lo < CAR_SIDE && s.hi > -CAR_SIDE)
+                .filter(|s| self.in_the_way(map, c, s))
+                .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)));
+            full = tail.filter(|s| {
+                let free = s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - map.paths[to].zebra;
+                free - owed - self.coming(map, to, granted) < length
+            });
+        }
+        full.map(|s| match s.who {
             Who::Car(k) => Why::Room(self.cars[k].id),
             Who::Player => Why::Player,
             Who::Walker { .. } => Why::Walker,
         })
+    }
+
+    /// Các xe đã được cấp quyền mà chưa tới làn `to` sẽ chiếm của nó bao nhiêu mét.
+    fn coming(&self, map: &Map, to: PathId, granted: &[(Grant, usize)]) -> f64 {
+        granted
+            .iter()
+            .filter(|(g, i)| map.paths[g.link].next[0] == to && self.cars[*i].path != to)
+            .map(|(_, i)| {
+                let room = 2.0 * self.half(*i) + 2.5;
+                // Xe máy đi hai ba chiếc một hàng ngang.
+                if self.is_bike(*i) { room / 3.0 } else { room }
+            })
+            .sum()
     }
 
     /// (giây tới lúc vào, giây tới lúc ra) khỏi khoảng `zone` khi đi ngay.
@@ -1203,5 +1226,52 @@ mod tests {
         t.cars[1].held_up = SHUT_OUT + 5.0;
         assert_eq!(t.owed(&map, &comers[1], &comers), 0.0);
         assert!(t.owed(&map, &comers[0], &comers) > 0.0);
+    }
+
+    /// Lỗi V04-04, mức Ùn tắc seed 10: làn ra kín xe máy ở hàng bên phải, hàng bên trái trống. Xe máy của hướng chính cứ vào nút rồi đứng ở hàng phải, chỗ
+    /// chừa cho ô tô phố ngang không bao giờ trống, và làn phố ngang đứng 883 giây.
+    #[test]
+    fn a_bike_leaves_the_kept_room_open_across_the_whole_lane() {
+        let read = |path: &str| {
+            let root = env!("CARGO_MANIFEST_DIR");
+            std::fs::read_to_string(format!("{root}/../../data/{path}")).unwrap()
+        };
+        let net = Network::from_json(&read("roads/ha_noi_hai_phong_01.json")).unwrap();
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        let mut t = Traffic::new(Arc::new(net), spec, 1);
+        let map = t.map.clone();
+        let segment = |id: &str| t.net.segment_index(id).unwrap();
+        let (from, to) = (segment("dai_lo_2"), segment("dai_lo_1"));
+        let lane_of = |path: PathId| match map.paths[path].kind {
+            PathKind::Lane(lane) => lane,
+            PathKind::Link(_) => unreachable!(),
+        };
+        // Làn sát lề, nơi xe máy đi thẳng và xe phố ngang rẽ phải cùng ra.
+        let mut links = map.junctions.iter().flat_map(|j| &j.links).copied();
+        let link = links.find(|&l| {
+            let (a, b) = (map.paths[l].previous[0], map.paths[l].next[0]);
+            lane_of(a).segment == from && lane_of(b).segment == to && lane_of(b).lane == -2
+        });
+        let link = link.unwrap();
+        let (before, after) = (map.paths[link].previous[0], map.paths[link].next[0]);
+        let at = |path: PathId, u: f64| (lane_of(path), map.paths[path].station(u));
+        let (lane, s) = at(before, map.paths[before].length() - 10.0);
+        t.place("xe_ga", lane, s, 0.0).unwrap();
+        // Xe cuối hàng ở làn ra, đứng ở hàng bên phải mà vẫn lấn vào bề ngang ô tô cần; đuôi cách đầu làn 9 mét kể từ vạch đi bộ.
+        let (lane, s) = at(after, map.paths[after].zebra + 10.0);
+        let tail = t.place("xe_so", lane, s, 0.0).unwrap();
+        t.shift_bike(tail, 0.7);
+        t.fill_slots();
+        let comer = Comer {
+            car: 0,
+            link,
+            distance: 1.0,
+            position: -10.0,
+            first: true,
+        };
+        let room = |owed: f64| t.no_room(&map, &comer, &[], owed);
+        assert_eq!(room(0.0), None, "không nợ ai thì vào được");
+        assert_eq!(room(8.0), Some(Why::Room(tail)), "còn nợ một ô tô");
+        assert_eq!(room(4.0), None, "đủ cho cả hai");
     }
 }

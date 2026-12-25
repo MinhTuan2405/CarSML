@@ -468,10 +468,20 @@ impl Traffic {
         self.slots[self.cars[i].path].sort_by(|a, b| a.u.total_cmp(&b.u));
     }
 
-    /// Không đè lên ai, xe trước còn cách đủ và xe sau chỉ phải nhả ga.
-    fn has_room(&self, i: usize) -> bool {
+    /// Không đè lên ai, xe trước còn cách đủ và xe sau chỉ phải nhả ga. Trước mũi có người đang qua đường thì phải còn đủ chỗ phanh êm.
+    pub(super) fn has_room(&self, i: usize) -> bool {
         let car = &self.cars[i];
         let (half, half_width) = (self.half(i), self.half_width(i));
+        // Xét riêng: `view` bỏ qua người mà xe không còn dừng kịp, trong khi chính chỗ ấy là chỗ không được hiện ra.
+        let stop = car.v * car.v / (2.0 * car.style.brake) + car.v + 3.0;
+        let crossed = self.slots[car.path].iter().any(|s| {
+            matches!(s.who, Who::Walker { asks: false, .. })
+                && s.u + s.half > car.u - half - 0.5
+                && s.u - s.half < car.u + half + stop
+        });
+        if crossed {
+            return false;
+        }
         let band = if self.is_bike(i) {
             self.band(i)
         } else {
