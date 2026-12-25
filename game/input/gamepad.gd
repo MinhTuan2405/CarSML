@@ -5,6 +5,7 @@ extends Node
 ## Chạy cả khi game tạm dừng để biết tay cầm bị rút và tắt rung, nhưng lúc đó không báo nhấn nút.
 
 const Bindings := preload("res://input/bindings.gd")
+const Profiles := preload("res://input/wheel_profiles.gd")
 
 ## Vừa nhấn nút, hoặc vừa đẩy cần quá nửa, đang gán cho hành động này.
 signal pressed(action: String)
@@ -60,7 +61,7 @@ func axis(action: String) -> float:
 		if event is InputEventJoypadMotion:
 			var trigger: bool = event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
 			var zone: float = TRIGGER_DEAD_ZONE if trigger else Settings.value("pad_dead_zone")
-			for device: int in _devices:
+			for device: int in _pads():
 				most = maxf(most, past_dead_zone(Input.get_joy_axis(device, event.axis) * signf(event.axis_value), zone))
 	return most
 
@@ -87,13 +88,18 @@ func steer() -> float:
 
 ## Rung `weak` (mô-tơ nhẹ, nhanh) và `strong` (mô-tơ nặng), 0..1, trong `seconds` giây.
 func shake(weak: float, strong: float, seconds: float) -> void:
-	for device: int in _devices:
+	for device: int in _pads():
 		Input.start_joy_vibration(device, weak, strong, seconds)
 
 
 func stop_shaking() -> void:
 	for device: int in _devices:
 		Input.stop_joy_vibration(device)
+
+
+## Bỏ vô lăng, bàn đạp, cần số đã cân chỉnh (V06-04): chúng chỉ góp nút, trục là việc của wheel.gd.
+func _pads() -> Array:
+	return _devices.keys().filter(func(d: int) -> bool: return not Profiles.owns(d))
 
 
 func _process(_delta: float) -> void:
@@ -104,7 +110,7 @@ func _process(_delta: float) -> void:
 	if not paused:
 		return
 	for device: int in _devices:
-		for index in JOY_BUTTON_SDL_MAX:
+		for index in Bindings.BUTTONS:
 			if Input.is_joy_button_pressed(device, index):
 				_muted[[device, index]] = true
 
@@ -115,7 +121,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton:
 		_devices[event.device] = true
 		if event.pressed:
-			in_use = true
+			in_use = in_use or not Profiles.owns(event.device)
 			_press(Bindings.code_of(event))
 		else:
 			_muted.erase([event.device, event.button_index])
@@ -154,4 +160,6 @@ func _on_connection_changed(device: int, connected: bool) -> void:
 		if key[0] == device:
 			_muted.erase(key)
 	in_use = in_use and not _devices.is_empty()
-	lost.emit()
+	# Vô lăng rút ra thì wheel.gd báo, bằng câu khác.
+	if not Profiles.owns(device):
+		lost.emit()

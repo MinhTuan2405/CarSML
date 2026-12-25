@@ -20,6 +20,7 @@ const KeyGuide := preload("res://ui/key_guide.gd")
 const ManualFeet := preload("res://player/manual_feet.gd")
 const Gamepad := preload("res://input/gamepad.gd")
 const Rumble := preload("res://input/rumble.gd")
+const Wheel := preload("res://input/wheel.gd")
 
 ## Mỗi giây chân ga, chân phanh đi được bao nhiêu phần hành trình khi nhấn và khi nhả.
 const PEDAL_PRESS := 2.5
@@ -59,6 +60,8 @@ var gear_assist := true
 ## Chân côn, phím lên xuống số, nút khởi động.
 var feet := ManualFeet.new()
 var pad := Gamepad.new()
+## Vô lăng, bàn đạp, cần chữ H (V06-04).
+var wheel := Wheel.new()
 var rumble := Rumble.new()
 
 var _throttle := 0.0
@@ -86,6 +89,9 @@ func _init() -> void:
 	feet.hint.connect(hint.emit)
 	pad.pressed.connect(_press)
 	add_child(pad)
+	wheel.lost.connect(func(title: String) -> void: hint.emit(KeyGuide.TEXT.wheel_lost % title))
+	wheel.unknown.connect(func(title: String) -> void: hint.emit(KeyGuide.TEXT.wheel_new % title))
+	add_child(wheel)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -144,8 +150,8 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 	# Phần của phím được làm mượt trong _throttle, _brake; phần của cò cộng vào sau cùng.
 	var gas_key := _key("throttle")
 	var stop_key := _key("brake")
-	var gas_axis := pad.axis("throttle")
-	var stop_axis := pad.axis("brake")
+	var gas_axis := maxf(pad.axis("throttle"), wheel.pedal("throttle"))
+	var stop_axis := maxf(pad.axis("brake"), wheel.pedal("brake"))
 	var gas := maxf(gas_key, gas_axis)
 	var stop := maxf(stop_key, stop_axis)
 	var shift := _assisted_gear(car.state, gas, stop, delta) if gear_assist and not car.state.needs_shifting else ""
@@ -166,6 +172,8 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 		shift = _wanted_gear(car.state, delta)
 		if not car.state.needs_shifting:
 			_remind_gear(car.state.selector, gas)
+	feet.pedal = wheel.clutch()
+	feet.lever = wheel.lever()
 	var manual := feet.drive(car.state, gas, _held("clutch"), delta)
 	_throttle = minf(_throttle, manual.gas_limit)
 	throttle = minf(throttle, manual.gas_limit)
@@ -173,7 +181,11 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 		shift = manual.gear
 	var most := steer_limit(car.state.speed)
 	var stick := pad.steer()
-	if stick != 0.0 or _on_stick:
+	var turned := wheel.steer(car.state, stick != 0.0 or _key("steer_left") + _key("steer_right") > 0.0)
+	if not is_nan(turned):
+		_steer = turned
+		_on_stick = false
+	elif stick != 0.0 or _on_stick:
 		_steer = stick * most
 		_on_stick = stick != 0.0
 	else:

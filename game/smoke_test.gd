@@ -201,6 +201,8 @@ func _check_car() -> void:
 	_check("car_bounces_off_wall", slow.bounce_kmh < -3.0, true)
 	_check("car_reverses", slow.reverse_kmh < -5.0, true)
 	_check("car_burns_fuel", slow.fuel_used_l > 0.0, true)
+	var wheel: Dictionary = car.call("get_state")
+	_check("car_steering_wheel_numbers", [snappedf(rad_to_deg(wheel.steering_wheel_max), 0.1), is_finite(wheel.steering_torque)], [542.5, true])
 	_check("car_same_at_30_and_120_fps", slow.end.distance_to(fast.end) < 1e-4 and absf(slow.reverse_kmh - fast.reverse_kmh) < 1e-4, true)
 
 	_check_suspension(car)

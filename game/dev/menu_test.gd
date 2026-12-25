@@ -696,6 +696,7 @@ func _test_layout() -> void:
 		screens.main_broken.set_world_ready("")
 		screens.confirm = Shell.ConfirmBox.new(Texts.t("trip_ask"), Texts.t("trip_ask_text") % Shell.MainMenu.trip_text(trip), "new_trip")
 		screens.controls = Shell.ControlsMenu.new()
+		screens.wheel = Shell.WheelMenu.new()
 		screens.routes = Shell.RouteMenu.new("thu_chi_duong", "toi_pho_dich")
 		screens.seat = Shell.SeatMenu.new(_shell.seat, _shell.world)
 		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)

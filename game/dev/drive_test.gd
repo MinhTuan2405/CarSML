@@ -9,6 +9,7 @@ extends Node
 ##        vật lý.
 ## keys   Giả lập nhấn phím qua hệ thống input của Godot: vào D, chạy, lái hai bên, phanh dừng, vào R, lùi.
 ## gamepad  Lái hết tuyến chỉ bằng sự kiện tay cầm giả (gamepad_test.gd); gamepad_parts thử từng phần của tay cầm.
+## wheel, wheel_parts  Vô lăng, bàn đạp, cần chữ H giả lập: wheel_test.gd.
 ## chase  Lái hết tuyến ở camera sau xe, đổi góc 20 lần; chase_blocks: camera tránh cột, biển, giá long môn (chase_test.gd).
 ## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
 ## net_merge, net_straight, net_left, net_seams, net_view  Mạng đường có nút giao: net_test.gd.
@@ -31,6 +32,7 @@ const OTHER_TESTS := {
 	"manual_keys": "res://dev/manual_test.gd", "lights": "res://dev/lights_test.gd",
 	"chase": "res://dev/chase_test.gd", "chase_blocks": "res://dev/chase_test.gd",
 	"gamepad": "res://dev/gamepad_test.gd", "gamepad_parts": "res://dev/gamepad_test.gd",
+	"wheel": "res://dev/wheel_test.gd", "wheel_parts": "res://dev/wheel_test.gd",
 	"poles": "res://dev/pole_test.gd", "poles_ct": "res://dev/pole_test.gd",
 	"hill": "res://dev/hill_test.gd", "shifter": "res://dev/shifter_test.gd",
 	"net_merge": "res://dev/net_test.gd", "net_straight": "res://dev/net_test.gd", "net_left": "res://dev/net_test.gd",

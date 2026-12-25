@@ -12,6 +12,8 @@ const LOCKED := ["pause"]
 ## Phím hệ thống, không gán cho việc khác: Esc, F11 (toàn màn hình), nút Start và nút Guide (Windows giữ).
 const RESERVED := [KEY_ESCAPE, KEY_F11, "b6", "b5"]
 const MAX_PER_ACTION := 4
+## Vô lăng và cần số có nhiều nút hơn tay cầm (V06-04).
+const BUTTONS := JOY_BUTTON_MAX
 
 ## Tăng mỗi lần đổi phím, để chỗ đang hiện tên phím biết mà viết lại.
 static var revision := 0
@@ -185,7 +187,7 @@ static func event_of(code: Variant) -> InputEvent:
 	if code is int:
 		event = InputEventKey.new()
 		event.physical_keycode = code
-	elif code is String and code.begins_with("b") and code.substr(1).is_valid_int() and int(code.substr(1)) in range(JOY_BUTTON_SDL_MAX):
+	elif code is String and code.begins_with("b") and code.substr(1).is_valid_int() and int(code.substr(1)) in range(BUTTONS):
 		event = InputEventJoypadButton.new()
 		event.button_index = int(code.substr(1))
 	elif code is String and code.begins_with("a") and code.right(1) in ["+", "-"] and code.substr(1, code.length() - 2).is_valid_int() \

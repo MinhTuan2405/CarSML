@@ -41,6 +41,8 @@ drive-route               20  0.9  400  -           60 @ -- --drive-test route
 drive-manual              20  0.9  400  -           60 @ -- --drive-test manual
 drive-gamepad             25  0.9  400  -           60 @ -- --drive-test gamepad
 drive-gamepad_parts       15  0.9  400  -           60 @ -- --drive-test gamepad_parts
+drive-wheel               25  0.9  400  wheel       60 @ -- --drive-test wheel
+drive-wheel_parts         15  0.9  400  wheel_parts 60 @ -- --drive-test wheel_parts
 drive-chase               20  0.9  400  -           60 @ -- --drive-test chase
 drive-chase_blocks        15  0.9  400  -           60 @ -- --drive-test chase_blocks
 drive-trip                25  1.0  400  -           60 @ -- --drive-test trip

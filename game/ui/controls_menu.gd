@@ -8,6 +8,7 @@ const Look := preload("res://ui/menu_theme.gd")
 const Texts := preload("res://ui/texts.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 const Bindings := preload("res://input/bindings.gd")
+const Wheel := preload("res://input/wheel.gd")
 
 const COLUMNS := 3
 const TITLE_WIDTH := 200
@@ -213,14 +214,16 @@ func _build_foot() -> void:
 	foot.add_theme_constant_override("separation", 20)
 	foot.alignment = BoxContainer.ALIGNMENT_END
 	_page.add_child(foot)
-	for item: String in ["reset_all", "back"]:
+	for item: String in ["wheel", "reset_all", "back"]:
 		var button := Button.new()
 		button.name = item
-		button.text = Texts.t("bind_reset_all" if item == "reset_all" else item)
+		button.text = Texts.t({"wheel": "wheel_open", "reset_all": "bind_reset_all"}.get(item, item))
 		button.add_theme_font_size_override("font_size", 23)
 		foot.add_child(button)
 		if item == "back":
 			button.theme_type_variation = "PrimaryButton"
+			button.pressed.connect(chosen.emit.bind(item))
+		elif item == "wheel":
 			button.pressed.connect(chosen.emit.bind(item))
 		else:
 			button.pressed.connect(_ask.bind(Texts.t("bind_ask_reset_all"), "bind_reset", _reset_all))
@@ -258,6 +261,10 @@ func _stop_listening() -> void:
 ## Nhận phím trước mọi nút trong menu và trước phím tắt của game.
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
+		return
+	if Wheel.belongs(event):
+		# Trục của vô lăng, nút của cần chữ H đã có việc, không gán được cho việc khác.
+		_accept()
 		return
 	if _dialog:
 		if event.is_pressed() and not event.is_echo() and _is_back(event):
