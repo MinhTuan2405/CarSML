@@ -473,8 +473,7 @@ impl Traffic {
                 order.push(n);
                 let green = self.lights[c.link].0 == Light::Green;
                 if v < 1.0 && c.distance < 12.0 && green {
-                    self.cars[c.car].waited += TICK;
-                    self.cars[c.car].held_up += TICK;
+                    self.wait_at_green(c.car);
                 }
             } else if self.bikes > 0
                 && v < 1.0
@@ -482,8 +481,7 @@ impl Traffic {
                 && self.lights[c.link].0 == Light::Green
             {
                 // Xe máy len lên trước nên chưa tới lượt, nhưng vẫn là đã chờ.
-                self.cars[c.car].waited += TICK;
-                self.cars[c.car].held_up += TICK;
+                self.wait_at_green(c.car);
             }
         }
         let urgent: Vec<bool> = comers
@@ -555,18 +553,27 @@ impl Traffic {
         }
     }
 
+    fn wait_at_green(&mut self, i: usize) {
+        let now = self.time;
+        let car = &mut self.cars[i];
+        car.waited += TICK;
+        car.held_up += TICK;
+        car.held_since = car.held_since.min(now);
+    }
+
     /// Xe ở hướng khác cùng muốn sang làn ấy đã lỡ cả một pha xanh vì bên kia hết chỗ: phải chừa cho nó chừng này mét. Không thì ở phố tắc, xe buýt
     /// đứng mãi, vì xe nhỏ của hướng kia lấp hết chỗ trống trước khi tới lượt đèn của nó.
     fn owed(&self, map: &Map, c: &Comer, comers: &[Comer]) -> f64 {
         let to = map.paths[c.link].next[0];
-        let since = self.cars[c.car].held_up;
+        let since = self.cars[c.car].held_since;
         let shut_out = comers.iter().filter(|o| {
             let car = &self.cars[o.car];
             // Xe cùng làn thì không: xe máy đứng trước mũi nó mà cũng chừa chỗ cho nó thì cả hai đứng mãi.
             map.paths[o.link].previous[0] != map.paths[c.link].previous[0]
                 && o.distance < 12.0
                 && car.v < 0.3
-                && car.held_up > SHUT_OUT.max(since)
+                && car.held_up > SHUT_OUT
+                && car.held_since < since
                 && map.paths[o.link].next[0] == to
         });
         let room = |o: &Comer| 2.0 * self.half(o.car) + self.cars[o.car].style.gap + 1.0;
@@ -626,44 +633,36 @@ impl Traffic {
         granted: &[(Grant, usize)],
         owed: f64,
     ) -> Option<Why> {
-        /// Bề ngang một hàng dọc xe máy, m `[ước]`: thân 0,75 m cộng khe hở. Hẹp hơn thì tính ra nhiều chỗ hơn thật, và ở phố tắc xe máy đứng chắn giữa nút.
+        /// Bề ngang một hàng dọc xe máy, m `[ước]`: thân 0,75 m cộng khe hở.
         const FILE: f64 = 1.25;
-        let length = 2.0 * self.half(c.car) + 0.8;
+        let length = |i: usize| 2.0 * self.half(i) + 0.8;
+        let zebra = map.paths[to].zebra;
+        let free = |s: &Slot| s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - zebra;
+        // Chỉ tính hàng dọc của chính nó: sang bên kia nút xe máy nối đuôi hàng ấy chứ không dạt sang hàng trống bên cạnh, nên cộng cả hàng trống thì
+        // chúng vào rồi đứng chắn giữa nút.
         let (lo, hi) = map.paths[to].room(3.0);
-        let files = ((hi - lo) / FILE).floor().max(1.0) as usize;
-        let mut last = None;
-        let mut places = 0.0;
-        for n in 0..files {
-            let right = hi - FILE * n as f64;
-            let first = self.slots[to]
-                .iter()
-                .filter(|s| s.lo < right - 0.1 && s.hi > right - FILE + 0.1)
-                .filter(|s| self.in_the_way(map, c, s))
-                .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)));
-            let zebra = map.paths[to].zebra;
-            let free = first.map_or(80.0, |s| s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - zebra);
-            places += ((free - owed) / length).clamp(0.0, 12.0).floor();
-            last = last.or(first);
-        }
+        let side = |i: usize| self.cars[i].ride.map_or(0.0, |r| r.x);
+        let x = side(c.car).clamp(lo.min(hi), hi);
+        let last = self.slots[to]
+            .iter()
+            .filter(|s| s.lo < x + FILE / 2.0 && s.hi > x - FILE / 2.0)
+            .filter(|s| self.in_the_way(map, c, s))
+            .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)));
         let coming: f64 = granted
             .iter()
             .filter(|(g, i)| map.paths[g.link].next[0] == to && self.cars[*i].path != to)
-            .map(|(_, i)| if self.is_bike(*i) { 1.0 } else { 6.0 })
+            .filter(|(_, i)| !self.is_bike(*i) || (side(*i) - x).abs() < FILE / 2.0)
+            .map(|(_, i)| length(*i))
             .sum();
-        let last = last?;
-        let mut full = (places < coming + 1.0).then_some(last);
+        let mut full = last.filter(|s| free(s) - owed - coming < length(c.car));
         if owed > 0.0 && full.is_none() {
-            // Hàng dọc bên trái còn trống không có nghĩa là chỗ của ô tô còn: xe máy vào nút xong lại đứng ở hàng bên phải. Phần chừa ra phải trống cả
-            // bề ngang.
+            // Hàng của nó còn trống không có nghĩa là chỗ của ô tô còn: phần chừa ra phải trống cả bề ngang.
             let tail = self.slots[to]
                 .iter()
                 .filter(|s| s.lo < CAR_SIDE && s.hi > -CAR_SIDE)
                 .filter(|s| self.in_the_way(map, c, s))
                 .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)));
-            full = tail.filter(|s| {
-                let free = s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - map.paths[to].zebra;
-                free - owed - self.coming(map, to, granted) < length
-            });
+            full = tail.filter(|s| free(s) - owed - self.coming(map, to, granted) < length(c.car));
         }
         full.map(|s| match s.who {
             Who::Car(k) => Why::Room(self.cars[k].id),
@@ -1208,7 +1207,7 @@ mod tests {
             0.0,
             "vừa tới thì chưa chừa"
         );
-        t.cars[0].held_up = SHUT_OUT + 1.0;
+        (t.cars[0].held_up, t.cars[0].held_since) = (SHUT_OUT + 1.0, 50.0);
         let bus = 2.0 * t.half(0);
         assert!(t.owed(&map, &comers[1], &comers) > bus);
         assert_eq!(
@@ -1222,23 +1221,17 @@ mod tests {
             0.0,
             "xe cùng làn thì đi trước nó"
         );
-        // Cả hai cùng bị chặn thì xe chờ lâu hơn được trước, không chờ vòng tròn.
-        t.cars[1].held_up = SHUT_OUT + 5.0;
-        assert_eq!(t.owed(&map, &comers[1], &comers), 0.0);
-        assert!(t.owed(&map, &comers[0], &comers) > 0.0);
+        // Cả hai cùng bị chặn thì xe tới trước được trước, không chờ vòng tròn. Lỗi mức Ùn tắc seed 11: đại lộ xanh 28 giây, phố ngang 18 giây, nên so
+        // bằng số giây đèn xanh đã lỡ thì xe đại lộ tới sau vẫn được coi là chờ lâu hơn, và phố ngang đứng 303 giây.
+        (t.cars[1].held_up, t.cars[1].held_since) = (SHUT_OUT + 15.0, 80.0);
+        assert!(t.owed(&map, &comers[1], &comers) > bus);
+        assert_eq!(t.owed(&map, &comers[0], &comers), 0.0);
     }
 
-    /// Lỗi V04-04, mức Ùn tắc seed 10: làn ra kín xe máy ở hàng bên phải, hàng bên trái trống. Xe máy của hướng chính cứ vào nút rồi đứng ở hàng phải, chỗ
-    /// chừa cho ô tô phố ngang không bao giờ trống, và làn phố ngang đứng 883 giây.
-    #[test]
-    fn a_bike_leaves_the_kept_room_open_across_the_whole_lane() {
-        let read = |path: &str| {
-            let root = env!("CARGO_MANIFEST_DIR");
-            std::fs::read_to_string(format!("{root}/../../data/{path}")).unwrap()
-        };
-        let net = Network::from_json(&read("roads/ha_noi_hai_phong_01.json")).unwrap();
-        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
-        let mut t = Traffic::new(Arc::new(net), spec, 1);
+    /// Xe máy đi thẳng ở đại lộ, sắp vào nút, cách tim làn `x`; một xe máy khác đứng ở làn ra, cách tim làn `tail_x`, đuôi chừng `u` mét sau vạch đi bộ.
+    /// Trả giao thông, xe đang xin và id xe đứng ở làn ra.
+    fn bike_and_tail(x: f64, tail_x: f64, u: f64) -> (Traffic, Comer, u32) {
+        let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
         let map = t.map.clone();
         let segment = |id: &str| t.net.segment_index(id).unwrap();
         let (from, to) = (segment("dai_lo_2"), segment("dai_lo_1"));
@@ -1256,11 +1249,11 @@ mod tests {
         let (before, after) = (map.paths[link].previous[0], map.paths[link].next[0]);
         let at = |path: PathId, u: f64| (lane_of(path), map.paths[path].station(u));
         let (lane, s) = at(before, map.paths[before].length() - 10.0);
-        t.place("xe_ga", lane, s, 0.0).unwrap();
-        // Xe cuối hàng ở làn ra, đứng ở hàng bên phải mà vẫn lấn vào bề ngang ô tô cần; đuôi cách đầu làn 9 mét kể từ vạch đi bộ.
-        let (lane, s) = at(after, map.paths[after].zebra + 10.0);
+        let mine = t.place("xe_ga", lane, s, 0.0).unwrap();
+        t.shift_bike(mine, x);
+        let (lane, s) = at(after, map.paths[after].zebra + u);
         let tail = t.place("xe_so", lane, s, 0.0).unwrap();
-        t.shift_bike(tail, 0.7);
+        t.shift_bike(tail, tail_x);
         t.fill_slots();
         let comer = Comer {
             car: 0,
@@ -1269,9 +1262,35 @@ mod tests {
             position: -10.0,
             first: true,
         };
-        let room = |owed: f64| t.no_room(&map, &comer, &[], owed);
+        (t, comer, tail)
+    }
+
+    /// Lỗi V04-04, mức Ùn tắc seed 10: làn ra kín xe máy ở hàng bên phải, hàng bên trái trống. Xe máy của hướng chính cứ vào nút rồi đứng ở hàng phải, chỗ
+    /// chừa cho ô tô phố ngang không bao giờ trống, và làn phố ngang đứng 883 giây.
+    #[test]
+    fn a_bike_leaves_the_kept_room_open_across_the_whole_lane() {
+        let (t, comer, tail) = bike_and_tail(-0.6, 0.7, 10.0);
+        let room = |owed: f64| t.no_room(&t.map, &comer, &[], owed);
         assert_eq!(room(0.0), None, "không nợ ai thì vào được");
         assert_eq!(room(8.0), Some(Why::Room(tail)), "còn nợ một ô tô");
         assert_eq!(room(4.0), None, "đủ cho cả hai");
+    }
+
+    /// Lỗi V04-04, mức Ùn tắc seed 15: hàng xe máy bên phải ở làn ra đã đầy, hàng bên trái trống. Xe máy ở hàng bên phải vẫn được vào, đứng nối đuôi
+    /// giữa nút suốt pha xanh của phố ngang, và ô tô phố ngang rẽ trái đứng 282 giây dù làn nó ra còn trống.
+    #[test]
+    fn a_bike_waits_when_its_own_file_beyond_the_junction_is_full() {
+        let (t, comer, tail) = bike_and_tail(1.7, 1.7, 2.0);
+        assert_eq!(
+            t.no_room(&t.map, &comer, &[], 0.0),
+            Some(Why::Room(tail)),
+            "hàng của nó đầy"
+        );
+        let (t, comer, _) = bike_and_tail(-0.6, 1.7, 2.0);
+        assert_eq!(
+            t.no_room(&t.map, &comer, &[], 0.0),
+            None,
+            "hàng của nó trống"
+        );
     }
 }

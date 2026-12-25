@@ -147,6 +147,9 @@ pub struct Car {
     pub(super) waited: f64,
     /// Đã đứng trước vạch lúc đèn xanh bao lâu, tính cho tới khi vào hẳn nút.
     pub(super) held_up: f64,
+    /// `held_up` bắt đầu tính từ lúc nào, giây; chưa phải đứng thì là vô cực. So ai chờ lâu hơn thì so số này: đường lớn xanh lâu hơn phố ngang, nên
+    /// cùng chờ như nhau mà `held_up` của xe đường lớn lại nhiều hơn.
+    pub(super) held_since: f64,
     pub(super) hit_until: f64,
     touching: bool,
     /// Thân xe ở nhịp trước.
@@ -900,7 +903,7 @@ impl Traffic {
             && g.position(&map, car) > map.paths[g.link].length() + half + 1.0
         {
             grant = None;
-            car.held_up = 0.0;
+            (car.held_up, car.held_since) = (0.0, f64::INFINITY);
         }
         car.grant = grant;
         if step > 0.0 {
@@ -1036,6 +1039,7 @@ impl Traffic {
             grant: None,
             waited: 0.0,
             held_up: 0.0,
+            held_since: f64::INFINITY,
             hit_until: f64::NEG_INFINITY,
             touching: false,
             was: None,

@@ -38,6 +38,9 @@ const TOO_HARD: f64 = 3.5;
 const LONGEST_ZEBRA: f64 = 4.0;
 /// Xe bị người qua đường chặn cộng lại lâu hơn mức này (giây) thì người mới tới nhường nó một lượt [ước].
 const LET_CARS_GO: f64 = 8.0;
+/// Xe đứng đầu hàng lỡ chừng này giây đèn xanh, vì bất cứ lý do gì, thì không theo phiên nữa: người ở lại tới khi nó đi [ước]. Pha xanh ngắn nhất là 18
+/// giây, nên đây là gần hai pha.
+const OVERDUE: f64 = 30.0;
 /// Người đã qua khỏi mép làn chừng này, m, thì xe làn đó được đi.
 const PAST: f64 = 0.35;
 /// Nhìn xe tới từ xa nhất chừng này, m.
@@ -662,7 +665,8 @@ impl Traffic {
     }
 
     /// Có xe đứng đã lâu chỉ vì hết người này tới người khác qua chỗ này: để nó đi trước. Ở chỗ có đèn, xe rẽ và người qua đường được đi cùng một
-    /// lúc trong chu kỳ, nên hai bên thay phiên: một chu kỳ người giữ lại cho xe, chu kỳ sau người đi. `need` là giây mình cần để qua hết.
+    /// lúc trong chu kỳ, nên hai bên thay phiên: một chu kỳ người giữ lại cho xe, chu kỳ sau người đi. Ở phố tắc, chu kỳ của xe có thể rơi đúng lúc
+    /// bên kia nút đầy, nên xe đã lỡ quá lâu thì được đi trước ở chu kỳ nào bên kia có chỗ. `need` là giây mình cần để qua hết.
     fn lets_a_car_go(&self, c: &Crossing, need: f64) -> bool {
         let leads_here = |k: usize| {
             let path = self.cars[k].path;
@@ -684,10 +688,12 @@ impl Traffic {
         let turn = plan.map_or(0, |p| {
             (self.lights[guard].1 / p.cycle() + 1e-6).floor() as i64
         });
-        turn % 2 == 0
-            && (0..self.cars.len()).any(|k| {
-                let kept = self.cars[k].kept > LET_CARS_GO;
-                kept && leads_here(k).is_some_and(|(path, next)| {
+        (0..self.cars.len()).any(|k| {
+            let car = &self.cars[k];
+            let kept = turn % 2 == 0 && car.kept > LET_CARS_GO;
+            let overdue = car.held_up > OVERDUE && !matches!(car.why, Why::Room(_));
+            (kept || overdue)
+                && leads_here(k).is_some_and(|(path, next)| {
                     // Xe đang đỏ ở chính vạch này thì người qua trước mũi nó không làm nó chậm thêm.
                     if c.lanes.iter().any(|l| l.path == path) {
                         return false;
@@ -698,7 +704,7 @@ impl Traffic {
                         (Light::Yellow, _) => false,
                     })
                 })
-            })
+        })
     }
 }
 
@@ -809,6 +815,31 @@ mod tests {
     /// người thì một chu kỳ người ở lại, chu kỳ sau người đi, dù xe còn đó.
     #[test]
     fn people_and_a_turning_car_take_turns() {
+        let stepped = turns_people_take(|car| car.kept = LET_CARS_GO + 1.0);
+        assert!(stepped.len() >= 2, "{stepped:?}");
+        assert!(stepped.iter().all(|turn| turn % 2 != 0), "{stepped:?}");
+    }
+
+    /// Lỗi V04-04, mức Ùn tắc seed 10 và 15: chu kỳ dành cho xe luôn rơi vào lúc bên kia nút đầy, chu kỳ bên kia có chỗ thì lại tới phiên người. Xe đã lỡ
+    /// gần hai pha xanh thì phiên nào người cũng ở lại, trừ khi bên kia nút vẫn đầy: giữ người lại cũng không giúp gì cho nó.
+    #[test]
+    fn a_car_long_overdue_goes_before_people_in_any_turn() {
+        let stepped = turns_people_take(|car| car.held_up = OVERDUE + 1.0);
+        assert!(stepped.is_empty(), "{stepped:?}");
+        let (mut t, crossing) = turning_car();
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        let cycle = t.net.nodes[c.zebra.unwrap()].signals.as_ref().unwrap();
+        let steps = (2.0 * cycle.cycle() / TICK) as usize;
+        for i in 1..=steps {
+            t.step(i as f64 * TICK, None);
+            (t.cars[0].held_up, t.cars[0].why) = (OVERDUE + 1.0, Why::Room(0));
+            assert!(!t.lets_a_car_go(c, 0.0), "bên kia nút đầy, nhịp {i}");
+        }
+    }
+
+    /// Một xe tải nhỏ đứng ở phố ngang, sắp rẽ vào đại lộ qua chỗ qua đường trả về, và không bao giờ đi.
+    fn turning_car() -> (Traffic, usize) {
         let (mut t, crossing) = empty("dai_lo_2", "nga_tu_2");
         let ways = t.people.ways.clone();
         let c = &ways.crossings[crossing];
@@ -829,13 +860,21 @@ mod tests {
         });
         t.cars[0].exit = exit.unwrap();
         t.cars[0].limit = 0.0;
+        (t, crossing)
+    }
+
+    /// Xe rẽ từ phố ngang đứng mãi trước vạch, mỗi nhịp được gán lại bằng `set`. Trả các phiên đèn có người bước xuống trong bốn chu kỳ.
+    fn turns_people_take(set: impl Fn(&mut crate::traffic::Car)) -> Vec<i64> {
+        let (mut t, crossing) = turning_car();
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
         let node = c.zebra.unwrap();
         let cycle = t.net.nodes[node].signals.as_ref().unwrap().cycle();
         // Lượt nào có người bước xuống, khi xe cứ đứng đó mãi.
         let mut stepped = Vec::new();
         for i in 1..=(4.0 * cycle / TICK) as usize {
             t.step(i as f64 * TICK, None);
-            t.cars[0].kept = LET_CARS_GO + 1.0;
+            set(&mut t.cars[0]);
             if t.people.list.is_empty() {
                 someone_at(&mut t, crossing);
             }
@@ -845,8 +884,7 @@ mod tests {
             }
         }
         stepped.dedup();
-        assert!(stepped.len() >= 2, "{stepped:?}");
-        assert!(stepped.iter().all(|turn| turn % 2 != 0), "{stepped:?}");
+        stepped
     }
 
     /// Lỗi seed 43004: được bước xuống lúc đèn cho đi, bị đám đông chắn ở mép bờ 17 giây, tới khi trống lối thì bước ra giữa lúc xe đang xanh.
