@@ -44,7 +44,7 @@ Các file quy định có dạng `{"format": "carsml-law-rules", "version": 1, "
 | `fine_quote` | Câu đầu của khoản, nơi ghi mức tiền |
 | `url` | File gốc ở nguồn chính thức |
 | `checked_on`, `status`, `unverified` | Ngày đối chiếu, trạng thái, lý do chưa đối chiếu |
-| `params` | Số đã tách sẵn cho máy đọc (bậc vượt tốc độ, khoảng cách theo tốc độ, tốc độ tối đa...) |
+| `params` | Số đã tách sẵn cho máy đọc (bậc vượt tốc độ, khoảng cách theo tốc độ, tốc độ tối đa...). `carriageway` ở dòng tốc độ mặc định: `duong_doi` là đường đôi hoặc đường một chiều có từ hai làn xe cơ giới, `duong_hai_chieu` là đường hai chiều hoặc đường một chiều có một làn; đúng hai nhóm mà câu trích của dòng đó nêu |
 | `amendment` | Có ở dòng bị văn bản sau sửa: văn bản sửa, điều khoản, câu sửa nguyên văn, tác động |
 | `consolidated` | Có ở dòng của Luật 36/2024: câu trích còn nguyên trong Văn bản hợp nhất 55/VBHN-VPQH |
 
@@ -56,6 +56,12 @@ Các file quy định có dạng `{"format": "carsml-law-rules", "version": 1, "
 
 Một dòng `da_doi_chieu` chỉ nói câu trích và các số là đúng với văn bản vào ngày `checked_on`. Nó không nói `trigger`, `evidence` hay cách game
 phát hiện hành vi là cách hiểu đúng của cơ quan xử phạt.
+
+### Đọc và kiểm bằng máy
+
+`crates/core/src/law/` đọc `manifest.json` rồi các file ghi trong đó, và từ chối cả bảng khi có một dòng sai; lỗi nêu file và `id`. Chạy kiểm: `cargo test -p carsml-core --test law`.
+Bị báo: trùng ID; thiếu nguồn hoặc URL không có trong `sources.json`; khoảng tiền sai; ngày sai, sớm hơn ngày hiệu lực của văn bản hoặc sau khi văn bản hết hiệu lực; hai bản của một điểm chồng hay hở ngày;
+bậc tốc độ chồng hay hở; hai tốc độ mặc định xung đột; loại xe, loại đường lạ; dòng đã đối chiếu mà thiếu câu trích, mức phạt thiếu ngoại lệ; số dòng khác `manifest.json`. Loại xe, loại đường mới thì thêm vào `VEHICLES`, `ROADS` ở `law/data.rs`.
 
 ### Chọn dòng theo ngày
 
@@ -99,8 +105,7 @@ lời của chính các văn bản.
    không xóa dòng cũ, vì chuyến đi đã lưu vẫn cần mức phạt của ngày đó.
 6. Sửa `checked_on`, số dòng trong `manifest.json`, bảng "Văn bản đã đọc" ở trên, và xem lại `game_numbers.json`.
 
-Lần đối chiếu này dựng các file bằng một script cắt câu trích thẳng từ văn bản đã tải và so lại từng câu (xem báo cáo của V05-01); các file JSON là
-bản để sửa tay về sau.
+Các file JSON do [`tools/laws/`](../../tools/laws/README.md) dựng: script cắt câu trích thẳng từ văn bản đã tải và so lại từng câu. Sửa bảng thì sửa cả script cho khớp.
 
 ## Chưa có trong bảng
 

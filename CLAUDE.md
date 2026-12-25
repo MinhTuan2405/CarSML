@@ -32,6 +32,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `godot --path game -- --road <mã file> [--route <mã tuyến>]` | Mở mạng đường khác tuyến mặc định, thí dụ `cao_toc_mau`. Tuyến mặc định là hằng `ROAD` trong `main.gd` |
 | `tools/town/*.py` | Dựng ảnh của khu phố vào `game/world/town/tex/` (đã có trong git, chỉ chạy khi sửa): `fetch_sources.py` tải nguồn, rồi `make_surfaces.py`, `make_signs.py`, `bake_leaves.py` (Blender) |
 | `uv run tools/signs/draw_atlas.py [--sheet ảnh.png]` | Vẽ lại tấm ảnh biển báo từ `data/signs/signs.json` (đã có trong git, chỉ chạy khi sửa hình hay thêm mã). `--check`: chữ không chạm mép ô, ảnh khớp mã |
+| `tools/laws/*.py` | Tải văn bản gốc, dựng lại `data/laws/vietnam/`, đếm số hiệu biển (đã có trong git, chỉ chạy khi sửa bảng luật; [README](tools/laws/README.md)) |
 | `scripts/test-shoot.sh` | Thử phần báo lỗi của ba script chụp ảnh và thu âm bằng Godot giả (nằm trong `build-all.sh`) |
 | `tools/build_models.sh` | Dựng `game/models/` từ file gốc, khoảng 2 phút |
 | `tools/build_models.sh people` | Dựng riêng người đi bộ, người lái và xe máy, khoảng 1 phút; lần đầu tải nguồn khoảng 0,9 GB. Ghi lại `data/people/models.json` |
@@ -55,12 +56,13 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
   chỉ là hàm của thời gian.
 - `crates/core/src/traffic`: xe do máy lái, nhịp cố định 20 Hz, tất định theo seed. `spec.rs` đọc `data/traffic/vehicles.toml`, `map.rs` đường chạy dựng từ mạng, `follow.rs` giữ khoảng cách,
   `junction.rs` nhường và vào nút, `lanes.rs` đổi làn, `player.rs` tránh người chơi, `spawn.rs` vào ra ở đầu cụt, `body.rs` hộp xe và va chạm, `bike.rs` xe máy (vị trí ngang liên tục, giữ chỗ trước khi dời, luồn, điểm mù), `sim.rs` ghép lại (`Traffic`). Ca nhỏ của xe máy ở `tests/traffic_bikes.rs`.
+- `crates/core/src/law`: bộ đọc luật giao thông (`mod.rs` câu hỏi theo hành vi, xe, nơi, ngày; `data.rs` định dạng; `check.rs` bộ kiểm; `date.rs`). Số hiệu văn bản, điều khoản, mức tiền chỉ nằm trong `data/laws/`, không viết vào mã. Mức phạt hỏi bằng `Rule::penalty`.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
 - `crates/core/src/save`: chuyến đi đang lưu: định dạng có version và checksum (`format.rs`), ghi an toàn và bản dự phòng (`store.rs`). Trạng thái xe lấy ra, đặt lại ở
   `vehicle/sim/snapshot.rs`; thêm trường vào `VehicleSim` thì trình biên dịch bắt khai ở đó. Đổi hình dạng file lưu thì tăng `VERSION` và thêm một bước vào `MIGRATIONS`.
 - `crates/core/src/update`: tự cập nhật: đọc bản phát hành, so version, checksum, giải nén an toàn, `apply.cmd` thay file.
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
-  `CarLights` (đèn; `car_lights.rs`), `CarSmlTrip` (file lưu chuyến đi; `trip.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`), `CarSmlRoads` (mạng đường; `roads.rs`), `CarSmlTraffic` (xe do máy lái; `traffic.rs`).
+  `CarLights` (đèn; `car_lights.rs`), `CarSmlTrip` (file lưu chuyến đi; `trip.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`), `CarSmlRoads` (mạng đường; `roads.rs`), `CarSmlTraffic` (xe do máy lái; `traffic.rs`), `CarSmlLaw` (luật giao thông; `law.rs`).
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
   định dạng ở [README](data/roads/README.md). `data/signs/signs.json`: biển báo, căn cứ và phần chưa đối chiếu của từng mã ([README](data/signs/README.md)). `data/laws/vietnam/`: quy định giao thông đã đối chiếu với văn bản gốc (mức phạt, điểm trừ, tốc độ, khoảng cách), dòng `chua_doi_chieu` không được dùng để phạt ([README](data/laws/README.md)). `data/traffic/vehicles.toml`: xe do máy lái và kiểu tài xế. `data/people/`: bảng mô tả người và xe máy (node, clip, tốc độ bước, cách ghép; [README](data/people/README.md)). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
@@ -130,6 +132,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. `open_route(mạng, tuyến, đoạn)` là nơi duy nhất dựng cảnh lái; ở menu thì cảnh đứng yên làm nền |
 | `ui/route_menu.gd`, `ui/route_map.gd` | Màn hình chọn tuyến: mọi tuyến trong `data/roads/` (mạng thử ẩn, `TEST_ROADS`; `--test-roads` để hiện), và bản đồ kéo, phóng được |
 | `ui/road_map.gd`, `ui/turn_arrow.gd`, `ui/distance_text.gd` | Vẽ mạng đường, mũi tên chỉ dẫn, chữ khoảng cách và thời gian: GPS và menu dùng chung |
+| `ui/law_menu.gd`, `ui/law_lookup.gd`, `ui/sign_library.gd` | Màn hình Luật và biển báo: tra luật theo ngày (`Settings.law_day()`), thư viện biển. `ui/reading_pane.gd` khung chữ cuộn bằng phím, `ui/sign_picture.gd` hình biển phẳng, `ui/sign_samples.gd` chữ ví dụ của biển |
 | `ui/nav_hint.gd` | Mũi tên và khoảng cách trên HUD ở camera sau xe |
 | `ui/settings.gd` | Autoload `Settings`: cài đặt có lưu, bảng mức đồ họa, cửa sổ. Thêm cài đặt: xem đầu file |
 | `ui/main_menu.gd`, `pause_menu.gd`, `settings_menu.gd`, `update_card.gd` | Từng màn hình; màu và kiểu nút ở `ui/menu_theme.gd` |
@@ -139,6 +142,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `update/updater.gd` | Hỏi bản mới, tải, gọi `CarSmlUpdater`, mở lại game |
 | `dev/frame_parts.gd` | Chia thời gian mỗi khung hình theo phần, cho `dev/benchmark.gd` |
 | `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng. `dev/guide_test.gd` (`guide_*`): đi đúng, rẽ sai, lỡ lối ra, ngõ cụt theo GPS, trên `thu_chi_duong` |
+| `dev/law_menu_test.gd` | Bài `menu-law`: đổi ngày, tìm biển, mọi nút của màn hình Luật và biển báo |
 | `dev/stream_test.gd`, `dev/route_bench.gd`, `dev/quality_shots.gd` | Test tải theo đoạn (`stream_*`: 230 km/h, mọi làn, dựng lại, lưu chuyến, đổi mức, thoát giữa chừng); đo cả tuyến và lúc mở cảnh; ảnh ba mức |
 | `dev/people_kit.gd`, `dev/people_test.gd`, `dev/people_shots.gd` | Ghép mẫu người và xe máy từ `game/models`; kiểm bảng `data/people/models.json` với file; chụp ảnh (`--people test`, `--people <thư mục>`) |
 | `dev/pole_test.gd` | Test đâm xe vào từng loại cột, cây ven đường (`poles`, `poles_ct`). Thêm loại cột mới thì thêm vào `KINDS` |

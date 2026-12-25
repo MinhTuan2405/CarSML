@@ -47,7 +47,7 @@ func _init(updater: Node) -> void:
 	column.add_child(head)
 	column.add_child(Look.label(Texts.t("tagline"), 22, Look.MUTED))
 	_space(column, 60)
-	for item: String in ["continue", "start", "settings", "keys", "quit"]:
+	for item: String in ["continue", "start", "laws", "settings", "keys", "quit"]:
 		var button := MenuButton_.new(item, Texts.t(item), item in ["continue", "start"])
 		button.pressed.connect(chosen.emit.bind(item))
 		column.add_child(button)

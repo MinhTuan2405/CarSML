@@ -86,6 +86,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `menu-trip_back` | 13 | 39 | 51 | yêu cầu | V03-07 "thoát giữa đường, mở lại": tiến trình khác mở lại đúng chỗ, file hỏng | Giữ; dài vì mỗi ca file hỏng phải mở lại vỏ game |
 | `menu-trip_roads` | 15 | 35 | 39 | yêu cầu | V03-05, V03-07: chuyến ở mạng khác, chuyến đã tính lại đường | Giữ |
 | `menu-routes` | 10 | 19 | 16 | yêu cầu | V03-05, mục 12: màn hình chọn tuyến | Giữ |
+| `menu-law` | 16 | | 26 | yêu cầu | V05-02: đổi ngày thì nội dung luật đổi, ngày giữ khi mở lại, tìm biển có dấu và không dấu, mọi nút. Dài vì mở vỏ game rồi bấm từng hành vi, từng biển | Mới |
 | `menu-buttons` | 6 | 19 | 17 | yêu cầu | V01-11 "không có nút bấm nào không hoạt động" | Giữ |
 | `menu-controls` | 7 | 18 | 15 | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng; V06-04: vô lăng đã cân chỉnh không bấm hộ menu, rút thì dừng và báo | Giữ |
 | `menu-layout` | 14 | 17 | 13 | yêu cầu | V01-11, mục 46: menu nằm trong màn hình ở mọi cỡ cửa sổ | Giữ |
@@ -282,6 +283,24 @@ V02-02, V02-06, V02-07, mục 19. Cả file: 0,1 giây thật, 0,4 giây CPU.
 | `slow_release_without_gas_creeps_away` | <0,1 | yêu cầu | Điểm bám côn |
 | `stalled_car_stops_however_the_clutch_was_dumped` | 0,1 | chắn lỗi cũ | V02-06: xe chết máy rung bần bật thay vì dừng (commit "Solve the clutch with secant stiffness") |
 | `stalls_when_braked_to_a_stop_in_gear_or_started_in_third` | <0,1 | yêu cầu | V02-02: chết máy |
+
+### `law`
+
+V05-02 "Đổi ngày trong game thì áp đúng bản luật của ngày đó", mục 29. Bảng thật và bảng nhỏ với văn bản bịa. Cả file: 0,1 giây CPU.
+
+| Bài | Giây | Loại | Bảo vệ |
+|---|---|---|---|
+| `a_day_before_the_table_has_no_answer` | <0,1 | yêu cầu | Ngày trước 01/01/2025: không có dữ liệu, không lấy bản khác |
+| `a_new_document_applies_from_its_day_by_data_alone` | <0,1 | yêu cầu | Thêm văn bản chỉ bằng dữ liệu |
+| `answers_depend_on_the_place_and_reject_unknown_words` | <0,1 | yêu cầu | Hỏi theo loại đường, loại xe; từ lạ thì báo |
+| `bands_and_limits_must_not_clash` | <0,1 | yêu cầu | Công cụ kiểm: bậc chồng, hở, thiếu đầu; hai tốc độ mặc định xung đột |
+| `dates_step_across_months_and_leap_years` | <0,1 | yêu cầu | Ngày trong bảng nối nhau qua tháng, năm nhuận |
+| `distances_and_default_limits_follow_the_road` | <0,1 | yêu cầu | Khoảng cách theo tốc độ, tốc độ mặc định theo loại đường |
+| `every_kind_of_bad_row_is_named` | <0,1 | yêu cầu | Công cụ kiểm: mỗi phép kiểm một ca âm, lỗi nêu `id` của dòng |
+| `four_speeding_bands_at_their_edges` | <0,1 | yêu cầu | Bốn bậc vượt tốc độ ở biên 4, 5, 9, 10, 20, 21, 35, 36 km/h |
+| `only_amended_points_change_with_the_decree` | <0,1 | yêu cầu | 14/08/2026 và 15/08/2026 chỉ khác ở điểm có `amendment` |
+| `unverified_rows_never_carry_a_fine` | <0,1 | yêu cầu | Dòng chưa đối chiếu không kèm mức phạt |
+| `versions_of_a_point_must_join` | <0,1 | yêu cầu | Công cụ kiểm: hai bản của một điểm chồng hoặc hở ngày |
 
 ### `road_errors`
 
@@ -595,5 +614,6 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
+| V05-02 | Đổi ngày trong game thì áp đúng bản luật của ngày đó | `law`, `menu-law`; `menu-write` rồi `menu-read` (giữ ngày khi tắt mở game) |
 | V06-04 | Kiểm tra bằng thiết bị giả lập | `drive-wheel`, `drive-wheel_parts`, `menu-controls`, `menu-layout`. Thiết bị thật: chưa có test |
 | V04-08 | Bảng này, ba tầng, không mất lớp bảo vệ | `test-runner.sh`, bước so `docs/tests.md` |

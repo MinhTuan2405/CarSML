@@ -4,7 +4,7 @@ Các script này dựng `data/laws/vietnam/*.json` (ticket V05-01, đưa vào re
 từ chính văn bản, nên không ai phải gõ lại một con số. Không cần chạy khi chỉ dùng game.
 
 ```
-uv run --with pymupdf python tools/laws/fetch.py     # tải 19 file (khoảng 105 MB) về .scratch/laws/, so SHA-256 với sources.json, trích chữ
+uv run --with pymupdf python tools/laws/fetch.py     # tải 19 file (khoảng 104 MB) về .scratch/laws/, so SHA-256 với sources.json, trích chữ
 python3 tools/laws/build_laws.py [thư mục ra]        # dựng bảng; không ghi thư mục thì ghi đè data/laws/vietnam/
 git diff data/laws                                   # không sửa gì thì không được có khác biệt
 cargo test -p carsml-core --test law                 # công cụ kiểm dữ liệu của game
