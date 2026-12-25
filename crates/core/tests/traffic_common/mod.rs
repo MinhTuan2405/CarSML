@@ -17,7 +17,8 @@ use std::sync::Arc;
 /// gì. Hơn ba chu kỳ của nút có đèn dài nhất (`stuck_is_longer_than_three_light_cycles`), nên đứng chờ đèn, chờ lượt, kể cả lỡ một hai lượt đều chưa
 /// phải kẹt. Không đòi thêm "nút không có xe nào qua": một làn đứng mãi trong khi các hướng khác vẫn đi cũng là kẹt (lỗi seed 9113).
 pub const STUCK: f64 = 240.0;
-/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt.
+/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt. Mức Ùn tắc thì không áp
+/// (`Audit::jammed`): hàng xe dài tới đó là đúng ý mức ấy, chỉ `STUCK` mới là lỗi.
 const LONGEST_TRIP: f64 = 1500.0;
 
 pub fn spec() -> Spec {
@@ -87,6 +88,7 @@ impl Default for Audit {
             along_edge: 0,
             outer: (0, 0),
             queued: (0, 0),
+            jammed: false,
         }
     }
 }
@@ -120,12 +122,22 @@ pub struct Audit {
     pub outer: (usize, usize),
     /// Số lượt xe máy đứng chờ trên đường nhiều làn, tính theo nhịp: tất cả, và đứng nối đuôi ngay sau một ô tô.
     pub queued: (usize, usize),
+    /// Đang kiểm mức Ùn tắc: không áp `LONGEST_TRIP`.
+    pub jammed: bool,
 }
 
 /// Các mức khe hở để dò `Audit::tightest`.
 const ROOMS: [f64; 4] = [0.0, 0.05, 0.1, 0.2];
 
 impl Audit {
+    /// Bộ kiểm cho một mức mật độ của game.
+    pub fn at_level(level: &str) -> Self {
+        Self {
+            jammed: level == "un_tac",
+            ..Self::default()
+        }
+    }
+
     pub fn blame(&mut self, what: String) {
         self.count += 1;
         if self.problems.len() < 30 {
@@ -367,7 +379,7 @@ impl Audit {
                 place(t, car)
             ));
         }
-        if time - old.since > LONGEST_TRIP && time - TICK - old.since <= LONGEST_TRIP {
+        if !self.jammed && time - old.since > LONGEST_TRIP && time - TICK - old.since <= LONGEST_TRIP {
             self.blame(format!("{time:.1}s: xe {} đi mãi không tới", car.id));
         }
         Seen {

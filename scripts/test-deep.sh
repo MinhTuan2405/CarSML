@@ -4,7 +4,7 @@
 # Khi nào: chỉ khi sửa luật chạy trong crates/core/src/traffic, một lần trước khi báo xong. Một dải seed là đủ; chọn dải chưa ai chạy (xem STATUS.md)
 # rồi ghi dải đó vào báo cáo. Hỏng chỉ vì trái yêu cầu (xe chồng nhau, vượt đèn đỏ, kẹt vĩnh viễn...); xe đứng lâu mà chưa kẹt thì in "đáng xem".
 #
-#   scripts/test-deep.sh traffic [seed đầu]                      cả bảng DEEP của traffic_long.rs; đổi bằng SEEDS=25 THREADS=12 MIX="mạng ô_tô xe_máy,mạng mức,..."
+#   scripts/test-deep.sh traffic [seed đầu]                      cả bảng DEEP của traffic_long.rs; đổi bằng SEEDS=25 THREADS=8 MIX="mạng ô_tô xe_máy,mạng mức,..."
 #   scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>       một lượt
 #   scripts/test-deep.sh one <mạng> <mức mật độ> <seed>          một lượt có người chơi lái dọc mạng (mức: data/traffic/density.toml)
 source "$(dirname "$0")/lib.sh"

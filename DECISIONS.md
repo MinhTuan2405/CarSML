@@ -717,3 +717,18 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   thật (`first_touch`). Không nới dải trong bảng: nới thì mọi xe phải dừng xa hơn ở mọi lượt, trong khi ca này hiếm.
 - **Mỗi chỗ chiếm (`Slot`) mang thêm phần mũi xe sắp văng ra trong 3 giây tới `[ước]`** (`soon`). Lỗi thứ ba, có từ trước, dải seed 30000 mới tìm ra (`thu_nut_giao 80 120 30000`): xe buýt và xe máy đi ngang hàng, tới khúc cong
   thì mũi xe buýt quét vào chỗ xe máy mà cả hai chỉ thấy khi đã chạm. Nay hai xe tách nhau dần từ trước khúc cong, bằng phanh nhẹ.
+
+## 2026-12-25: Mật độ giao thông và ba vùng cập nhật (V04-04)
+
+- **Mức mật độ là số xe trên mỗi km làn của từng loại đường và khu** (`data/traffic/density.toml`), không phải tổng số xe: tuyến dài thêm thì xe tự nhiều thêm, phố vẫn đông
+  hơn cao tốc. File mạng đường chỉ còn `"traffic": {"density": true}`. Lõi giữ số xe của từng khu, thiếu ở đâu thì thêm ở đó.
+- **Thấy hay không thấy tính ở lõi, bằng hình học đơn giản và luôn nghiêng về phía thấy** (`sight.rs`): ngoài tầm vẽ của mức đồ họa, hoặc bốn góc nóc xe đều bị dãy nhà phố che khỏi mọi
+  chỗ mắt người chơi có thể tới trong bốn giây. Không xét hướng nhìn, vì gương, nhìn quanh và camera sau xe đổi hướng lúc nào cũng được. Dãy nhà suy ra từ `border: town` của mạng đường
+  chứ không đọc từ cảnh, để lõi vẫn tất định và chạy không cần Godot; `drive-hnhp_scene` so nó với nhà thật bằng tia va chạm: 67.252 cặp mắt và xe, không cặp nào sai.
+- **Đầu cụt đang bị nhìn thì xe chờ ở đó** (`Why::Seen`), xe khác chọn lối ra khác. Xe chỉ rời mạng lúc chính thân nó khuất: lúc đầu xét chỗ cuối đường thay cho chỗ xe đang ở, và người chơi
+  đi ngang ngã tư vừa kịp thấy nó biến mất.
+- **Ba vùng khác nhau ở nhịp quyết định, không khác luật**: gần 20 Hz, giữa (từ 250 m) 5 Hz, xa (từ 950 m) 2 Hz. Giữa hai lần quyết định, xe giữ nguyên gia tốc và vẫn dời chỗ mỗi nhịp, nên
+  đổi vùng không làm nhảy chỗ hay nhảy tốc độ. Đã cân nhắc trạng thái nhẹ riêng cho vùng xa (chỉ thứ tự và tốc độ trung bình): phải có luật nhường, đèn, đổi làn thứ hai và một bước đổi qua lại có thể
+  làm hai xe chồng nhau. Xe sắp tới vạch hay đang giữ quyền trong nút thì vẫn được quyết định dày, nên luật không vượt đỏ giữ nguyên ở mọi vùng.
+- **Mức đồ họa Thấp và Vừa chỉ bớt hình, không bớt xe**: vẽ nhiều nhất 90 và 180 xe gần nhất, không bao giờ bỏ xe gần hơn 200 m. Số xe chạy trên đường luôn đúng mức mật độ.
+- **Mức mật độ lưu cùng cài đặt và cùng chuyến đi**; mở lại chuyến thì cài đặt theo chuyến, như hộp số. Mục mới của file lưu không bắt buộc nên không tăng `VERSION`.

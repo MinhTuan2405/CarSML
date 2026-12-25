@@ -170,7 +170,7 @@ fn drive_among(minutes: f64, road: &str, seed: u64, level: &str) {
     t.populate(None);
     let placed = t.cars().len();
     let (cars, bikes) = t.wanted();
-    let mut audit = Audit::default();
+    let mut audit = Audit::at_level(level);
     let mut driver = Driver::new();
     let mut tally = Tally::default();
     let started = Instant::now();
@@ -400,7 +400,7 @@ fn deep() {
     let failed = std::sync::Mutex::new(Vec::new());
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|scope| {
-        for _ in 0..number("THREADS", 12) {
+        for _ in 0..number("THREADS", 8) {
             scope.spawn(|| {
                 loop {
                     let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
