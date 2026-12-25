@@ -88,4 +88,5 @@ menu-offer                30  1.2  170  offer       @ -- --menu-test offer
 menu-quit                 25  1.2  170  quit        @ -- --menu-test quit
 menu-safe                 30  1.2  170  safe        @ -- --safe-mode --menu-test safe
 menu-broken                5  0.3  170  broken      @ -- --menu-test broken
+menu-damaged              30  1.4  170  damaged     @ -- --menu-test damaged --road cao_toc_mau
 menu-update                5  0.3  170  update      @ -- --menu-test update

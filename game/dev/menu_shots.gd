@@ -8,6 +8,7 @@ const Updater := preload("res://update/updater.gd")
 const GpuSwitch := preload("res://system/gpu_switch.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
 const Profiles := preload("res://input/wheel_profiles.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const MB := 1048576
 
 var _shell: Node
@@ -184,6 +185,12 @@ func _trip_states(tag: String) -> void:
 	_shell.main_menu.set_trip({}, true)
 	if tag == "":
 		await _save("menu_chuyen_hong")
+	# Menu cao nhất: file nào cũng hỏng, một nửa có bản dự phòng, và chuyến lấy lại được nên có thêm nút Tiếp tục.
+	for file: String in ["settings", "controls", "wheels", "seat", "trip"]:
+		PlayerFile.damaged[file + ".json"] = file in ["settings", "seat", "trip"]
+	_shell.main_menu.set_trip({"route": "Cao tốc mẫu", "distance_m": 1260.0, "saved_at": 1800000000}, false)
+	await _save("menu_file_hong" + tag)
+	PlayerFile.damaged.clear()
 	_shell.main_menu.set_trip({}, false)
 
 

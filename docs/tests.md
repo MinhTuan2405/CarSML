@@ -100,6 +100,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `menu-quit` | 6 | 13 | 10 | yêu cầu | V01-11: nút Thoát kết thúc tiến trình | Giữ |
 | `menu-safe` | 6 | 13 | 10 | yêu cầu | V01-16, mục 50: chế độ an toàn | Giữ |
 | `menu-broken` | 1 | <1 | <1 | yêu cầu | Mục 50: file cài đặt hỏng | Giữ |
+| `menu-damaged` | 18 | 17 | mới | yêu cầu | V09-03 "save hỏng không làm game sập", mục 50: cả năm file của người chơi hỏng theo năm kiểu (cụt, rác, rỗng, sai checksum, version lạ), kèm ca lành không được báo gì | Mới; quá 10 giây CPU vì mỗi kiểu phải mở vỏ game và vào cảnh lái thật |
 | `menu-update` | 2 | <1 | <1 | yêu cầu | V01-14: hỏi, tải, kiểm, giải nén với máy chủ giả, các ca lỗi | Giữ |
 
 ## Test Rust
@@ -173,6 +174,7 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `update::checksum::tests::missing_or_malformed_line_is_no_checksum` | <0,1 | yêu cầu | V01-14: thiếu checksum thì không cài |
 | `update::checksum::tests::reads_sha256sum_output` | <0,1 | yêu cầu | V01-14: đọc SHA256SUMS |
 | `update::checksum::tests::verifies_file_content` | <0,1 | yêu cầu | V01-14: checksum sai thì từ chối |
+| `update::install::tests::files_dropped_by_the_new_version_stay_known_to_the_uninstaller` | <0,1 | yêu cầu | V09-03 "gỡ sạch" sau khi tự cập nhật: file bản mới đã bỏ vẫn còn trong danh sách của bộ gỡ |
 | `update::install::tests::foreign_folder_with_the_same_name_is_left_alone` | <0,1 | yêu cầu | V01-14: không xóa thư mục của người khác |
 | `update::install::tests::interrupted_swap_keeps_the_old_files` | <0,1 | yêu cầu | V01-14: đứt giữa chừng vẫn còn bản cũ |
 | `update::install::tests::last_run_is_reported_once_and_cleaned` | <0,1 | yêu cầu | V01-14: báo kết quả lần cập nhật trước |
@@ -573,9 +575,11 @@ Các bước này nằm ngoài bảng `scripts/tests/godot.txt`, chạy trong co
 | `test-runner.sh` | 4 | hạ tầng | V04-08: bài hỏng, treo, im lặng, có cảnh báo lạ đều bị bộ chạy test báo | Mới |
 | `build-windows.sh` | 13 | yêu cầu | V01-01 "bản Windows xuất ra được" | Giữ |
 | `test-windows.sh`: smoke, `route`, `gpu-logic`, `gpu-relaunch`, menu `write` `read` `buttons` `broken` `safe` `fps`, game mở thường | 39 | yêu cầu | V01-01 "mở được bằng Wine", V01-11, V01-16. Lặp lại vài bài Linux là cố ý: DLL và Wine là bản khác | Giữ |
-| `test-update.sh`: cập nhật đúng; checksum sai; gói có đường dẫn thoát; đầy đĩa; JSON hỏng; mất mạng; quay lui | 101 | yêu cầu | V01-14 đúng câu **Xong khi**, kèm "tắt mạng thì game vẫn vào được" | Giữ, không bỏ ca âm nào |
+| `test-update.sh`: cập nhật đúng; checksum sai; gói có đường dẫn thoát; đầy đĩa; JSON hỏng; mất mạng; quay lui; bản cài bằng bộ cài tự cập nhật rồi gỡ | 140 | yêu cầu | V01-14 đúng câu **Xong khi**, kèm "tắt mạng thì game vẫn vào được"; V09-03 "gỡ sạch" | Giữ, không bỏ ca âm nào |
+| `test-update.sh --released <ZIP>...` | chạy tay | yêu cầu | V09-03: bản đã phát hành đọc được `SHA256SUMS` có thêm dòng của bộ cài và cập nhật được | Ngoài `build-all.sh` vì cần ZIP tải từ GitHub |
+| `test-installer.sh`: cài lặng vào thư mục có dấu cách và chữ Việt, so với ZIP, smoke test, cài đè, gỡ giữ và xóa dữ liệu; file riêng còn nguyên; các ca từ chối; dữ liệu máy dựng | 46 | yêu cầu | V09-03 "Cài và gỡ sạch" | Mới, toàn bộ bằng Wine |
 | Rà mọi log của lần chạy | 0 | yêu cầu | V02-09 "không còn cảnh báo trong log" | Giữ |
-| `test-package.sh`: ZIP, checksum, version, model, đường dẫn máy dựng, lái hết tuyến, tự cập nhật; ca âm | chạy lúc phát hành | yêu cầu | V01-12, V01-14, V02-12 | Giữ, ngoài `build-all.sh` vì cần `game/models/` |
+| `test-package.sh`: ZIP, checksum, version, model, đường dẫn máy dựng, lái hết tuyến, bộ cài, tự cập nhật, cập nhật rồi gỡ; ca âm | chạy lúc phát hành | yêu cầu | V01-12, V01-14, V02-12, V09-03 | Giữ, ngoài `build-all.sh` vì cần `game/models/` |
 | `test-update-live.sh` | chạy sau phát hành | yêu cầu | V01-14 qua HTTPS thật | Giữ, ngoài `build-all.sh` vì cần mạng và một bản đã phát hành |
 | `test-deep.sh traffic` | 6 phút | hạ tầng | Dò ca hiếm của luật chạy | Tầng sâu, chạy tay |
 | `benchmark.sh`, `shoot-menus.sh`, `tools/shoot.sh`, `record_car_audio.sh` | chạy tay, cần GPU | yêu cầu | Số đo FPS và ảnh mà ticket đòi (V01-03, V01-04, V01-15, V03-01, V03-06, V04-06) | Giữ, chạy tay |
@@ -645,6 +649,7 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
 | V05-02 | Đổi ngày trong game thì áp đúng bản luật của ngày đó | `law`, `menu-law`; `menu-write` rồi `menu-read` (giữ ngày khi tắt mở game) |
 | V05-06 | Bốn biển có trong thư viện và đứng đúng chỗ; IE.474 theo Điều 47.25; đọc được từ ghế lái | `signs`; `drive-hnhp_signs`; `draw_atlas.py --check`; ảnh: `tools/shoot.sh signs` |
+| V09-03 | Cài và gỡ sạch; save hỏng không làm game sập | `test-installer.sh`, `test-update.sh` (ca `installed`), `test-package.sh`; `menu-damaged`, `menu-broken`, `menu-trip_back`. Windows thật: chưa có test |
 | V06-04 | Kiểm tra bằng thiết bị giả lập | `drive-wheel`, `drive-wheel_parts`, `menu-controls`, `menu-layout`. Thiết bị thật: chưa có test |
 | V04-08 | Bảng này, ba tầng, không mất lớp bảo vệ | `test-runner.sh`, bước so `docs/tests.md` |
 | V06-01 | Năm bài đều đạt được, trượt được, tập lại được | `drive-lessons`, `lesson`; menu: `menu-lessons`; ảnh: `tools/shoot.sh lessons`, `scripts/shoot-menus.sh` |

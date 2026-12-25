@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V04-11, V05-01, V05-02, V05-06, V06-01, V06-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V04-11, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
 
 ## Đã kiểm chứng
 
@@ -136,6 +136,13 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Cân chỉnh vô lăng giả lập: tự nhận trục, chiều, trục đảo, trục nghỉ ở -1; bỏ dở không lưu gì; file hỏng bỏ từng phần; góc trong cabin lệch dưới 0,5 độ ở bảy góc từ -450 tới 450 độ; chưa đạp côn thì nghiến số một lần và có câu nhắc; rút giữa chừng thì lái tiếp bằng phím; hai vô lăng cùng tên và GUID giữ cân chỉnh riêng | `--drive-test wheel_parts`; phần menu: `--menu-test controls`, `layout` | PASS |
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
+| Bộ cài (V09-03): cài lặng vào thư mục có dấu cách và chữ Việt, đủ file, giống ZIP từng byte, game chạy được từ bản đã cài; cài đè bản cũ giữ dữ liệu; từ chối thư mục lạ, game đang chạy, thiếu chỗ, bản cũ hơn | `scripts/test-installer.sh`, Wine 10 | PASS |
+| Bộ gỡ: hết file của game, hết khóa registry và lối tắt; file riêng của người chơi trong thư mục game còn nguyên; giữ hoặc xóa chuyến đi và cài đặt theo lựa chọn | `scripts/test-installer.sh`, Wine 10 | PASS |
+| Bản cài bằng bộ cài tự cập nhật rồi gỡ vẫn sạch, kể cả file mà bản mới đã bỏ; mục Apps đổi version | `scripts/test-update.sh`, ca `installed` | PASS |
+| Bản 0.1.0, 0.2.0, 0.3.0 **đã phát hành** (ZIP tải từ GitHub) đọc được `SHA256SUMS` có thêm dòng của bộ cài và cập nhật được | `scripts/test-update.sh --released` | PASS cả ba |
+| Các trang của bộ cài và bộ gỡ bằng tiếng Việt, đủ dấu, không tràn | Bấm qua từng trang bằng Wine trên Xvfb, đã mở ảnh xem | Đạt |
+| File cài đặt, phím, vô lăng, ghế, chuyến đi bị cụt, rác, rỗng, sai checksum, version lạ: game vẫn tới menu và lái được, nói file nào hỏng và đã làm gì, giữ file hỏng dưới tên khác; file lành thì không báo | `--menu-test damaged` | PASS |
+| Hình câu báo file hỏng ở menu chính | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 | Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
 | Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | PASS lúc tải máy trên 80: dòng rò 34 -> 0, Jolt 0. 34 cảnh báo còn lại đều do ca âm, có `[MONG ĐỢI]` |
 | Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
@@ -366,6 +373,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe giao thông húc xe người chơi vào hộ lan.
 - Vì sao ban đêm lệnh vẽ lên 2530: bóng của đèn cốt và quầng sáng là suy đoán, chưa đo tách riêng.
 - FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
+- **Bộ cài trên Windows thật (V09-03)**: SmartScreen với file chưa ký, dòng CarSML trong Settings, Apps, lối tắt trên Desktop và Start Menu, phần mềm diệt virus. Wine không có các phần này; mới kiểm khóa registry và file `.lnk`.
+  Cách thử: chạy Setup, cài vào `D:\Games\CarSML`, mở game từ lối tắt, tạo một file riêng trong thư mục đó, gỡ từ Settings, Apps; chỉ file riêng được còn lại.
 - Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
 - **Vô lăng, bàn đạp, cần số (V06-04): đã thử bằng thiết bị giả lập, chưa thử thiết bị thật nào.** Chưa biết Godot báo trục, nút, tên, GUID của thiết bị thật ra sao, nhất là trên Windows. Khi có thiết bị thì thử năm bước:
   1. Cắm thiết bị, mở game, vào Cài đặt, Điều khiển, "Vô lăng, bàn đạp, cần số": dòng "Đang cắm" phải có tên thiết bị.
@@ -406,6 +415,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe do máy lái (V04-01): mỗi loại xe chỉ có một màu. Xe vào và rời mạng ở các đầu cụt; đầu phố ngang chỉ cách ngã tư khoảng 100 m nên đứng gần có thể thấy xe hiện ra hay mất đi ở đó.
 - Xe máy (V04-02): bề rộng, khe hở, tốc độ luồn, tỉ lệ chở hai, số xe trên mạng đều là `[ước]`, chưa đối chiếu với số đo ngoài đường. Xe máy luôn đi đúng chiều, dừng đèn đỏ và ở trên mặt đường: chưa có
   người đi ngược chiều, leo vỉa hè. Muốn rẽ trái mà tới sát vạch vẫn không sang được làn trong thì đi thẳng, tìm đường khác. Trong gương, xe máy ở gần là bản rút gọn nên thân xe và người còn thấy mặt phẳng.
+- Bộ cài và exe chưa ký số nên SmartScreen có thể cảnh báo (V09-04). Chữ trên nút của hộp thoại (OK, Retry) theo ngôn ngữ của Windows.
+- Một file cài đặt đọc được nhưng có vài giá trị sai thì các giá trị đó về mặc định mà không có câu báo.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet.
 - Xe vẫn đi xuyên qua cọc tiêu, cột kilomet, cây ở xa đường, bụi chuối, chậu cây và bàn ghế vỉa hè (V04-07 chỉ làm cột, thân cây gần đường, thùng rác).
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng

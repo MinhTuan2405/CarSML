@@ -107,9 +107,7 @@ func save() -> void:
 
 
 static func _read_all() -> Dictionary:
-	var saved := Settings._read(FILE)
-	# Máy tắt đúng lúc đổi tên thì chỉ còn file tạm.
-	return saved if not saved.is_empty() else Settings._read(FILE + ".tmp")
+	return Settings._read(FILE)
 
 
 func _fits(key: String, value: float) -> bool:

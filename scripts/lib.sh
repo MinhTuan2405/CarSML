@@ -109,11 +109,12 @@ build_other_version() { # <version> <thư mục chứa bản sao> <log>; bản d
     >"$3" 2>&1 || { tail -40 "$3"; die "Không dựng được bản $version"; }
 }
 
-# release.json của máy chủ giả cho ZIP và SHA256SUMS đã có trong <thư mục>.
+# release.json của máy chủ giả cho ZIP, SHA256SUMS và bộ cài (nếu có) trong <thư mục>.
 write_release() { # <thư mục> <version>
-  local name=CarSML-v$2-win64.zip
+  local name=CarSML-v$2-win64.zip setup=CarSML-v$2-Setup.exe extra=
+  [[ ! -f $1/$setup ]] || extra="{\"name\": \"$setup\", \"size\": $(stat -c %s "$1/$setup"), \"browser_download_url\": \"BASE/dl/$setup\"},"
   cat >"$1/release.json" <<JSON
-{"tag_name": "v$2", "draft": false, "prerelease": false, "body": "## Bản thử\n- Kiểm tra tự cập nhật", "assets": [
+{"tag_name": "v$2", "draft": false, "prerelease": false, "body": "## Bản thử\n- Kiểm tra tự cập nhật", "assets": [$extra
   {"name": "$name", "size": $(stat -c %s "$1/$name"), "browser_download_url": "BASE/dl/$name"},
   {"name": "SHA256SUMS", "size": $(stat -c %s "$1/SHA256SUMS"), "browser_download_url": "BASE/dl/SHA256SUMS"}]}
 JSON
@@ -154,8 +155,10 @@ check_frame_limit() { # <log>
 # Dòng cảnh báo mà bài thử cố ý gây ra (ca âm), theo tên log. Thêm ca âm mới thì thêm ở đây.
 expected_warnings() { # <log>
   case $(basename "$1") in
-    menu-broken.log | menu-broken-windows.log) echo 'WARNING: File cài đặt hỏng, dùng mặc định: user://(settings|seat)\.json' ;;
-    menu-controls.log) echo 'WARNING: File cài đặt hỏng, dùng mặc định: user://controls\.json' ;;
+    menu-broken.log | menu-broken-windows.log) echo 'WARNING: File hỏng: (settings|seat)\.json, (dùng bản dự phòng|về mặc định)' ;;
+    menu-controls.log) echo 'WARNING: File hỏng: controls\.json, (dùng bản dự phòng|về mặc định)' ;;
+    menu-trip_back.log | drive-trip.log) echo 'WARNING: File hỏng: trip\.json, dùng bản dự phòng' ;;
+    menu-damaged.log) echo 'WARNING: File hỏng: (settings|controls|wheels|seat|trip)\.json, (dùng bản dự phòng|về mặc định)' ;;
   esac
   # Clone mới chưa dựng model, và bản Windows xuất với --allow-missing-models.
   [[ -s $ROOT/game/models/player_sedan.glb ]] || echo 'WARNING: Chưa có model xe, chạy tools/build_models\.sh'

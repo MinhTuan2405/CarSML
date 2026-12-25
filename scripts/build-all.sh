@@ -22,6 +22,7 @@ trap - EXIT
 timed "build-windows.sh" "$S/build-windows.sh" --allow-missing-models
 timed "test-windows.sh" "$S/test-windows.sh"
 timed "test-update.sh" "$S/test-update.sh"
+timed "test-installer.sh" "$S/test-installer.sh"
 step "Rà mọi log của lần chạy này: không có ERROR, WARNING nào ngoài các ca âm"
 bad=0
 while read -r log; do

@@ -785,3 +785,21 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Thẻ phím chỉ giữ việc cần để xe lăn bánh**; "về điểm đầu" bỏ khỏi HUD, vẫn có trong bảng F1. Mờ sau 12 giây xe lăn bánh `[ước]`: đọc hết các thẻ khoảng 10 giây. Hiện lại sau 45 giây đứng yên `[ước]`:
   lâu hơn lượt đỏ dài nhất trên tuyến (38 giây) để chờ đèn thì thẻ không bật lên. Hiện lại ngay khi hết tạm dừng, đổi thiết bị, đổi phím hay hộp số.
 - **Tab tắt HUD là một cài đặt** (`hud`), nhớ qua lần chơi sau; vì vậy lúc tắt có câu nhắc phím bật lại. Câu báo đã đến nơi và câu nhắc lái không thuộc HUD nên vẫn hiện.
+
+## 2026-12-25: Bộ cài và bộ gỡ, file hỏng (V09-03)
+
+- **NSIS, cài theo tài khoản.** Dựng được trên Ubuntu trong image Docker của dự án, không cần Windows hay sudo. Ghi vào HKCU và mặc định vào `%LOCALAPPDATA%\Programs\CarSML`, nên không hỏi quyền quản trị và bộ
+  tự cập nhật ghi đè được thư mục game. Không cài cho mọi tài khoản: khi đó tự cập nhật sẽ hỏng.
+- **Bộ gỡ làm theo danh sách, không xóa đệ quy.** Gói có `CarSML-files.txt` kể mọi file; bộ gỡ xóa đúng các file đó rồi các thư mục đã rỗng. Người chơi có thể đã chọn `D:\` hay để ảnh, bản mod trong thư mục game.
+  Dòng nào trỏ ra ngoài hay có ký tự đại diện thì bỏ qua. Chỉ thư mục dữ liệu `%APPDATA%\CarSML` được xóa cả cây, khi người chơi tự đánh dấu ô xóa, và không đi qua liên kết thư mục.
+- **Danh sách nằm trong gói, không do bộ cài ghi ra**, để bản giải nén từ ZIP cũng có và bộ tự cập nhật thay nó như mọi file khác. Bản mới bỏ bớt file thì lần mở đầu sau cập nhật, game chép các dòng cũ mà file còn
+  trên đĩa sang danh sách mới. Cùng lúc đó version trong mục Apps được sửa theo.
+- **Từ chối thay vì đoán**: thư mục có sẵn file trùng tên mà không phải của CarSML, thư mục nằm trong dữ liệu người chơi, game đang chạy, thiếu chỗ, đang có bản mới hơn. Đã cài rồi thì nâng cấp tại chỗ, không hỏi lại thư mục,
+  để không có hai bản mà mục Apps chỉ biết một.
+- **Nén zlib, không LZMA.** Setup 235,5 MB dựng trong khoảng 15 giây; LZMA solid 211,5 MB nhưng hơn 90 giây. Bớt 10% không đáng để mỗi lần chạy test chờ thêm.
+- **Chữ tiếng Việt của NSIS được đổi sang dạng dựng sẵn (NFC) lúc dựng**: file gốc dùng dấu tổ hợp rời, nhiều phông vẽ lệch dấu.
+- **Mọi file JSON của người chơi đi qua `system/player_file.gd`**: ghi file tạm rồi đổi tên, giữ bản ngay trước đó, file hỏng đổi tên thành `.broken-N` chứ không xóa. Trước đây file cài đặt hỏng bị ghi đè lặng lẽ.
+- **File đọc được mà có vài giá trị sai thì chỉ các giá trị đó về mặc định**, không coi cả file là hỏng và không báo. Người chơi tự xóa file là muốn về mặc định, nên bản dự phòng không chen vào.
+- **Câu báo nằm ở menu chính, không phải hộp thoại**, và mất khi bắt đầu lái: người chơi cần biết nhưng không có gì phải chọn.
+- **`--reset-settings` chỉ đưa cài đặt về mặc định**, không đụng phím, cân chỉnh vô lăng, ghế và chuyến đi: các phần đó có nút về mặc định riêng.
+- **`scripts/tests/run.py` giữ đối tượng `Popen` tới khi đọc xong mã thoát.** Bỏ nó đi thì lần `Popen` sau tự dọn tiến trình đã xong, và bộ chạy sập với `ChildProcessError` khi có bài kết thúc rất nhanh.

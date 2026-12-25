@@ -127,7 +127,7 @@ func back() -> void:
 	_test.get_tree().paused = false
 	await _test._open_shell()
 	_shell = _test._shell
-	_check("backup_offered", [_button("continue").visible, _shell.main_menu._notice.visible], [true, false])
+	_check("backup_offered", [_button("continue").visible, "dự phòng: chuyến đi" in _shell.main_menu._notice.text], [true, true])
 	# Hỏng cả hai: có câu báo, chuyến mới chạy được, file hỏng còn đó.
 	_store(FILE, "")
 	_store(BACKUP, "hỏng")
@@ -136,7 +136,7 @@ func back() -> void:
 	_test.get_tree().paused = false
 	await _test._open_shell()
 	_shell = _test._shell
-	_check("broken_is_told", [_texts()[0], _shell.main_menu._notice.visible, _shell.main_menu._notice.text.begins_with("Không đọc được chuyến đi")], ["Bắt đầu lái", true, true])
+	_check("broken_is_told", [_texts()[0], _shell.main_menu._notice.visible, _shell.main_menu._notice.text.begins_with("File chuyến đi hỏng")], ["Bắt đầu lái", true, true])
 	await _click("start")
 	await _click("begin")
 	await _drive(1.0)

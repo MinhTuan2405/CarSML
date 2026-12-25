@@ -312,6 +312,8 @@ func _check_wheel_in_menus() -> void:
 func _check_files() -> void:
 	Bindings.load_file()
 	t._check("saved_and_read_again", Bindings.codes("throttle", false), [KEY_I, KEY_UP])
+	# Không có bản dự phòng; có thì xem damaged_test.gd.
+	DirAccess.remove_absolute("user://controls.backup.json")
 	for text: String in ["", "{", "[]", "null", "{\"values\": 5}", "\u0001"]:
 		t._write_settings(text, Bindings.FILE)
 		Bindings.load_file()
