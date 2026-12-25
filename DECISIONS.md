@@ -708,3 +708,17 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   nhường xe nên chạy khác hẳn.
 - **Không đổi mức tối ưu của lõi trong bản dev**: `opt-level` 3 chỉ bớt khoảng 14% CPU của bài giao thông, trong khi mỗi lần sửa lõi phải dịch lâu hơn.
 - **`docs/tests.md` là bảng kiểm kê sống**: `test.sh` so nó với danh sách bài có thật, lệch thì FAIL. Thời gian trong bảng là số lúc làm ticket, không cập nhật từng lần.
+
+## 2026-12-25: Vô lăng, bàn đạp, cần số (V06-04)
+
+- **Góc thật bằng góc trong xe, tính bằng độ**: xoay 90 độ thì vô lăng trong cabin ở 90 độ, dù vô lăng thật quay 270 hay 1080 độ. Vô lăng quay ít thì tăng Độ nhạy. Không làm mượt, không giới hạn theo tốc độ: người
+  có vô lăng tự biết đánh bao nhiêu. Giới hạn tốc độ quay của lõi giữ nguyên, vì đổi nó là đổi vật lý xe cho cả phím và tay cầm.
+- **Cân chỉnh chỉ lưu hai đầu của trục** (hết trái, hết phải; nhả, đạp hết). Trục đảo, trục nghỉ ở -1, ga và phanh chung một trục đều ra từ hai số đó, không cần cờ riêng.
+- **Vô lăng cần bấm "Tiếp", bàn đạp thì tự xong.** Xoay hết lái phải đổi tay nên đứng giữa chừng không có nghĩa là đã hết; game nhớ chỗ xa nhất, nên buông tay để bấm chuột cũng được. Bàn đạp xong khi đã đi rồi quay
+  về chỗ bắt đầu và đứng yên 0,4 giây `[ước]`.
+- **Trục chưa báo lần nào thì coi như chưa đạp.** Godot trả 0 cho trục chưa có sự kiện, mà với bàn đạp nghỉ ở -1 thì 0 là đạp nửa chừng.
+- **Thiết bị đã cân chỉnh thôi làm tay cầm**: trục của nó không lái theo đường tay cầm, không đi giữa các nút của menu; nút số của cần H không bấm hộ nút A. Các nút còn lại gán bằng khung gán phím có sẵn.
+- **Cần H xin số tới khi vào được**: gạt mà chưa đạp côn thì lõi nghiến một lần và từ chối, giữ cần rồi đạp thêm côn là vào. Phím E, Q vẫn sang số được; cần thật chỉ giành lại khi nó dời chỗ.
+- **Phím giành lái khi được nhấn, vô lăng giành lại khi xoay quá 3 độ** `[ước]`, để người cắm sẵn vô lăng vẫn chơi được bằng bàn phím.
+- **Khóa của thiết bị là GUID và tên**, cái thứ hai giống hệt có thêm `#2` và giữ khóa đó tới khi rút.
+- **Không làm giả phản hồi lực.** Godot 4.8 (`--dump-extension-api`) chỉ có `Input.start_joy_vibration`. Lõi đưa ra `steering_torque` tính từ lực ngang hai bánh trước có sẵn và khoảng lệch 0,04 m `[ước]`; chỉ đọc, không vào file lưu.

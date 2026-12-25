@@ -92,6 +92,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/keyboard.gd` | Bàn phím và tay cầm: làm mượt phím (cần, cò analog thì đi thẳng), giới hạn lái theo tốc độ, hỗ trợ sang số (`gear_assist`, `steer_sensitivity`), tín hiệu `pause_pressed`, `hint`. Đầu vào khác thì viết đối tượng có hàm `drive` như vậy rồi gán cho `car.driver` |
 | `input/bindings.gd` | Gán phím, nút: đổi chỗ khi trùng, về mặc định, lưu ở `user://controls.json`. Input Map là nơi giữ kết quả; mặc định là `[input]` của `project.godot` |
 | `input/gamepad.gd` | Tay cầm: vùng chết, đường cong lái, nút đang giữ, cắm rút; `Gamepad.in_use` là người chơi đang dùng tay cầm |
+| `input/wheel.gd` | Vô lăng, bàn đạp, cần chữ H khi lái: góc đi thẳng vào xe, giành lái với phím, báo khi rút. Trục và nút số của thiết bị đã cân chỉnh không tới menu hay `gamepad.gd` |
+| `input/wheel_profiles.gd` | Cân chỉnh theo từng thiết bị (`user://wheels.json`), đổi số đọc thô thành góc, bàn đạp, số. `fake` là thiết bị giả cho test |
+| `input/wheel_capture.gd` | Nhận trục, chiều, nút từ động tác của người chơi |
 | `input/rumble.gd` | Rung khi ABS, va chạm, cà hộ lan |
 | `player/manual_feet.gd` | Phần số sàn của bàn phím và tay cầm: chân côn, phím lên xuống số, nút khởi động, câu nhắc về máy và số |
 | `player/gearbox_setup.gd` | Đưa cài đặt hộp số và hỗ trợ vào xe, đổi file thông số khi người chơi đổi hộp số |
@@ -122,6 +125,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `system/safe_mode.gd` | `--safe-mode`; `SETTINGS` là các cài đặt mà `Settings` khóa lại trong lần chạy đó |
 | `system/mixer_guard.gd` | Autoload giữ luồng trộn âm thanh và luồng chính không giẫm nhau, và trả hết tiếng lúc thoát. Phải đứng đầu `[autoload]` |
 | `ui/controls_menu.gd` | Màn hình Điều khiển: ô phím, ô tay cầm của mọi hành động, cài đặt tay cầm |
+| `ui/wheel_menu.gd` | Màn hình cân chỉnh vô lăng, bàn đạp, cần số, mở từ màn hình Điều khiển |
 | `ui/key_guide.gd`, `ui/hint.gd` | Bảng hướng dẫn phím sinh từ Input Map (F1, hoặc gọi `open()`); câu nhắc ngắn |
 | `ui/shell.gd` | Vỏ game: menu chính, tạm dừng, vào ra cảnh lái. `open_route(mạng, tuyến, đoạn)` là nơi duy nhất dựng cảnh lái; ở menu thì cảnh đứng yên làm nền |
 | `ui/route_menu.gd`, `ui/route_map.gd` | Màn hình chọn tuyến: mọi tuyến trong `data/roads/` (mạng thử ẩn, `TEST_ROADS`; `--test-roads` để hiện), và bản đồ kéo, phóng được |
@@ -138,6 +142,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `dev/stream_test.gd`, `dev/route_bench.gd`, `dev/quality_shots.gd` | Test tải theo đoạn (`stream_*`: 230 km/h, mọi làn, dựng lại, lưu chuyến, đổi mức, thoát giữa chừng); đo cả tuyến và lúc mở cảnh; ảnh ba mức |
 | `dev/people_kit.gd`, `dev/people_test.gd`, `dev/people_shots.gd` | Ghép mẫu người và xe máy từ `game/models`; kiểm bảng `data/people/models.json` với file; chụp ảnh (`--people test`, `--people <thư mục>`) |
 | `dev/pole_test.gd` | Test đâm xe vào từng loại cột, cây ven đường (`poles`, `poles_ct`). Thêm loại cột mới thì thêm vào `KINDS` |
+| `dev/wheel_test.gd` | Vô lăng, bàn đạp, cần chữ H giả lập: `wheel` lái hết tuyến mẫu bằng số sàn, `wheel_parts` cân chỉnh và từng phần |
 | `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
 | `dev/route_test.gd`, `dev/route_trip_test.gd`, `dev/route_guide_test.gd`, `dev/route_signs_test.gd`, `dev/route_pilot.gd`, `dev/route_shots.gd` | Tuyến đang chơi: test `hnhp_*` (lái hết tuyến, cảnh, mối nối, lưu chuyến, rẽ sai rồi theo GPS, biển và đèn nhìn thấy được), tài xế theo đèn, chụp ảnh. Test cũ thì ghim vào `cao_toc_mau` |
 | `dev/traffic_lamps_test.gd` | Test đèn của xe do máy lái (`hnhp_lamps`): đèn phanh, xi nhan, đèn ban đêm, xi nhan bật sớm bao lâu |
