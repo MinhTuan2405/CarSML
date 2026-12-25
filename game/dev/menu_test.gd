@@ -42,7 +42,7 @@ const OTHER := {
 	"graphics": "low", "fullscreen": false, "vsync": false, "fps_limit": "30", "volume_master": 0.5, "volume_car": 0.25,
 	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false,
 	"pad_dead_zone": 0.2, "pad_steer_curve": 2.5, "pad_rumble": false,
-	"gearbox": "manual", "aid_clutch": false, "aid_start": false, "aid_stall": false, "aid_hill": false, "aid_shift": true,
+	"gearbox": "manual", "aid_clutch": false, "aid_start": false, "aid_stall": false, "aid_hill": false, "aid_shift": true, "hud": false,
 	"law_date": "2026-08-14",
 }
 const SEAT := {"seat_height": 0.03, "seat_forward": 0.05, "seat_recline": -3.0, "head_tilt": 4.0, "GlassL_x": -2.5, "GlassR_y": 3.0}

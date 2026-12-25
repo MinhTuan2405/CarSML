@@ -308,17 +308,17 @@ func _check_manual_car() -> void:
 
 
 func _hud_line(manual: bool) -> String:
-	_main.hud.show_keys(manual)
-	return _main.hud._keys.text
+	_main.hud.keys.show_for(manual)
+	return _main.hud.keys.text()
 
 
 func _check_hud() -> void:
-	check("hud_for_pad", _hud_line(false), "RT LT: ga, phanh   Cần trái ← →: lái   A: phanh tay   View D-pad ↓: gạt cần số   Enter: về điểm đầu   F1: xem mọi phím")
-	check("hud_for_pad_manual", _hud_line(true).contains("LB: côn   B X: lên, xuống số   RB: nổ máy"), true)
+	check("hud_for_pad", _hud_line(false), "RT LT: Ga, phanh   Cần trái ← →: Lái   View D-pad ↓: Gạt cần số   A: Phanh tay   F1: Mọi phím")
+	check("hud_for_pad_manual", _hud_line(true).contains("LB: Côn   B X: Lên, xuống số   RB: Nổ máy"), true)
 	Gamepad.in_use = false
-	check("hud_for_keys", _hud_line(false), "W S: ga, phanh   A D: lái   Phím cách: phanh tay   1 2 3 4: P R N D   Enter: về điểm đầu   F1: xem mọi phím")
+	check("hud_for_keys", _hud_line(false), "W S: Ga, phanh   A D: Lái   1 2 3 4: P R N D   Phím cách: Phanh tay   F1: Mọi phím")
 	var manual := _hud_line(true)
-	check("hud_for_keys_manual", [manual.contains("Ctrl: côn   E Q: lên, xuống số   X: nổ máy"), manual.contains("P R N D")], [true, false])
+	check("hud_for_keys_manual", [manual.contains("Ctrl: Côn   E Q: Lên, xuống số   X: Nổ máy"), manual.contains("P R N D")], [true, false])
 	Bindings.assign("throttle", KEY_I)
-	check("hud_follows_rebinding", _hud_line(false).begins_with("I S: ga, phanh"), true)
+	check("hud_follows_rebinding", _hud_line(false).begins_with("I S: Ga, phanh"), true)
 	Bindings.reset("throttle")

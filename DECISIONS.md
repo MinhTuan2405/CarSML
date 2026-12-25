@@ -773,3 +773,15 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   Biển hết hiệu lực là `R.307`, thư viện chưa có và ticket không cho thêm mã thứ năm.
 - **`P.121` chỉ ở thư viện**: quy chuẩn không nói đoạn nào phải đặt, và Thông tư 38/2024 Điều 11 đã cho khoảng cách khi không có biển. Đặt lên tuyến là tự nghĩ ra một mệnh lệnh.
 - **`IE.474` rời mũi tách ra lề phải `ct_3`, trước nút tách 50 m**: Điều 47.25 đặt nó bên lề hoặc trên giá, trước lối ra. Khoảng 50 m là số [ước], quy chuẩn không cho số. `thu_nut_giao.json` đã đặt ở lề, trước nút, nên không sửa.
+
+## 2026-12-25: HUD lúc lái (V04-11)
+
+- **Mỗi thứ trên HUD phải có nguồn thật và có ích lúc đang lái.** Giới hạn tốc độ: `CarSmlRoads.locate` tại chỗ xe đang đứng, vì người chơi có thể đi khỏi tuyến; ngoài mặt đường thì ẩn, không đoán.
+  "Vượt giới hạn": so số đang hiện trên đồng hồ với số trên biển, để hai con số người chơi thấy không bao giờ trái nhau. "Phanh tay còn kéo": phanh tay của xe khi số tốc độ trên 0.
+  "Chưa bật đèn cốt": trời tối (`environment.is_night`) mà đèn chưa ở nấc cốt; đèn vị trí không soi được đường nên vẫn báo.
+- **Không báo xi nhan bật quá lâu**: lõi tự trả xi nhan theo vô lăng, không có trạng thái "đã rẽ xong", nên phải đoán. Không có dây an toàn, nhiên liệu vì game chưa có.
+- **Ghế lái chỉ có giới hạn, cảnh báo, thẻ phím.** Tốc độ, số, chỗ rẽ đã ở táp-lô và GPS; chỉ hiện ở camera sau xe, thành một cụm góc trái dưới.
+- **Mọi thứ nằm ở hai góc dưới**, chừa vùng giữa để nhìn đường và gương. Chữ dựa vào nền thẻ mờ, không dùng viền chữ.
+- **Thẻ phím chỉ giữ việc cần để xe lăn bánh**; "về điểm đầu" bỏ khỏi HUD, vẫn có trong bảng F1. Mờ sau 12 giây xe lăn bánh `[ước]`: đọc hết các thẻ khoảng 10 giây. Hiện lại sau 45 giây đứng yên `[ước]`:
+  lâu hơn lượt đỏ dài nhất trên tuyến (38 giây) để chờ đèn thì thẻ không bật lên. Hiện lại ngay khi hết tạm dừng, đổi thiết bị, đổi phím hay hộp số.
+- **Tab tắt HUD là một cài đặt** (`hud`), nhớ qua lần chơi sau; vì vậy lúc tắt có câu nhắc phím bật lại. Câu báo đã đến nơi và câu nhắc lái không thuộc HUD nên vẫn hiện.

@@ -36,6 +36,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `drive-hnhp_scene` | 32 | 60 | 48 | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
 | `drive-hnhp_signs` | 12 | 56 | 41 | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển; V05-06 biển khu đông dân cư, tốc độ tối thiểu và IE.474 đúng chỗ, đúng chiều | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
 | `drive-hnhp_lamps` | 19 | 31 | 35 | yêu cầu | V04-06 đèn phanh, xi nhan trước khi đổi làn, đèn lúc trời tối | Giữ |
+| `drive-hnhp_hud` | 5 | 30 | mới | yêu cầu | V04-11: giới hạn tốc độ đúng ở hai bên mọi chỗ đổi, cảnh báo bật tắt theo trạng thái thật, thẻ phím mờ rồi hiện lại, ghế lái không lặp táp-lô, Tab ẩn hết trừ câu báo | Thêm (V04-11). Trên 10 giây CPU vì dựng cảnh tuyến đang chơi, nơi có mọi chỗ đổi giới hạn; lúc dò các chỗ đó thì ngừng tải cảnh |
 | `drive-hnhp_seams` | 6 | 4 | 5 | yêu cầu | V03-03: mặt va chạm dưới mọi làn, mọi đường rẽ không hở, không gờ | Giữ |
 | `drive-stream_lanes` | 46 | 63 | 89 | yêu cầu | V03-06 "không khựng khi tải", cả khi đi sai tuyến: 230 km/h qua mọi đoạn, mặt đường luôn có trước xe | Rút ngắn: mỗi chiều của mỗi đoạn chạy một làn thay cho mọi làn. Đoạn cảnh tải theo khoảng cách nên các làn cạnh nhau tải như nhau; mặt đường dưới từng làn đã có `hnhp_seams` |
 | `drive-stream_quit` | 18 | 34 | 70 | yêu cầu | V03-06: thoát giữa lúc luồng phụ đang dựng thì không sập, không rò tài nguyên (log sạch, V02-09) | Rút ngắn: bỏ cảnh 3 lần thay cho 7, ở khung hình 0, 2, 7. Lần nào cũng phải đang dựng dở |
@@ -640,6 +641,7 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-01 | 30 phút không va chạm hoặc kẹt | `traffic_long long::*`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue` |
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
+| V04-11 | HUD lúc lái: thẻ phím, giới hạn, cảnh báo, phím bật tắt | `drive-hnhp_hud`, `drive-controls`, `drive-gamepad_parts`; ảnh: `tools/shoot.sh hud` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
 | V05-02 | Đổi ngày trong game thì áp đúng bản luật của ngày đó | `law`, `menu-law`; `menu-write` rồi `menu-read` (giữ ngày khi tắt mở game) |
 | V05-06 | Bốn biển có trong thư viện và đứng đúng chỗ; IE.474 theo Điều 47.25; đọc được từ ghế lái | `signs`; `drive-hnhp_signs`; `draw_atlas.py --check`; ảnh: `tools/shoot.sh signs` |

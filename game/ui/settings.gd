@@ -38,6 +38,8 @@ const SCHEMA := {
 	"pad_rumble": {"default": true},
 	# V05-02: ngày áp dụng luật, "YYYY-MM-DD"; rỗng là theo ngày của máy. Đổi ở ui/law_lookup.gd, đọc bằng `law_day()`.
 	"law_date": {"default": "", "date": true},
+	# HUD lúc lái (V04-11); đổi bằng phím `toggle_hud`.
+	"hud": {"default": true},
 }
 
 ## Mức đồ họa. "high" là đúng cấu hình trong project.godot và world/environment.gd, cũng là mức mà benchmark đo.

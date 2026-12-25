@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V05-01, V05-02, V05-06, V06-01, V06-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V04-11, V05-01, V05-02, V05-06, V06-01, V06-04.
 
 ## Đã kiểm chứng
 
@@ -49,6 +49,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Đổi ngày thì áp đúng bản luật của ngày đó (V05-02): 14/08/2026 và 15/08/2026 chỉ khác ở điểm có `amendment`; trước 01/01/2025 thì báo không có dữ liệu; bốn bậc vượt tốc độ ở biên; dòng chưa đối chiếu không có mức phạt; thêm văn bản chỉ bằng dữ liệu | `cargo test -p carsml-core --test law` | PASS; bộ kiểm có ca âm cho từng phép kiểm |
 | Màn hình Luật và biển báo: đổi ngày bằng nút thì nội dung đổi ngay, mở lại vẫn giữ ngày; tìm biển theo mã, theo tên có dấu và không dấu; mọi nút bằng chuột, cuộn bằng phím | `--menu-test law`, `layout`; giữ ngày qua hai tiến trình: `write` rồi `read` | PASS |
 | `tools/laws/` tải lại 19 file từ nguồn chính thức và dựng lại bảng | `fetch.py` rồi `build_laws.py` vào thư mục khác, so bằng `diff -r`, 2026-12-25 | SHA-256 khớp cả 19; bảng giống hệt bản V05-01, chỉ thêm `carriageway` ở bốn dòng tốc độ |
+| HUD lúc lái (V04-11): giới hạn tốc độ đúng ở hai bên cả 10 chỗ đổi trên tuyến đang chơi và đổi trong một nhịp hỏi khi xe chạy qua; ba cảnh báo bật tắt theo trạng thái thật; thẻ phím mờ rồi hiện lại; ghế lái không lặp táp-lô; Tab ẩn hết trừ câu báo; các phần không đè nhau, không vào vùng nhìn đường | `--drive-test hnhp_hud`, `controls`, `gamepad_parts`; `--menu-test controls` | PASS |
+| Hình HUD: ghế lái và sau xe, ở 1920x1080, 1280x720, 960x540; ngày có và không có thẻ phím, đêm có hai cảnh báo; thẻ số sàn, tay cầm; HUD tắt | `tools/shoot.sh hud`, 22 ảnh, đã mở xem | Đạt: không cắt, không tràn |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -351,6 +353,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa kiểm chứng
 
+- HUD (V04-11): chưa có người ngồi lái thử. 12 giây rồi mờ và 45 giây đứng yên rồi hiện lại là số `[ước]`; FPS sau thay đổi chưa đo.
 - Luật (V05-01): chưa đọc ý nghĩa từng loại vạch kẻ đường (QCVN 41:2024 Phụ lục G), Điều 47 Nghị định 168/2024 (xử phạt qua thiết bị kỹ thuật), Luật Đường bộ 35/2024; không tìm thấy quy định về sai số thiết bị đo tốc độ và
   thời gian đèn vàng. `vbpl.vn`, `moc.gov.vn`, `tieuchuan.vsqi.gov.vn` không vào được từ máy dựng, nên việc tìm văn bản sửa đổi chỉ dựa vào Công báo. Chưa có người có chuyên môn pháp luật xem bảng.
 - Luật và biển báo (V05-02): chưa thử bằng tay cầm thật và trên Windows thật; tên ngắn của các hành vi ở `ui/texts.gd` do dự án đặt, chưa có người có chuyên môn luật xem. Thư viện có 50 biển, thuộc 34 trong 180 số hiệu của quy chuẩn. Phần học nhận biết biển và tình huống có hình của mục 28 chưa làm.
