@@ -25,7 +25,7 @@
     {"type": "time", "seconds": 240}
   ],
   "steps": [
-    {"text": "Vào D ({gear_d}), chạy chậm dọc hai xe đang đỗ, cách chúng khoảng 1 m.", "until": [{"type": "near", "at": [23.1, 17], "radius": 2.5}]},
+    {"text": "Giữ phanh ({brake}), vào D ({gear_d}) rồi nhả phanh, chạy chậm dọc hai xe đang đỗ, cách chúng khoảng 1 m.", "until": [{"type": "near", "at": [23.1, 17], "radius": 2.5}]},
     {"text": "Dừng khi xe bạn ngang với xe phía trước ô trống.", "until": [{"type": "near", "at": [23.1, 13.5], "radius": 2.5}, {"type": "still", "seconds": 0.3}]},
     {"text": "Vào số lùi ({gear_r}), đánh lái phải ({steer_right}), lùi chậm cho đuôi xe chui vào ô.", "until": [{"type": "near", "at": [24.4, 17.5], "radius": 1.5}]},
     {"text": "Đuôi đã vào: đánh hết lái trái ({steer_left}), lùi tiếp để đưa đầu xe vào. Coi chừng góc trước bên phải.", "until": [{"type": "in_stall", "stall": "o_ghep", "angle_deg": 6}]},

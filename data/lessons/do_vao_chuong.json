@@ -25,7 +25,7 @@
     {"type": "time", "seconds": 240}
   ],
   "steps": [
-    {"text": "Vào D ({gear_d}), chạy chậm thẳng tới. Chuồng cần vào là ô có khung xanh bên trái.", "until": [{"type": "near", "at": [-16.5, 20], "radius": 3}]},
+    {"text": "Giữ phanh ({brake}), vào D ({gear_d}) rồi nhả phanh, chạy chậm thẳng tới. Chuồng cần vào là ô có khung xanh bên trái.", "until": [{"type": "near", "at": [-16.5, 20], "radius": 3}]},
     {"text": "Đi quá chuồng khoảng một thân xe rồi dừng hẳn bằng {brake}.", "until": [{"type": "near", "at": [-16.5, 13], "radius": 3.5}, {"type": "still", "seconds": 0.3}]},
     {"text": "Vào số lùi ({gear_r}). Nhìn gương trái, đánh hết lái trái ({steer_left}) và lùi thật chậm.", "until": [{"type": "near", "at": [-22, 19.5], "radius": 2.5}]},
     {"text": "Xe đã gần song song với chuồng: trả lái thẳng, giữ khoảng cách đều với cọc hai bên.", "until": [{"type": "in_stall", "stall": "chuong_dich", "angle_deg": 6}]},

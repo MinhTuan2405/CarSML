@@ -15,7 +15,9 @@ const Progress := preload("res://lessons/progress.gd")
 
 ## Có kết quả rồi thì chờ chừng này giây mới báo, để thấy cọc đổ và xe đứng ở đâu.
 const SHOW_AFTER := 0.9
-const GUIDE_WIDTH := 1150.0
+## Khung hướng dẫn: rộng và chỗ giữa theo chiều ngang màn hình. Lệch trái để không che gương trong, thứ phải nhìn khi lùi.
+const GUIDE_WIDTH := 880.0
+const GUIDE_CENTER := 0.42
 const TARGET := Color(0.1, 0.95, 0.35)
 const FAULT := Color(1.0, 0.12, 0.08)
 ## Khung ô đích: rộng, cao hơn mặt đường, và khúc ngắn để theo mặt dốc, m.
@@ -77,6 +79,8 @@ func begin() -> String:
 	_world.hud.show_banner("")
 	add_child(_guide)
 	var label := _guide.label
+	label.anchor_left = GUIDE_CENTER
+	label.anchor_right = GUIDE_CENTER
 	label.anchor_top = 0.04
 	label.anchor_bottom = 0.04
 	label.custom_minimum_size.x = GUIDE_WIDTH
@@ -103,6 +107,7 @@ func leave() -> void:
 		_world.yard.stand_up()
 	_world.gps.power = true
 	_world.set_process(true)
+	_world.keyboard.gear_assist = Settings.value("gear_assist")
 	_world.car.use_vehicle(GearboxSetup.vehicle())
 	for child in _world.car.get_children():
 		if child is GearboxSetup:
@@ -164,6 +169,8 @@ func _start(at: Transform3D) -> void:
 	car.set_aids(_setup.aids.merged({"auto_start": _setup.engine_running}, true))
 	car.reset(at)
 	car.set_aids(_setup.aids)
+	# Bài dạy tự vào số. Để hỗ trợ này bật thì giữ phanh lúc đứng yên là xe tự vào R, và lúc lùi phím phanh thành phím ga.
+	_world.keyboard.gear_assist = false
 	_world.camera.snap()
 	_world.yard.stand_up()
 	_show()
@@ -241,5 +248,7 @@ static func _glow(color: Color) -> StandardMaterial3D:
 func _on_setting_changed(key: String) -> void:
 	if key == "gearbox":
 		_world.restart()
+	elif key == "gear_assist":
+		_world.keyboard.gear_assist = false
 	elif GearboxSetup.AIDS.has(key):
 		_world.car.set_aids(_setup.aids)

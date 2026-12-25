@@ -44,6 +44,7 @@ func run() -> void:
 
 	await _enter("do_vao_chuong")
 	_check("lesson_runs", [_shell.state, _shell.world.road, _shell.lesson.id, _test.get_tree().paused], [Shell.State.DRIVING, "san_tap", "do_vao_chuong", false])
+	await _keys_work()
 	await _pause_and_back()
 	await _fails()
 	await _press_result_buttons("failed", _stand_on_cone)
@@ -61,12 +62,41 @@ func run() -> void:
 	_check("result_is_kept", [_passed_marks(), Progress.passed()], [1, ["do_vao_chuong"] as Array[String]])
 	await _click("back")
 	_check("saved_trip_is_untouched", [_shell.trips.saved, _shell.trips.broken, _shell.main_menu._continue.visible], [saved, false, true])
-	_check("car_is_back_to_settings", _shell.world.car.vehicle, "sedan_d")
+	_check("car_is_back_to_settings", [_shell.world.car.vehicle, _shell.world.keyboard.gear_assist], ["sedan_d", true])
 	await _broken_file()
 	await _click("continue")
 	while _shell._cover or _shell.state == Shell.State.MENU:
 		await _test.get_tree().process_frame
 	_check("trip_still_continues", [_shell.world.road, _shell.lesson], [saved.road, null])
+
+
+## Phím thật của người chơi: giữ phanh, vào số D, ga, xe chạy; phanh đứng hẳn mà vẫn giữ thì xe không tự vào R (hỗ trợ sang số phải tắt trong
+## bài, vì khi lùi nó đổi phím phanh thành ga); Enter đưa xe về đầu bài và tính lại từ đầu.
+func _keys_work() -> void:
+	_check("gear_assist_is_on_by_default", Settings.value("gear_assist"), true)
+	_hold(KEY_S, true)
+	await _test._frames(30)
+	await _test._press(KEY_4)
+	await _test._frames(10)
+	_hold(KEY_S, false)
+	_hold(KEY_W, true)
+	await _test._frames(90)
+	_hold(KEY_W, false)
+	_check("keys_drive_the_lesson", [_shell.world.car.state.selector, _at_start(), _shell.lesson.result], ["D", false, ""])
+	_hold(KEY_S, true)
+	await _test._frames(180)
+	_check("holding_brake_does_not_shift", [_shell.world.car.state.selector, absf(_shell.world.car.state.speed) < 0.05], ["D", true])
+	_hold(KEY_S, false)
+	await _test._press(KEY_ENTER)
+	_check("enter_restarts_lesson", [_at_start(), _shell.lesson.seconds() < 0.2, _shell.world.car.state.selector], [true, true, "P"])
+
+
+func _hold(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
 
 
 func _pause_and_back() -> void:

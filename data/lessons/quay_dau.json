@@ -22,7 +22,7 @@
     {"type": "time", "seconds": 180}
   ],
   "steps": [
-    {"text": "Vào D ({gear_d}), chạy chậm vào đường hẹp, đi sát vạch bên phải.", "until": [{"type": "near", "at": [-20.2, -20], "radius": 5}]},
+    {"text": "Giữ phanh ({brake}), vào D ({gear_d}) rồi nhả phanh, chạy chậm vào đường hẹp, đi sát vạch bên phải.", "until": [{"type": "near", "at": [-20.2, -20], "radius": 5}]},
     {"text": "Đánh hết lái trái ({steer_left}), tiến chậm tới gần vạch trái rồi dừng trước vạch.", "until": [{"type": "still", "seconds": 0.3}]},
     {"text": "Vào số lùi ({gear_r}), đánh hết lái phải ({steer_right}), lùi tới gần vạch phải rồi dừng.", "until": [{"type": "gear", "is": "reverse"}, {"type": "still", "seconds": 0.3}]},
     {"text": "Vào D ({gear_d}), đánh hết lái trái ({steer_left}) cho xe quay hẳn lại, rồi chạy ra."}

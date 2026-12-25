@@ -61,15 +61,15 @@
     "lines": [
       {"id": "lan_con_trai", "name": "vạch trái của làn", "points": [[-0.5, 48], [-0.5, -28]]},
       {"id": "lan_con_phai", "name": "vạch phải của làn", "points": [[4.0, 48], [4.0, -28]]},
-      {"id": "hep_trai", "name": "vạch phía tây của đường hẹp", "points": [[-27, -6], [-27, -46]]},
-      {"id": "hep_phai", "name": "vạch phía đông của đường hẹp", "points": [[-18, -6], [-18, -46]]},
+      {"id": "hep_trai", "name": "vạch trái của đường hẹp (nhìn từ lối vào)", "points": [[-27, -6], [-27, -46]]},
+      {"id": "hep_phai", "name": "vạch phải của đường hẹp (nhìn từ lối vào)", "points": [[-18, -6], [-18, -46]]},
       {"id": "hep_cuoi", "name": "vạch cuối đường hẹp", "points": [[-27, -46], [-18, -46]]}
     ],
     "cones": [
       {"id": "coc_chuong", "name": "cọc góc chuồng", "points": [[-23.0, 18.42], [-23.0, 21.58], [-29.1, 18.42], [-29.1, 21.58]]},
       {"id": "coc_loi_chuong", "name": "cọc bên phải lối đi", "points": [[-11, 36], [-11, 6]], "every": 6},
-      {"id": "coc_hep_trai", "name": "cọc phía tây của đường hẹp", "points": [[-27.3, -6], [-27.3, -46.3]], "every": 5},
-      {"id": "coc_hep_phai", "name": "cọc phía đông của đường hẹp", "points": [[-17.7, -6], [-17.7, -46.3]], "every": 5},
+      {"id": "coc_hep_trai", "name": "cọc bên trái đường hẹp (nhìn từ lối vào)", "points": [[-27.3, -6], [-27.3, -46.3]], "every": 5},
+      {"id": "coc_hep_phai", "name": "cọc bên phải đường hẹp (nhìn từ lối vào)", "points": [[-17.7, -6], [-17.7, -46.3]], "every": 5},
       {"id": "coc_hep_cuoi", "name": "cọc cuối đường hẹp", "points": [[-25, -46.3], [-22.5, -46.3], [-20, -46.3]]}
     ],
     "gates": [
