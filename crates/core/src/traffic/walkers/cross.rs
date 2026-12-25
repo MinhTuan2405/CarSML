@@ -2,7 +2,7 @@
 
 use super::spawn::Avoid;
 use super::ways::{ALONG, ASIDE, CrossLane, Crossing, RADIUS, Way, Ways};
-use super::{Doing, Go, People, Walker, around};
+use super::{Doing, Go, People, TOUCH, Walker, around};
 use crate::road::curve::{direction, flat_distance, heading_of, right_of, wrap};
 use crate::signals::Light;
 use crate::traffic::Body;
@@ -243,7 +243,8 @@ impl Traffic {
         cars.chain(player).filter(|(b, v)| counts(b, *v)).map(|b| b.0).collect()
     }
 
-    /// Bước vào chỗ này thì một xe đang tới sẽ không dừng kịp, hoặc đâm vào xe đang đứng. Người đã ở trong phần đường đó thì cứ đi cho qua.
+    /// Bước vào chỗ này thì một xe đang tới sẽ không dừng kịp, hoặc đâm vào xe đang đứng. Người đã ở trong phần đường đó thì cứ đi cho qua. Trên vỉa hè
+    /// thì chỉ xét xe người chơi: xe máy lái không bao giờ lên đó.
     pub(super) fn is_run_over(&self, w: &Walker, at: Vec3) -> bool {
         let hits = |body: Body, v: f64| {
             let reach = v * REACTION + v * v / (2.0 * TOO_HARD);
@@ -254,12 +255,12 @@ impl Traffic {
             };
             let then = swept.distance(at);
             // Xe đang đứng thì đi sát qua được; `choose` đã chọn lối còn hở hơn mức này.
-            let room = if v < 0.3 { 0.05 } else { 0.15 };
+            let room = if v < 0.3 { TOUCH + 0.04 } else { 0.15 };
             then < RADIUS + room && then < swept.distance(w.at)
         };
         let near = |p: Vec3| flat_distance(p, w.at) < 60.0 && (p.y - w.at.y).abs() < 3.0;
         self.player.is_some_and(|p| near(p.body.at) && hits(p.body, p.velocity.length()))
-            || self.cars.iter().any(|c| near(c.trail.at) && hits(self.body(c), c.v))
+            || (w.go.is_some() && self.cars.iter().any(|c| near(c.trail.at) && hits(self.body(c), c.v)))
     }
 
     /// Có xe đang chạy tới mà mình đi thong thả thì chưa qua hết.

@@ -55,7 +55,7 @@ const STAGGER: f64 = 12.0;
 /// Bắt đầu dời về bên sẽ rẽ khi còn cách vạch chừng này, m; còn phải sang làn khác thì dời ngay từ đầu đoạn.
 const PREPARE: f64 = 60.0;
 /// Đường rẽ đổi hướng hơn mức này (rad) là rẽ, xe dài cắt góc.
-const TURNING: f64 = 0.6;
+pub(super) const TURNING: f64 = 0.6;
 /// Xe sau phải phanh hơn mức này (m/s²) thì không chen vào trước nó.
 const CUT_IN: f64 = 1.8;
 /// Vùng điểm mù của người chơi: dọc xe tính từ tâm (sau, trước) và ngang (gần, xa), m [ước].

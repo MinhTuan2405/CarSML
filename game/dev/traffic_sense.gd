@@ -1,8 +1,9 @@
 extends RefCounted
-## Mắt của tài xế máy khi có xe khác trên đường: xe trước trên phần đường sắp đi, và có xe nào sẽ cắt ngang không. Chỉ đọc chỗ các xe
+## Mắt của tài xế máy khi có xe khác và người đi bộ trên đường: xe trước trên phần đường sắp đi, có xe nào sẽ cắt ngang không, có ai đang qua đường không. Chỉ đọc chỗ các xe
 ## đang được vẽ, như người lái nhìn đường.
 
 const RoadPath := preload("res://world/road_path.gd")
+const Walkers := preload("res://traffic/walkers.gd")
 
 const HALF := Vector2(0.94, 2.48)
 ## Hở ngang dưới mức này (m) thì coi như chắn đường.
@@ -16,11 +17,19 @@ const HORIZON := 7.0
 const CLEAR := 1.0
 ## Không biết trước mình sẽ đề-pa nhanh hay chậm (còn tùy xe trước), nên thử cả hai: tăng tốc 1,5 và 5 m/s².
 const PICK_UPS: Array[float] = [1.5, 5.0]
+## Dừng cách người qua đường chừng này, m; hở ngang dưới mức này thì coi như họ ở trước mũi xe; họ sẽ tới làn mình sau khi mình qua khỏi chừng
+## này giây thì cứ đi.
+const PEOPLE_GAP := 2.5
+const PEOPLE_ROOM := 0.9
+const PEOPLE_TIME := 2.0
+const PEOPLE_LOOK := 70.0
 
 var _path: RoadPath
 var _traffic: Node3D
 ## Gia tốc phanh cần có để không chạm xe trước, theo lần hỏi `speed_behind` gần nhất, m/s².
 var needed := 0.0
+## Người đang bắt mình chậm lại theo lần hỏi `speed_behind` gần nhất; -1 là không có ai.
+var giving_way_to := -1
 
 
 func _init(path: RoadPath, traffic: Node3D) -> void:
@@ -51,6 +60,53 @@ func speed_behind(s: float, x: float, v: float) -> float:
 		var gap := along - deep - GAP
 		best = minf(best, maxf(0.0, speed + (gap - HEADWAY * v) * 0.35) if gap > 0.0 else 0.0)
 		needed = maxf(needed, pow(maxf(0.0, v - speed), 2) / 2.0 / maxf(gap + GAP / 2, 0.2))
+	return minf(best, _speed_for_people(s, x, v, best))
+
+
+## Có người ngay trước mũi xe đang ở `at`, hay sắp bước tới đó. Cho lúc xe từ bãi băng qua vỉa hè, chưa vào làn nào.
+func someone_before(at: Transform3D) -> bool:
+	var now: Dictionary = _traffic.core.call("people", at.origin, 14.0, 1.0)
+	for i in now.ids.size():
+		var pose: Transform3D = now.at[i]
+		for later: float in [0.0, 1.0, 2.0]:
+			var to: Vector3 = at.affine_inverse() * (pose.origin - pose.basis.z * now.speeds[i] * later)
+			if to.z < 0.0 and to.z > -HALF.y - PEOPLE_GAP - 1.5 and absf(to.x) < HALF.x + PEOPLE_ROOM:
+				return true
+	return false
+
+
+## Như trên, vì người đang qua đường: ai đang ở trước mũi xe, hay sẽ bước tới đó trước khi mình qua khỏi, hay đang đứng ở vạch xin nhường.
+func _speed_for_people(s: float, x: float, v: float, usual: float) -> float:
+	giving_way_to = -1
+	var best := INF
+	var now: Dictionary = _traffic.core.call("people", _path.at(s, x), PEOPLE_LOOK, 1.0)
+	for i in now.ids.size():
+		var asks: bool = now.ids[i] in now.asks
+		if now.doings[i] != Walkers.CROSS and not asks:
+			continue
+		var pose: Transform3D = now.at[i]
+		var at := _path.locate(pose.origin, s)
+		var along := at.x - s
+		if along <= 0.0 or absf(pose.origin.y - _path.at(at.x, 0.0).y) > 2.0:
+			continue
+		var off := at.y - _path.drive_x(at.x)
+		var room := HALF.x + PEOPLE_ROOM
+		var way: Vector3 = _path.upright(at.x, 0.0).basis.inverse() * -pose.basis.z
+		if asks and (way.x * off > -0.7 * absf(off) or v * v / 2.0 / maxf(along - HALF.y - PEOPLE_GAP, 0.1) > 2.0):
+			# Chờ sang đường khác, hoặc mình tới gần quá rồi, dừng thì phải phanh gấp.
+			continue
+		if absf(off) > room and not asks:
+			var across: float = -signf(off) * way.x * now.speeds[i]
+			var reaches := (absf(off) - room) / across if across > 0.2 else INF
+			if reaches > (along + HALF.y) / maxf(v, 3.0) + PEOPLE_TIME:
+				continue
+		var gap := along - HALF.y - PEOPLE_GAP
+		var speed := sqrt(maxf(0.0, gap) * 2.0 * 2.0)
+		if speed < best:
+			best = speed
+			if speed < minf(usual, v):
+				giving_way_to = now.ids[i]
+		needed = maxf(needed, v * v / 2.0 / maxf(gap + PEOPLE_GAP / 2, 0.2))
 	return best
 
 

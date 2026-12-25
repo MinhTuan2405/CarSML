@@ -1,7 +1,7 @@
 //! Chọn ô kế tiếp và bước: né người khác, né vật cản, giữ khoảng với người đi trước.
 
 use super::ways::{ALONG, Cell, MOST_ASIDE, RADIUS, SHOULDERS, SLANT_COST, Way, Ways};
-use super::{Doing, People, Walker, around, is_road};
+use super::{Doing, People, TOUCH, Walker, around, is_road};
 use crate::road::curve::{direction, flat_distance, heading_of, right_of, wrap};
 use crate::traffic::Body;
 use crate::traffic::sim::{TICK, Traffic};
@@ -85,7 +85,7 @@ impl Traffic {
             now < APART && now < flat_distance(o.at, w.at)
         };
         let blocker = around(people, w.id, at, APART).find(|o| pushes(o)).map(|o| o.id);
-        let car_ahead = is_road(ways, w.way) && self.is_run_over(w, at);
+        let car_ahead = self.is_run_over(w, at);
         let stopped = blocker.is_some() || car_ahead || w.v < 0.05;
         if blocker.is_some() || car_ahead {
             w.v = 0.0;
@@ -256,7 +256,10 @@ impl Traffic {
             return;
         }
         let habit = way.aside(0) + w.habit * (way.bins - 1) as f64 * super::ways::ASIDE;
-        w.next = self.choose(way, people, w, rows.unsigned_abs() as usize, goal.1, habit, &[]);
+        // Xe người chơi đỗ trên vỉa hè thì đi vòng.
+        let parked = self.player.filter(|p| p.velocity.length() < 0.3 && flat_distance(p.body.at, w.at) < 12.0);
+        let walls: Vec<Body> = parked.iter().map(|p| p.body).collect();
+        w.next = self.choose(way, people, w, rows.unsigned_abs() as usize, goal.1, habit, &walls);
         if w.next.is_none() {
             w.blocked += TICK;
             if w.blocked > TURN_BACK {
@@ -345,7 +348,11 @@ impl Traffic {
                     continue;
                 }
                 let at = way.point((row, b));
-                if walls.iter().any(|wall| wall.distance(at) < RADIUS + 0.15) {
+                // Đang đứng sát xe thì cho đi dọc theo hay ra xa.
+                let too_near = |wall: &Body| {
+                    wall.distance(at) < (RADIUS + TOUCH + 0.08).min(wall.distance(w.at) - 0.01)
+                };
+                if walls.iter().any(too_near) {
                     continue;
                 }
                 let mut here = HABIT * (way.aside(b) - habit).abs() as f32;

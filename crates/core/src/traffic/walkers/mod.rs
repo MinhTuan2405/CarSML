@@ -31,6 +31,8 @@ const PEOPLE: u64 = 0x6e67_7573;
 const AFTER_TOUCH: f64 = 1.5;
 /// Thân xe người chơi cách người dưới mức này (m) là đã chạm: va chạm của game chặn xe trước khi hai hình lún vào nhau.
 const TOUCH: f64 = 0.12;
+/// Tách ra chừng này rồi chạm lại thì mới là lần khác, m.
+const APART_AGAIN: f64 = 0.4;
 
 /// Một kiểu người: model và hai tốc độ đi mà clip của model được làm cho.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +135,11 @@ const PROGRESS: f64 = 0.8;
 
 impl Walker {
     /// Đang ở trên lòng đường hay trên chỗ qua đường.
+    /// Đứng ở vạch, đèn cho đi, đang chờ xe nhường.
+    pub fn asks(&self) -> bool {
+        self.asks
+    }
+
     pub fn is_crossing(&self) -> bool {
         self.go.is_some()
     }
@@ -270,9 +277,11 @@ impl Traffic {
 
     /// Xe người chơi vừa chạm vào người này thì ghi sự kiện, người đứng lại rồi quay về bờ gần hơn.
     fn feel_player(&self, ways: &Ways, w: &mut Walker, events: &mut Vec<Event>) {
-        let touching = self.player.is_some_and(|p| {
-            (p.body.at.y - w.at.y).abs() < 2.0 && p.body.distance(w.at) < RADIUS + TOUCH
-        });
+        // Đã chạm thì phải tách hẳn ra mới tính là lần khác, không thì xe rung vài milimét cũng ghi thêm sự kiện.
+        let reach = RADIUS + if w.touching { APART_AGAIN } else { TOUCH };
+        let touching = self
+            .player
+            .is_some_and(|p| (p.body.at.y - w.at.y).abs() < 2.0 && p.body.distance(w.at) < reach);
         if touching && !w.touching && let Some(player) = self.player {
             let crossing = w.go.map(|g| &ways.crossings[g.crossing]);
             let was = self.player_was.unwrap_or(player.velocity);

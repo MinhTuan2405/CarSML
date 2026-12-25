@@ -242,6 +242,16 @@ impl Way {
     }
 
     fn block(&mut self, posts: &Posts, swept: &[(Vec3, Vec<Body>)]) {
+        let half = (self.bins - 1) as f64 * ASIDE / 2.0;
+        let beside: Vec<Vec<Post>> = (0..self.rows.len())
+            .map(|row| {
+                let middle = (self.point((row, 0)) + self.point((row, self.bins - 1))) * 0.5;
+                // Thêm một bước xiên sang hàng kế.
+                posts.around(middle, half + 0.6)
+            })
+            .collect();
+        let gap = |row: usize, at: Vec3| beside[row].iter().map(|p| p.distance(at)).fold(0.5, f64::min);
+        let mut gaps = vec![0.0; self.free.len()];
         for row in 0..self.rows.len() {
             for bin in 0..self.bins {
                 let r = self.rows[row];
@@ -250,9 +260,14 @@ impl Way {
                     let kerb = if r.corner { KERB_AT_CORNER } else { KERB };
                     d >= kerb - 1e-9 && d <= r.width - SQUEEZE
                 };
-                let gap = posts.gap(self.point((row, bin)));
                 let k = row * self.bins + bin;
-                self.free[k] = fits && gap > SQUEEZE;
+                if !fits {
+                    self.free[k] = false;
+                    continue;
+                }
+                let gap = gap(row, self.point((row, bin)));
+                gaps[k] = gap;
+                self.free[k] = gap > SQUEEZE;
                 self.tight[k] = gap < RADIUS + CLEAR;
             }
         }
@@ -260,6 +275,9 @@ impl Way {
         for row in 0..self.rows.len() {
             let Some(next) = self.step(row, 1) else { continue };
             for bin in 0..self.bins {
+                if !self.is_free((row, bin)) {
+                    continue;
+                }
                 let from = self.point((row, bin));
                 let mut open = 0;
                 for by in -MOST_ASIDE..=MOST_ASIDE {
@@ -268,7 +286,10 @@ impl Way {
                         continue;
                     }
                     let along = self.point((next, to as usize)) - from;
-                    if [0.25, 0.5, 0.75].iter().all(|&part| posts.gap(from + along * part) > THICK) {
+                    // Giữa hai điểm đều cách vật hơn nửa bước thì không thể có vật nào.
+                    let ends = f64::min(gaps[row * self.bins + bin], gaps[next * self.bins + to as usize]);
+                    let open_road = ends > THICK + along.length() / 2.0;
+                    if open_road || [0.25, 0.5, 0.75].iter().all(|&part| gap(row, from + along * part) > THICK) {
                         open |= 1 << (by + MOST_ASIDE);
                     }
                 }
@@ -481,6 +502,21 @@ impl Posts {
         let cell = |v: f64| (v / Self::CELL).floor() as i32;
         let near = self.cells.get(&(cell(at.x), cell(at.z)));
         near.into_iter().flatten().map(|p| p.distance(at)).fold(0.5, f64::min)
+    }
+
+    /// Các vật mà điểm nào trong vòng `radius` quanh đây cũng chỉ cần xét tới. Hỏi một lần cho cả hàng, khỏi tra bảng ở từng ô.
+    fn around(&self, at: Vec3, radius: f64) -> Vec<Post> {
+        let cell = |v: f64| (v / Self::CELL).floor() as i32;
+        let mut out: Vec<Post> = Vec::new();
+        for x in cell(at.x - radius)..=cell(at.x + radius) {
+            for post in (cell(at.z - radius)..=cell(at.z + radius)).filter_map(|z| self.cells.get(&(x, z))).flatten() {
+                let near = post.distance(at) < radius + 0.5;
+                if near && !out.iter().any(|p| p.body.at == post.body.at) {
+                    out.push(*post);
+                }
+            }
+        }
+        out
     }
 }
 

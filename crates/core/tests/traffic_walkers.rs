@@ -3,11 +3,11 @@
 
 mod traffic_common;
 
-use carsml_core::road::curve::{flat_distance, right_of};
+use carsml_core::road::curve::{direction, flat_distance, right_of};
 use carsml_core::road::{LaneId, Network, Turn};
 use carsml_core::signals::Light;
-use carsml_core::traffic::walkers::ways::{Crossing, Post, SHOULDERS};
-use carsml_core::traffic::{Body, Doing, Event, Player, TICK, Traffic, Why};
+use carsml_core::traffic::walkers::ways::{Crossing, Post, RADIUS, SHOULDERS};
+use carsml_core::traffic::{Body, Doing, Event, Player, TICK, Traffic, Walker, Why};
 use traffic_common::people::*;
 use traffic_common::*;
 
@@ -196,6 +196,37 @@ fn walks_round_a_player_standing_on_the_crosswalk() {
         let mut across = false;
         play(&mut t, 40.0, |_| Some(me), |t, _| across |= x_of(t, id) < -4.0);
         assert!(across, "lệch {shift}: {:?}", t.walker(id));
+    }
+}
+
+/// Xe người chơi từ bãi đi ra, băng chậm qua vỉa hè: người đang đi tới đứng lại chứ không bước vào sườn xe; xe đỗ luôn ở đó thì người đi vòng.
+#[test]
+fn nobody_walks_into_a_player_on_the_sidewalk() {
+    for stays in [false, true] {
+        let mut t = empty("thu_chi_duong");
+        let id = person(&mut t, MAN, ("pho_tay", 1, 100.0), 2.0, ("pho_tay", 1, 140.0));
+        let net = t.net.clone();
+        let segment = net.segment_index("pho_tay").unwrap();
+        let seg = &net.segments[segment];
+        let (edge, sidewalk) = (seg.side_at(110.0, 1).edge, seg.side_at(110.0, 1).walk);
+        // Xe đỗ chừa 1,2 m vỉa hè phía trong; xe đi thì chạy thẳng từ trong bãi ra tới giữa đường.
+        let x = move |after: f64| if stays { edge + sidewalk - 1.2 - 2.48 } else { edge + 9.0 - 1.5 * after };
+        let me = |after: f64| {
+            let speed = if stays { 0.0 } else { 1.5 };
+            let heading = seg.curve.heading(110.0) - std::f64::consts::FRAC_PI_2;
+            let body = Body { at: seg.curve.at(110.0, x(after)), heading, half_length: 2.48, half_width: 0.94 };
+            (after < 20.0 || stays).then(|| Player { body, velocity: direction(heading) * speed })
+        };
+        let mut nearest = f64::INFINITY;
+        play(&mut t, 60.0, me, |t, after| {
+            assert!(!t.walker(id).is_some_and(|w| w.doing == Doing::Struck), "chạm lúc {after:.1} s");
+            if let (Some(w), Some(p)) = (t.walker(id), me(after)) {
+                nearest = nearest.min(p.body.distance(w.at));
+            }
+        });
+        assert!(nearest > RADIUS && nearest < 4.0, "{stays}: gần nhất {nearest:.2} m");
+        let s = |w: &Walker| net.locate(w.at, None).map_or(0.0, |p| p.s);
+        assert!(t.walker(id).is_none_or(|w| s(w) > 112.0), "{stays}: không đi tiếp, {:?}", t.walker(id));
     }
 }
 

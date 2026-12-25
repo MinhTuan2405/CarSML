@@ -6,6 +6,7 @@ mod gpu;
 mod roads;
 mod traffic;
 mod traffic_lamps;
+mod traffic_people;
 mod trip;
 mod updater;
 

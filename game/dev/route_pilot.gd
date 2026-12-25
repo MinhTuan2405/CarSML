@@ -58,7 +58,8 @@ func drive(car: Node3D, delta: float) -> Dictionary:
 		c.throttle = clampf((PARKING_KMH / 3.6 - v) * 0.35, 0, 0.4) if c.gear == "" else 0.0
 		c.brake = 1.0 if c.gear != "" else clampf((v * 3.6 - PARKING_KMH - 1.0) * 0.1, 0, 0.5)
 		# Còn trong bãi mà đường đang có xe tới thì đứng chờ.
-		if _sense and here.y - lane > TURN_IN and _sense.crosses(here.x, v, PARKING_KMH / 3.6, true):
+		var waits: bool = _sense and here.y - lane > TURN_IN and _sense.crosses(here.x, v, PARKING_KMH / 3.6, true)
+		if waits or (_sense and _sense.someone_before(car.global_transform)):
 			c.throttle = 0.0
 			c.brake = 0.6
 		return c

@@ -1,9 +1,10 @@
 //! Cấp quyền vào nút giao. Mỗi nhịp, xe đầu hàng của từng làn xin vào; người chờ lâu nhất được xét trước, rồi tới id nhỏ hơn.
 
+use super::bike::TURNING;
 use super::follow::travel_time;
 use super::map::{Junction, Map, Meeting, PathId};
 use super::sim::{Car, Slot, TICK, Traffic, Who, Why};
-use crate::road::curve::wrap;
+use crate::road::curve::{direction, right_of, wrap};
 use crate::signals::Light;
 
 /// Xe còn cách vạch quá mức này (m) thì chưa ai phải tính tới nó.
@@ -41,6 +42,9 @@ impl Grant {
         }
     }
 }
+
+/// Người chơi lệch ngang quá mức này (m) thì đang ở làn khác, không phải đi cạnh.
+const BESIDE: f64 = 5.0;
 
 /// Xe đang tới nút mà chưa có quyền.
 struct Comer {
@@ -253,12 +257,37 @@ impl Traffic {
         let Some(a) = self.approach(i) else {
             return false;
         };
+        if self.is_bike(i) && self.turns_across_player(i, a.link) {
+            return true;
+        }
         let lane = map.paths[a.link].previous[0];
         let around = map.paths[lane].next.iter().chain([&lane]);
         around.flat_map(|&p| &self.slots[p]).any(|s| match s.who {
             Who::Car(j) => self.hooked_by(i, j),
             Who::Player | Who::Walker { .. } => false,
         })
+    }
+
+    /// Người chơi đang chạy cùng chiều bên cạnh xe máy `i`, hay ở trước mà sắp bị nó đuổi kịp: rẽ về phía người chơi là cắt ngang đầu xe họ, nên đợi
+    /// họ qua đã.
+    fn turns_across_player(&self, i: usize, link: PathId) -> bool {
+        let Some(player) = self.player else {
+            return false;
+        };
+        let bearing = self.map.paths[link].bearing;
+        let me = self.body(&self.cars[i]);
+        let same_way = wrap(player.body.heading - me.heading).abs() < 0.5;
+        let v = player.velocity.length();
+        if bearing.abs() < TURNING || v < 0.5 || !same_way {
+            return false;
+        }
+        let to = player.body.at - me.at;
+        let (along, aside) = (to.dot(direction(me.heading)), to.dot(right_of(me.heading)));
+        let long = me.half_length + player.body.half_length;
+        aside * bearing > 0.0
+            && aside.abs() < BESIDE
+            && along > -long - 0.5 - 0.8 * v
+            && along < long + 1.0 + 1.5 * self.cars[i].v
     }
 
     /// Còn giữ được quyền không: đã qua vạch thì có; chưa qua mà đèn vàng thì chỉ khi không dừng êm kịp và sẽ qua vạch trước lúc đỏ.

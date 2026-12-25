@@ -3,7 +3,8 @@ extends Node3D
 ## người chơi vào lõi, rồi vẽ các xe ở giữa hai nhịp và đặt thân va chạm.
 ##
 ## Mạng đường ghi `traffic.cars` thì lõi giữ chừng ấy xe trên cả mạng. Mạng không ghi thì xếp đúng danh sách `traffic` của tuyến.
-## Mỗi con trực tiếp là thân va chạm của một xe, tạo sẵn một lần để camera biết hết các xe.
+## Mỗi con trực tiếp là thân va chạm của một xe (hay của một người đi bộ ở gần), tạo sẵn một lần để camera biết hết. Hình người đi bộ ở
+## `walkers.gd`.
 
 const RoadPath := preload("res://world/road_path.gd")
 const Layers := preload("res://world/layers.gd")
@@ -11,6 +12,7 @@ const Lod := preload("res://world/lod.gd")
 const CarModel := preload("res://traffic/car_model.gd")
 const BikeModel := preload("res://traffic/bike_model.gd")
 const CarBeams := preload("res://traffic/car_beams.gd")
+const Walkers := preload("res://traffic/walkers.gd")
 
 ## Gầm xe cách mặt đường chừng này, m: hộp va chạm bắt đầu từ đó.
 const CLEARANCE := 0.2
@@ -45,16 +47,23 @@ var signals: Node3D
 var amount := -1
 ## Số xe máy muốn có; -1 là theo file, nhưng đã đặt `amount` thì mặc định không có xe máy nào.
 var bikes := -1
+## Số người đi bộ muốn có trên mọi vỉa hè; -1 là theo từng khu trong file, nhưng đã đặt `amount` thì mặc định không có ai.
+var people := -1
 ## Gọi trong `restart` trước khi rải xe, để cảnh chụp ảnh đặt vài xe vào chỗ định trước.
 var staged := Callable()
 ## Người chơi đã chạm vào xe `id` ở tốc độ tương đối `speed`, m/s.
 signal hit(id: int, speed: float)
 ## Xe máy `id` đã ở trong điểm mù của người chơi quá một giây; `side` -1 là bên trái. Lõi chỉ báo, chưa ai dùng (V04-05, v0.5).
 signal blind_spot(id: int, side: int)
+## Xe người chơi vừa chạm một người đi bộ: `id`, `at`, `speed` (m/s), `on_crosswalk`, `light` (đèn của xe ở vạch đó, rỗng là không có đèn). Chỉ ghi
+## lại, không kết luận lỗi của ai (mục 27); người đó đứng lại rồi lùi về mép đường.
+signal struck(what: Dictionary)
 
 var core: RefCounted
 ## Đèn xe rọi mặt đường lúc trời tối. Đứng cạnh node này trong cây chứ không phải con: mỗi con trực tiếp là thân một xe.
 var beams := CarBeams.new()
+## Hình người đi bộ, cũng đứng cạnh node này. Thân va chạm của họ là con của node này.
+var walkers: Walkers
 var _path: RoadPath
 var _kinds: Array[Dictionary] = []
 var _tick := 0.05
@@ -86,6 +95,8 @@ func _ready() -> void:
 			BikeModel.prepare(kind)
 		else:
 			CarModel.prepare(kind)
+	walkers = Walkers.new(core)
+	walkers.prepare(self)
 	_seed = 1 if _is_test() else randi()
 	for i in maxi(_target() + _wanted_bikes(), _path.data.traffic.size()):
 		_add_body()
@@ -105,6 +116,12 @@ func _wanted_bikes() -> int:
 	if bikes >= 0:
 		return bikes
 	return 0 if amount >= 0 else int(core.call("wanted_bikes"))
+
+
+func _wanted_people() -> int:
+	if people >= 0:
+		return people
+	return 0 if amount >= 0 else -1
 
 
 func _add_body() -> void:
@@ -137,7 +154,9 @@ func restart() -> void:
 		_place_list()
 		core.call("set_target", core.call("count"))
 	core.call("set_bikes", _wanted_bikes())
+	core.call("set_people", _wanted_people())
 	core.call("populate")
+	walkers.restart(_seed)
 	for id: int in _bodies.keys():
 		_release(id)
 	_draw(1.0, 0.0, 1000)
@@ -177,6 +196,8 @@ func _process(delta: float) -> void:
 			hit.emit(e.id, e.speed)
 		elif e.kind == "blind_spot":
 			blind_spot.emit(e.id, e.side)
+		elif e.kind == "struck":
+			struck.emit(e)
 		else:
 			print("[TRAFFIC] xe %d đứng %.0f giây vì %s: %s" % [e.id, e.seconds, e.why, core.call("car", e.id)])
 	_draw(_late / _tick, delta, BUILDS_PER_FRAME)
@@ -233,6 +254,9 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 		for id: int in _bodies.keys():
 			if _bodies[id].seen != _frame:
 				_release(id)
+	if walkers.get_parent() == null:
+		get_parent().add_child(walkers)
+	walkers.follow(eye, blend, delta, builds)
 	if dark and beams.get_parent() == null:
 		get_parent().add_child(beams)
 	beams.follow(lit, delta)
@@ -294,6 +318,8 @@ func _exit_tree() -> void:
 	BikeModel.clear()
 	if beams.get_parent() == null:
 		beams.free()
+	if walkers and walkers.get_parent() == null:
+		walkers.free()
 
 
 ## Các xe đang có: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`.

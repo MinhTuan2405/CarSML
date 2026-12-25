@@ -1,10 +1,12 @@
 extends "res://dev/route_test.gd"
-## Bảo vệ: V04-01, V04-02 trong cảnh thật: không chạm xe, dừng đèn đỏ, xe máy không vào cao tốc; mục 25.
+## Bảo vệ: V04-01, V04-02 trong cảnh thật: không chạm xe, dừng đèn đỏ, xe máy không vào cao tốc; mục 25. V04-03: phố có người đi trên vỉa hè và qua
+## vạch, tài xế máy đi hết tuyến không chạm ai và nhường người qua đường; hình người đúng chỗ lõi nói, chân không trượt.
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
 ## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều;
-##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn.
+##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn. Không chạm người đi bộ nào.
 ## hnhp_queue    Đứng nhìn từng ngã tư qua hai chu kỳ đèn: xe dừng trước vạch khi đỏ, đi khi xanh; hình trong cảnh nằm đúng chỗ lõi nói. Sau đó, vẫn cảnh
-##               này, người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
+##               này, một người đi bộ ngay cạnh người chơi: hình đúng chỗ, chân không trượt; rồi đèn sang xanh lúc còn người trên vạch: tài xế máy
+##               dừng cho họ qua hết, còn tài xế không nhìn người thì chạm và game ghi lại. Cuối cùng người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
 
 const JUNCTIONS := ["nga_tu_1", "nga_tu_2", "nga_tu_3"]
 const LONGEST := 900.0
@@ -23,10 +25,16 @@ const DRAWN := 0.1
 const HARDEST := 8.0
 ## Chu kỳ đèn dài nhất trên tuyến không quá mức này, giây.
 const CYCLES := 170.0
+## Bàn chân trụ được trượt nhiều nhất chừng này, m/s [ước]: bằng một phần tám tốc độ đi, dưới mức mắt thấy từ ghế lái.
+const MOST_SLIDE := 0.15
+## Còn người trên vạch trước mũi xe thì xe phải xuống dưới mức này, m/s [ước]: gần như dừng, hãm lại ngay được.
+const MOST_WHILE_CROSSING := 2.0
+const Walkers := preload("res://traffic/walkers.gd")
 
 var _main: Node3D
 var _hits := []
 var _hidden := []
+var _struck := []
 
 
 func _ready() -> void:
@@ -36,9 +44,12 @@ func _ready() -> void:
 	check("scene_opens", _main.error, "")
 	if not failures:
 		_main.traffic.hit.connect(func(id: int, speed: float) -> void: _hits.append([_main.place.x, speed, _main.traffic.core.call("car", id)]))
+		_main.traffic.struck.connect(func(what: Dictionary) -> void: _struck.append(what))
 		_main.traffic.blind_spot.connect(func(id: int, side: int) -> void: _hidden.append([id, side]))
 		if (OS.get_cmdline_args() + OS.get_cmdline_user_args())[-1] == "hnhp_queue":
 			await _queues()
+			await _person_beside()
+			await _late_on_the_crosswalk()
 			await _hit()
 		else:
 			await _among_traffic()
@@ -60,6 +71,8 @@ func _among_traffic() -> void:
 	var next_mark := 0.0
 	var room: float = INF
 	var near := {}
+	var gave_way := {}
+	var walking := {}
 	await frames(30)
 	while not _main.has_arrived and seconds_spent < LONGEST:
 		await frames(1)
@@ -70,6 +83,9 @@ func _among_traffic() -> void:
 			hardest = (speed - v) * 60.0
 			hardest_at = s
 		speed = v
+		var pilot: RoutePilot = car.driver
+		if pilot._sense.giving_way_to >= 0:
+			gave_way[pilot._sense.giving_way_to] = roundf(s)
 		for r in ROOMS:
 			var beside := _beside(car.global_transform, PLAYER_SIZE, r)
 			if beside != "":
@@ -83,12 +99,19 @@ func _among_traffic() -> void:
 		was = s + RoutePilot.NOSE
 		if Engine.get_process_frames() % 30 == 0:
 			_meet(met)
+			var around: Dictionary = _main.traffic.core.call("people", car.position, 80.0, 1.0)
+			for i in around.ids.size():
+				walking.get_or_add(around.doings[i], {})[around.ids[i]] = true
 		if s >= next_mark:
 			print("[DRIVE] t=%5.1fs s=%4.0f %5.1f km/h, %d xe" % [seconds_spent, s, v * 3.6, _main.traffic.cars().size()])
 			next_mark = s + 500.0
 	print("[DRIVE] %.0f giây, chậm gấp nhất %.1f m/s² ở %.0f, chạm %s, đã gặp %s" % [seconds_spent, hardest, hardest_at, _hits, met])
 	print("[DRIVE] chỗ sát vật ven đường nhất: %s" % [near if near else "không thấy vật nào"])
 	print("[DRIVE] xe máy ở điểm mù quá một giây: %d lần" % _hidden.size())
+	print("[DRIVE] người đi bộ trong 80 m: %d đi trên vỉa hè, %d chờ qua đường, %d qua đường ; nhường khi đang chạy (người: lý trình) %s; chạm %s" % [
+			walking.get(Walkers.WALK, {}).size(), walking.get(Walkers.WAIT, {}).size(), walking.get(Walkers.CROSS, {}).size(), gave_way, _struck])
+	check("touches_nobody", _struck, [])
+	check("meets_people_on_the_sidewalk_and_crossing", [walking.get(Walkers.WALK, {}).size() > 20, walking.get(Walkers.CROSS, {}).size() > 0], [true, true])
 	check("keeps_off_the_posts", room > POST_ROOM and room < INF, true)
 	check("reaches_finish", _main.has_arrived, true)
 	check("touches_no_car", _hits, [])
@@ -174,6 +197,120 @@ func _queues() -> void:
 	check("bikes_wait_at_red_at_every_junction", tell.call(bikes).min() > 0, true)
 	check("bikes_are_drawn_where_the_core_says", bikes_apart > -INF and bikes_apart < DRAWN, true)
 	check("nobody_touches_the_parked_player", _hits, [])
+
+
+## Một người đi trên vỉa hè cạnh xe người chơi: hình ở đúng chỗ lõi nói, và bàn chân đang trụ đứng yên trên mặt đất.
+func _person_beside() -> void:
+	var core: RefCounted = _main.traffic.core
+	var path: RoadPath = _main.path
+	var s: float = path.starts[path.segments.find("pho_1")] + 60.0
+	_main.car.reset(path.upright(s, path.lane_x(s, 1)))
+	_main.place.x = s
+	_main._track()
+	var ids := []
+	_main.traffic.staged = func() -> void:
+		var on: Dictionary = path.net.call("locate", path.at(s, path.lane_x(s, 1)), path.heading(s))
+		ids.append(core.call("place_walker", "nguoi_nam_tre", on.segment, 1, on.s - 8.0, 2.0))
+		core.call("send_walker", ids[0], on.segment, 1, on.s + 25.0)
+	_main.traffic.people = 0
+	_main.traffic.restart()
+	_main.traffic.staged = Callable()
+	check("someone_walks_beside_the_player", [ids[0] > 0, _main.traffic.walkers.shown().has(ids[0])], [true, true])
+	if not _main.traffic.walkers.shown().has(ids[0]):
+		return
+	var model: Node3D = _main.traffic.walkers.shown()[ids[0]]
+	var from := model.position
+	var apart := 0.0
+	var was: Array[Vector3] = []
+	var slide := 0.0
+	var steps := 0
+	for i in 60 * 6:
+		await frames(1)
+		var on: Dictionary = core.call("walker", ids[0])
+		if on.is_empty():
+			break
+		apart = maxf(apart, model.global_position.distance_to(on.at.origin) - on.speed * TICK)
+		var feet: Array[Vector3] = model.feet()
+		# Hai giây đầu còn đang lấy đà.
+		if i > 120 and on.speed > 0.5 and was.size() == feet.size():
+			# Bàn chân thấp hơn là chân trụ.
+			var moved := INF
+			for f in feet.size():
+				moved = minf(moved, Vector2(feet[f].x - was[f].x, feet[f].z - was[f].z).length())
+			slide += moved
+			steps += 1
+		was = feet
+	var bodies: Array = _main.traffic.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Walker") and not n.get_child(0).disabled)
+	var walked := from.distance_to(model.position)
+	print("[DRIVE] người cạnh xe: đi %.1f m, hình lệch lõi %.3f m, chân trụ trượt trung bình %.3f m/s" % [walked, apart, slide / maxf(steps, 1) * 60.0])
+	check("people_are_drawn_where_the_core_says", [walked > 4.0, apart < DRAWN], [true, true])
+	check("a_person_nearby_is_solid", bodies.size(), 1)
+	# Clone mới chưa dựng model thì không có xương để đo.
+	if steps > 0:
+		check("feet_do_not_slide", slide / steps * 60.0 < MOST_SLIDE, true)
+
+
+## Đường không có xe nào khác. Một người vừa bước xuống vạch thì đèn của người chơi sang xanh, xe đang đứng cách vạch một quãng bắt đầu đi.
+func _late_on_the_crosswalk() -> void:
+	var core: RefCounted = _main.traffic.core
+	var path: RoadPath = _main.path
+	var start: float = path.starts[path.segments.find("pho_1")]
+	var line: Dictionary = _main.signals.on_route(path).filter(func(l: Dictionary) -> bool: return l.segment == "pho_1")[0]
+	for sees: bool in [true, false]:
+		_struck.clear()
+		_wait_for("pho_1", "red", 18.0)
+		var s: float = line.s - RoutePilot.NOSE - 20.0
+		_main.car.driver = Still.new()
+		_main.car.reset(path.upright(s, path.drive_x(s)))
+		_main.place.x = s
+		_main._track()
+		var ids := []
+		_main.traffic.amount = 0
+		_main.traffic.people = 0
+		_main.traffic.staged = func() -> void:
+			# Vạch nằm ngay sau vạch dừng; đứng sát bờ bên phải, sang bờ bên trái.
+			var on: Dictionary = path.net.call("locate", path.at(line.s, path.lane_x(line.s - 1.0, 1)), path.heading(line.s - 1.0))
+			ids.append(core.call("place_walker", "nguoi_ba", on.segment, 1, on.s, 0.5))
+			core.call("send_walker", ids[0], on.segment, -1, on.s - 30.0)
+		_main.traffic.restart()
+		_main.traffic.staged = Callable()
+		var id: int = ids[0]
+		check("someone_steps_on_the_crosswalk", await wait_for(func() -> bool: return core.call("walker", id).get("crossing", false), 20.0), true)
+		_wait_for("pho_1", "green", 15.0)
+		var pilot := RoutePilot.new(path, s, _main.signals, _main.traffic)
+		if not sees:
+			pilot._sense = null
+		_main.car.driver = pilot
+		var slowest := INF
+		var passed_on := false
+		var fastest := 0.0
+		for i in 60 * 14:
+			await frames(1)
+			var v: float = _main.car.state.speed
+			fastest = maxf(fastest, v)
+			var crossing: bool = core.call("walker", id).get("crossing", false)
+			if crossing and _main.place.x > s + 6.0:
+				slowest = minf(slowest, v)
+			passed_on = passed_on or _main.place.x > line.s + 5.0
+			if passed_on or not _struck.is_empty():
+				break
+		print("[DRIVE] đèn xanh mà còn người trên vạch, tài xế %s: nhanh nhất %.1f m/s, chậm nhất %.1f m/s lúc họ còn trên vạch, chạm %s" % [
+				"nhìn người" if sees else "không nhìn", fastest, slowest, _struck])
+		if sees:
+			check("gives_way_to_someone_crossing", [_struck.size(), fastest > 3.0, slowest < MOST_WHILE_CROSSING, passed_on], [0, true, true, true])
+		else:
+			check("a_touch_is_reported", [_struck.size(), _struck.size() == 1 and _struck[0].on_crosswalk, _struck.size() == 1 and _struck[0].id == id], [1, true, true])
+	_main.traffic.amount = -1
+	_main.traffic.people = -1
+
+
+## Vặn đồng hồ đèn tới lúc hướng đi thẳng của đoạn vừa sang màu này và còn ít nhất chừng ấy giây. Chỉ dùng khi đường không có xe.
+func _wait_for(segment: String, color: String, left: float) -> void:
+	while true:
+		var light: Dictionary = _main.signals.light_for(segment, 1, "straight")
+		if light.light == color and light.left >= left:
+			return
+		_main.signals.time += 0.5
 
 
 func _hit() -> void:
