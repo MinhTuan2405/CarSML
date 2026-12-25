@@ -1,7 +1,7 @@
 # Mọi bài Godot của scripts/test.sh, một dòng một bài. Thêm bài: thêm dòng ở đây và một dòng trong docs/tests.md (thiếu thì test.sh báo FAIL).
 #
 # tên    như trong docs/tests.md; log là .scratch/logs/<tên>.log
-# CPU    ngân sách, giây CPU: gấp đôi số đo lúc máy bận (tải 35 trên 24 luồng), ít nhất 5. Vượt thì cuối test.sh in cảnh báo. Bài mới quá 10 giây phải có lý do trong docs/tests.md
+# CPU    ngân sách, giây CPU: gấp đôi số đo lúc máy bận (tải 35 trên 32 luồng), ít nhất 5. Vượt thì cuối test.sh in cảnh báo. Bài mới quá 10 giây phải có lý do trong docs/tests.md
 # RAM    GB lúc nhiều nhất, để không chạy quá nhiều bài nặng cùng lúc
 # hạn    giây đồng hồ, quá thì dừng và tính là FAIL
 # user   thư mục user:// riêng của bài. Bài cùng tên thư mục thì chạy nối tiếp theo thứ tự trong bảng này, "-" là không cần

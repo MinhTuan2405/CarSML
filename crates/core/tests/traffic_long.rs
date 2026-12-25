@@ -186,7 +186,7 @@ mod long {
     }
 
     // Hai mạng thử không nằm trong game nên không khai mật độ; số xe chọn `[ước]` để phố của chúng đông ngang tuyến đang chơi. Chúng có thứ tuyến kia
-    // không có: pha rẽ trái riêng, vòng xuyến phố, ngã tư không đèn.
+    // không có: pha rẽ trái riêng, nhiều nút không đèn, hai lối ra cao tốc.
 
     #[test]
     fn junctions() {
