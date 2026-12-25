@@ -4,8 +4,8 @@
 use super::body::Body;
 use super::spec::{Spec, VehicleKind};
 use crate::road::curve::{Curve, direction, flat_distance, heading_of, right_of, wrap};
-use crate::road::data::Class;
-use crate::road::{LaneId, Network, NodeKind, Turn};
+use crate::road::data::{Border, Class};
+use crate::road::{LEFT, LaneId, Network, NodeKind, RIGHT, Segment, Turn};
 use crate::signals::{Light, Plan};
 use crate::vehicle::Vec3;
 
@@ -25,6 +25,20 @@ const AROUND: f64 = 15.0;
 const CLEAR: f64 = 0.25;
 /// Chỗ dừng lùi sau vạch nhiều nhất chừng này mét để nhường chỗ cho xe dài đang rẽ.
 const MOST_BACK: f64 = 6.0;
+/// Thân xe máy cách mặt bó vỉa hay mép nhựa ít nhất chừng này, m.
+const KERB: f64 = 0.15;
+/// Như trên, với hộ lan: cột và tôn sóng nhô ra ngang tay lái nên người ta đi xa hơn.
+const RAIL: f64 = 0.35;
+/// Phần bên trái làn trong cùng mà xe máy được dùng, tính từ tim làn: bằng nửa bề ngang xe buýt, nên chỗ đã đủ cho xe buýt thì đủ cho nó.
+const LEFT_HALF: f64 = 1.27;
+/// Thân xe máy tính cả khe hở, khi xét chạm nhau trong nút giao: nửa chiều dài, m.
+const BIKE_HALF: f64 = 1.1;
+/// Đã sắp vào nút thì thân xe máy nằm trong làn mình, cách vạch chừng này, m: hai làn cạnh nhau vào nút không vướng nhau.
+pub const INSIDE: f64 = -0.15;
+/// Đi song song với làn bên qua nút thì được cưỡi vạch: thân xe lấn sang chừng này, m, đủ để đi giữa hai hàng ô tô.
+pub const ASTRIDE: f64 = 0.4;
+/// Vào nút từ chỗ đứng trên vạch như thế thì thu dần vào trong từng này mét đầu đường rẽ.
+const GATHER: f64 = 10.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathKind {
@@ -39,6 +53,25 @@ pub struct Beside {
     pub path: PathId,
     pub from: f64,
     pub to: f64,
+}
+
+/// Đường cùng chiều chạy sát bên, dù vạch có cho đổi làn hay không.
+#[derive(Clone, Debug)]
+pub struct Adjacent {
+    pub path: PathId,
+    /// Ở từng điểm của đường này: chỗ ngang hàng trên đường kia, và tim đường kia lệch ngang bao nhiêu (dương là bên phải). Không có là
+    /// chỗ đó đường kia chưa có hay đã hết.
+    at: Vec<Option<(f64, f64)>>,
+}
+
+impl Adjacent {
+    pub fn across(&self, u: f64, step: f64) -> Option<(f64, f64)> {
+        let t = (u / step).clamp(0.0, (self.at.len() - 1) as f64);
+        let i = (t as usize).min(self.at.len() - 2);
+        let (a, b) = (self.at[i]?, self.at[i + 1]?);
+        let f = t - i as f64;
+        Some((a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -62,6 +95,15 @@ pub struct Path {
     /// Đi hết thì mất chừng này giây.
     time: f64,
     pub turn: Turn,
+    /// Đường rẽ: hướng ra trừ hướng vào, rad, dương là rẽ phải.
+    pub bearing: f64,
+    /// Mép trái và mép phải của phần đường mà thân xe máy được chiếm ở từng điểm, so với tim đường; gồm mọi làn cùng chiều và lề. Rỗng ở
+    /// đường xe máy không đi.
+    room: Vec<(f64, f64)>,
+    /// Như `room` nhưng chỉ kể mép đường. Khác nhau ở đường rẽ, chỗ `room` còn giữ xe máy trong làn của mình.
+    hard: Vec<(f64, f64)>,
+    /// Đường cùng chiều bên trái và bên phải.
+    pub near: [Option<Adjacent>; 2],
 }
 
 impl Path {
@@ -77,6 +119,41 @@ impl Path {
     pub fn speed_at(&self, u: f64) -> f64 {
         let i = ((u / self.curve.step).max(0.0) as usize).min(self.speed.len() - 1);
         self.speed[i]
+    }
+
+    /// Xe máy đi được.
+    pub fn is_street(&self) -> bool {
+        !self.room.is_empty()
+    }
+
+    /// Phần đường mà thân xe máy được chiếm ở chỗ `u`: (mép trái, mép phải) so với tim đường.
+    pub fn room(&self, u: f64) -> (f64, f64) {
+        self.between(&self.room, u)
+    }
+
+    /// Chỗ `u` rộng tới đâu nếu chỉ kể mép đường: ra ngoài là lên vỉa hè, không phải chỉ là lấn sang chỗ người khác.
+    pub fn hard_room(&self, u: f64) -> (f64, f64) {
+        let own = if self.hard.is_empty() {
+            &self.room
+        } else {
+            &self.hard
+        };
+        self.between(own, u)
+    }
+
+    fn between(&self, room: &[(f64, f64)], u: f64) -> (f64, f64) {
+        let Some(last) = room.len().checked_sub(1) else {
+            return (0.0, 0.0);
+        };
+        let t = (u / self.curve.step).clamp(0.0, last as f64);
+        let i = (t as usize).min(last - 1);
+        let (a, b, f) = (room[i], room[i + 1], t - i as f64);
+        (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)
+    }
+
+    /// Rẽ hẳn sang đường khác, không phải đi thẳng qua nút.
+    pub fn turns(&self) -> bool {
+        matches!(self.turn, Turn::Left | Turn::Right | Turn::UTurn)
     }
 
     pub fn station(&self, u: f64) -> f64 {
@@ -119,8 +196,11 @@ pub struct Junction {
     pub links: Vec<PathId>,
     /// Làn đi vào nút, mỗi làn một lần.
     pub lanes: Vec<PathId>,
-    /// Hàng `a`, cột `b`: đường `a` gặp đường `b` ra sao.
+    /// Hàng `a`, cột `b`: đường `a` gặp đường `b` ra sao, khi cả hai là ô tô.
     meetings: Vec<Option<Meeting>>,
+    /// Như trên, khi bên `a` là xe máy, khi bên `b` là xe máy, và khi cả hai là xe máy. Xe máy lệch ngang tùy lúc nên tính cả dải đường
+    /// nó có thể đi.
+    bike_meetings: [Vec<Option<Meeting>>; 3],
     /// Hàng `a`, cột `b`: xe đi `a` phải nhường xe đi `b`.
     yields: Vec<bool>,
     pub plan: Option<Plan>,
@@ -134,6 +214,17 @@ impl Junction {
 
     pub fn meeting(&self, a: PathId, b: PathId) -> Option<Meeting> {
         self.meetings[self.index(a) * self.links.len() + self.index(b)]
+    }
+
+    /// Như `meeting`, khi biết xe trên `a` và xe trên `b` có phải xe máy không.
+    pub fn meeting_of(&self, a: (PathId, bool), b: (PathId, bool)) -> Option<Meeting> {
+        let table = match (a.1, b.1) {
+            (false, false) => &self.meetings,
+            (true, false) => &self.bike_meetings[0],
+            (false, true) => &self.bike_meetings[1],
+            (true, true) => &self.bike_meetings[2],
+        };
+        table[self.index(a.0) * self.links.len() + self.index(b.0)]
     }
 
     pub fn yields(&self, a: PathId, b: PathId) -> bool {
@@ -156,6 +247,8 @@ pub struct Gate {
 #[derive(Clone, Debug)]
 struct Guide {
     roads: Vec<Class>,
+    /// Xe máy: làn đang đi hết thì cứ theo mép đường mà đi tiếp, không phải đổi làn, nên không tính giá.
+    bike: bool,
     /// Số giây từ cuối đường này tới đầu cụt, khi đi hết nó mà không đổi làn; vô cực là không tới được.
     after: Vec<f64>,
     next: Vec<Option<PathId>>,
@@ -187,6 +280,14 @@ impl Map {
             let (from, to) = (find(&paths, link.from), find(&paths, link.to));
             if let Some(curve) = &link.curve {
                 let id = add_link(&mut paths, net, i, curve);
+                let kerbs: Vec<Vec<Vec3>> = match &net.nodes[link.node].kind {
+                    NodeKind::Junction(shape) => {
+                        let edge = |c: &Vec<(Vec3, Vec3)>| c.iter().map(|p| p.0).collect();
+                        shape.corners.iter().map(|c| edge(&c.edge)).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                paths[id].room = link_room(&paths[from], &paths[id], &paths[to], &kerbs);
                 join(&mut paths, from, id);
                 join(&mut paths, id, to);
             } else {
@@ -195,6 +296,12 @@ impl Map {
         }
         for i in 0..lanes {
             paths[i].beside = beside(net, &paths, i, lanes);
+        }
+        for i in 0..paths.len() {
+            paths[i].near = [-1, 1].map(|side| adjacent(net, &paths, i, side));
+        }
+        for i in lanes..paths.len() {
+            keep_apart(&mut paths, i);
         }
         let mut gates: Vec<Gate> = Vec::new();
         for (node, n) in net.nodes.iter().enumerate() {
@@ -263,9 +370,11 @@ impl Map {
             guide_of: Vec::new(),
         };
         for v in &spec.vehicles {
-            let known = map.guides.iter().position(|g| g.roads == v.roads);
+            let bike = v.bike.is_some();
+            let same = |g: &Guide| g.roads == v.roads && g.bike == bike;
+            let known = map.guides.iter().position(same);
             let guide = known.unwrap_or_else(|| {
-                let guide = map.guide(&v.roads);
+                let guide = map.guide(&v.roads, bike);
                 map.guides.push(guide);
                 map.guides.len() - 1
             });
@@ -309,7 +418,8 @@ impl Map {
     /// Số giây từ đầu `path` tới `exit`, đổi làn khi cần.
     pub fn whole(&self, vehicle: usize, exit: usize, path: PathId) -> f64 {
         let after = |p: PathId| self.after(vehicle, exit, p);
-        self.paths[path].time + self.best_lane(path, &after).1
+        let bike = self.guides[self.guide_of[vehicle]].bike;
+        self.paths[path].time + self.best_lane(path, bike, &after).1
     }
 
     pub fn time(&self, path: PathId) -> f64 {
@@ -319,11 +429,17 @@ impl Map {
     /// Nên ở làn nào lúc hết đoạn này: (bên, số làn phải đổi) và số giây kể cả giá đổi làn. Bên: -1 trái, 1 phải, 0 là ở nguyên.
     pub fn wanted_side(&self, vehicle: usize, exit: usize, path: PathId) -> (i32, usize, f64) {
         let after = |p: PathId| self.after(vehicle, exit, p);
-        let ((side, count), cost) = self.best_lane(path, &after);
+        let bike = self.guides[self.guide_of[vehicle]].bike;
+        let ((side, count), cost) = self.best_lane(path, bike, &after);
         (side, count, cost)
     }
 
-    fn best_lane(&self, path: PathId, after: &dyn Fn(PathId) -> f64) -> ((i32, usize), f64) {
+    fn best_lane(
+        &self,
+        path: PathId,
+        bike: bool,
+        after: &dyn Fn(PathId) -> f64,
+    ) -> ((i32, usize), f64) {
         let mut best = ((0, 0), after(path));
         for side in 0..2 {
             let (mut at, mut cost) = (path, 0.0);
@@ -331,7 +447,9 @@ impl Map {
                 let Some(beside) = self.paths[at].beside[side] else {
                     break;
                 };
-                cost += CHANGE_COST * (1.0 + 200.0 / (beside.to - beside.from));
+                if !(bike && self.paths[at].is_dead_end()) {
+                    cost += CHANGE_COST * (1.0 + 200.0 / (beside.to - beside.from));
+                }
                 at = beside.path;
                 if cost + after(at) < best.1 {
                     best = (([-1, 1][side], count), cost + after(at));
@@ -341,7 +459,7 @@ impl Map {
         best
     }
 
-    fn guide(&self, roads: &[Class]) -> Guide {
+    fn guide(&self, roads: &[Class], bike: bool) -> Guide {
         let n = self.paths.len();
         let mut after = vec![f64::INFINITY; n * self.gates.len()];
         let mut next = vec![None; n * self.gates.len()];
@@ -366,7 +484,8 @@ impl Map {
                             Turn::Right => 2.0,
                             _ => 0.0,
                         };
-                        let cost = turning + self.paths[q].time + self.best_lane(q, &|p| row[p]).1;
+                        let cost =
+                            turning + self.paths[q].time + self.best_lane(q, bike, &|p| row[p]).1;
                         if cost < row[p] - 1e-6 {
                             row[p] = cost;
                             next[gate * n + p] = Some(q);
@@ -381,6 +500,7 @@ impl Map {
         }
         Guide {
             roads: roads.to_vec(),
+            bike,
             after,
             next,
         }
@@ -411,6 +531,10 @@ fn add_link(paths: &mut Vec<Path>, net: &Network, link: usize, curve: &Curve) ->
         exit: None,
         time,
         turn: l.turn,
+        bearing: wrap(curve.headings[curve.headings.len() - 1] - curve.headings[0]),
+        room: Vec::new(),
+        hard: Vec::new(),
+        near: [None, None],
     });
     paths.len() - 1
 }
@@ -485,6 +609,7 @@ fn lane_path(net: &Network, id: LaneId) -> Path {
         curve.headings.push(last + wrap(heading - last));
     }
     let (speed, time) = speeds(&curve, |i| seg.speed_kmh(stations[i]) / 3.6);
+    let room = lane_room(seg, id, &stations);
     Path {
         kind: PathKind::Lane(id),
         class: seg.class,
@@ -498,6 +623,148 @@ fn lane_path(net: &Network, id: LaneId) -> Path {
         exit: None,
         time,
         turn: Turn::Through,
+        bearing: 0.0,
+        room,
+        hard: Vec::new(),
+        near: [None, None],
+    }
+}
+
+fn side_of(lane: i32) -> usize {
+    if lane > 0 { RIGHT } else { LEFT }
+}
+
+/// Phần đường dành cho xe máy ở từng lý trình của làn: từ bên trái làn trong cùng tới sát mép ngoài.
+fn lane_room(seg: &Segment, id: LaneId, stations: &[f64]) -> Vec<(f64, f64)> {
+    if seg.class != Class::Street {
+        return Vec::new();
+    }
+    let clear = match seg.sides[side_of(id.lane)].own.border {
+        Border::Guardrail => RAIL,
+        _ => KERB,
+    };
+    let room = |&s: &f64| {
+        let side = seg.side_at(s, side_of(id.lane));
+        let center = side.center(id.lane.unsigned_abs() as usize);
+        (
+            side.center(1) - LEFT_HALF - center,
+            side.border - clear - center,
+        )
+    };
+    stations.iter().map(room).collect()
+}
+
+/// Phần đường dành cho xe máy trên đường rẽ: vuốt từ mép làn vào sang mép làn ra, mà không leo lên bó vỉa ở góc (`kerbs`).
+fn link_room(from: &Path, link: &Path, to: &Path, kerbs: &[Vec<Vec3>]) -> Vec<(f64, f64)> {
+    let (Some(a), Some(b)) = (from.room.last(), to.room.first()) else {
+        return Vec::new();
+    };
+    let count = link.curve.points.len();
+    let last = (count - 1) as f64;
+    let mut out: Vec<(f64, f64)> = (0..count)
+        .map(|i| {
+            let t = i as f64 / last;
+            (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+        })
+        .collect();
+    let edges = kerbs.iter().flat_map(|k| k.windows(2));
+    for pair in edges {
+        let (p, q) = (pair[0], pair[1]);
+        let parts = (flat_distance(p, q) / 0.5).ceil().max(1.0);
+        for k in 0..=parts as usize {
+            let at = p + (q - p) * (k as f64 / parts);
+            let (u, x) = link.curve.project(at, 0.0, link.length());
+            if u <= 0.0 || u >= link.length() || !(0.0..8.0).contains(&x) {
+                continue;
+            }
+            let i = (u / link.curve.step).round() as usize;
+            for room in &mut out[i.saturating_sub(1)..(i + 2).min(count)] {
+                room.1 = room.1.min(x - KERB);
+            }
+        }
+    }
+    out
+}
+
+/// Đường rẽ mà làn bên không có đường song song đi kèm thì xe máy vào và ra khỏi nó trong đúng làn của mình.
+fn keep_apart(paths: &mut [Path], link: PathId) {
+    if paths[link].room.is_empty() {
+        return;
+    }
+    let (from, to) = (paths[link].previous[0], paths[link].next[0]);
+    let end = paths[from].length();
+    // Ra tới đường mới thì còn dời tiếp được, nên chỉ kể mép đường, không kể vạch giữa hai làn.
+    let out = paths[to].room(0.0);
+    let astride: Vec<_> = (0..paths[link].room.len())
+        .map(|i| {
+            let left = 1.0 - i as f64 * paths[link].curve.step / GATHER;
+            own_room(&paths[from], end, [ASTRIDE * left.max(0.0); 2])
+        })
+        .collect();
+    let path = &mut paths[link];
+    path.hard = path.room.clone();
+    // Vào nút thì còn được đứng trên vạch như lúc chờ, rồi thu về trong làn. Còn đầu ra mà hẹp hơn thì hẹp như thế ngay từ lúc vào:
+    // các hàng xe máy không phải dồn lại ở giữa nút, là chỗ không ai nhường được ai.
+    for (room, own) in path.room.iter_mut().zip(astride) {
+        if path.near[0].is_none() {
+            room.0 = room.0.max(own.0).max(out.0);
+        }
+        if path.near[1].is_none() {
+            room.1 = room.1.min(own.1).min(out.1);
+        }
+    }
+}
+
+/// Đường cùng chiều ở bên `side` (-1 trái, 1 phải) của đường `i`: làn kế, hoặc đường rẽ cùng đi từ làn kế tới làn kế.
+fn adjacent(net: &Network, paths: &[Path], i: PathId, side: i32) -> Option<Adjacent> {
+    let path = &paths[i];
+    if path.room.is_empty() {
+        return None;
+    }
+    let next_to = |id: LaneId| LaneId {
+        lane: id.lane + side * id.lane.signum(),
+        ..id
+    };
+    let same = |a: LaneId, b: LaneId| a.lane != 0 && a.segment == b.segment && a.lane == b.lane;
+    let step = path.curve.step;
+    match path.kind {
+        PathKind::Lane(id) => {
+            let other = paths
+                .iter()
+                .position(|p| matches!(p.kind, PathKind::Lane(l) if same(next_to(id), l)))?;
+            let seg = &net.segments[id.segment];
+            let ends = &paths[other].station;
+            let (a, b) = (ends[0], ends[ends.len() - 1]);
+            let at = path.station.iter().map(|&s| {
+                let shape = seg.side_at(s, side_of(id.lane));
+                let center = |lane: i32| shape.center(lane.unsigned_abs() as usize);
+                (s >= a.min(b) && s <= a.max(b)).then(|| {
+                    let u = paths[other].at_station(s);
+                    (u, center(next_to(id).lane) - center(id.lane))
+                })
+            });
+            Some(Adjacent {
+                path: other,
+                at: at.collect(),
+            })
+        }
+        PathKind::Link(l) => {
+            let l = &net.links[l];
+            let other = paths.iter().position(|p| {
+                matches!(p.kind, PathKind::Link(o)
+                    if same(next_to(l.from), net.links[o].from) && same(next_to(l.to), net.links[o].to))
+            })?;
+            let curve = &paths[other].curve;
+            let at = path.curve.points.iter().enumerate().map(|(n, &p)| {
+                let (u, _) = curve.project(p, 0.0, curve.length());
+                let right = right_of(path.curve.heading(n as f64 * step));
+                Some((u, (curve.point(u) - p).dot(right)))
+            });
+            Some(Adjacent {
+                path: other,
+                at: at.collect(),
+            })
+        }
     }
 }
 
@@ -670,45 +937,33 @@ fn junction(
 ) -> Junction {
     let swept: Vec<Vec<(f64, Body)>> = links.iter().map(|&l| sweep(paths, l, largest)).collect();
     let n = links.len();
-    let mut meetings = vec![None; n * n];
     let mut yields = vec![false; n * n];
     for a in 0..n {
         for b in 0..n {
-            if a == b {
-                continue;
-            }
-            let (mut mine, mut theirs) = (
-                [f64::INFINITY, -f64::INFINITY],
-                [f64::INFINITY, -f64::INFINITY],
-            );
-            for (u, one) in &swept[a] {
-                for (w, other) in &swept[b] {
-                    if one.overlaps(other) {
-                        mine = [mine[0].min(*u), mine[1].max(*u)];
-                        theirs = [theirs[0].min(*w), theirs[1].max(*w)];
-                    }
-                }
-            }
-            if mine[0] > mine[1] {
-                continue;
-            }
             let split = paths[links[a]].previous[0] == paths[links[b]].previous[0];
-            meetings[a * n + b] = Some(if split {
-                Meeting::Split { until: theirs[1] }
-            } else {
-                // Nhập vào cùng làn: qua hết đường rẽ là thành xe trước xe sau trên làn đó.
-                let merge = paths[links[a]].next[0] == paths[links[b]].next[0];
-                let end = |link: PathId, v: f64| {
-                    if merge { paths[link].length() } else { v }
-                };
-                Meeting::Cross {
-                    mine: (mine[0], end(links[a], mine[1])),
-                    theirs: (theirs[0], end(links[b], theirs[1])),
-                }
-            });
             yields[a * n + b] = !split && must_yield(net, paths, node, links[a], links[b]);
         }
     }
+    let meetings = meetings(paths, &links, &swept, &swept);
+    let bikes: Vec<Vec<(f64, Body)>> = links.iter().map(|&l| bike_sweep(paths, l)).collect();
+    // Hai làn cạnh nhau đi song song, ô tô không vướng nhau, thì xe máy đi giữa hai làn cũng chỉ cần nhìn xe hai bên.
+    let from = |link: PathId| match paths[paths[link].previous[0]].kind {
+        PathKind::Lane(id) => id,
+        PathKind::Link(_) => unreachable!(),
+    };
+    let parallel = |a: usize, b: usize| {
+        let (one, other) = (from(links[a]), from(links[b]));
+        one.segment == other.segment && one != other && meetings[a * n + b].is_none()
+    };
+    let bike_meetings = [(&bikes, &swept), (&swept, &bikes), (&bikes, &bikes)].map(|(x, y)| {
+        let mut out = self::meetings(paths, &links, x, y);
+        for (k, m) in out.iter_mut().enumerate() {
+            if parallel(k / n, k % n) {
+                *m = None;
+            }
+        }
+        out
+    });
     let mut lanes: Vec<PathId> = links.iter().map(|&l| paths[l].previous[0]).collect();
     lanes.sort_unstable();
     lanes.dedup();
@@ -725,9 +980,103 @@ fn junction(
         links,
         lanes,
         meetings,
+        bike_meetings,
         yields,
         plan,
     }
+}
+
+/// Mọi cặp đường rẽ chạm nhau ở đâu, khi xe trên đường thứ nhất quét `ours` và xe trên đường thứ hai quét `others`.
+fn meetings(
+    paths: &[Path],
+    links: &[PathId],
+    ours: &[Vec<(f64, Body)>],
+    others: &[Vec<(f64, Body)>],
+) -> Vec<Option<Meeting>> {
+    let n = links.len();
+    let mut out = vec![None; n * n];
+    for a in 0..n {
+        for b in 0..n {
+            if a == b {
+                continue;
+            }
+            let (mut mine, mut theirs) = (
+                [f64::INFINITY, -f64::INFINITY],
+                [f64::INFINITY, -f64::INFINITY],
+            );
+            for (u, one) in &ours[a] {
+                for (w, other) in &others[b] {
+                    if one.overlaps(other) {
+                        mine = [mine[0].min(*u), mine[1].max(*u)];
+                        theirs = [theirs[0].min(*w), theirs[1].max(*w)];
+                    }
+                }
+            }
+            if mine[0] > mine[1] {
+                continue;
+            }
+            let split = paths[links[a]].previous[0] == paths[links[b]].previous[0];
+            out[a * n + b] = Some(if split {
+                Meeting::Split { until: theirs[1] }
+            } else {
+                // Nhập vào cùng làn: qua hết đường rẽ là thành xe trước xe sau trên làn đó.
+                let merge = paths[links[a]].next[0] == paths[links[b]].next[0];
+                let end = |link: PathId, v: f64| {
+                    if merge { paths[link].length() } else { v }
+                };
+                Meeting::Cross {
+                    mine: (mine[0], end(links[a], mine[1])),
+                    theirs: (theirs[0], end(links[b], theirs[1])),
+                }
+            });
+        }
+    }
+    out
+}
+
+/// Dải đường mà xe máy có thể chiếm, ở từng nửa mét dọc đường rẽ, kể cả quãng trước và sau.
+fn bike_sweep(paths: &[Path], link: PathId) -> Vec<(f64, Body)> {
+    let (from, to) = (paths[link].previous[0], paths[link].next[0]);
+    if paths[link].room.is_empty() {
+        return Vec::new();
+    }
+    let length = paths[link].length();
+    let start = -AROUND.min(paths[from].length() - 0.5);
+    let end = length + AROUND.min(paths[to].length() - 0.5);
+    let count = ((end - start) / 0.5) as usize;
+    let body = |i: usize| {
+        let u = start + 0.5 * i as f64;
+        let (path, u_there) = if u < 0.0 {
+            (&paths[from], paths[from].length() + u)
+        } else if u <= length {
+            (&paths[link], u)
+        } else {
+            (&paths[to], u - length)
+        };
+        // Ngoài nút thì chỉ tính làn của chính đường này: phần đường còn lại là chỗ của làn bên.
+        let (lo, hi) = own_room(path, u_there, [0.0; 2]);
+        let body = Body {
+            at: point(path, u_there, (lo + hi) / 2.0),
+            heading: path.curve.heading(u_there),
+            half_length: BIKE_HALF,
+            half_width: (hi - lo) / 2.0,
+        };
+        (u, body)
+    };
+    (0..=count).map(body).collect()
+}
+
+/// Phần của `Path::room` thuộc về làn này: có làn cùng chiều bên cạnh thì tới quá vạch `astride` mét (trái, phải).
+pub fn own_room(path: &Path, u: f64, astride: [f64; 2]) -> (f64, f64) {
+    let (lo, hi) = path.room(u);
+    let border = |side: usize| {
+        let near = path.near[side].as_ref()?;
+        near.across(u, path.curve.step).map(|(_, x)| x / 2.0)
+    };
+    (
+        border(0).map_or(lo, |x| lo.max(x - astride[0])),
+        border(1).map_or(hi, |x| hi.min(x + astride[1])),
+    )
 }
 
 /// Luật nhường ở nút giao: đường ưu tiên, rẽ trái nhường xe đi ngược chiều, rồi nhường xe đến từ bên phải.

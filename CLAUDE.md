@@ -15,7 +15,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/test.sh` | fmt, clippy, test lõi, build `.so`, smoke test, test lái và test menu trong Godot headless trên Linux |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
-| `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | 150 lượt giao thông 30 phút với seed từ 700, khoảng 40 giây; chạy khi sửa `crates/core/src/traffic` |
+| `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | 308 lượt giao thông 30 phút (có và không có xe máy) với seed từ 700, 5 tới 7 phút; chạy khi sửa `crates/core/src/traffic`. `SEEDS=7` là 77 lượt. Lượt nào hỏng thì chạy lại riêng nó: `ONE="ha_noi_hai_phong_01 80 130 727"` với bài `one_run` |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
 | `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. File FPS phải có dòng `Cách đo:`. Không đưa lên mạng |
 | `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, rồi cho bản 0.0.1 tự cập nhật lên đúng ZIP đó; kèm ca âm |
@@ -53,7 +53,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `crates/core/src/signs.rs`: thư viện biển báo; `road/signs.rs` kiểm biển và đèn khai trong mạng đường, trả lời "làn này đang đèn gì". `signals.rs`: chu kỳ đèn tín hiệu,
   chỉ là hàm của thời gian.
 - `crates/core/src/traffic`: xe do máy lái, nhịp cố định 20 Hz, tất định theo seed. `spec.rs` đọc `data/traffic/vehicles.toml`, `map.rs` đường chạy dựng từ mạng, `follow.rs` giữ khoảng cách,
-  `junction.rs` nhường và vào nút, `lanes.rs` đổi làn, `player.rs` tránh người chơi, `spawn.rs` vào ra ở đầu cụt, `body.rs` hộp xe và va chạm, `sim.rs` ghép lại (`Traffic`).
+  `junction.rs` nhường và vào nút, `lanes.rs` đổi làn, `player.rs` tránh người chơi, `spawn.rs` vào ra ở đầu cụt, `body.rs` hộp xe và va chạm, `bike.rs` xe máy (vị trí ngang liên tục, giữ chỗ trước khi dời, luồn, điểm mù), `sim.rs` ghép lại (`Traffic`). Ca nhỏ của xe máy ở `tests/traffic_bikes.rs`.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
 - `crates/core/src/save`: chuyến đi đang lưu: định dạng có version và checksum (`format.rs`), ghi an toàn và bản dự phòng (`store.rs`). Trạng thái xe lấy ra, đặt lại ở
   `vehicle/sim/snapshot.rs`; thêm trường vào `VehicleSim` thì trình biên dịch bắt khai ở đó. Đổi hình dạng file lưu thì tăng `VERSION` và thêm một bước vào `MIGRATIONS`.
@@ -106,8 +106,9 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/mirrors.gd` | Ba gương |
 | `player/navigator.gd` | Chỉ đường của chuyến: đi sai thì tìm đường lại ở luồng phụ rồi đổi `main.path`. `state`, `reading` là điều GPS và HUD đọc. Cảnh hai bên và giao thông vẫn theo tuyến trong file |
 | `player/gps.gd`, `player/gps_face.gd` | Màn hình GPS giữa táp-lô: bản đồ; các dải chữ. `content()` là điều đang nói, `press()` nhận phím `gps_*` |
-| `traffic/traffic.gd` | Xe do máy lái: chạy `CarSmlTraffic`, vẽ và đặt thân va chạm. `cars()` là id -> thân xe, `core.car(id)` là trạng thái; `restart()` rải lại xe quanh người chơi; `amount = 0` rồi `restart()` là đường trống |
+| `traffic/traffic.gd` | Xe do máy lái: chạy `CarSmlTraffic`, vẽ và đặt thân va chạm. `cars()` là id -> thân xe, `core.car(id)` là trạng thái; `restart()` rải lại xe quanh người chơi; `amount = 0` rồi `restart()` là đường trống; `bikes` là số xe máy, `is_bike(id)`, tín hiệu `blind_spot` |
 | `traffic/car_model.gd` | Hình một xe do máy lái, bánh quay khi ở gần |
+| `traffic/bike_model.gd`, `traffic/bike_rig.gd` | Hình một xe máy có một hoặc hai người: bản xa nướng thành một mặt lưới gồm cả đèn, vẽ bằng `bike_far.gdshader` (cũng là bóng đổ và hình trong gương); bản gần có xương, bánh quay, ghi đông lái, nghiêng khi vào cua |
 | `traffic/car_lamps.gd` | Đèn của xe do máy lái: gộp các mặt `Lamp_*` của model thành một lưới, đèn nào sáng là tham số riêng từng xe (`lit`); `car_lamps.gdshader` kính đèn, `car_halo.gdshader` quầng sáng ban đêm. Ngưỡng đèn phanh, nhịp nháy ở `crates/godot/src/traffic_lamps.rs` |
 | `traffic/car_beams.gd` | Vệt sáng trên mặt đường lúc trời tối, chỉ cho vài xe gần nhất (`MOST`) |
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |

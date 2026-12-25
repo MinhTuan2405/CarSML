@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-03a, V04-06, V04-07.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07.
 
 ## Đã kiểm chứng
 
@@ -20,9 +20,14 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Lưu ngay sau khi rẽ ở ngã tư của mạng thử, dựng lại cảnh, lái tới lối ra; lưu giữa ngã tư ở lượt qua thứ hai của tuyến; chuyến của tuyến khác bị từ chối | `--drive-test net_trip` | PASS: lệch 0,000 mm, đúng lượt. Bỏ phần nhớ lý trình thì FAIL ở lượt hai |
 | Xe do máy lái trong lõi (V04-01): 30 phút mô phỏng trên ba mạng, ba seed, hai mật độ; ca âm: đặt sẵn hai xe đè nhau, xe vượt đỏ, nút bị khóa thì bộ kiểm phải báo | `cargo test -p carsml-core --test traffic --test traffic_long` | PASS: không xe nào đè nhau, vượt đèn đỏ hay kẹt; cả bài chạy khoảng 6 giây |
 | Như trên với 25 seed khác, 150 lượt | `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | PASS ở năm khoảng seed đã thử; đứng lâu nhất 99 giây, là hàng chờ đèn đỏ |
-| Tài xế máy đi hết tuyến đang chơi giữa 90 xe; gặp xe trên phố, đại lộ, ngoại thành, đường dẫn, cao tốc, cả hai chiều | `--drive-test hnhp_traffic` | PASS: không chạm xe nào, không vượt đèn đỏ, 459 giây |
+| Xe máy đi chung với ô tô (V04-02): 30 phút mô phỏng trên ba mạng, ba seed, hai mật độ (tuyến đang chơi 80 ô tô và 130 xe máy, 130 và 210); hộp thân xe có hướng của ô tô, xe máy, người chơi đứng yên | `cargo test -p carsml-core --test traffic_long --test traffic`; bộ kiểm có ca âm cho hộp hẹp và cho xi nhan | PASS: không chồng nhau, không vượt đỏ, không kẹt, không xe máy nào lên đường dẫn hay cao tốc |
+| Như trên với 28 seed khác, 308 lượt (nửa ít nửa đông, có và không có xe máy) | `FIRST=700 cargo test -p carsml-core --test traffic_long many_more_seeds -- --ignored --nocapture` | PASS cả 308 lượt; đứng lâu nhất 149 giây; ô tô sang làn 242.456 lần, xi nhan trước ít nhất 3,0 giây; xe máy 72.901 lần, ít nhất 1,6 giây |
+| Từng thói quen của xe máy: vượt ô tô bò ở làn rộng, không vượt ở làn hẹp; đi song song; luồn lên vạch ở lề và giữa hai hàng xe, đứng lại khi khe hẹp; dồn ở vạch rồi đi trước ô tô; ô tô rẽ phải nhường xe máy bên phải, còn xe máy ở sau đuôi ô tô đang xi nhan phải thì không len vào; rẽ trái từ lề; không chui vào khe hẹp bên phải người chơi; ghi điểm mù một lần; người chơi quệt đuôi xe máy đang lướt qua thì được báo là va chạm | `cargo test -p carsml-core --test traffic_bikes` | PASS |
+| Trong game: xe máy có trên phố, đại lộ, ngoại thành, không có trên đường dẫn và cao tốc; đứng ở vạch khi đèn đỏ tại ba ngã tư; hình nằm đúng chỗ lõi nói; tài xế máy đi hết tuyến không chạm ai | `--drive-test hnhp_traffic`, `hnhp_queue` | PASS: hình lệch lõi nhiều nhất 4 cm; 25 lần xe máy ở điểm mù quá một giây được báo |
+| Hình xe máy: chờ đèn đỏ với xe máy hai bên và phía trước, gương trái, sát lề phố, hàng chờ từ trên cao, chở hai người | `tools/shoot.sh traffic` (`TRAFFIC_VIEWS=xe_may_den_do,...`), đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
+| Tài xế máy đi hết tuyến đang chơi giữa 90 ô tô và 130 xe máy; gặp xe trên phố, đại lộ, ngoại thành, đường dẫn, cao tốc, cả hai chiều | `--drive-test hnhp_traffic` | PASS: không chạm xe nào, không vượt đèn đỏ, 608 giây |
 | Xe dừng ở vạch khi đèn đỏ tại ba ngã tư của tuyến, hình trong cảnh nằm đúng chỗ lõi nói | `--drive-test hnhp_queue`, nhìn 170 giây | PASS: không xe nào qua vạch lúc đỏ |
-| Xe do máy lái không lấn vào cột, thân cây, thùng rác, hộ lan: mọi loại xe quét qua mọi đường rẽ của tuyến, rồi 150 xe chạy 20 phút, đều phải hở trên 0,1 m; có ca âm dựng cột giữa làn | `--drive-test hnhp_posts` | PASS: 392 lượt rẽ, 1,8 triệu lần dò, không lần nào vướng |
+| Xe do máy lái không lấn vào cột, thân cây, thùng rác, hộ lan: mọi loại xe quét qua mọi đường rẽ của tuyến, rồi 150 ô tô và 120 xe máy chạy 20 phút, đều phải hở trên 0,1 m; có ca âm dựng cột giữa làn | `--drive-test hnhp_posts` | PASS: 504 lượt rẽ, 3,2 triệu lần dò (cả xe máy, V04-02), không lần nào vướng |
 | Tài xế máy lái hết tuyến giữa dòng xe không cạ vào vật ven đường | `--drive-test hnhp_traffic` | PASS: chỗ sát nhất còn hở trên 1 m |
 | Người chơi đạp hết ga húc vào đuôi xe đang đứng | `--drive-test hnhp_hit` | PASS: không xuyên qua, xe kia đứng lại một lúc rồi đi tiếp |
 | Hình xe do máy lái: chờ đèn đỏ, ngược chiều, đổi làn, nhập làn, ngã tư từ trên cao, cận cảnh bánh | `tools/shoot.sh traffic`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
@@ -268,6 +273,18 @@ chuyến lái: tài xế máy giờ dừng đèn đỏ và bám xe trước nên
 máy, cặp đo liền nhau không thấy giảm. Số nguồn sáng rọi đường, đo ở phố lúc đêm (`--at pho --night --low-beam`, hai lần mỗi mức): 1 nguồn 71,6 / 70,8 FPS, GPU 8,8 ms; 4 nguồn
 71,7 / 70,5, 9,0 ms; 8 nguồn 71,6 / 71,6, 9,0 ms.
 
+Có xe máy (V04-02: 90 ô tô và 130 xe máy, trước là 90 ô tô), cùng lệnh, cùng máy, 2026-12-25; ba cặp đo xen kẽ trước rồi sau vì máy chủ lúc bận lúc rảnh:
+
+| Cặp | Trước: trung bình, 1% thấp | Sau: trung bình, 1% thấp | Khung trên 33 ms, trước và sau | Tải CPU: đầu, giữa, cuối cặp |
+|---|---|---|---|---|
+| 1 | 75,5, 43,0 | 76,7, 29,1 | 11 và 182 | 17, 9, 2 |
+| 2 | 88,5, 66,6 | 76,4, 45,8 | 0 và 1 | 2, 2, 10 |
+| 3 | 78,2, 38,1 | 74,7, 33,2 | 8 và 65 | 10, 39, 5 |
+
+**Mức Cao vẫn trên 60 FPS trung bình ở cả ba lần.** Lúc máy rảnh, đo riêng ở phố (`--at pho`, ba cặp, tải 2-9): 82,8 / 82,0 / 82,1 trước, 73,3 / 74,0 / 75,6 sau, tức xe máy lấy khoảng 8 FPS. Cả tuyến thì chênh
+nhiều hơn một phần vì tài xế máy ở trong phố lâu hơn (khoảng 475 giây so với 333 tới 390). Các đợt khung trên 33 ms nằm ở chỗ khác nhau mỗi lần, và mọi phần của khung cùng chậm, nên coi là do máy bận; chưa đo được loạt
+nào lúc máy rảnh suốt. Lệnh vẽ nhiều nhất 2026 lên 2130; phần giao thông ở luồng chính 0,24 lên khoảng 0,7 ms.
+
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
 | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
@@ -356,8 +373,10 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Bóng hộ lan trên dải phân cách còn răng cưa khi nhìn gần từ ngoài xe.
 - Hông xe trong gương ngoài là lưới rút gọn nên còn thấy mặt phẳng gãy ở tay nắm và góc kính sau.
 - Mỗi gương được 20 hình một giây ở 60 FPS, nên vật lướt nhanh sát xe trông hơi giật trong gương. Hình trong gương không đổi theo vị trí mắt.
-- Xe do máy lái bật xi nhan chỉ 1,5 giây trước khi sang làn (hằng `WARN` trong `traffic/lanes.rs`): 155 trong 208 lần đổi làn dưới 2 giây; trước chỗ rẽ thì sớm ít nhất 4,1 giây. Xe chưa có đèn lùi, đèn pha, đèn khẩn cấp.
+- Xe do máy lái chưa có đèn lùi, đèn pha, đèn khẩn cấp.
 - Xe do máy lái (V04-01): mỗi loại xe chỉ có một màu. Xe vào và rời mạng ở các đầu cụt; đầu phố ngang chỉ cách ngã tư khoảng 100 m nên đứng gần có thể thấy xe hiện ra hay mất đi ở đó.
+- Xe máy (V04-02): bề rộng, khe hở, tốc độ luồn, tỉ lệ chở hai, số xe trên mạng đều là `[ước]`, chưa đối chiếu với số đo ngoài đường. Xe máy luôn đi đúng chiều, dừng đèn đỏ và ở trên mặt đường: chưa có
+  người đi ngược chiều, leo vỉa hè. Muốn rẽ trái mà tới sát vạch vẫn không sang được làn trong thì đi thẳng, tìm đường khác. Trong gương, xe máy ở gần là bản rút gọn nên thấy mặt phẳng và gương vuông.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet.
 - Xe vẫn đi xuyên qua cọc tiêu, cột kilomet, cây ở xa đường, bụi chuối, chậu cây và bàn ghế vỉa hè (V04-07 chỉ làm cột, thân cây gần đường, thùng rác).
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng

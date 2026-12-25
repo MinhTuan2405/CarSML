@@ -1,6 +1,7 @@
 extends "res://dev/net_test.gd"
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
-## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều.
+## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều;
+##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn.
 ## hnhp_queue    Đứng nhìn từng ngã tư qua hai chu kỳ đèn: xe dừng trước vạch khi đỏ, đi khi xanh; hình trong cảnh nằm đúng chỗ lõi nói.
 ## hnhp_posts    Cho dòng xe đông chạy khắp mạng với mọi cột, thân cây, nhà đã dựng: không xe nào sinh ra hay chạy lấn vào chúng, kể cả xe buýt ôm cua.
 ## hnhp_hit      Người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
@@ -13,6 +14,7 @@ const JUNCTIONS := ["nga_tu_1", "nga_tu_2", "nga_tu_3"]
 const LONGEST := 900.0
 ## Bài hnhp_posts: số xe, số phút mô phỏng, và chỗ hở ít nhất giữa thân xe với vật ven đường, m.
 const CROWD := 150
+const CROWD_BIKES := 120
 const MINUTES := 20
 const POST_ROOM := 0.1
 ## Các mức hở để báo thân xe người chơi đi sát vật ven đường tới đâu, m.
@@ -34,6 +36,7 @@ const CYCLES := 170.0
 
 var _main: Node3D
 var _hits := []
+var _hidden := []
 var _box := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 
@@ -50,6 +53,7 @@ func _ready() -> void:
 	check("scene_opens", _main.error, "")
 	if not failures:
 		_main.traffic.hit.connect(func(id: int, speed: float) -> void: _hits.append([_main.place.x, speed, _main.traffic.core.call("car", id)]))
+		_main.traffic.blind_spot.connect(func(id: int, side: int) -> void: _hidden.append([id, side]))
 		if (OS.get_cmdline_args() + OS.get_cmdline_user_args())[-1] == "hnhp_queue":
 			await _queues()
 		elif (OS.get_cmdline_args() + OS.get_cmdline_user_args())[-1] == "hnhp_posts":
@@ -104,6 +108,7 @@ func _among_traffic() -> void:
 			next_mark = s + 500.0
 	print("[DRIVE] %.0f giây, chậm gấp nhất %.1f m/s² ở %.0f, chạm %s, đã gặp %s" % [seconds_spent, hardest, hardest_at, _hits, met])
 	print("[DRIVE] chỗ sát vật ven đường nhất: %s" % [near if near else "không thấy vật nào"])
+	print("[DRIVE] xe máy ở điểm mù quá một giây: %d lần" % _hidden.size())
 	check("keeps_off_the_posts", room > POST_ROOM and room < INF, true)
 	check("reaches_finish", _main.has_arrived, true)
 	check("touches_no_car", _hits, [])
@@ -111,6 +116,11 @@ func _among_traffic() -> void:
 	check("no_car_cuts_in", hardest < HARDEST, true)
 	for kind: String in ["street", "avenue", "suburb", "ramp", "expressway"]:
 		check("meets_cars_on_%s" % kind, met.get(kind, {}).size() > 0, true)
+	for kind: String in ["street", "avenue", "suburb"]:
+		check("meets_bikes_on_%s" % kind, met.get(kind + "_bikes", {}).size() > 0, true)
+	for kind: String in ["ramp", "expressway"]:
+		check("no_bikes_on_%s" % kind, met.get(kind + "_bikes", {}).size(), 0)
+	check("reports_bikes_in_the_blind_spot", _hidden.size() > 0 and _hidden.all(func(h: Array) -> bool: return h[1] in [-1, 1]), true)
 	for kind: String in ["street", "avenue", "suburb", "expressway"]:
 		check("oncoming_cars_on_%s" % kind, met.get(kind + "_oncoming", {}).size() > 0, true)
 
@@ -126,6 +136,8 @@ func _meet(met: Dictionary) -> void:
 			if KINDS[kind].any(func(start: String) -> bool: return on.get("segment", "").begins_with(start)):
 				var oncoming: bool = body.basis.z.dot(_main.car.basis.z) < -0.7
 				met.get_or_add(kind + ("_oncoming" if oncoming else ""), {})[id] = true
+				if _main.traffic.is_bike(id):
+					met.get_or_add(kind + "_bikes", {})[id] = true
 
 
 func _queues() -> void:
@@ -142,6 +154,8 @@ func _queues() -> void:
 	var passed := {}
 	var red := []
 	var apart := 0.0
+	var bikes := {}
+	var bikes_apart := -INF
 	var tilted := 0.0
 	for i in int(CYCLES * 60):
 		await frames(1)
@@ -151,6 +165,9 @@ func _queues() -> void:
 			var body: Node3D = cars[id]
 			var on: Dictionary = _main.traffic.core.call("car", id)
 			apart = maxf(apart, body.position.distance_to(on.at.origin) - on.speed * TICK)
+			if _main.traffic.is_bike(id) and body.get_child_count() > 1:
+				# Hình xe nghiêng quanh vệt bánh, nên chân xe luôn ở đúng chỗ của thân.
+				bikes_apart = maxf(bikes_apart, body.get_child(1).global_position.distance_to(on.at.origin) - on.speed * TICK)
 			tilted = maxf(tilted, body.basis.y.angle_to(on.at.basis.y))
 			var nose: Vector3 = body.transform * Vector3(0, 0, -_main.traffic.size_of(id).z / 2)
 			var was: Vector3 = noses.get(id, nose)
@@ -161,16 +178,21 @@ func _queues() -> void:
 				var light := _light(l, on)
 				if light == "red" and on.speed < 0.1 and on.get("segment", "") == l.segment and _beyond(l, nose) < 0.0 and _beyond(l, nose) > -8.0:
 					waited.get_or_add(l.node, {})[id] = true
+					if _main.traffic.is_bike(id):
+						bikes.get_or_add(l.node, {})[id] = true
 				if _beyond(l, was) < 0.0 and _beyond(l, nose) >= 0.0 and _between(l, nose) and on.get("segment", l.segment) == l.segment and _faces(l, body):
 					passed.get_or_add(l.node, {})[id] = true
 					if light == "red":
 						red.append("%s xe %d ở giây %.1f" % [l.segment, id, _main.signals.time])
 	var tell := func(of: Dictionary) -> Array: return JUNCTIONS.map(func(n: String) -> int: return of.get(n, {}).size())
-	print("[DRIVE] %.0f giây: xe dừng ở vạch khi đèn đỏ %s, xe qua vạch %s, hình lệch lõi nhiều nhất %.3f m" % [CYCLES, tell.call(waited), tell.call(passed), apart])
+	print("[DRIVE] %.0f giây: xe dừng ở vạch khi đèn đỏ %s, xe qua vạch %s, hình lệch lõi nhiều nhất %.3f m, riêng xe máy %.3f m; xe máy đứng ở vạch %s" % [
+			CYCLES, tell.call(waited), tell.call(passed), apart, bikes_apart, tell.call(bikes)])
 	check("cars_wait_at_red_at_every_junction", tell.call(waited).min() > 0, true)
 	check("cars_go_at_every_junction", tell.call(passed).min() > 0, true)
 	check("no_car_crosses_on_red", red, [])
 	check("cars_are_drawn_where_the_core_says", [apart < DRAWN, tilted < 0.02], [true, true])
+	check("bikes_wait_at_red_at_every_junction", tell.call(bikes).min() > 0, true)
+	check("bikes_are_drawn_where_the_core_says", bikes_apart > -INF and bikes_apart < DRAWN, true)
 	check("nobody_touches_the_parked_player", _hits, [])
 
 
@@ -202,8 +224,9 @@ func _posts() -> void:
 	core.call("no_player")
 	core.call("start", 11, 0.0)
 	core.call("set_target", CROWD)
+	core.call("set_bikes", CROWD_BIKES)
 	core.call("populate")
-	check("the_road_is_full", core.call("count"), CROWD)
+	check("the_road_is_full", core.call("count"), CROWD + CROWD_BIKES)
 	for tick in MINUTES * 60 * 20:
 		# Hai nhịp một lần: xe nhanh nhất đi chưa tới 3 m, ngắn hơn thân xe, nên không cột nào lọt giữa hai lần dò.
 		if tick % 2 == 0:

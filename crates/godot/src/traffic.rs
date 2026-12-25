@@ -52,7 +52,7 @@ impl CarSmlTraffic {
         }
     }
 
-    /// Các loại xe: `model`, `size` (rộng, cao, dài), `wheel_radius`, `wheelbase`. Thứ tự này là `kinds` của `near`.
+    /// Các loại xe: `model`, `size` (rộng, cao, dài), `wheel_radius`, `wheelbase`, `bike` (là xe máy). Thứ tự này là `kinds` của `near`.
     #[func]
     fn kinds(&self) -> Array<VarDictionary> {
         let Some(t) = &self.traffic else {
@@ -64,6 +64,7 @@ impl CarSmlTraffic {
                 "size" => Vector3::new(v.width as f32, v.height as f32, v.length as f32),
                 "wheel_radius" => v.wheel_radius,
                 "wheelbase" => v.wheelbase,
+                "bike" => v.bike.is_some(),
             }
         });
         all.collect()
@@ -82,6 +83,12 @@ impl CarSmlTraffic {
         cars.map_or(-1, |n| n as i64)
     }
 
+    /// Số xe máy mà file mạng đường muốn giữ, 0 là không có.
+    #[func]
+    fn wanted_bikes(&self) -> i64 {
+        self.traffic.as_ref().map_or(0, |t| t.net.bikes as i64)
+    }
+
     /// Bỏ hết xe, bắt đầu lại từ `seed`; `clock` là đồng hồ đèn.
     #[func]
     fn start(&mut self, seed: i64, clock: f64) {
@@ -96,6 +103,14 @@ impl CarSmlTraffic {
     fn set_target(&mut self, cars: i64) {
         if let Some(t) = &mut self.traffic {
             t.set_target(cars.max(0) as usize);
+        }
+    }
+
+    /// Số xe máy giữ trên mạng, ngoài số ô tô của `set_target`.
+    #[func]
+    fn set_bikes(&mut self, bikes: i64) {
+        if let Some(t) = &mut self.traffic {
+            t.set_bikes(bikes.max(0) as usize);
         }
     }
 
@@ -214,7 +229,7 @@ impl CarSmlTraffic {
 
     /// Các xe cách `at` dưới `range` mét, vẽ ở giữa nhịp trước (`blend` 0) và nhịp này (1). Các mảng cùng thứ tự: `ids`, `kinds`, `at`,
     /// `speeds` (m/s), `accelerations`, `signals` (-1 trái, 1 phải), `lamps` (đèn đang sáng, đã tính nhịp nháy: 1 phanh + 2 xi nhan trái
-    /// + 4 xi nhan phải).
+    /// + 4 xi nhan phải), `bends` (thân xe đang quay bao nhiêu rad mỗi mét, dương là sang phải; để vẽ góc lái và độ nghiêng của xe máy).
     #[func]
     fn near(&self, at: Vector3, range: f64, blend: f64) -> VarDictionary {
         let mut ids = PackedInt32Array::new();
@@ -224,6 +239,7 @@ impl CarSmlTraffic {
         let mut accelerations = PackedFloat32Array::new();
         let mut signals = PackedInt32Array::new();
         let mut lamps = PackedInt32Array::new();
+        let mut bends = PackedFloat32Array::new();
         let center = from_godot(at);
         if let Some(t) = &self.traffic {
             for car in t.cars() {
@@ -238,16 +254,17 @@ impl CarSmlTraffic {
                 accelerations.push(car.a as f32);
                 signals.push(car.signal);
                 lamps.push(self.lamps.lit(car.id));
+                bends.push(car.bend as f32);
             }
         }
         vdict! {
             "ids" => &ids, "kinds" => &kinds, "at" => &poses, "speeds" => &speeds, "accelerations" => &accelerations, "signals" => &signals,
-            "lamps" => &lamps,
+            "lamps" => &lamps, "bends" => &bends,
         }
     }
 
     /// Một xe, cho bài thử và chụp ảnh: `model`, `at`, `speed`, `acceleration`, `signal`, `brake_lamp`, `left_lamp`, `right_lamp`, `segment` và `lane` (hoặc `junction`), `why`
-    /// (điều đang giữ nó lại), `still` (giây đã đứng). Rỗng là xe đã rời mạng.
+    /// (điều đang giữ nó lại), `still` (giây đã đứng), riêng xe máy có `aside` (lệch khỏi tim làn, m, dương là bên phải). Rỗng là xe đã rời mạng.
     #[func]
     fn car(&self, id: i64) -> VarDictionary {
         let Some((t, car)) = self
@@ -269,6 +286,9 @@ impl CarSmlTraffic {
             "why" => format!("{:?}", car.why).as_str(),
             "still" => car.still,
         };
+        if let Some(ride) = &car.ride {
+            out.set("aside", ride.x);
+        }
         match t.map.paths[car.path].kind {
             PathKind::Lane(l) => {
                 out.set("segment", t.net.segments[l.segment].id.as_str());
@@ -281,7 +301,8 @@ impl CarSmlTraffic {
         out
     }
 
-    /// Việc đã xảy ra từ lần hỏi trước: `{"kind": "hit", "id", "speed"}` hoặc `{"kind": "stuck", "id", "why", "seconds"}`.
+    /// Việc đã xảy ra từ lần hỏi trước: `{"kind": "hit", "id", "speed"}` `{"kind": "stuck", "id", "why", "seconds"}`, hoặc
+    /// `{"kind": "blind_spot", "id", "side"}` (xe máy nằm trong điểm mù của người chơi quá một giây; `side` -1 là bên trái).
     #[func]
     fn events(&mut self) -> Array<VarDictionary> {
         let events = self.traffic.as_mut().map_or(Vec::new(), Traffic::events);
@@ -289,6 +310,9 @@ impl CarSmlTraffic {
             Event::Hit { id, speed } => vdict! { "kind" => "hit", "id" => id, "speed" => speed },
             Event::Stuck { id, why, seconds } => {
                 vdict! { "kind" => "stuck", "id" => id, "why" => format!("{why:?}").as_str(), "seconds" => seconds }
+            }
+            Event::BlindSpot { id, side } => {
+                vdict! { "kind" => "blind_spot", "id" => id, "side" => side }
             }
         };
         events.into_iter().map(tell).collect()

@@ -2,7 +2,8 @@
 #![allow(dead_code)]
 
 use carsml_core::road::Network;
-use carsml_core::road::curve::{flat_distance, wrap};
+use carsml_core::road::curve::{direction, flat_distance, wrap};
+use carsml_core::road::data::Class;
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::{Map, PathKind};
 use carsml_core::traffic::{Body, Car, Event, Player, Spec, TICK, Traffic, Why};
@@ -47,9 +48,36 @@ struct Seen {
     rest: (Vec3, f64),
     /// Vừa qua vạch lúc này, chưa vào đường rẽ.
     crossed_line: Option<f64>,
+    /// Xi nhan đang bật bên nào, và từ lúc nào.
+    signal: (i32, f64),
 }
 
-#[derive(Default)]
+/// Xi nhan phải bật trước khi bắt đầu sang làn ít nhất chừng này giây: ô tô, xe máy.
+pub const SIGNAL_FIRST: [f64; 2] = [3.0, 1.5];
+
+impl Default for Audit {
+    fn default() -> Self {
+        Self {
+            seen: BTreeMap::new(),
+            problems: Vec::new(),
+            count: 0,
+            longest_wait: (0.0, String::new()),
+            hardest_brake: 0.0,
+            hard: Vec::new(),
+            most_cars: 0,
+            lane_changes: 0,
+            most_waiting: 0,
+            blind_spots: 0,
+            beside: Default::default(),
+            tightest: f64::INFINITY,
+            signal_lead: [(0, f64::INFINITY); 2],
+            along_edge: 0,
+            outer: (0, 0),
+            queued: (0, 0),
+        }
+    }
+}
+
 pub struct Audit {
     seen: BTreeMap<u32, Seen>,
     /// Tối đa vài chục lỗi đầu, đủ để tìm nguyên nhân.
@@ -63,7 +91,23 @@ pub struct Audit {
     pub most_cars: usize,
     pub lane_changes: usize,
     pub most_waiting: usize,
+    pub blind_spots: usize,
+    /// Số xe máy từng đi ngang hông một ô tô cùng chiều, cách dưới 1 m.
+    pub beside: std::collections::BTreeSet<u32>,
+    /// Khe hở hẹp nhất từng có giữa hai thân xe mà có ít nhất một xe máy, m, dò theo các mức của `ROOMS`.
+    pub tightest: f64,
+    /// Số lần sang làn và lần báo trước ngắn nhất, giây: ô tô, xe máy.
+    pub signal_lead: [(usize, f64); 2],
+    /// Số lần xe máy đổi làn chỉ vì làn mở ra hay hết: đi theo mép, không cắt vạch, không xi nhan.
+    pub along_edge: usize,
+    /// Số nhịp xe máy đi thẳng ở đường nhiều làn, còn xa vạch: tất cả, và ở làn ngoài cùng.
+    pub outer: (usize, usize),
+    /// Số lượt xe máy đứng chờ trên đường nhiều làn, tính theo nhịp: tất cả, và đứng nối đuôi ngay sau một ô tô.
+    pub queued: (usize, usize),
 }
+
+/// Các mức khe hở để dò `Audit::tightest`.
+const ROOMS: [f64; 4] = [0.0, 0.05, 0.1, 0.2];
 
 impl Audit {
     pub fn blame(&mut self, what: String) {
@@ -85,6 +129,7 @@ impl Audit {
                     ));
                 }
                 Event::Hit { id, .. } => self.blame(format!("{time:.1}s: xe {id} chạm người chơi")),
+                Event::BlindSpot { .. } => self.blind_spots += 1,
             }
         }
         self.overlaps(t, time);
@@ -93,6 +138,7 @@ impl Audit {
         for car in t.cars() {
             waiting += usize::from(car.v < 0.1);
             let seen = self.follow(t, car, time);
+            self.habits(t, car);
             now.insert(car.id, seen);
         }
         self.seen = now;
@@ -100,13 +146,54 @@ impl Audit {
         self.most_waiting = self.most_waiting.max(waiting);
     }
 
+    /// Xe máy có đi sát lề, và có luồn lên khi đường đông không.
+    fn habits(&mut self, t: &Traffic, car: &Car) {
+        let path = &t.map.paths[car.path];
+        if car.ride.is_none() || (path.near[0].is_none() && path.near[1].is_none()) {
+            return;
+        }
+        let Some((_, line)) = path.stop else { return };
+        let straight = t
+            .map
+            .next(car.kind, car.exit, car.path)
+            .is_some_and(|l| t.map.paths[l].bearing.abs() < 0.6);
+        if straight && line - car.u > 80.0 {
+            self.outer.0 += 1;
+            self.outer.1 += usize::from(path.near[1].is_none());
+        }
+        if car.v < 0.1 {
+            self.queued.0 += 1;
+            let behind = |id: u32| t.car(id).is_some_and(|c| c.ride.is_none());
+            self.queued.1 += usize::from(matches!(car.why, Why::Behind(id) if behind(id)));
+        }
+    }
+
     fn overlaps(&mut self, t: &Traffic, time: f64) {
         let mut bodies: Vec<(u32, Body)> = t.cars().iter().map(|c| (c.id, t.body(c))).collect();
         bodies.sort_by(|a, b| a.1.at.x.total_cmp(&b.1.at.x));
+        let bike = |id: u32| t.car(id).unwrap().ride.is_some();
         for (i, (id, body)) in bodies.iter().enumerate() {
             for (other, there) in &bodies[i + 1..] {
                 if there.at.x - body.at.x > 12.0 {
                     break;
+                }
+                let bikes = [bike(*id), bike(*other)];
+                if bikes != [false, false] && flat_distance(body.at, there.at) < 8.0 {
+                    for room in ROOMS {
+                        if room < self.tightest && body.grown(room).overlaps(there) {
+                            self.tightest = room;
+                        }
+                    }
+                    let same_way = wrap(body.heading - there.heading).abs() < 0.3;
+                    let to = there.at - body.at;
+                    let along = to.dot(direction(body.heading)).abs();
+                    if bikes[0] != bikes[1]
+                        && same_way
+                        && along < 1.5
+                        && body.grown(1.0).overlaps(there)
+                    {
+                        self.beside.insert(if bikes[0] { *id } else { *other });
+                    }
                 }
                 if body.overlaps(there) {
                     let at = |id: u32| place(t, t.car(id).unwrap());
@@ -127,6 +214,13 @@ impl Audit {
         let at = t.body(car).at;
         let heading = t.body(car).heading;
         self.hardest_brake = self.hardest_brake.max(-car.a);
+        if car.ride.is_some() && path.class != Class::Street {
+            self.blame(format!(
+                "{time:.1}s: xe máy {} ở đường cấm, {}",
+                car.id,
+                place(t, car)
+            ));
+        }
         let Some(old) = self.seen.remove(&car.id) else {
             return Seen {
                 at,
@@ -137,7 +231,13 @@ impl Audit {
                 since: time,
                 rest: (at, time),
                 crossed_line: None,
+                signal: (car.signal, time),
             };
+        };
+        let signal = if car.signal == old.signal.0 {
+            old.signal
+        } else {
+            (car.signal, time)
         };
         let moved = flat_distance(at, old.at);
         if car.a < -4.5 && old.v > 2.0 && time > 1.0 && self.hard.len() < 40 {
@@ -192,6 +292,31 @@ impl Audit {
             && a != b
         {
             self.lane_changes += 1;
+            // Ô tô: nhịp này là lúc bắt đầu dịch ngang. Xe máy: nhịp này là lúc tâm xe qua vạch, sau khi đã dịch một quãng.
+            let bike = usize::from(car.ride.is_some());
+            let side = if b.lane.abs() > a.lane.abs() { 1 } else { -1 };
+            let lead = if signal.0 == side {
+                time - signal.1
+            } else {
+                0.0
+            };
+            // Làn đang đi hết thì xe máy chỉ đổi cách tính, bánh không qua vạch nào.
+            // Làn vừa mở thêm ở bên phải cũng vậy: xe đi theo mép đường đang rộng ra.
+            let opened = car.u < 15.0 && old.front - front > 5.0;
+            let edge = map.paths[old.path].is_dead_end() || opened;
+            if bike == 1 && edge {
+                self.along_edge += 1;
+            } else {
+                let least = &mut self.signal_lead[bike];
+                *least = (least.0 + 1, least.1.min(lead));
+                if lead < SIGNAL_FIRST[bike] - 1e-6 {
+                    self.blame(format!(
+                        "{time:.2}s: xe {} sang làn mà xi nhan mới bật {lead:.2} s, {}",
+                        car.id,
+                        place(t, car)
+                    ));
+                }
+            }
         }
         let limit = path
             .speed_at(car.u)
@@ -237,6 +362,7 @@ impl Audit {
             since: old.since,
             rest,
             crossed_line,
+            signal,
         }
     }
 
@@ -273,7 +399,9 @@ pub fn place(t: &Traffic, car: &Car) -> String {
         path.length(),
         car.v,
         car.why
-    )
+    ) + &car
+        .ride
+        .map_or(String::new(), |r| format!(" x={:.2}>{:.2}", r.x, r.target))
 }
 
 /// Người chơi đứng hay chạy thẳng ở một chỗ trên mặt bằng.
@@ -302,7 +430,7 @@ pub fn stuck_reasons(events: &[Event]) -> Vec<Why> {
         .iter()
         .filter_map(|e| match e {
             Event::Stuck { why, .. } => Some(*why),
-            Event::Hit { .. } => None,
+            _ => None,
         })
         .collect()
 }

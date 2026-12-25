@@ -1,15 +1,19 @@
 //! Xe vào mạng ở các đầu cụt, và xếp xe khắp mạng lúc mở cảnh. Xe chỉ rời mạng ở đầu cụt (`sim.rs`).
 
+use super::bike::Ride;
 use super::follow;
-use super::map::{PathId, PathKind};
+use super::map::{PathId, PathKind, Trail};
 use super::player::Player;
 use super::sim::{Car, TICK, Traffic, Who};
 use crate::road::LaneId;
 use crate::road::curve::{direction, flat_distance, right_of};
 use crate::signals::Light;
+use crate::vehicle::Vec3;
 
 /// Thử thả xe mỗi chừng này giây.
 const SPAWN_PERIOD: f64 = 0.4;
+/// Riêng xe máy thì thử thường xuyên hơn, vì có nhiều xe hơn và mỗi xe chiếm ít chỗ.
+const BIKE_PERIOD: f64 = 0.25;
 /// Đi xa tới chừng này giây thì ít người đi: chọn đích theo hàm mũ giảm.
 const TRIP: f64 = 300.0;
 /// Không thả xe khi người chơi ở gần đầu cụt hơn mức này, m.
@@ -71,10 +75,27 @@ struct Trip {
 
 impl Traffic {
     fn new_trip(&mut self) -> Option<Trip> {
+        self.new_trip_of(false)
+    }
+
+    /// Chuyến của xe máy lấy số ngẫu nhiên từ dãy riêng.
+    fn new_bike_trip(&mut self) -> Option<Trip> {
+        std::mem::swap(&mut self.random, &mut self.bike_random);
+        let trip = self.new_trip_of(true);
+        std::mem::swap(&mut self.random, &mut self.bike_random);
+        trip
+    }
+
+    fn new_trip_of(&mut self, bike: bool) -> Option<Trip> {
         let map = self.map.clone();
-        let kind = self
-            .random
-            .pick(self.spec.vehicles.iter().map(|v| v.share))?;
+        let shares = self.spec.vehicles.iter().map(|v| {
+            if v.bike.is_some() == bike {
+                v.share
+            } else {
+                0.0
+            }
+        });
+        let kind = self.random.pick(shares)?;
         let driver = self
             .random
             .pick(self.spec.drivers.iter().map(|d| d.share))?;
@@ -119,8 +140,13 @@ impl Traffic {
     pub(super) fn choose_other_exit(&mut self, i: usize) {
         let (kind, path) = (self.cars[i].kind, self.cars[i].path);
         let map = self.map.clone();
-        let reachable =
-            |exit: usize| map.gates[exit].leaves && map.after(kind, exit, path).is_finite();
+        // Xe máy hỏi khi đã ở sát vạch, không còn chỗ sang làn khác: phải đi được từ chính làn này.
+        let bike = self.is_bike(i);
+        let reachable = |exit: usize| {
+            map.gates[exit].leaves
+                && map.after(kind, exit, path).is_finite()
+                && (!bike || map.next(kind, exit, path).is_some())
+        };
         let weights = (0..map.gates.len()).map(|e| {
             let time = map.after(kind, e, path);
             if reachable(e) {
@@ -134,8 +160,87 @@ impl Traffic {
         }
     }
 
+    /// Làn ngoài cùng ở cạnh `lane`: xe máy vào mạng ở đó.
+    fn outermost(&self, lane: PathId) -> PathId {
+        let mut lane = lane;
+        while let Some(right) = &self.map.paths[lane].near[1] {
+            lane = right.path;
+        }
+        lane
+    }
+
+    fn spawn_bike(&mut self) {
+        if self.time < self.next_bike || self.bikes >= self.bike_target {
+            return;
+        }
+        self.next_bike = self.time + BIKE_PERIOD;
+        let Some(trip) = self.new_bike_trip() else {
+            return;
+        };
+        let lane = self.outermost(trip.lane);
+        let u = self.spec.vehicles[trip.kind].length / 2.0 + 0.2;
+        let at = self.map.paths[lane].curve.point(u);
+        if self
+            .player
+            .is_some_and(|p| flat_distance(p.body.at, at) < AWAY_FROM_PLAYER)
+        {
+            return;
+        }
+        let car = self.new_car(trip.kind, trip.driver, lane, u, 0.0, trip.exit);
+        let i = self.add_bike(car, 0.0);
+        if !self.bike_fits(i, 3.0) {
+            self.drop_last_bike();
+            return;
+        }
+        self.cars[i].v = self.flowing_speed(i);
+        self.reslot(i);
+        self.entered += 1;
+    }
+
+    /// Thêm xe máy vào cuối danh sách, đứng cách chỗ sát lề `inward` mét về bên trái. Trả số thứ tự.
+    fn add_bike(&mut self, mut car: Car, inward: f64) -> usize {
+        let habit = self.bike_random.unit();
+        let path = &self.map.paths[car.path];
+        let w = self.spec.vehicles[car.kind].width / 2.0;
+        let (lo, hi) = path.room(car.u);
+        let edge = hi - w - super::bike::off_the_edge(habit, hi - w);
+        let x = (edge - inward).max(lo + w);
+        let heading = path.curve.heading(car.u);
+        let wheelbase = self.spec.vehicles[car.kind].wheelbase;
+        car.trail = Trail::new(path.curve.at(car.u, x), heading, wheelbase);
+        car.ride = Some(Ride {
+            x,
+            target: x,
+            wish: x,
+            slant: 0.0,
+            leaving: None,
+            habit,
+            hidden: 0.0,
+        });
+        self.cars.push(car);
+        self.bikes += 1;
+        self.cars.len() - 1
+    }
+
+    fn drop_last_bike(&mut self) {
+        self.cars.pop();
+        self.bikes -= 1;
+    }
+
+    /// Quanh xe máy vừa thêm có trống không: trước sau `room` mét, và hai bên đủ khe hở.
+    fn bike_fits(&self, i: usize, room: f64) -> bool {
+        let car = &self.cars[i];
+        let half = self.half(i);
+        let (lo, hi) = self.band(i);
+        self.view(i, car.path, car.u, 40.0, 40.0).iter().all(|t| {
+            let clear = t.from > half + room || t.to < -half - room.max(0.35 * t.v);
+            clear || t.lo > hi + 0.3 || t.hi < lo - 0.3
+        })
+    }
+
     pub(super) fn spawn(&mut self) {
-        if self.time < self.next_spawn || self.cars.len() >= self.target {
+        self.spawn_bike();
+        if self.time < self.next_spawn || self.cars.len() - self.bikes >= self.target {
             return;
         }
         self.next_spawn = self.time + SPAWN_PERIOD;
@@ -170,6 +275,14 @@ impl Traffic {
     fn flowing_speed(&self, i: usize) -> f64 {
         let (car, w) = (&self.cars[i], self.half_width(i));
         let want = self.cruise(i);
+        let want = if self.bikes > 0 {
+            self.speed_among_bikes(i, want)
+        } else {
+            want
+        };
+        if self.is_bike(i) {
+            return want;
+        }
         let Some(front) = self.ahead(i, car.path, car.u, (-w, w), 250.0) else {
             return want;
         };
@@ -182,6 +295,94 @@ impl Traffic {
         v.max(0.0)
     }
 
+    /// Như `flowing_speed`: ô tô thì chỉ xét xe máy phía trước, xe máy thì xét mọi vật.
+    fn speed_among_bikes(&self, i: usize, want: f64) -> f64 {
+        let (car, half, band) = (&self.cars[i], self.half(i), self.band(i));
+        let things = self.view(i, car.path, car.u, 3.0, 120.0);
+        let fronts = things.iter().filter(|t| {
+            (t.bike || self.is_bike(i))
+                && t.from > 0.0
+                && t.lo < band.1 + 0.25
+                && t.hi > band.0 - 0.25
+        });
+        fronts.fold(want, |mut v, t| {
+            while v > 0.0
+                && follow::follow(&car.style, v, want.max(0.1), t.from - half, t.v, 0.0) < -0.3
+            {
+                v -= 0.25;
+            }
+            v.max(0.0)
+        })
+    }
+
+    /// Xếp xe máy khắp phố cho tới đủ số muốn giữ, sau khi đã xếp ô tô.
+    fn populate_bikes(&mut self) {
+        let mut longest = 1.0_f64;
+        for _ in 0..self.bike_target * 40 {
+            if self.bikes >= self.bike_target {
+                break;
+            }
+            let Some(trip) = self.new_bike_trip() else {
+                return;
+            };
+            let route = self.route(&trip);
+            let total: f64 = route.iter().map(|&p| self.map.time(p)).sum();
+            longest = longest.max(total);
+            if self.bike_random.unit() * longest > total {
+                continue;
+            }
+            let mut at = self.bike_random.unit() * total;
+            let Some(&path) = route.iter().find(|&&p| {
+                let time = self.map.time(p);
+                let here = at < time;
+                if !here {
+                    at -= time;
+                }
+                here
+            }) else {
+                continue;
+            };
+            let part = at / self.map.time(path);
+            let path = self.outermost(path);
+            let p = &self.map.paths[path];
+            if matches!(p.kind, PathKind::Link(_)) || p.is_dead_end() {
+                continue;
+            }
+            let half = self.spec.vehicles[trip.kind].length / 2.0;
+            let end = p.stop.map_or(p.length() - 1.0, |s| s.1 - 1.5) - half;
+            let u = half + 1.0 + part * (end - half - 1.0);
+            let room = 2.0 + 0.25 * p.speed_at(u);
+            // Hai trên ba xe đi sát lề, số còn lại đi hàng thứ hai.
+            let inward = if self.bike_random.unit() < 0.67 {
+                0.0
+            } else {
+                1.05
+            };
+            if end <= half + 1.0 || self.near_player(p.curve.point(u), half) {
+                continue;
+            }
+            let car = self.new_car(trip.kind, trip.driver, path, u, 0.0, trip.exit);
+            let i = self.add_bike(car, inward);
+            if !self.bike_fits(i, room) {
+                self.drop_last_bike();
+                continue;
+            }
+            self.entered += 1;
+            self.fill_slots();
+        }
+    }
+
+    /// Ngay trước mũi hay sát bên người chơi.
+    fn near_player(&self, at: Vec3, half: f64) -> bool {
+        self.player.is_some_and(|player| {
+            let to = at - player.body.at;
+            let along = to.dot(direction(player.body.heading));
+            let aside = to.dot(right_of(player.body.heading)).abs();
+            let before_nose = aside < 4.0 && along > 0.0 && along < AHEAD_OF_PLAYER + half;
+            before_nose || to.length() <= 14.0 + half
+        })
+    }
+
     /// Xếp xe khắp mạng như thể dòng xe đã chạy từ lâu, cho tới đủ số muốn giữ. Không xe nào nằm sát hay ngay trước mũi người chơi.
     /// Chỉ gọi lúc mở cảnh hay đặt xe người chơi sang chỗ khác, khi người chơi chưa nhìn thấy đường.
     pub fn populate(&mut self, player: Option<Player>) {
@@ -190,7 +391,7 @@ impl Traffic {
         // Chuyến dài có mặt trên đường lâu hơn nên phải được chọn nhiều hơn.
         let mut longest = 1.0_f64;
         for _ in 0..self.target * 40 {
-            if self.cars.len() >= self.target {
+            if self.cars.len() - self.bikes >= self.target {
                 break;
             }
             let Some(trip) = self.new_trip() else {
@@ -229,6 +430,7 @@ impl Traffic {
             self.entered += 1;
             self.fill_slots();
         }
+        self.populate_bikes();
         self.set_starting_speeds();
     }
 
@@ -264,14 +466,7 @@ impl Traffic {
                 Who::Player => gap > BEHIND_PLAYER.max(room),
             }
         });
-        clear
-            && self.player.is_none_or(|player| {
-                let to = p.curve.point(u) - player.body.at;
-                let along = to.dot(direction(player.body.heading));
-                let aside = to.dot(right_of(player.body.heading)).abs();
-                let before_nose = aside < 4.0 && along > 0.0 && along < AHEAD_OF_PLAYER + half;
-                !before_nose && to.length() > 14.0 + half
-            })
+        clear && !self.near_player(p.curve.point(u), half)
     }
 
     /// Tốc độ lúc bắt đầu: như đang chạy, nhưng kịp dừng êm sau xe trước và trước đèn đỏ. Xếp từ xe đầu hàng về sau.
@@ -321,9 +516,30 @@ impl Traffic {
         let exit = self.pick_exit(kind, &[path], None)?;
         let car = self.new_car(kind, normal, path, u, v, exit);
         let id = car.id;
-        self.cars.push(car);
+        if self.spec.vehicles[kind].bike.is_some() {
+            self.add_bike(car, 0.0);
+        } else {
+            self.cars.push(car);
+        }
         self.entered += 1;
         Some(id)
+    }
+}
+
+impl Traffic {
+    /// Dời xe máy đã đặt sang chỗ lệch tim làn `x` mét. Cho bài thử và tình huống có chủ đích, trước khi chạy.
+    pub fn shift_bike(&mut self, id: u32, x: f64) {
+        let Some(i) = self.cars.iter().position(|c| c.id == id) else {
+            return;
+        };
+        let at = self.map.paths[self.cars[i].path]
+            .curve
+            .at(self.cars[i].u, x);
+        let car = &mut self.cars[i];
+        if let Some(ride) = &mut car.ride {
+            (ride.x, ride.target, ride.wish) = (x, x, x);
+            car.trail.at = at;
+        }
     }
 }
 

@@ -35,8 +35,11 @@ pub struct File {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Traffic {
-    /// Số xe giữ trên mạng.
+    /// Số ô tô giữ trên mạng.
     pub cars: usize,
+    /// Số xe máy giữ trên mạng; không ghi là không có.
+    #[serde(default)]
+    pub bikes: usize,
 }
 
 fn default_field_level() -> f64 {

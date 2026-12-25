@@ -9,8 +9,9 @@ use crate::road::data::Class;
 
 /// Mỗi xe nghĩ lại về làn sau chừng này nhịp.
 const THINK: u64 = 10;
-/// Bật xi nhan ít nhất chừng này giây rồi mới sang.
-const WARN: f64 = 1.5;
+/// Bật xi nhan ít nhất chừng này giây rồi mới bắt đầu dịch sang, để người lái phía sau kịp thấy [ước]. Lõi không có kiểu đổi làn khẩn cấp
+/// nào được bỏ qua mức này: gặp vật cản thì xe phanh, rồi mới xin sang như mọi lần. Thêm kiểu ấy thì phải ghi một `Event`.
+const WARN: f64 = 3.0;
 /// Xe khác phải phanh hơn mức này (m/s²) thì không chen vào.
 const SAFE_BRAKE: f64 = 2.0;
 const MUST_BRAKE: f64 = 2.6;
@@ -21,7 +22,7 @@ const KEEP_OUT: f64 = 0.3;
 /// Trước chỗ rẽ chừng này mét thì không sang làn sai hướng nữa.
 const STAY: f64 = 700.0;
 /// Người chơi lái như một tài xế bình thường, khi tính xem có kịp phanh không.
-const PLAYER_STYLE: Style = Style {
+pub(super) const PLAYER_STYLE: Style = Style {
     accel: 1.5,
     brake: 2.0,
     hard_brake: 7.0,
@@ -98,6 +99,9 @@ impl Traffic {
 
     pub(super) fn choose_lanes(&mut self) {
         for i in 0..self.cars.len() {
+            if self.is_bike(i) {
+                continue;
+            }
             if (self.tick + u64::from(self.cars[i].id)).is_multiple_of(THINK) {
                 self.choose_lane(i);
             }
@@ -269,7 +273,10 @@ impl Traffic {
                         }
                         Who::Player => true,
                     };
-                s.who != Who::Car(i) && leads_here && (p != path || s.u <= u)
+                s.who != Who::Car(i)
+                    && !self.slot_is_bike(s)
+                    && leads_here
+                    && (p != path || s.u <= u)
             });
             if let Some(slot) = found {
                 let distance = base + u - slot.u;
@@ -316,11 +323,15 @@ impl Traffic {
         if front.is_some_and(|f| !self.passes(i, &change, car.u, car.v, &f, 0.45)) {
             return;
         }
+        if !self.clear_of_bikes(i, look.path, look.u, width) {
+            return;
+        }
         let slot = Slot {
             u: look.u,
             half,
             lo: -1.6,
             hi: 1.6,
+            wide: (width.min(0.0) - w - 0.2, width.max(0.0) + w + 0.2),
             v: car.v,
             slowing: 0.0,
             who: Who::Car(i),
@@ -400,6 +411,9 @@ impl Traffic {
         self.helps.resize(self.cars.len(), None);
         for i in 0..self.cars.len() {
             let car = &self.cars[i];
+            if car.ride.is_some() {
+                continue;
+            }
             let path = &self.map.paths[car.path];
             let Some(wish) = car.wish.filter(|w| w.must && path.is_dead_end()) else {
                 continue;
@@ -411,6 +425,9 @@ impl Traffic {
             let slots = &self.slots[beside.path];
             let helper = slots.iter().rev().find_map(|s| {
                 let Who::Car(k) = s.who else { return None };
+                if self.is_bike(k) {
+                    return None;
+                }
                 let gap = u - s.u - s.half - self.half(i);
                 let brake = (s.v * s.v - 25.0) / (2.0 * gap.max(0.1));
                 // Đã đứng sát bên hông thì không nhường được nữa: đi tiếp, để xe sau nhường.

@@ -41,11 +41,13 @@ impl Traffic {
             } else {
                 0.0
             };
+            let across = (x - wide + drift.min(0.0), x + wide + drift.max(0.0));
             let slot = Slot {
                 u,
                 half: deep,
-                lo: x - wide + drift.min(0.0),
-                hi: x + wide + drift.max(0.0),
+                lo: across.0,
+                hi: across.1,
+                wide: across,
                 v: player.velocity.dot(direction(heading)),
                 slowing: 0.0,
                 who: Who::Player,
