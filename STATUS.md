@@ -418,6 +418,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
+- **Sập signal 11 một lần, chưa rõ nguyên nhân** (V05-02, 2026-12-25): `menu-trip_back` trong một lần `build-all.sh`, ở luồng phụ dựng nhà phố lúc mở cảnh (`house.gd:112`, gọi từ `stream.gd:70`), tải máy cao. Mở cảnh lại 63 lượt trên nhánh và 63 lượt trên bản trước ticket đều không gặp. Đường mã này V05-02 không sửa.
+- `scripts/tests/run.py` thỉnh thoảng dừng với `ChildProcessError` khi chạy nhiều bài: Python tự thu tiến trình của đối tượng `Popen` đã bị bỏ, trước khi `os.wait4` kịp hỏi. Chạy lại thì qua. Cách sửa: giữ `child` trong `running`.
 - Biển báo (V03-04, đối chiếu lại ở V05-01): 14 trong 46 mã còn điều chưa đối chiếu hoặc game vẽ khác quy chuẩn (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu đã
   so với bản màu của quy chuẩn; mã sRGB vẫn là số ước vì quy chuẩn chỉ gọi tên màu. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.
 - Đèn tín hiệu: chưa có chế độ nháy vàng, đèn cho người đi bộ.
