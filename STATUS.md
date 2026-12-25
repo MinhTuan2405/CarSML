@@ -413,12 +413,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 - **Game khác luật ở hai chỗ, V05-01 tìm ra, chưa sửa** (chi tiết ở `data/laws/vietnam/game_numbers.json`): (1) xe do máy lái bám xe trước gần hơn Bảng 3 của Thông tư 38/2024 từ 60 km/h trở lên (sedan, tài xế thường: 38 m ở
   100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
-- **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
-  cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
-  cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt. Có thêm người đi bộ (V04-03) thì dải 52000 gặp
-  3 trên 25 lượt ở 130 ô tô, 210 xe máy, 250 người, 0 trên 25 khi không có người; ở mật độ game cả 25 seed từ 52000 vẫn đạt. Dải 61000 hỏng 11 trên 425 lượt, **ba lượt ở mật độ game**: 61012 (không người, ô tô chạm xe máy rẽ phải ở `nga_tu_3`),
-  61019 (150 người, nút giữa `pho_2` và `dai_lo_1` khóa cứng từ giây thứ bảy), 61023 (150 người, một người đi chậm đứng chờ ở bờ quá 240 giây, đã sửa). Dải 71000, chỉ 125 lượt có người, sau lần sửa đó: 4 lượt hỏng, đều xe với xe ở 130 ô tô, 210 xe máy.
-  V04-09 đã sửa ở nhánh riêng, chưa vào main; gộp thử thì sạch cả bốn lượt đó và 9 trên 11 lượt của dải 61000, còn `ha_noi_hai_phong_01 130 210 0 61024` và `thu_chi_duong 90 130 0 61019` vẫn khóa nút.
+- **Mức Ùn tắc: phố ngang chờ lâu ở `nga_tu_2`.** Xe đầu hàng ở `ngang_2_bac` đứng tới 219 giây (bốn chu kỳ đèn) trong các lượt đã chạy, dưới giới hạn 240 giây của bộ kiểm nhưng sát. Làn ra `dai_lo_1` bò theo nút kế tiếp nên mỗi
+  chu kỳ chỉ nhận được vài xe.
 - Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
