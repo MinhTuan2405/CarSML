@@ -27,55 +27,55 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `smoke-linux` | ? | ? | 1 | yêu cầu | V01-01 "một hàm Rust chạy được trong Godot trên Linux"; mỗi hàm của cầu nối một dòng kiểm | Giữ; chạy cả ở tầng nhanh |
 | `drive-hnhp_traffic` | ? | ? | - | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm ai, không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03 | Giữ, dài vì phải đi hết tuyến. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
 | `drive-hnhp_guide` | ? | ? | - | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive` |
-| `drive-hnhp_drive` | ? | ? | - | yêu cầu | V03-03 "lái được từ bãi đỗ đến lối ra": đúng làn, dừng đèn đỏ, không vấp, không rời đường | Giữ, dài vì phải đi hết tuyến |
-| `drive-hnhp_queue` | ? | ? | - | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
-| `drive-hnhp_trip` | ? | ? | - | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
-| `drive-hnhp_scene` | ? | ? | - | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
-| `drive-hnhp_signs` | ? | ? | - | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
-| `drive-hnhp_lamps` | ? | ? | - | yêu cầu | V04-06 đèn phanh, xi nhan trước khi đổi làn, đèn lúc trời tối | Giữ |
-| `drive-hnhp_seams` | ? | ? | - | yêu cầu | V03-03: mặt va chạm dưới mọi làn, mọi đường rẽ không hở, không gờ | Giữ |
-| `drive-stream_lanes` | ? | ? | - | yêu cầu | V03-06 "không khựng khi tải", cả khi đi sai tuyến: 230 km/h qua mọi đoạn, mặt đường luôn có trước xe | Rút ngắn: mỗi chiều của mỗi đoạn chạy một làn thay cho mọi làn. Đoạn cảnh tải theo khoảng cách nên các làn cạnh nhau tải như nhau; mặt đường dưới từng làn đã có `hnhp_seams` |
-| `drive-stream_quit` | ? | ? | - | yêu cầu | V03-06: thoát giữa lúc luồng phụ đang dựng thì không sập, không rò tài nguyên (log sạch, V02-09) | Rút ngắn: bỏ cảnh 3 lần thay cho 7, ở khung hình 0, 2, 7. Lần nào cũng phải đang dựng dở |
-| `drive-stream_rebuild` | ? | ? | - | yêu cầu | V03-06: đoạn dựng lại giống hệt, đèn đúng pha; đổi mức đồ họa 20 lần không rò, không tắt gương, biển, đèn, vạch | Gộp `stream_levels` vào cuối, dùng chung cảnh |
-| `drive-stream_fast` | ? | ? | - | yêu cầu | V03-06 "đi hết tuyến không khựng khi tải": 230 km/h theo tuyến, biển và đèn có trước khi vào tầm nhìn | Giữ |
-| `drive-poles` | ? | ? | - | yêu cầu | V04-07 "đâm xe vào từng loại cột và cây đều dừng lại" | Giữ; dài vì dựng hết mạng để tìm đủ loại cột |
-| `drive-poles_ct` | ? | ? | - | yêu cầu | V04-07 trên cao tốc mẫu: cột đèn, giá long môn kiểu cũ | Giữ |
-| `drive-net_trip` | ? | ? | - | yêu cầu | V03-07: tuyến qua một ngã tư hai lần thì mở lại đúng lượt; chuyến của tuyến khác bị từ chối | Rút ngắn: bỏ đoạn lái tới đích sau khi mở lại. Tới đích và xóa file đã có `trip`, đi hết tuyến này đã có `net_merge` |
-| `drive-net_left` | ? | ? | - | yêu cầu | V03-02, V03-04: rẽ trái theo dữ liệu, chờ đèn | Giữ |
-| `drive-net_straight` | ? | ? | - | yêu cầu | V03-02: đi thẳng qua ngã tư hai lần | Giữ |
-| `drive-net_merge` | ? | ? | - | yêu cầu | V03-02, mục 16: rẽ phải, đường dẫn, nhập làn, ra khỏi cao tốc | Giữ |
-| `drive-net_traffic` | ? | ? | - | yêu cầu | Mục 25 "không sinh xe trước đầu xe người chơi": xếp lại xe quanh người chơi ở mọi chỗ, không xe nào đè nhau hay ra ngoài làn | Giữ |
-| `drive-net_seams` | ? | ? | - | yêu cầu | V03-02: mặt đường mạng thử không hở | Giữ |
-| `drive-net_view` | ? | ? | - | yêu cầu | V03-02, mục 49: màn hình xem đường báo lỗi dữ liệu | Giữ |
-| `drive-guide_missed_exit` | ? | ? | - | yêu cầu | V03-05, mục 33: lỡ lối ra vẫn tới đích | Giữ |
-| `drive-guide_wrong_turn` | ? | ? | - | yêu cầu | V03-05 đúng câu **Xong khi**, trên mạng nhỏ | Giữ: tuyến thật (`hnhp_guide`) chỉ rẽ sai trong phố ô bàn cờ |
-| `drive-guide_right` | ? | ? | - | yêu cầu | Mục 33: đi đúng thì không tính lại, chỉ dẫn đổi đúng lúc | Giữ |
-| `drive-guide_no_way` | ? | ? | - | yêu cầu | Mục 33: ngõ cụt thì nói không có đường | Giữ |
-| `drive-route` | ? | ? | - | yêu cầu | V01-06 "đi từ đầu đến cuối không rơi khỏi đường, không vướng vật vô hình" | Giữ; `test-windows.sh` chạy lại đúng bài này bằng Wine |
-| `drive-manual` | ? | ? | - | yêu cầu | V02-02: lái hết đoạn mẫu bằng số sàn, không hỗ trợ | Giữ |
-| `drive-gamepad` | ? | ? | - | yêu cầu | V02-05 "lái hết đoạn mẫu bằng tay cầm" | Giữ |
-| `drive-gamepad_parts` | ? | ? | - | yêu cầu | V02-05: vùng chết, đường cong, rung, rút tay cầm | Giữ |
-| `drive-chase` | ? | ? | - | yêu cầu | V02-08 "lái hết tuyến ở camera sau xe, không khung hình nào camera nằm trong vật cản" | Giữ |
-| `drive-chase_blocks` | ? | ? | - | yêu cầu | V02-08: camera tránh cột, biển, giá long môn | Giữ |
-| `drive-trip` | ? | ? | - | yêu cầu | V03-07: chạy tiếp trùng với xe không dừng, tới đích thì xóa file, file hỏng, số sàn | Giữ |
-| `drive-camera` | ? | ? | - | yêu cầu | V01-09 "đổi góc không giật, camera ngoài không xuyên vật"; V02-04 | Giữ |
-| `drive-controls` | ? | ? | - | yêu cầu | V01-08 "mọi phím hoạt động và có trong màn hình hướng dẫn phím" | Giữ |
-| `drive-crash` | ? | ? | - | yêu cầu | V01-06, mục 18: 12 cú đâm hộ lan trong cảnh thật | Giữ |
-| `drive-keys` | ? | ? | - | yêu cầu | V01-08: phím giả qua hệ thống input của Godot | Giữ |
-| `drive-manual_keys` | ? | ? | - | yêu cầu | V02-02: đề-pa và chết máy bằng phím | Giữ |
-| `drive-brake` | ? | ? | - | yêu cầu | V02-01: hình xe chúi thật khi phanh, quãng phanh khớp lõi | Giữ |
-| `drive-hill` | ? | ? | - | yêu cầu | V02-07 "test trong game đề-pa lên dốc đạt" | Giữ |
-| `drive-lights` | ? | ? | - | yêu cầu | V02-03 "đèn chiếu sáng thật ra cảnh và báo đúng trên táp-lô" | Giữ |
-| `drive-shifter` | ? | ? | - | yêu cầu | V02-07 "cần số ở đúng vị trí từng số", tiếng hộp số | Giữ |
-| `drive-signs` | ? | ? | - | yêu cầu | V03-04 trên mạng thử, có cả biển không dùng ở tuyến đang chơi | Giữ |
-| `drive-town` | ? | ? | - | yêu cầu | V03-01, mục 15: góc phố mẫu, số vật liệu | Giữ |
-| `drive-town_drive` | ? | ? | - | yêu cầu | V03-01: lái qua phố, đâm nhà thì dừng | Giữ |
+| `drive-hnhp_drive` | ? | ? | 46 | yêu cầu | V03-03 "lái được từ bãi đỗ đến lối ra": đúng làn, dừng đèn đỏ, không vấp, không rời đường | Giữ, dài vì phải đi hết tuyến |
+| `drive-hnhp_queue` | ? | ? | 54 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
+| `drive-hnhp_trip` | ? | ? | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
+| `drive-hnhp_scene` | ? | ? | 48 | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
+| `drive-hnhp_signs` | ? | ? | 48 | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
+| `drive-hnhp_lamps` | ? | ? | 32 | yêu cầu | V04-06 đèn phanh, xi nhan trước khi đổi làn, đèn lúc trời tối | Giữ |
+| `drive-hnhp_seams` | ? | ? | 6 | yêu cầu | V03-03: mặt va chạm dưới mọi làn, mọi đường rẽ không hở, không gờ | Giữ |
+| `drive-stream_lanes` | ? | ? | 93 | yêu cầu | V03-06 "không khựng khi tải", cả khi đi sai tuyến: 230 km/h qua mọi đoạn, mặt đường luôn có trước xe | Rút ngắn: mỗi chiều của mỗi đoạn chạy một làn thay cho mọi làn. Đoạn cảnh tải theo khoảng cách nên các làn cạnh nhau tải như nhau; mặt đường dưới từng làn đã có `hnhp_seams` |
+| `drive-stream_quit` | ? | ? | 70 | yêu cầu | V03-06: thoát giữa lúc luồng phụ đang dựng thì không sập, không rò tài nguyên (log sạch, V02-09) | Rút ngắn: bỏ cảnh 3 lần thay cho 7, ở khung hình 0, 2, 7. Lần nào cũng phải đang dựng dở |
+| `drive-stream_rebuild` | ? | ? | 48 | yêu cầu | V03-06: đoạn dựng lại giống hệt, đèn đúng pha; đổi mức đồ họa 20 lần không rò, không tắt gương, biển, đèn, vạch | Gộp `stream_levels` vào cuối, dùng chung cảnh |
+| `drive-stream_fast` | ? | ? | 27 | yêu cầu | V03-06 "đi hết tuyến không khựng khi tải": 230 km/h theo tuyến, biển và đèn có trước khi vào tầm nhìn | Giữ |
+| `drive-poles` | ? | ? | 45 | yêu cầu | V04-07 "đâm xe vào từng loại cột và cây đều dừng lại" | Giữ; dài vì dựng hết mạng để tìm đủ loại cột |
+| `drive-poles_ct` | ? | ? | 6 | yêu cầu | V04-07 trên cao tốc mẫu: cột đèn, giá long môn kiểu cũ | Giữ |
+| `drive-net_trip` | ? | ? | 27 | yêu cầu | V03-07: tuyến qua một ngã tư hai lần thì mở lại đúng lượt; chuyến của tuyến khác bị từ chối | Rút ngắn: bỏ đoạn lái tới đích sau khi mở lại. Tới đích và xóa file đã có `trip`, đi hết tuyến này đã có `net_merge` |
+| `drive-net_left` | ? | ? | 21 | yêu cầu | V03-02, V03-04: rẽ trái theo dữ liệu, chờ đèn | Giữ |
+| `drive-net_straight` | ? | ? | 20 | yêu cầu | V03-02: đi thẳng qua ngã tư hai lần | Giữ |
+| `drive-net_merge` | ? | ? | 20 | yêu cầu | V03-02, mục 16: rẽ phải, đường dẫn, nhập làn, ra khỏi cao tốc | Giữ |
+| `drive-net_traffic` | ? | ? | 4 | yêu cầu | Mục 25 "không sinh xe trước đầu xe người chơi": xếp lại xe quanh người chơi ở mọi chỗ, không xe nào đè nhau hay ra ngoài làn | Giữ |
+| `drive-net_seams` | ? | ? | 4 | yêu cầu | V03-02: mặt đường mạng thử không hở | Giữ |
+| `drive-net_view` | ? | ? | 3 | yêu cầu | V03-02, mục 49: màn hình xem đường báo lỗi dữ liệu | Giữ |
+| `drive-guide_missed_exit` | ? | ? | 19 | yêu cầu | V03-05, mục 33: lỡ lối ra vẫn tới đích | Giữ |
+| `drive-guide_wrong_turn` | ? | ? | 17 | yêu cầu | V03-05 đúng câu **Xong khi**, trên mạng nhỏ | Giữ: tuyến thật (`hnhp_guide`) chỉ rẽ sai trong phố ô bàn cờ |
+| `drive-guide_right` | ? | ? | 16 | yêu cầu | Mục 33: đi đúng thì không tính lại, chỉ dẫn đổi đúng lúc | Giữ |
+| `drive-guide_no_way` | ? | ? | 8 | yêu cầu | Mục 33: ngõ cụt thì nói không có đường | Giữ |
+| `drive-route` | ? | ? | 15 | yêu cầu | V01-06 "đi từ đầu đến cuối không rơi khỏi đường, không vướng vật vô hình" | Giữ; `test-windows.sh` chạy lại đúng bài này bằng Wine |
+| `drive-manual` | ? | ? | 16 | yêu cầu | V02-02: lái hết đoạn mẫu bằng số sàn, không hỗ trợ | Giữ |
+| `drive-gamepad` | ? | ? | 20 | yêu cầu | V02-05 "lái hết đoạn mẫu bằng tay cầm" | Giữ |
+| `drive-gamepad_parts` | ? | ? | 8 | yêu cầu | V02-05: vùng chết, đường cong, rung, rút tay cầm | Giữ |
+| `drive-chase` | ? | ? | 17 | yêu cầu | V02-08 "lái hết tuyến ở camera sau xe, không khung hình nào camera nằm trong vật cản" | Giữ |
+| `drive-chase_blocks` | ? | ? | 11 | yêu cầu | V02-08: camera tránh cột, biển, giá long môn | Giữ |
+| `drive-trip` | ? | ? | 18 | yêu cầu | V03-07: chạy tiếp trùng với xe không dừng, tới đích thì xóa file, file hỏng, số sàn | Giữ |
+| `drive-camera` | ? | ? | 19 | yêu cầu | V01-09 "đổi góc không giật, camera ngoài không xuyên vật"; V02-04 | Giữ |
+| `drive-controls` | ? | ? | 18 | yêu cầu | V01-08 "mọi phím hoạt động và có trong màn hình hướng dẫn phím" | Giữ |
+| `drive-crash` | ? | ? | 11 | yêu cầu | V01-06, mục 18: 12 cú đâm hộ lan trong cảnh thật | Giữ |
+| `drive-keys` | ? | ? | 6 | yêu cầu | V01-08: phím giả qua hệ thống input của Godot | Giữ |
+| `drive-manual_keys` | ? | ? | 8 | yêu cầu | V02-02: đề-pa và chết máy bằng phím | Giữ |
+| `drive-brake` | ? | ? | 6 | yêu cầu | V02-01: hình xe chúi thật khi phanh, quãng phanh khớp lõi | Giữ |
+| `drive-hill` | ? | ? | 6 | yêu cầu | V02-07 "test trong game đề-pa lên dốc đạt" | Giữ |
+| `drive-lights` | ? | ? | 9 | yêu cầu | V02-03 "đèn chiếu sáng thật ra cảnh và báo đúng trên táp-lô" | Giữ |
+| `drive-shifter` | ? | ? | 7 | yêu cầu | V02-07 "cần số ở đúng vị trí từng số", tiếng hộp số | Giữ |
+| `drive-signs` | ? | ? | 13 | yêu cầu | V03-04 trên mạng thử, có cả biển không dùng ở tuyến đang chơi | Giữ |
+| `drive-town` | ? | ? | 6 | yêu cầu | V03-01, mục 15: góc phố mẫu, số vật liệu | Giữ |
+| `drive-town_drive` | ? | ? | 9 | yêu cầu | V03-01: lái qua phố, đâm nhà thì dừng | Giữ |
 | `people` | ? | ? | 2 | yêu cầu | V04-02, V04-03: model người và xe máy khớp bảng | Giữ |
-| `gauges` | ? | ? | 5 | yêu cầu | V01-07 "số trên đồng hồ khớp giá trị trong lõi"; V01-10 | Giữ |
-| `car-audio` | ? | ? | <1 | yêu cầu | V01-10: tiếng máy, lốp, gió | Giữ |
-| `gpu-logic` | ? | ? | - | yêu cầu | V01-16: luật chọn card, giới hạn FPS | Giữ |
-| `gpu-relaunch` | ? | ? | - | yêu cầu | V01-16: mở lại game trên card rời, có đường lùi | Giữ |
-| `gpu-cap` | ? | ? | - | yêu cầu | V01-16 "FPS không vượt tần số màn hình khi để mặc định" | Giữ |
+| `gauges` | ? | ? | 6 | yêu cầu | V01-07 "số trên đồng hồ khớp giá trị trong lõi"; V01-10 | Giữ |
+| `car-audio` | ? | ? | - | yêu cầu | V01-10: tiếng máy, lốp, gió | Giữ |
+| `gpu-logic` | ? | ? | 1 | yêu cầu | V01-16: luật chọn card, giới hạn FPS | Giữ |
+| `gpu-relaunch` | ? | ? | 4 | yêu cầu | V01-16: mở lại game trên card rời, có đường lùi | Giữ |
+| `gpu-cap` | ? | ? | 5 | yêu cầu | V01-16 "FPS không vượt tần số màn hình khi để mặc định" | Giữ |
 | `plain-game` | ? | ? | 13 | yêu cầu | V01-16: game mở như người chơi mở, menu không vượt giới hạn FPS; log sạch (V02-09) | Giữ |
 | `menu-trip` | ? | ? | - | yêu cầu | V03-07, mục 44: tiếp tục, hỏi lại, thoát giữa đường | Giữ |
 | `menu-trip_back` | ? | ? | - | yêu cầu | V03-07 "thoát giữa đường, mở lại": tiến trình khác mở lại đúng chỗ, file hỏng | Giữ; dài vì mỗi ca file hỏng phải mở lại vỏ game |
@@ -434,6 +434,8 @@ V04-01, mục 25: mỗi ca một điều. Cả file: ? giây thật, ? giây CPU
 |---|---|---|---|
 | `a_car_hit_by_the_player_stops_then_goes_on` | - | yêu cầu | Bị húc thì dừng rồi đi tiếp |
 | `a_left_turn_waits_for_oncoming_traffic` | - | yêu cầu | Rẽ trái nhường xe đi thẳng |
+| `a_left_turn_waits_for_the_player_coming_the_other_way` | - | yêu cầu | Rẽ trái nhường người chơi đi thẳng (V04-08 thêm: lỗi cấy cho thấy chưa bài nào giữ) |
+| `does_not_enter_a_junction_it_cannot_leave` | - | yêu cầu | Đèn xanh mà bên kia nút hết chỗ thì đứng sau vạch, mục 25 Congestion handling (V04-08 thêm: lỗi cấy cho thấy chưa bài nào giữ) |
 | `brakes_when_the_player_cuts_in` | - | yêu cầu | Bị cắt mặt thì phanh, không đâm |
 | `does_not_cut_off_a_car_coming_up_in_the_next_lane` | - | yêu cầu | Đổi làn không cắt đầu |
 | `filling_the_road_leaves_room_around_the_player` | - | yêu cầu | Mục 25: không sinh xe trước đầu xe người chơi |

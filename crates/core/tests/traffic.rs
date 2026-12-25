@@ -183,17 +183,8 @@ fn merges_from_the_ramp_without_making_the_expressway_brake_hard() {
 #[test]
 fn a_left_turn_waits_for_oncoming_traffic() {
     let mut t = empty("ha_noi_hai_phong_01");
-    // Pha đầu của ngã tư 1: hai phía phố cùng xanh trong 25 giây.
-    let plan = t.net.nodes[t.net.nodes.iter().position(|n| n.id == "nga_tu_1").unwrap()]
-        .signals
-        .clone()
-        .unwrap();
+    let start = both_streets_go(&t);
     let from = t.net.segment_index("pho_1").unwrap();
-    let start = (0..200).map(f64::from).find(|&s| {
-        let state = plan.state((from, Turn::Left), s);
-        state.light == Light::Green && state.left > 22.0
-    });
-    let start = start.unwrap();
     let length = t.net.segments[from].length();
     let turning = put(&mut t, "sedan", ("pho_1", 1, length - 32.0), 6.0, "n1_bac");
     let straight = put(&mut t, "suv", ("pho_2", -1, 62.0), 11.0, "dau_pho");
@@ -218,6 +209,72 @@ fn a_left_turn_waits_for_oncoming_traffic() {
     println!("xe thẳng vào nút {went:.1?}, xe rẽ trái {turned:.1?}");
     assert!(turned.unwrap() > went.unwrap() + 0.5);
     assert!(waited > -1.0, "xe đi thẳng phải phanh {waited:.1}");
+    audit.finish();
+}
+
+/// Lúc hai phía phố ở ngã tư 1 bắt đầu cùng xanh, còn hơn 22 giây.
+fn both_streets_go(t: &Traffic) -> f64 {
+    let node = t.net.nodes.iter().find(|n| n.id == "nga_tu_1").unwrap();
+    let plan = node.signals.as_ref().unwrap();
+    let from = t.net.segment_index("pho_1").unwrap();
+    let start = (0..200).map(f64::from).find(|&s| {
+        let state = plan.state((from, Turn::Left), s);
+        state.light == Light::Green && state.left > 22.0
+    });
+    start.unwrap()
+}
+
+/// Như trên, mà xe đi thẳng ngược chiều là người chơi.
+#[test]
+fn a_left_turn_waits_for_the_player_coming_the_other_way() {
+    let mut t = empty("ha_noi_hai_phong_01");
+    let start = both_streets_go(&t);
+    let length = t.net.segments[t.net.segment_index("pho_1").unwrap()].length();
+    let turning = put(&mut t, "sedan", ("pho_1", 1, length - 32.0), 6.0, "n1_bac");
+    let me = player_on(&t.net, ("pho_2", -1, 62.0), 0.0, 11.0);
+    let center = t.net.nodes.iter().find(|n| n.id == "nga_tu_1").unwrap().at;
+    let mut audit = Audit::default();
+    let (mut turned, mut passed) = (None, None);
+    for i in 1..=300 {
+        let time = f64::from(i) * TICK;
+        let mut now = me;
+        now.body.at = me.body.at + me.velocity * time;
+        if flat_distance(now.body.at, me.body.at) > flat_distance(center, me.body.at) {
+            passed.get_or_insert(time);
+        }
+        t.step(start + time, Some(now));
+        audit.look(&mut t);
+        let car = t.car(turning).unwrap();
+        if matches!(t.map.paths[car.path].kind, PathKind::Link(_)) {
+            turned.get_or_insert(time);
+        }
+    }
+    println!("người chơi qua giữa nút {passed:.1?}, xe rẽ trái vào nút {turned:.1?}");
+    assert!(turned.unwrap() > passed.unwrap());
+    audit.finish();
+}
+
+/// Đèn xanh mà bên kia nút không còn chỗ thì đứng sau vạch, không vào nút rồi chắn hướng khác.
+#[test]
+fn does_not_enter_a_junction_it_cannot_leave() {
+    let mut t = empty("ha_noi_hai_phong_01");
+    let start = both_streets_go(&t);
+    let length = t.net.segments[t.net.segment_index("pho_1").unwrap()].length();
+    let car = put(&mut t, "sedan", ("pho_1", 1, length - 60.0), 9.0, "nc_dong");
+    let me = player_on(&t.net, ("pho_2", 1, 16.0), 0.0, 0.0);
+    let mut audit = Audit::default();
+    for i in 1..=300 {
+        t.step(start + f64::from(i) * TICK, Some(me));
+        audit.look(&mut t);
+        let car = t.car(car).unwrap();
+        assert!(
+            matches!(t.map.paths[car.path].kind, PathKind::Lane(_)),
+            "vào nút ở giây {:.1}",
+            f64::from(i) * TICK
+        );
+    }
+    // Đèn vẫn đang xanh, nên đứng yên là vì bên kia hết chỗ.
+    assert!(t.car(car).unwrap().v < 0.1);
     audit.finish();
 }
 
