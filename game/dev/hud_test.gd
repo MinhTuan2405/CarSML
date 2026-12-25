@@ -50,9 +50,11 @@ func _ready() -> void:
 	finish()
 
 
-func _put(s: float) -> void:
+## `scene` false: chỉ đặt xe lên mạng đường, không dựng cảnh quanh đó.
+func _put(s: float, scene := true) -> void:
 	var here: Vector3 = _path.at(s, _path.drive_x(s))
-	_main.stream.settle(here)
+	if scene:
+		_main.stream.settle(here)
 	_main.car.driver = null
 	_main.car._sim.call("set_input", 0.0, 1.0, 0.0, 0.0)
 	_main.car.reset(Transform3D(Basis.looking_at((_path.at(s + 2.0, _path.drive_x(s + 2.0)) - here) * Vector3(1, 0, 1)), here))
@@ -73,9 +75,11 @@ func _changes() -> Array:
 func _check_limits() -> void:
 	var seen := []
 	var expected := []
+	# Giới hạn đọc từ mạng đường, không từ cảnh: ngừng tải cảnh thì bài bớt nửa thời gian CPU.
+	_main.stream.set_process(false)
 	for at: float in _changes():
 		for side: float in [-BESIDE, BESIDE]:
-			_put(at + side)
+			_put(at + side, false)
 			await frames(8)
 			seen.append(_hud.limit.kmh)
 			expected.append(roundi(_path.speed_limit(at + side)))
@@ -85,6 +89,7 @@ func _check_limits() -> void:
 	_main.car.reset(Transform3D(Basis.IDENTITY, _path.at(200.0, 0.0) + Vector3(3000, 0, 3000)))
 	await frames(8)
 	check("no_limit_off_the_road", _hud.limit.visible, false)
+	_main.stream.set_process(true)
 
 
 ## Chạy qua chỗ đổi đầu tiên ngoài nút giao: biển trên HUD đổi trong một nhịp hỏi.
