@@ -1,3 +1,4 @@
+//! Bảo vệ: V01-05 "kết quả giống nhau ở 30 và 120 FPS"; mục 18.
 //! Cùng một kịch bản lái, chia khung hình khác nhau, phải ra cùng kết quả.
 
 mod common;

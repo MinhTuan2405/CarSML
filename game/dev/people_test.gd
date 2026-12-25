@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V04-02, V04-03: model người và xe máy đủ node, clip, ngân sách tam giác.
 ## Bảng data/people/models.json khớp file trong game/models: đủ node, vật liệu, clip, số tam giác trong ngân sách, chân không trượt,
 ## tay người lái ở đúng tay cầm. Chưa dựng model (clone mới) thì bỏ qua và nói rõ.
 ## Chạy: godot --headless --path game -- --people test

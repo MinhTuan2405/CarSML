@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V02-03 "đèn chiếu sáng thật ra cảnh và báo đúng trên táp-lô".
 ## Test đèn trong cảnh chơi: bật từng công tắc thì đúng nguồn sáng, đúng vật liệu, đúng đèn báo trên bảng đồng hồ, và chỉ những thứ đó;
 ## xi nhan nháy đúng nhịp, tự trả sau khi cua; tiếng tích tắc khớp số lần nháy. Clone chưa có model thì bỏ phần vật liệu và cần gạt.
 

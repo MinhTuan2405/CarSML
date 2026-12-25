@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V04-07 "đâm xe vào từng loại cột và cây đều dừng lại".
 ## Đâm xe vào từng loại cột và cây ven đường ở khoảng 30 km/h, chính diện và lệch 0,6 m: phải chạm, không xuyên, không văng lên.
 ## --drive-test poles     Tuyến đang chơi: cột đèn tín hiệu, cột nhắc lại, biển tròn, biển chỉ hướng, giá long môn, cột đèn cao tốc, cây ven cao tốc,
 ##                        cây phố, cột điện, thùng rác, cột biển tên phố.

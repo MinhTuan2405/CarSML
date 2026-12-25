@@ -1,4 +1,5 @@
 extends "res://dev/net_test.gd"
+## Bảo vệ: V03-03 "lái được từ bãi đỗ đến lối ra"; V04-01, V04-07 (xe không lấn vào cột, cây); mục 14, 15.
 ## Test tuyến đang chơi (data/roads/ha_noi_hai_phong_01.json) với đủ cảnh hai bên, chạy qua `--drive-test <bài>`:
 ## hnhp_drive  Tài xế máy đi từ ô đỗ tới đích: ra khỏi bãi, đúng làn, không vượt đèn đỏ, dừng ở vạch không đèn, giữ tốc độ, không vấp, không rời đường.
 ## hnhp_scene  Không vật nào nằm trong phần xe chạy hay che vạch dừng, chỗ cột đèn; nhà cạnh nhau không lặp; đích và vùng ánh sáng đúng. Không xe

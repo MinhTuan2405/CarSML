@@ -1,4 +1,5 @@
 extends RefCounted
+## Bảo vệ: V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe".
 ## Chuyến đang lưu trong menu, do menu_test.gd gọi. `leave`: lái, về menu, tiếp tục, hỏi lại khi chọn chuyến mới, đóng cửa sổ, rồi
 ## bấm Thoát giữa đường. `back`: tiến trình sau mở lại đúng chỗ đó; rồi các ca file hỏng. Nút bấm bằng chuột, phím và tay cầm giả.
 

@@ -1,4 +1,5 @@
 extends "res://dev/trip_test.gd"
+## Bảo vệ: V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe"; V03-06 (chỉ tải đoạn quanh xe).
 ## `--drive-test hnhp_trip`: trên tuyến đang chơi, lái từ ô đỗ qua ngã tư đầu, lưu khi đang chạy giữa phố, dựng lại cảnh, vào đúng chỗ rồi
 ## lái tiếp. Lưu cả lúc xe còn ở trong ô đỗ và lúc đang trên cao tốc giữa các xe khác; mở lại ở đó thì chỉ dựng các đoạn quanh xe.
 

@@ -1,3 +1,4 @@
+//! Bảo vệ: V03-02, V03-05; mục 16.
 //! Mạng đường: đọc hai file thật, câu báo lỗi, đồ thị làn, định vị, tìm đường.
 
 mod road_common;

@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái".
 ## Test biển báo và đèn tín hiệu dựng từ dữ liệu mạng đường, headless, không cần model: --drive-test signs
 ## Mọi chỗ khai biển có đủ tấm; mặt biển quay về xe đang tới; biển, cột không nằm trên mặt đường; từ mắt người lái trên làn, 60 m trước
 ## biển, nhìn thấy biển, kể cả khi hai bên phố có dãy nhà và cây của khu phố; từ vạch dừng nhìn thấy đèn. Dừng đèn đỏ khi lái: net_test.gd.

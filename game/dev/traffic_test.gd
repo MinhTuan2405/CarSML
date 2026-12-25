@@ -1,4 +1,5 @@
 extends "res://dev/route_test.gd"
+## Bảo vệ: V04-01, V04-02 trong cảnh thật: không chạm xe, dừng đèn đỏ, xe máy không vào cao tốc; mục 25.
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
 ## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều;
 ##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn.

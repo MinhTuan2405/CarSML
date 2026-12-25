@@ -1,4 +1,5 @@
 extends Node
+## Bảo vệ: V01-11 "tắt mở lại game vẫn giữ cài đặt; không có nút bấm nào không hoạt động"; V01-14, V01-16, V03-05, V03-07 ở từng bài.
 ## Test menu, cài đặt, cập nhật; chạy headless: godot --headless --path game -- --menu-test <bài>
 ##   write, read   đổi mọi cài đặt rồi thoát; tiến trình sau mở lại phải thấy đúng giá trị và đã được áp
 ##   broken        file cài đặt hỏng, thiếu khóa, sai kiểu; --reset-settings, --windowed

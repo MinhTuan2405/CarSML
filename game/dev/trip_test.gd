@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe"; mục 44.
 ## Lưu chuyến đi trong cảnh chơi thật: lái tới giữa tuyến, lưu, bỏ cả cảnh, dựng lại từ file, so trạng thái, chạy tiếp trùng với xe
 ## không dừng, rồi lái tới đích. Kèm xe số sàn và file hỏng. Phần menu ở trip_menu_test.gd, mạng đường có nút giao ở net_trip_test.gd.
 ## File lưu nằm ở thư mục tạm riêng, xóa khi xong, không đụng user:// của máy.

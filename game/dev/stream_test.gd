@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-06 "đi hết tuyến không khựng khi tải"; mục 9, 10.
 ## Test tải cảnh theo đoạn (world/stream.gd) trên tuyến đang chơi, headless, không cần model:
 ## stream_fast     vật dò chạy 230 km/h theo tuyến: dưới bánh luôn có mặt đường, không lần nào phải gắn vội, số đoạn đang giữ không vượt
 ##                 ngưỡng, biển và đèn có mặt trước khi vào tầm nhìn thấy

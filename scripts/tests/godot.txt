@@ -1,85 +1,85 @@
 # Mọi bài Godot của scripts/test.sh, một dòng một bài. Thêm bài: thêm dòng ở đây và một dòng trong docs/tests.md (thiếu thì test.sh báo FAIL).
 #
 # tên    như trong docs/tests.md; log là .scratch/logs/<tên>.log
-# CPU    ngân sách, giây CPU: khoảng gấp đôi số đo lúc máy bận. Vượt thì cuối test.sh in cảnh báo. Bài mới quá 10 giây phải có lý do trong docs/tests.md
+# CPU    ngân sách, giây CPU: gấp đôi số đo lúc máy bận (tải 35 trên 24 luồng), ít nhất 5. Vượt thì cuối test.sh in cảnh báo. Bài mới quá 10 giây phải có lý do trong docs/tests.md
 # RAM    GB lúc nhiều nhất, để không chạy quá nhiều bài nặng cùng lúc
 # hạn    giây đồng hồ, quá thì dừng và tính là FAIL
 # user   thư mục user:// riêng của bài. Bài cùng tên thư mục thì chạy nối tiếp theo thứ tự trong bảng này, "-" là không cần
 # lệnh   tham số của Godot sau `--headless`; @ là `--path game`, 60 là `--fixed-fps 60`, mute là `--audio-driver Dummy`
 #
 # tên                    CPU  RAM  hạn  user        lệnh
-smoke-linux                8  0.3   60  -           @ -- --smoke-test
+smoke-linux                5  0.3   60  -           @ -- --smoke-test
 
 # Lái trong cảnh thật
-drive-hnhp_traffic       180  1.6  400  -           60 @ -- --drive-test hnhp_traffic
-drive-hnhp_guide         110  1.6  400  -           60 @ -- --drive-test hnhp_guide
-drive-hnhp_drive          90  1.6  400  -           60 @ -- --drive-test hnhp_drive
-drive-hnhp_queue         120  1.5  400  -           60 @ -- --drive-test hnhp_queue
-drive-hnhp_trip          150  1.6  400  -           60 @ -- --drive-test hnhp_trip
-drive-hnhp_scene         180  1.6  400  -           60 @ -- --drive-test hnhp_scene
-drive-hnhp_signs         100  1.3  400  -           60 @ -- --drive-test hnhp_signs
-drive-hnhp_lamps          60  1.4  400  -           60 @ -- --drive-test hnhp_lamps
-drive-hnhp_seams          12  0.4  400  -           60 @ -- --drive-test hnhp_seams
-drive-stream_lanes       110  1.7  400  -           60 @ -- --drive-test stream_lanes
-drive-stream_quit         75  1.3  400  -           60 @ -- --drive-test stream_quit
-drive-stream_rebuild     150  1.6  400  -           60 @ -- --drive-test stream_rebuild
-drive-stream_fast         60  1.5  400  -           60 @ -- --drive-test stream_fast
-drive-poles               90  1.6  400  -           60 @ -- --drive-test poles
-drive-poles_ct            12  0.9  400  -           60 @ -- --drive-test poles_ct
+drive-hnhp_traffic       210  1.6  400  -           60 @ -- --drive-test hnhp_traffic
+drive-hnhp_guide         130  1.6  400  -           60 @ -- --drive-test hnhp_guide
+drive-hnhp_drive          85  1.6  400  -           60 @ -- --drive-test hnhp_drive
+drive-hnhp_queue         130  1.5  400  -           60 @ -- --drive-test hnhp_queue
+drive-hnhp_trip          140  1.6  400  -           60 @ -- --drive-test hnhp_trip
+drive-hnhp_scene         150  1.6  400  -           60 @ -- --drive-test hnhp_scene
+drive-hnhp_signs         170  1.3  400  -           60 @ -- --drive-test hnhp_signs
+drive-hnhp_lamps          85  1.4  400  -           60 @ -- --drive-test hnhp_lamps
+drive-hnhp_seams          10  0.4  400  -           60 @ -- --drive-test hnhp_seams
+drive-stream_lanes       120  1.7  400  -           60 @ -- --drive-test stream_lanes
+drive-stream_quit         85  1.3  400  -           60 @ -- --drive-test stream_quit
+drive-stream_rebuild     140  1.6  400  -           60 @ -- --drive-test stream_rebuild
+drive-stream_fast         55  1.5  400  -           60 @ -- --drive-test stream_fast
+drive-poles              150  1.6  400  -           60 @ -- --drive-test poles
+drive-poles_ct            10  0.9  400  -           60 @ -- --drive-test poles_ct
 drive-net_trip            35  1.2  400  -           60 @ -- --drive-test net_trip
-drive-net_left            35  0.9  400  -           60 @ -- --drive-test net_left
-drive-net_straight        35  0.9  400  -           60 @ -- --drive-test net_straight
-drive-net_merge           35  0.9  400  -           60 @ -- --drive-test net_merge
+drive-net_left            25  0.9  400  -           60 @ -- --drive-test net_left
+drive-net_straight        25  0.9  400  -           60 @ -- --drive-test net_straight
+drive-net_merge           25  0.9  400  -           60 @ -- --drive-test net_merge
 drive-net_traffic         10  0.4  400  -           60 @ -- --drive-test net_traffic
 drive-net_seams           10  0.3  400  -           60 @ -- --drive-test net_seams
-drive-net_view            10  0.4  400  -           60 @ -- --drive-test net_view
-drive-guide_missed_exit   35  0.9  400  -           60 @ -- --drive-test guide_missed_exit
-drive-guide_wrong_turn    30  0.9  400  -           60 @ -- --drive-test guide_wrong_turn
-drive-guide_right         30  0.9  400  -           60 @ -- --drive-test guide_right
+drive-net_view             5  0.4  400  -           60 @ -- --drive-test net_view
+drive-guide_missed_exit   25  0.9  400  -           60 @ -- --drive-test guide_missed_exit
+drive-guide_wrong_turn    25  0.9  400  -           60 @ -- --drive-test guide_wrong_turn
+drive-guide_right         20  0.9  400  -           60 @ -- --drive-test guide_right
 drive-guide_no_way        15  0.9  400  -           60 @ -- --drive-test guide_no_way
-drive-route               30  0.9  400  -           60 @ -- --drive-test route
-drive-manual              30  0.9  400  -           60 @ -- --drive-test manual
-drive-gamepad             30  0.9  400  -           60 @ -- --drive-test gamepad
+drive-route               20  0.9  400  -           60 @ -- --drive-test route
+drive-manual              20  0.9  400  -           60 @ -- --drive-test manual
+drive-gamepad             25  0.9  400  -           60 @ -- --drive-test gamepad
 drive-gamepad_parts       15  0.9  400  -           60 @ -- --drive-test gamepad_parts
-drive-chase               30  0.9  400  -           60 @ -- --drive-test chase
-drive-chase_blocks        20  0.9  400  -           60 @ -- --drive-test chase_blocks
-drive-trip                30  1.0  400  -           60 @ -- --drive-test trip
-drive-camera              32  0.9  400  -           60 @ -- --drive-test camera
-drive-controls            30  1.0  400  -           60 @ -- --drive-test controls
-drive-crash               22  0.9  400  -           60 @ -- --drive-test crash
-drive-keys                12  0.9  400  -           60 @ -- --drive-test keys
+drive-chase               20  0.9  400  -           60 @ -- --drive-test chase
+drive-chase_blocks        15  0.9  400  -           60 @ -- --drive-test chase_blocks
+drive-trip                25  1.0  400  -           60 @ -- --drive-test trip
+drive-camera              25  0.9  400  -           60 @ -- --drive-test camera
+drive-controls            25  1.0  400  -           60 @ -- --drive-test controls
+drive-crash               15  0.9  400  -           60 @ -- --drive-test crash
+drive-keys                10  0.9  400  -           60 @ -- --drive-test keys
 drive-manual_keys         15  0.9  400  -           60 @ -- --drive-test manual_keys
-drive-brake               12  0.9  400  -           60 @ -- --drive-test brake
-drive-hill                12  0.9  400  -           60 @ -- --drive-test hill
-drive-lights              16  1.2  400  -           60 @ -- --drive-test lights
-drive-shifter             13  0.9  400  -           60 @ -- --drive-test shifter
-drive-signs               30  0.9  400  -           60 @ -- --drive-test signs
-drive-town                12  0.8  400  -           60 @ -- --drive-test town
-drive-town_drive          18  0.8  400  -           60 @ -- --drive-test town_drive
+drive-brake               10  0.9  400  -           60 @ -- --drive-test brake
+drive-hill                10  0.9  400  -           60 @ -- --drive-test hill
+drive-lights              15  1.2  400  -           60 @ -- --drive-test lights
+drive-shifter             10  0.9  400  -           60 @ -- --drive-test shifter
+drive-signs               35  0.9  400  -           60 @ -- --drive-test signs
+drive-town                10  0.8  400  -           60 @ -- --drive-test town
+drive-town_drive          15  0.8  400  -           60 @ -- --drive-test town_drive
 # Model người và xe máy khớp bảng data/people/models.json; clone mới chưa dựng model thì bài tự bỏ qua phần file.
 people                     5  0.3  170  -           @ -- --people test
-gauges                    12  0.9  170  -           mute 60 @ res://dev/gauge_test.tscn
+gauges                    10  0.9  170  -           mute 60 @ res://dev/gauge_test.tscn
 car-audio                  5  0.2   60  -           mute @ --script res://audio/car_audio_test.gd
 
 # Chọn card, giới hạn FPS. plain-game là game mở như người chơi mở, scripts/test.sh xét bằng check_frame_limit
 gpu-logic                  5  0.3  280  gpu-logic   mute @ -- --gpu-test logic
 gpu-relaunch              10  0.3  280  gpu-relaunch mute @ -- --gpu-test relaunch
-gpu-cap                   12  0.9  280  gpu-cap     mute @ -- --gpu-test cap
-plain-game                35  1.3  170  plain       mute @ --print-fps --quit-after 500
+gpu-cap                   10  0.9  280  gpu-cap     mute @ -- --gpu-test cap
+plain-game                40  1.3  170  plain       mute @ --print-fps --quit-after 500
 
 # Menu, cài đặt, cập nhật. read sau write và trip_back sau trip: tiến trình khác, cùng thư mục, tức là "tắt mở lại game"
-menu-trip                 35  1.4  170  trip        60 @ -- --menu-test trip
-menu-trip_back           110  1.8  170  trip        60 @ -- --menu-test trip_back
+menu-trip                 45  1.4  170  trip        60 @ -- --menu-test trip
+menu-trip_back            85  1.8  170  trip        60 @ -- --menu-test trip_back
 menu-trip_roads           85  1.7  170  trip_roads  60 @ -- --menu-test trip_roads
-menu-routes               35  1.3  170  routes      60 @ -- --menu-test routes
+menu-routes               40  1.3  170  routes      60 @ -- --menu-test routes
 menu-buttons              35  1.3  170  buttons     60 @ -- --menu-test buttons
-menu-controls             30  1.3  170  controls    60 @ -- --menu-test controls
+menu-controls             40  1.3  170  controls    60 @ -- --menu-test controls
 menu-layout               30  1.3  170  layout      @ -- --menu-test layout
-menu-fps                  30  1.3  170  fps         @ -- --menu-test fps
+menu-fps                  40  1.3  170  fps         @ -- --menu-test fps
 menu-write                 5  0.3  170  a           @ -- --menu-test write
-menu-read                 28  1.2  170  a           @ -- --menu-test read
-menu-offer                22  1.2  170  offer       @ -- --menu-test offer
-menu-quit                 20  1.2  170  quit        @ -- --menu-test quit
-menu-safe                 20  1.2  170  safe        @ -- --safe-mode --menu-test safe
+menu-read                 25  1.2  170  a           @ -- --menu-test read
+menu-offer                30  1.2  170  offer       @ -- --menu-test offer
+menu-quit                 25  1.2  170  quit        @ -- --menu-test quit
+menu-safe                 30  1.2  170  safe        @ -- --safe-mode --menu-test safe
 menu-broken                5  0.3  170  broken      @ -- --menu-test broken
 menu-update                5  0.3  170  update      @ -- --menu-test update

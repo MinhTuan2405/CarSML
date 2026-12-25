@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-01 (góc phố mẫu); mục 15.
 ## Test góc phố mẫu, không cần card đồ họa và model: --drive-test town (dựng phố) và --drive-test town_drive (lái qua, đâm vào nhà).
 
 const TownSample := preload("res://dev/town_sample.gd")

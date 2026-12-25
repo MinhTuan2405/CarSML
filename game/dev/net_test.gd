@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-02 "sửa file dữ liệu là đổi được đường", V03-04 (dừng đèn đỏ); mục 16, 49.
 ## Test mạng đường thử (data/roads/thu_nut_giao.json), chạy qua `--drive-test <bài>`:
 ## net_merge  Phố Nam, rẽ phải ở ngã tư, thẳng qua ngã ba, đường dẫn, nhập cao tốc, ra ở lối ra.
 ## net_straight  Đi thẳng qua ngã tư, vòng lại và rẽ thẳng qua lần hai.   net_left  Rẽ trái ở ngã tư và ở ngã ba.

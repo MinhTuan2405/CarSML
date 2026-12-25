@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-05 "rẽ sai thì GPS dẫn lại được đến đích".
 ## `--drive-test hnhp_guide`: trên tuyến đang chơi, tài xế rẽ phải ở ngã tư thứ hai trong phố thay vì đi thẳng, rồi theo đường mới của GPS về
 ## lại tuyến; đoạn cao tốc sau đó giống hệt hnhp_drive nên xe nhảy tới gần đích rồi chạy nốt. Đo luôn thời gian tính lại đường từ nhiều chỗ trên mạng.
 

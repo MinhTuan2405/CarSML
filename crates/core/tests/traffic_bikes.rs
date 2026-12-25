@@ -1,3 +1,4 @@
+//! Bảo vệ: V04-02 "xe máy đi chung với ô tô không xuyên nhau"; mục 25.
 //! Các ca nhỏ của xe máy, mỗi ca một điều; và ca âm: bộ kiểm phải bắt được lỗi của xe hẹp. Chạy 30 phút ở `traffic_long.rs`.
 
 mod traffic_common;
@@ -272,7 +273,6 @@ fn a_car_turning_right_lets_the_motorbike_beside_it_go_first() {
     audit.finish();
 }
 
-/// Ô tô xi nhan rẽ phải đứng chờ đèn đỏ: xe máy tới sau ở lại sau đuôi nó. Ô tô đi thẳng thì xe máy len lên cạnh.
 /// Ô tô đi thẳng và xe máy rẽ trái từ sát lề cùng đứng ở vạch, vướng đường nhau, dòng xe ngược chiều kéo dài. Ô tô chờ đã lâu nên được đi
 /// trước; được quyền là nó nối theo chiếc xe đang chạy đi ở xa phía trước, và không được vì thế mà mất lượt.
 #[test]
@@ -318,6 +318,7 @@ fn a_car_that_waited_long_keeps_its_turn_behind_a_car_driving_away() {
     audit.finish();
 }
 
+/// Ô tô xi nhan rẽ phải đứng chờ đèn đỏ: xe máy tới sau ở lại sau đuôi nó. Ô tô đi thẳng thì xe máy len lên cạnh.
 #[test]
 fn does_not_slip_in_on_the_right_of_a_car_about_to_turn_right() {
     let ends = |exit: &str| {

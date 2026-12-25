@@ -1,4 +1,5 @@
 extends Node
+## Bảo vệ: V01-06 "đi từ đầu đến cuối không rơi khỏi đường, không vướng vật vô hình" (route, crash), V02-02 (manual), V01-08 (keys).
 ## Test tự động, chạy headless: godot --headless --fixed-fps 60 --path game -- --drive-test route|manual|crash|keys|controls|camera|brake|manual_keys|lights|gamepad|gamepad_parts|chase|chase_blocks|hill|shifter|trip
 ## route  Tài xế máy lái từ điểm đầu tới điểm cuối bằng `CarSim.set_input`, có giao thông: phải tới đích, không rời mặt
 ##        đường, không khựng vì vật vô hình, không đụng xe khác.

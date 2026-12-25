@@ -1,3 +1,4 @@
+//! Bảo vệ: V03-02; mục 49 (báo lỗi dữ liệu bản đồ).
 //! Lỗi dữ liệu phải nêu đúng dòng, đúng tên và lý do.
 
 mod road_common;

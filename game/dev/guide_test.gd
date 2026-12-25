@@ -1,4 +1,5 @@
 extends "res://dev/test_steps.gd"
+## Bảo vệ: V03-05 "rẽ sai thì GPS dẫn lại được đến đích"; mục 33.
 ## Test chỉ đường trong cảnh thật, trên data/roads/thu_chi_duong.json, chạy qua `--drive-test <bài>`. Tài xế máy chỉ dùng ga, phanh, vô lăng:
 ## guide_right        Đi đúng: không tính lại lần nào, chỉ dẫn đổi đúng lúc qua nút, quãng còn lại giảm về 0.
 ## guide_wrong_turn   Đi thẳng ở ngã tư thay vì rẽ phải, rồi theo đường mới của GPS: tới đích.

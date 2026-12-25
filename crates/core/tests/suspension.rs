@@ -1,3 +1,4 @@
+//! Bảo vệ: V02-01 "test mục 18 phần treo và lốp đạt"; mục 18.
 //! Hệ thống treo và lốp: bộ test mục 18 phần chưa có ở driving.rs, collision.rs, frame_rate.rs.
 //! Xem số đo: `cargo test -p carsml-core --test suspension -- --nocapture`.
 

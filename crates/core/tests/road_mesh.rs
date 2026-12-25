@@ -1,3 +1,4 @@
+//! Bảo vệ: V03-02 "sửa file dữ liệu là đổi được đường", V03-03; mục 16.
 //! Lưới của đường: không khe hở, không chồng mặt, đúng độ cao; vạch nằm trên mặt đường; sửa dữ liệu là lưới đổi theo.
 
 mod road_common;

@@ -1,4 +1,5 @@
 extends "res://dev/trip_test.gd"
+## Bảo vệ: V03-07 "mở lại đúng vị trí và trạng thái xe" khi tuyến qua một nút giao nhiều lần; V04-01 (xếp xe quanh người chơi).
 ## Lưu chuyến và giao thông trên mạng đường có nút giao (data/roads/thu_nut_giao.json), chạy qua `--drive-test <bài>`:
 ## net_trip  Lưu ngay sau khi rẽ phải ở ngã tư, dựng lại cảnh, vào đúng chỗ, lái tiếp (tới đích rồi xóa file: bài trip). Rồi lưu giữa ngã tư ở lượt qua thứ
 ##           hai của tuyến đi thẳng: mở lại vẫn phải ở lượt hai. Chuyến của tuyến khác thì bị từ chối.

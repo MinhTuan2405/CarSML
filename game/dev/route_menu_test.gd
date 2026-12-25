@@ -1,4 +1,5 @@
 extends RefCounted
+## Bảo vệ: V03-05 (chọn tuyến); mục 12.
 ## Màn hình chọn tuyến, do menu_test.gd gọi (`--menu-test routes`): danh sách khớp dữ liệu, chọn tuyến, đổi đường, bản đồ bằng chuột và phím,
 ## bắt đầu đúng tuyến; mọi nút đều ăn. Rồi chuyến đang lưu ở mạng khác mạng mặc định, và chuyến đã tính lại đường: mở lại game vẫn đúng chỗ.
 
