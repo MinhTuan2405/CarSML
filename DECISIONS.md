@@ -708,3 +708,20 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   nhường xe nên chạy khác hẳn.
 - **Không đổi mức tối ưu của lõi trong bản dev**: `opt-level` 3 chỉ bớt khoảng 14% CPU của bài giao thông, trong khi mỗi lần sửa lõi phải dịch lâu hơn.
 - **`docs/tests.md` là bảng kiểm kê sống**: `test.sh` so nó với danh sách bài có thật, lệch thì FAIL. Thời gian trong bảng là số lúc làm ticket, không cập nhật từng lần.
+
+## 2026-12-25: Người đi bộ (V04-03)
+
+- **Người là một phần của lõi giao thông**, chạy cùng nhịp 20 Hz, nhưng có dòng số ngẫu nhiên riêng: bật hay tắt người không đổi cách sinh xe. Vỉa hè và mỗi chỗ qua đường là một lưới ô (0,3 m dọc,
+  0,1 m ngang); mỗi người chọn ô kế tiếp rẻ nhất trong vài mét tới, tính cả chỗ người khác sắp tới. Đã cân nhắc lực đẩy kiểu "social force": khó bảo đảm không ai xuyên cột hay bước xuống lòng đường.
+- **Vật trên vỉa hè là một file dữ liệu** (`data/people/sidewalk_<mạng>.json`, ghi từ cảnh bằng `game/dev/traffic_sidewalk.gd`), lõi không hỏi cảnh: cảnh tải theo đoạn, sau khi người đã đi rồi, và
+  test lõi không có Godot. Đổi cách bày vỉa hè mà quên ghi lại thì `hnhp_scene` báo FAIL.
+- **Vỉa hè có nhiều khúc chỉ lọt một người** (cây, dãy xe máy đỗ). Chặn hẳn những khúc đó thì vỉa hè vỡ thành hơn 100 mảnh, nên giữ lại và coi mỗi khúc là một cái cổng: mỗi chiều được ưu tiên 20 giây, chiều kia lùi ra
+  chỗ rộng. Ưu tiên theo từng người thì đám đông lẫn lộn kẹt mãi. Hai người lách qua nhau gần nhất 0,28 m giữa hai tâm `[ước]`: nghiêng vai chứ không xuyên nhau.
+- **Pha cho người đi bộ suy từ đèn của xe**: bước xuống khi mọi làn cắt vạch đều không xanh và còn đủ giờ qua hết, hay qua tới dải phân cách đủ rộng. Chưa có đèn cho người đi bộ; muốn có thì cần model đèn và một ticket riêng.
+- **Xe thấy người bằng một chỗ bị chiếm ngang cả làn** ở chỗ qua đường, đúng cách V04-02 đã chừa sẵn, cộng một lần nhìn cuối (`someone_before`) cho người đứng ngay trước thân xe. Người đứng trên vỉa hè không chiếm chỗ, nên xe
+  không phanh vô cớ.
+- **Chạm người chỉ ghi sự kiện** (`Event::Struck`, tín hiệu `struck` của `traffic.gd`): ai, ở đâu, tốc độ xe, có trên vạch không, đèn đang màu gì. Không kết luận lỗi, không có hiệu ứng thương tích (mục 27); v0.5 dùng sự
+  kiện này.
+- **Xe máy không rẽ cắt qua đầu người chơi đang đi cạnh**: lỗi có từ V04-02, lộ ra khi có người đi bộ làm dòng xe chậm lại. Nó giữ hay trả lượt vào nút như ô tô nhường xe máy bên phải (`is_hooked`).
+- **Tài xế máy của test nhìn cả người** (`dev/traffic_sense.gd`). Trên tuyến này vạch nào cũng có đèn, nên gặp người trước mũi xe lúc xanh là chuyện may rủi; ca "đèn vừa xanh mà còn người trên vạch" được dựng riêng ở
+  `hnhp_queue`, kèm ca âm là tài xế không nhìn.

@@ -77,6 +77,10 @@ luôn nhường xe đi ngược chiều. Nút có đèn mà ghi khóa này là l
 không lên đường dẫn và cao tốc, nên trong phố chúng đông hơn ô tô nhiều lần; loại xe và cách lái ở `data/traffic/vehicles.toml`. Mạng không ghi thì dùng danh sách
 `traffic` của tuyến: xếp đúng các xe đó lúc mở cảnh.
 
+**Người đi bộ**: `"people": {"trung_tam": 70, "dan_cu": 55, "ven_do": 25}` trong `traffic` là số người giữ trên vỉa hè của từng `zone` `[ước]`; không ghi là không có ai.
+Chỉ khu có vỉa hè (`trung_tam`, `dan_cu`, `ven_do`) mới nhận. Cây, cột, xe đỗ mà họ phải tránh nằm ở `data/people/sidewalk_<mã file>.json`: đổi đoạn đường trong phố thì ghi lại
+file đó bằng `godot --headless --path game -s res://dev/traffic_sidewalk.gd`, không thì `hnhp_scene` báo FAIL.
+
 ## `segments`: đoạn
 
 | Khóa | Ý nghĩa |

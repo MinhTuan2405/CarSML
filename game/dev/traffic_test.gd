@@ -232,7 +232,7 @@ func _person_beside() -> void:
 		apart = maxf(apart, model.global_position.distance_to(on.at.origin) - on.speed * TICK)
 		var feet: Array[Vector3] = model.feet()
 		# Hai giây đầu còn đang lấy đà.
-		if i > 120 and on.speed > 0.5 and was.size() == feet.size():
+		if i > 120 and on.speed > 0.5 and not feet.is_empty() and was.size() == feet.size():
 			# Bàn chân thấp hơn là chân trụ.
 			var moved := INF
 			for f in feet.size():

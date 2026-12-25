@@ -14,7 +14,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/check-environment.sh` | Báo công cụ còn thiếu |
 | `scripts/test.sh --quick` | Tầng nhanh, trong lúc sửa: fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test. Khoảng 20 giây khi đã dựng sẵn, ngân sách 2 phút. `--only <bài>...` chỉ build rồi chạy vài bài Godot, thí dụ `--only hnhp_queue menu-buttons` |
 | `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. Khoảng 2,5 phút. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
-| `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: 300 lượt giao thông 30 phút, có mật độ ngoài mức game. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** Khoảng 6 phút. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>` |
+| `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: 425 lượt giao thông 30 phút, có mật độ ngoài mức game. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** Khoảng 6 phút. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <người> <seed>` |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
@@ -55,6 +55,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
   chỉ là hàm của thời gian.
 - `crates/core/src/traffic`: xe do máy lái, nhịp cố định 20 Hz, tất định theo seed. `spec.rs` đọc `data/traffic/vehicles.toml`, `map.rs` đường chạy dựng từ mạng, `follow.rs` giữ khoảng cách,
   `junction.rs` nhường và vào nút, `lanes.rs` đổi làn, `player.rs` tránh người chơi, `spawn.rs` vào ra ở đầu cụt, `body.rs` hộp xe và va chạm, `bike.rs` xe máy (vị trí ngang liên tục, giữ chỗ trước khi dời, luồn, điểm mù), `sim.rs` ghép lại (`Traffic`). Ca nhỏ của xe máy ở `tests/traffic_bikes.rs`.
+- `crates/core/src/traffic/walkers` (V04-03): người đi bộ, cùng nhịp với xe. `ways.rs` vỉa hè và chỗ qua đường thành lưới ô, vật chắn, khúc hẹp; `step.rs` đi, tránh nhau; `cross.rs` chờ, qua đường, xe nhường người; `spawn.rs` ra vào ở cửa nhà. Ca nhỏ ở `tests/traffic_walkers.rs`, bộ kiểm ở `tests/traffic_common/people.rs`.
 - `crates/core/src/lights.rs`: luật đèn, xi nhan (nhịp nháy, tự trả), còi, gạt mưa.
 - `crates/core/src/save`: chuyến đi đang lưu: định dạng có version và checksum (`format.rs`), ghi an toàn và bản dự phòng (`store.rs`). Trạng thái xe lấy ra, đặt lại ở
   `vehicle/sim/snapshot.rs`; thêm trường vào `VehicleSim` thì trình biên dịch bắt khai ở đó. Đổi hình dạng file lưu thì tăng `VERSION` và thêm một bước vào `MIGRATIONS`.
@@ -62,7 +63,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
   `CarLights` (đèn; `car_lights.rs`), `CarSmlTrip` (file lưu chuyến đi; `trip.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`), `CarSmlRoads` (mạng đường; `roads.rs`), `CarSmlTraffic` (xe do máy lái; `traffic.rs`).
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
-  định dạng ở [README](data/roads/README.md). `data/signs/signs.json`: biển báo, căn cứ và phần chưa đối chiếu của từng mã ([README](data/signs/README.md)). `data/traffic/vehicles.toml`: xe do máy lái và kiểu tài xế. `data/people/`: bảng mô tả người và xe máy (node, clip, tốc độ bước, cách ghép; [README](data/people/README.md)). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
+  định dạng ở [README](data/roads/README.md). `data/signs/signs.json`: biển báo, căn cứ và phần chưa đối chiếu của từng mã ([README](data/signs/README.md)). `data/traffic/vehicles.toml`: xe do máy lái và kiểu tài xế. `data/people/`: `sidewalk_<mạng>.json` là các vật trên vỉa hè, đổi mạng đường hay cách bày vỉa hè thì ghi lại bằng `dev/traffic_sidewalk.gd`; bảng mô tả người và xe máy (node, clip, tốc độ bước, cách ghép; [README](data/people/README.md)). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
 - `scripts/`: build và test; `scripts/tests/`: bảng bài Godot, ngân sách CPU, bộ chạy (`run.py`), ca âm của nó ở `scripts/test-runner.sh`. `tools/`: tải và xử lý model, chụp ảnh.
 
@@ -112,6 +113,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `traffic/bike_model.gd`, `traffic/bike_rig.gd` | Hình một xe máy có một hoặc hai người: bản xa nướng thành một mặt lưới gồm cả đèn, vẽ bằng `bike_far.gdshader` (cũng là bóng đổ và hình trong gương); bản gần có xương, bánh quay, ghi đông lái, nghiêng khi vào cua |
 | `traffic/car_lamps.gd` | Đèn của xe do máy lái: gộp các mặt `Lamp_*` của model thành một lưới, đèn nào sáng là tham số riêng từng xe (`lit`); `car_lamps.gdshader` kính đèn, `car_halo.gdshader` quầng sáng ban đêm. Ngưỡng đèn phanh, nhịp nháy ở `crates/godot/src/traffic_lamps.rs` |
 | `traffic/car_beams.gd` | Vệt sáng trên mặt đường lúc trời tối, chỉ cho vài xe gần nhất (`MOST`) |
+| `traffic/walkers.gd`, `traffic/walker_model.gd` | Người đi bộ: kho hình quanh người chơi, thân va chạm cho người ở gần (con của `traffic`); một người: bản gần, bản xa, clip khớp tốc độ. `traffic.people` là số người, tín hiệu `struck` khi xe người chơi chạm ai |
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
 | `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi sau `Settings.start` và trước `Shell`: ghi log card, rồi các file dưới |
