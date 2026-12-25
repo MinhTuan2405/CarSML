@@ -684,7 +684,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Điểm mù chỉ được ghi lại** (`Event::BlindSpot`, tín hiệu `blind_spot` của `traffic.gd`), chưa ai dùng: cho V04-05 và v0.5.
 - **Va chạm với người chơi xét cả chỗ của xe ở nhịp trước**, vì cảnh vẽ (và thân va chạm) còn đang ở đó: xe máy đi 0,5 m mỗi nhịp mà chỉ dài 1,9 m nên húc trúng đuôi nó từng không được báo.
 - **Hình có hai bản**. Bản xa nướng xe, người và đèn thành **một mặt lưới, một vật liệu** (`bike_far.gdshader`), màu sơn, màu áo, đèn sáng là tham số riêng từng xe: bản đầu để mỗi phần một mặt lưới và đèn riêng
-  thì phố mất hơn 20 FPS. Bản này đứng yên, dùng chung cho cả đàn, cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
+  thì phố mất hơn 20 FPS. Bản này đứng yên, dùng chung cho cả đàn. Gương chiếu hậu của nó dựng lại lúc nướng
+  (bản rút gọn của model chỉ có hai hộp đen không cần, nhìn trong gương của người chơi như ô che trước ngực), đèn trước có tim sáng, choá, viền. Nó cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
   kho chung và mỗi khung hình ráp thêm nhiều nhất một. Kiểu xe, người, màu áo lấy từ seed của chuyến và số của xe.
 - **Đèn trước xe máy luôn bật, cả ban ngày**; đèn của bản gần và quầng sáng dùng lại `car_lamps.gd`.
 - **`traffic.gd` giữ sẵn hình và hình va chạm của từng xe trong thân xe (`Shell`)** thay vì hỏi cây node ở mỗi khung hình: phần đặt 220 xe giảm từ 0,8 xuống khoảng 0,3 ms.
