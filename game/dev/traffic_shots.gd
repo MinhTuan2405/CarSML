@@ -228,7 +228,9 @@ func _lamps_close() -> void:
 				_main.traffic.cars()[other].visible = other == ids[i]
 			var way := -1.0 if end == "dau" else 1.0
 			var half: float = _main.traffic.size_of(ids[i]).z / 2
-			_above.look_at_from_position(body.transform * Vector3(1.6, 1.6, way * (half + 4.0)), body.transform * Vector3(0, 0.8, way * half))
+			# Xe máy đi sát lề: đứng về phía lòng đường mà nhìn, kẻo vướng thùng rác, thân cây.
+			var side := -1.6 if _main.traffic.is_bike(ids[i]) else 1.6
+			_above.look_at_from_position(body.transform * Vector3(side, 1.6, way * (half + 4.0)), body.transform * Vector3(0, 0.8, way * half))
 			_above.make_current()
 			await _save("den_%s_%s" % [end, kinds[i]])
 	for other in ids:

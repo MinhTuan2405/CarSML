@@ -273,6 +273,18 @@ chuyến lái: tài xế máy giờ dừng đèn đỏ và bám xe trước nên
 máy, cặp đo liền nhau không thấy giảm. Số nguồn sáng rọi đường, đo ở phố lúc đêm (`--at pho --night --low-beam`, hai lần mỗi mức): 1 nguồn 71,6 / 70,8 FPS, GPU 8,8 ms; 4 nguồn
 71,7 / 70,5, 9,0 ms; 8 nguồn 71,6 / 71,6, 9,0 ms.
 
+Có xe máy (V04-02: 90 ô tô và 130 xe máy, trước là 90 ô tô), cùng lệnh, cùng máy, 2026-12-25; ba cặp đo xen kẽ trước rồi sau vì máy chủ lúc bận lúc rảnh:
+
+| Cặp | Trước: trung bình, 1% thấp | Sau: trung bình, 1% thấp | Khung trên 33 ms, trước và sau | Tải CPU: đầu, giữa, cuối cặp |
+|---|---|---|---|---|
+| 1 | 75,5, 43,0 | 76,7, 29,1 | 11 và 182 | 17, 9, 2 |
+| 2 | 88,5, 66,6 | 76,4, 45,8 | 0 và 1 | 2, 2, 10 |
+| 3 | 78,2, 38,1 | 74,7, 33,2 | 8 và 65 | 10, 39, 5 |
+
+**Mức Cao vẫn trên 60 FPS trung bình ở cả ba lần.** Lúc máy rảnh, đo riêng ở phố (`--at pho`, ba cặp, tải 2-9): 82,8 / 82,0 / 82,1 trước, 73,3 / 74,0 / 75,6 sau, tức xe máy lấy khoảng 8 FPS. Cả tuyến thì chênh
+nhiều hơn một phần vì tài xế máy ở trong phố lâu hơn (khoảng 475 giây so với 333 tới 390). Các đợt khung trên 33 ms nằm ở chỗ khác nhau mỗi lần, và mọi phần của khung cùng chậm, nên coi là do máy bận; chưa đo được loạt
+nào lúc máy rảnh suốt. Lệnh vẽ nhiều nhất 2026 lên 2130; phần giao thông ở luồng chính 0,24 lên khoảng 0,7 ms.
+
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
 | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
