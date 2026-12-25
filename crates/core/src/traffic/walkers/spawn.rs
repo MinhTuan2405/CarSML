@@ -365,10 +365,12 @@ impl Traffic {
         self.people.list.retain(|w| w.id != id);
     }
 
-    /// Đặt người này đứng đúng chỗ `at`, hướng về `heading`, để thử bộ kiểm.
+    /// Đặt người này đứng đúng chỗ `at`, hướng về `heading`, để thử bộ kiểm. Trên vỉa hè thì vào lưới như lúc vừa lên bờ.
     pub fn move_walker(&mut self, id: u32, at: Vec3, heading: f64) {
+        let ways = self.people.ways.clone();
         if let Some(w) = self.people.list.iter_mut().find(|w| w.id == id) {
-            (w.at, w.heading, w.next) = (at, heading, None);
+            (w.at, w.heading, w.next) = (at, heading, ways.join(w.way, at));
+            w.cell = w.next.unwrap_or(w.cell);
         }
     }
 }

@@ -71,6 +71,11 @@ impl Traffic {
             let along = gap.dot(ahead);
             let aside = (gap - ahead * along).length();
             if along > 0.0 && aside < APART {
+                // Đã bị chặn mà tới được ô kế trước khi chạm người này thì cứ bước: `way_round` chỉ chọn ô như thế, đứng lại là cả đám đứng mãi.
+                let touch = along - (APART * APART - aside * aside).sqrt();
+                if w.blocked >= SIDESTEP && touch > left {
+                    continue;
+                }
                 let same_way = o.velocity().dot(ahead) > 0.1;
                 let room = along - if same_way { BEHIND } else { APART + 0.05 };
                 want = want.min((o.velocity().dot(ahead).max(0.0) + room / 0.6).max(0.0));

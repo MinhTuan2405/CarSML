@@ -559,6 +559,7 @@ V04-03 "người sang đường tránh xe, không đi xuyên vật"; mục 25, 2
 |---|---|---|---|
 | `a_touch_is_recorded_and_the_person_goes_back_to_the_kerb` | <1 | yêu cầu | Mục 27: chạm người thì ghi đúng một sự kiện, người đứng lại rồi về bờ, không kết luận lỗi |
 | `a_crowded_corner_does_not_spill_onto_the_road` | 2 | chắn lỗi cũ | Góc phố quá đông: người vừa qua tới bờ lách qua lách lại, chân từng thò xuống lòng đường lúc xe xanh |
+| `a_knot_on_the_kerb_comes_undone` | <1 | chắn lỗi cũ | "Không kẹt": bốn người lên bờ sát nhau ở chỗ hẹp cạnh cột từng khóa nhau hơn 240 giây (seed sâu 43022) |
 | `cars_ignore_someone_standing_on_the_sidewalk` | <1 | yêu cầu | Xe không phanh vì người đứng trên vỉa hè |
 | `cars_stop_for_someone_waiting_where_no_lights_are` | <1 | yêu cầu | Vạch không đèn: xe nhường người chờ |
 | `nobody_appears_or_vanishes_near_the_player` | <1 | yêu cầu | Không ai hiện ra, biến mất trong 60 m quanh người chơi |

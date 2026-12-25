@@ -8,6 +8,7 @@ use carsml_core::road::{LaneId, Network, Turn};
 use carsml_core::signals::Light;
 use carsml_core::traffic::walkers::ways::{Crossing, Post, RADIUS, SHOULDERS};
 use carsml_core::traffic::{Body, Doing, Event, Player, TICK, Traffic, Walker, Why};
+use carsml_core::vehicle::Vec3;
 use traffic_common::people::*;
 use traffic_common::*;
 
@@ -535,6 +536,46 @@ fn people_step_aside_for_each_other_and_for_posts() {
         (last[0] - 222.0).abs() < 1.0 && (last[1] - 178.0).abs() < 1.0,
         "{last:?}"
     );
+}
+
+/// Bốn người vừa sang đường lên bờ ở chỗ hẹp cạnh cột (`dai_lo_2`, bờ của vạch ở `nga_tu_2`), đứng sát nhau, người muốn đi lên kẻ muốn đi xuống: ai
+/// cũng gỡ ra được. Chỗ đứng lấy đúng từ lượt sâu 43022, nơi họ đứng sững hơn 240 giây dù quanh đó trống.
+#[test]
+fn a_knot_on_the_kerb_comes_undone() {
+    let mut t = Traffic::new(network(HNHP), spec(), 1);
+    let posts = posts(HNHP);
+    invite(&mut t, &posts, 0);
+    let places = [
+        (915.4005561472957, 269.5752200557646, 1),
+        (915.1571994894689, 269.3256140440662, 1),
+        (915.693571475445, 269.4353633959951, 1),
+        (915.5151397209249, 269.1276037107421, -1),
+    ];
+    let ids = places.map(|(x, z, dir)| {
+        let to = 255.0 - 25.0 * f64::from(dir);
+        let id = person(
+            &mut t,
+            MAN,
+            ("dai_lo_2", 1, 255.3),
+            0.6,
+            ("dai_lo_2", 1, to),
+        );
+        t.move_walker(id, Vec3::new(x, 0.15, z), 0.0);
+        id
+    });
+    let mut crowd = Crowd::new();
+    crowd.watch(&posts);
+    for i in 1..=(60.0 / TICK) as usize {
+        t.step(i as f64 * TICK, None);
+        crowd.look(&t, None);
+    }
+    for (id, (x, z, _)) in ids.into_iter().zip(places) {
+        let gone = t
+            .walker(id)
+            .is_none_or(|w| flat_distance(w.at, Vec3::new(x, 0.15, z)) > 3.0);
+        assert!(gone, "{}", who(&t, t.walker(id).unwrap()));
+    }
+    crowd.finish();
 }
 
 /// Cùng seed thì cùng một buổi, từng người một.

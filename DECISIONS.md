@@ -825,6 +825,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   test lõi không có Godot. Đổi cách bày vỉa hè mà quên ghi lại thì `hnhp_scene` báo FAIL.
 - **Vỉa hè có nhiều khúc chỉ lọt một người** (cây, dãy xe máy đỗ). Chặn hẳn những khúc đó thì vỉa hè vỡ thành hơn 100 mảnh, nên giữ lại và coi mỗi khúc là một cái cổng: mỗi chiều được ưu tiên 20 giây, chiều kia lùi ra
   chỗ rộng. Ưu tiên theo từng người thì đám đông lẫn lộn kẹt mãi. Hai người lách qua nhau gần nhất 0,28 m giữa hai tâm `[ước]`: nghiêng vai chứ không xuyên nhau.
+- **Người đã bị chặn thì được bước sát người khác, miễn là tới ô kế trước khi chạm.** Lúc đi thường, ai cũng chậm lại khi có người trong 0,34 m phía trước, kể cả đứng chéo. Áp luật đó cho người đang gỡ mình ra khỏi
+  đám đông thì ô trống tìm được cũng không bước tới được: bốn người vừa lên bờ từng khóa nhau hơn 240 giây (tầng sâu, seed 43022). Khoảng cách tối thiểu giữa hai người vẫn giữ nguyên.
 - **Pha cho người đi bộ suy từ đèn của xe**: bước xuống khi mọi làn cắt vạch đều không xanh và còn đủ giờ qua hết, hay qua tới dải phân cách đủ rộng. Chưa có đèn cho người đi bộ; muốn có thì cần model đèn và một ticket riêng.
 - **Người và xe rẽ thay phiên nhau theo chu kỳ đèn.** Hai bên được đi cùng một lúc, và phố ngang chỉ xanh 18 giây, nên người qua đại lộ không ngớt thì xe rẽ không bao giờ đi được (tầng sâu, seed 43003: hơn 240
   giây). Xe đã đứng cộng lại quá 8 giây `[ước]` vì người thì một chu kỳ người ở lại trên vỉa hè trong lúc xe ấy xanh, chu kỳ sau người đi. Đã cân nhắc "ai chờ lâu hơn đi trước": dòng người đều thì lúc nào cũng có
