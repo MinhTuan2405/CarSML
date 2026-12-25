@@ -733,7 +733,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Phố ngang không bị đại lộ bỏ đói ở nút đông.** Mức Ùn tắc có làn phố ngang đứng tới 883 giây, không phải khóa vòng tròn mà vì chỗ trống ở làn ra luôn bị hướng kia lấy trước. Bốn nguyên nhân, sửa ở luật chạy,
   không nới bộ kiểm: (1) xe đã lỡ hơn 12 giây đèn xanh `[ước]` thì hướng kia chừa chỗ cho nó **trên cả bề ngang làn ra**, trước đó xe máy chỉ xét hàng trống bên trái rồi lại đứng ở hàng phải; (2) ai được chừa thì so **lúc bắt đầu
   chờ**, không so số giây đèn xanh đã lỡ, vì đại lộ xanh 28 giây còn phố ngang 18 giây; (3) xe máy chỉ vào nút khi **hàng dọc của chính nó** ở bên kia còn chỗ, không thì chúng đứng nối đuôi chắn giữa nút; (4) người đi bộ và xe rẽ vẫn
-  thay phiên theo chu kỳ, nhưng xe đã lỡ 30 giây đèn xanh `[ước]` thì người ở lại tới khi nó đi, trừ khi bên kia nút còn đầy.
+  thay phiên theo chu kỳ, nhưng xe đã lỡ trọn một pha xanh, 17 giây `[ước]`, thì người ở lại tới khi nó đi, trừ khi bên kia nút còn đầy.
 - **Xe không được thả vào làn ngay trước người đang qua đường** (`has_room`): chỗ chắn của người bị bỏ qua khi xe "không còn dừng kịp", mà xe vừa hiện ra thì luôn không kịp.
 - **Ở Giờ cao điểm và Ùn tắc, giới hạn 25 phút tính cho từng làn**, không cho cả chuyến: một chuyến dò được ở Giờ cao điểm (seed 10) sau 25 phút vẫn trên đường vì 7 phút trong hàng ở `pho_vong_nam` rồi 9 phút ở `ngang_2_nam`, và vẫn nhích đều. Giới hạn 240 giây đứng một chỗ (`STUCK`) giữ nguyên ở mọi mức.
 - **Mức đồ họa Thấp và Vừa chỉ bớt hình, không bớt xe**: vẽ nhiều nhất 90 và 180 xe gần nhất, không bao giờ bỏ xe gần hơn 200 m. Số xe chạy trên đường luôn đúng mức mật độ.

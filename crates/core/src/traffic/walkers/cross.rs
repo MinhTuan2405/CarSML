@@ -39,8 +39,8 @@ const LONGEST_ZEBRA: f64 = 4.0;
 /// Xe bị người qua đường chặn cộng lại lâu hơn mức này (giây) thì người mới tới nhường nó một lượt [ước].
 const LET_CARS_GO: f64 = 8.0;
 /// Xe đứng đầu hàng lỡ chừng này giây đèn xanh, vì bất cứ lý do gì, thì không theo phiên nữa: người ở lại tới khi nó đi [ước]. Pha xanh ngắn nhất là 18
-/// giây, nên đây là gần hai pha.
-const OVERDUE: f64 = 30.0;
+/// giây, nên đây là trọn một pha.
+const OVERDUE: f64 = 17.0;
 /// Người đã qua khỏi mép làn chừng này, m, thì xe làn đó được đi.
 const PAST: f64 = 0.35;
 /// Nhìn xe tới từ xa nhất chừng này, m.
@@ -821,7 +821,7 @@ mod tests {
     }
 
     /// Lỗi V04-04, mức Ùn tắc seed 10 và 15: chu kỳ dành cho xe luôn rơi vào lúc bên kia nút đầy, chu kỳ bên kia có chỗ thì lại tới phiên người. Xe đã lỡ
-    /// gần hai pha xanh thì phiên nào người cũng ở lại, trừ khi bên kia nút vẫn đầy: giữ người lại cũng không giúp gì cho nó.
+    /// trọn một pha xanh thì phiên nào người cũng ở lại, trừ khi bên kia nút vẫn đầy: giữ người lại cũng không giúp gì cho nó.
     #[test]
     fn a_car_long_overdue_goes_before_people_in_any_turn() {
         let stepped = turns_people_take(|car| car.held_up = OVERDUE + 1.0);
