@@ -738,6 +738,9 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   máy rẽ phải từ cùng một làn, đứng ngang nhau, từng khóa cứng cả nút. Cùng ý đó, xe buýt ở cuối làn nhập không chờ xe máy đang đứng yên sau đuôi để chừa chỗ cho chính nó.
 - **Xe máy đã qua vạch vẫn phải để người chơi đang chạy tới bên cạnh đi qua rồi mới rẽ cắt ngang** (`lets_player_by`). Trước đó luật này chỉ thu quyền vào nút, nên hết tác dụng từ lúc xe qua vạch.
 - **Xe xếp sẵn lúc mở cảnh phải dừng êm được trước vạch, kể cả đèn xanh**, vì chưa ai có quyền vào nút; tốc độ tính lặp từ xe đầu hàng về sau tới khi không đổi.
+- **Lỡ chỗ rẽ thì chọn đích khác** (`missed_the_turn`), không vòng quanh khối phố để thử lại: vòng lại là vào đúng đoạn ngắn ấy, lỡ lần nữa; có xe chạy ba vòng, 25 phút, và các xe như vậy làm tắc luôn khối phố nam.
+- **Giờ tới và qua nút tính cả quãng chậm lại trước chỗ rẽ** (`times`), và người chơi chạy nhanh thì được tính từ xa 14 giây `[ước]`. Trước đó xe rẽ trái ước theo tốc độ đang chạy nên cắt ngang mũi người chơi đi ngược chiều.
+- **Gỡ vòng chờ thì chỉ đưa một xe lên đầu, các xe còn lại giữ thứ tự** (`untangle`). Đổi chỗ hai xe thì xe bị đẩy xuống có thể đang nằm trên đường của xe có lượt ở giữa. Xe vừa qua hết vùng cắt mà dừng thì xe sau vẫn xét đuôi thật của nó (`room_before_tail`).
 - **Xe không được thả vào làn ngay trước người đang qua đường** (`has_room`): chỗ chắn của người bị bỏ qua khi xe "không còn dừng kịp", mà xe vừa hiện ra thì luôn không kịp.
 - **Ở Giờ cao điểm và Ùn tắc, giới hạn 25 phút tính cho từng làn**, không cho cả chuyến: một chuyến dò được ở Giờ cao điểm (seed 10) sau 25 phút vẫn trên đường vì 7 phút trong hàng ở `pho_vong_nam` rồi 9 phút ở `ngang_2_nam`, và vẫn nhích đều. Giới hạn 240 giây đứng một chỗ (`STUCK`) giữ nguyên ở mọi mức.
 - **Mức đồ họa Thấp và Vừa chỉ bớt hình, không bớt xe**: vẽ nhiều nhất 90 và 180 xe gần nhất, không bao giờ bỏ xe gần hơn 200 m. Số xe chạy trên đường luôn đúng mức mật độ.

@@ -169,6 +169,9 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::junction::tests::a_van_and_a_bike_parting_side_by_side_do_not_wait_for_each_other` | 0,5 | chắn lỗi cũ | V04-04, dải sâu 83000: xe rẽ trái và xe máy rẽ phải từ cùng làn đứng ngang nhau, chờ nhau mãi |
 | `traffic::junction::tests::a_bike_past_the_line_lets_the_player_by_before_turning_across` | 0,2 | chắn lỗi cũ | V04-04, dải sâu 83000 và `hnhp_guide`: xe máy đã qua vạch rẽ trái cắt ngang mũi người chơi |
 | `traffic::junction::tests::a_bus_merges_ahead_of_bikes_that_stand_back_for_it` | 0,3 | chắn lỗi cũ | V04-04, dải sâu 83000: xe buýt ở cuối làn nhập và xe máy chừa chỗ cho nó chờ nhau, đại lộ kẹt |
+| `traffic::junction::tests::a_bike_stops_for_a_tail_left_in_its_way` | 0,6 | chắn lỗi cũ | V04-04, dải sâu 97000: xe buýt vừa qua hết vùng cắt thì dừng, xe máy chạy vào đuôi nó |
+| `traffic::junction::tests::a_car_slowing_for_its_left_turn_does_not_cut_across_the_player` | 1,0 | chắn lỗi cũ | V04-04, dải sâu 97000: xe rẽ trái ước thời gian quá ngắn, chắn ngang mũi người chơi |
+| `traffic::junction::tests::a_driver_who_misses_the_turn_picks_another_way` | 4,5 | chắn lỗi cũ | V04-04, dải sâu 97000: xe lỡ chỗ rẽ chạy vòng quanh khối phố tới 25 phút |
 | `traffic::junction::tests::a_bus_shut_out_for_a_whole_green_gets_room_kept_for_it` | <0,1 | chắn lỗi cũ | V04-04, mức Ùn tắc: xe nhỏ của hướng kia lấp hết chỗ trống bên kia nút, xe buýt lỡ mãi mọi pha xanh |
 | `traffic::junction::tests::a_turning_bus_stops_clear_of_a_bike_outside_its_lane` | <0,1 | chắn lỗi cũ | V04-09, seed 20000: xe buýt rẽ trái đè lên xe máy còn kẹt ngoài dải làn trong nút |
 | `traffic::lanes::tests::sees_the_player_behind_a_car_that_is_leaving_the_lane` | <0,1 | chắn lỗi cũ | V04-04: ô tô sang làn mà không thấy người chơi khuất sau xe đang rời làn ấy |

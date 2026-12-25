@@ -3,13 +3,15 @@
 use super::bike::TURNING;
 use super::body::Body;
 use super::follow::travel_time;
-use super::map::{Junction, Map, Meeting, PathId, PathKind, own_room};
+use super::map::{EASE, Junction, Map, Meeting, PathId, PathKind, own_room};
 use super::sim::{Car, Slot, TICK, Traffic, Who, Why};
 use crate::road::curve::{direction, right_of, wrap};
 use crate::signals::Light;
 
 /// Xe còn cách vạch quá mức này (m) thì chưa ai phải tính tới nó.
 const FAR: f64 = 130.0;
+/// Riêng người chơi thì tính từ lúc còn cách nút chừng này giây `[ước]`: xe xin quyền từ xa rồi chậm lại để rẽ trái mất 8-10 giây mới qua hết nút.
+const LOOK_OUT: f64 = 14.0;
 /// Phanh êm hơn mức này (m/s²) mà kịp dừng trước vạch thì đèn vàng là phải dừng.
 const SOFT: f64 = 2.0;
 /// Giây hở tối thiểu giữa lúc xe trước ra khỏi chỗ chạm nhau và lúc xe sau tới đó.
@@ -126,7 +128,7 @@ impl Traffic {
     }
 
     /// Trong nút, xe máy vượt lên trước mặt một xe được cấp quyền sớm hơn nó, rồi dừng nhường xe hướng khác có lượt ở giữa; xe ấy lại
-    /// nhường xe đang kẹt sau xe máy: ba bên đứng mãi. Khi tất cả đã đứng yên thì đổi lượt hai xe cùng hướng cho nhau.
+    /// nhường xe đang kẹt sau xe máy: ba bên đứng mãi. Khi tất cả đã đứng yên thì đưa xe máy lên trước các xe ấy.
     fn untangle(&mut self) {
         let still = |t: &Self, i: usize| t.cars[i].v < 0.05;
         // `self.holders` là của nhịp trước, xe trong đó có thể đã rời đường.
@@ -173,14 +175,22 @@ impl Traffic {
                     let mut others = holders.iter().filter(|c| between(c)).copied();
                     others.find(|&c| c != x && self.stands_in_way(x, c))
                 };
-                let (first, order) = match in_way(k) {
-                    None => (k, b.order),
-                    Some(c) if c != i && in_way(c).is_none() => {
-                        (c, self.cars[c].grant.map_or(b.order, |g| g.order))
-                    }
+                let first = match in_way(k) {
+                    None => k,
+                    Some(c) if c != i && in_way(c).is_none() => c,
                     Some(_) => continue,
                 };
-                for (car, order) in [(i, order), (first, a.order)] {
+                // Chỉ đưa một xe lên trước, các xe còn lại giữ thứ tự với nhau. Đổi chỗ hai xe thì xe bị đẩy xuống có thể đang nằm trên đường của một xe có
+                // lượt ở giữa, mà xe ấy không còn phải chờ nó nữa.
+                let mut moved: Vec<usize> =
+                    holders.iter().copied().filter(|c| between(c)).collect();
+                moved.sort_by_key(|&c| self.cars[c].grant.map(|g| g.order));
+                let orders: Vec<u64> = moved
+                    .iter()
+                    .filter_map(|&c| Some(self.cars[c].grant?.order))
+                    .collect();
+                moved.sort_by_key(|&c| c != first);
+                for (car, order) in moved.into_iter().zip(orders) {
                     if let Some(grant) = &mut self.cars[car].grant {
                         grant.order = order;
                     }
@@ -684,11 +694,24 @@ impl Traffic {
             .sum()
     }
 
-    /// (giây tới lúc vào, giây tới lúc ra) khỏi khoảng `zone` khi đi ngay.
+    /// (giây tới lúc vào, giây tới lúc ra) khỏi khoảng `zone` khi đi ngay. Còn trên làn vào mà chạy nhanh hơn mức của đường rẽ thì tính cả quãng chậm lại:
+    /// tính theo tốc độ đang chạy thì xe rẽ trái tưởng mình qua kịp trước mũi xe đi ngược chiều.
     fn times(&self, i: usize, link: PathId, position: f64, zone: (f64, f64)) -> (f64, f64) {
         let car = &self.cars[i];
-        let top = self.map.paths[link].speed_at(0.0).max(car.v).max(3.0);
-        let time = |to: f64| travel_time(to - position, car.v, car.style.accel, top);
+        let turn = self.map.paths[link].speed_at(0.0).max(3.0);
+        let slows = position < 0.0 && car.v > turn;
+        let time = |to: f64| {
+            let distance = to - position;
+            if !slows {
+                return travel_time(distance, car.v, car.style.accel, turn.max(car.v));
+            }
+            // Chạy đều, rồi chậm dần tới đầu đường rẽ, rồi đi đều qua nút.
+            let braking = ((car.v * car.v - turn * turn) / (2.0 * EASE)).min(-position);
+            let cruise = (-position - braking).min(distance.max(0.0));
+            let slowing = braking.min((distance - cruise).max(0.0));
+            let rest = (distance - cruise - slowing).max(0.0);
+            cruise / car.v + 2.0 * slowing / (car.v + turn) + rest / turn
+        };
         (time(zone.0), time(zone.1))
     }
 
@@ -760,9 +783,12 @@ impl Traffic {
                 else {
                     return None;
                 };
-                let waits = g.position(&self.map, other) <= theirs.1 && position <= mine.1;
-                if !waits {
+                if position > mine.1 {
                     return None;
+                }
+                let there = g.position(&self.map, other);
+                if there > theirs.1 {
+                    return self.room_before_tail(i, k, there - theirs.1);
                 }
                 let enter = if self.is_astray(i) || self.is_astray(k) {
                     self.first_touch(i, k, mine.0)
@@ -772,6 +798,28 @@ impl Traffic {
                 Some(enter - 0.6 - position)
             })
             .min_by(f64::total_cmp)
+    }
+
+    /// Xe `k` vừa qua hết vùng cắt được `past` mét rồi dừng. Vùng cắt tính bằng đường đi mẫu ở từng nửa mét, còn thân thật có thể nằm chéo hơn: đuôi nó
+    /// còn vướng đường của xe `i` thì vẫn phải dừng trước đuôi ấy.
+    fn room_before_tail(&self, i: usize, k: usize, past: f64) -> Option<f64> {
+        /// Quá chừng này mét, hay còn đang chạy trên chừng này m/s, thì không cần xét `[ước]`.
+        const PAST: f64 = 2.0;
+        const SLOW: f64 = 1.0;
+        /// Chừa ít nhất chừng này mét `[ước]`.
+        const ROOM: f64 = 0.15;
+        if past > PAST || self.cars[k].v > SLOW {
+            return None;
+        }
+        let standing = self.body(&self.cars[k]).grown(ROOM);
+        let ours = self.bodies_ahead(i, f64::INFINITY);
+        // Đã chạm vào khoảng chừa rồi thì dừng cũng không ích gì.
+        let (here, first) = ours.first()?;
+        if first.overlaps(&standing) {
+            return None;
+        }
+        let touch = ours.iter().find(|(_, body)| body.overlaps(&standing))?;
+        Some(touch.0 - 0.6 - here)
     }
 
     /// Xe máy ở trong nút mà thân còn thò ra ngoài dải làn của nó, vì chưa nép vào được.
@@ -864,7 +912,9 @@ impl Traffic {
     fn visitor(&self, map: &Map, junction: &Junction) -> Option<Visitor> {
         let player = self.player?;
         let away = crate::road::curve::flat_distance(player.body.at, junction.at);
-        if away > junction.radius + FAR || (player.body.at.y - junction.at.y).abs() > 3.0 {
+        // Xe rẽ trái cần tới mươi giây để tới nơi và qua hết nút: người chơi chạy nhanh thì phải tính từ xa hơn `FAR`.
+        let far = FAR.max(LOOK_OUT * player.velocity.length());
+        if away > junction.radius + far || (player.body.at.y - junction.at.y).abs() > 3.0 {
             return None;
         }
         let find = |path: PathId| {
@@ -937,7 +987,8 @@ impl Traffic {
                 return false;
             }
             let clear = self.times(c.car, c.link, c.position, mine).1;
-            let arrives = travel_time(theirs.0 - position, visitor.v.max(0.0), 2.0, 14.0);
+            let v = visitor.v.max(0.0);
+            let arrives = travel_time(theirs.0 - position, v, 2.0, v.max(14.0));
             arrives < clear + margin
         })
     }
@@ -948,6 +999,7 @@ mod tests {
     use super::*;
     use crate::road::Network;
     use crate::traffic::map::Trail;
+    use crate::traffic::spawn::Random;
     use crate::traffic::spec::Spec;
     use crate::traffic::{Event, Player};
     use std::sync::Arc;
@@ -1010,7 +1062,9 @@ mod tests {
             t.fill_slots();
             t.grant_junctions();
             let orders = [car, other, bike].map(|i| t.cars[i].grant.unwrap().order);
-            assert_eq!(orders, if moving { [1, 2, 3] } else { [3, 2, 1] });
+            // Xe máy lên đầu. Ô tô vẫn trước xe hướng khác: dải sâu 97000 (`thu_chi_duong 90 130 0 97018`) đẩy nó xuống sau, trong khi nó đang nằm trên
+            // đường của xe kia.
+            assert_eq!(orders, if moving { [1, 2, 3] } else { [2, 3, 1] });
         }
     }
 
@@ -1395,5 +1449,148 @@ mod tests {
         t.fill_slots();
         let still = run_until_clear(&mut t, 40.0);
         assert!(still.is_empty(), "{still:?}");
+    }
+
+    /// Lỗi V04-04, dải sâu 97000 (`ha_noi_hai_phong_01 130 210 250 97022`): xe buýt rẽ trái dừng cho người qua đường, vừa qua hết vùng cắt theo bảng mà
+    /// đuôi còn chắn chỗ xe máy đi thẳng sát mép ngoài; xe máy chạy vào đuôi nó.
+    #[test]
+    fn a_bike_stops_for_a_tail_left_in_its_way() {
+        let mut waited = 0;
+        for past in [0.02, 0.3, 0.6] {
+            let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+            let left = link_between(&t, ("dai_lo_tay", 1), "pho_2");
+            let straight = link_between(&t, ("dai_lo_1", -1), "dai_lo_tay");
+            let map = t.map.clone();
+            let junction = map.junctions.iter().find(|j| j.links.contains(&left));
+            let meeting = junction
+                .unwrap()
+                .meeting_of((straight, true), (left, false));
+            let Some(Meeting::Cross { theirs, .. }) = meeting else {
+                unreachable!()
+            };
+            arrange(
+                &mut t,
+                &[
+                    put("citybus", left, theirs.1 + past, 0.0, Some(1)),
+                    put("xe_ga", straight, 3.0, 1.57, Some(2)),
+                ],
+            );
+            // Thân xe buýt nằm như khi nó đã lái qua đường rẽ này.
+            let (lane, link) = (
+                &map.paths[map.paths[left].previous[0]].curve,
+                &map.paths[left].curve,
+            );
+            let wheelbase = t.spec.vehicles[t.cars[0].kind].wheelbase;
+            let start = lane.length() - 15.0;
+            let mut trail = Trail::new(lane.point(start), lane.heading(start), wheelbase);
+            for step in 0..=((15.0 + theirs.1 + past) / 0.1) as usize {
+                let u = f64::from(step as u32) * 0.1 - 15.0;
+                trail.pull(if u < 0.0 {
+                    lane.point(lane.length() + u)
+                } else {
+                    link.point(u)
+                });
+            }
+            t.cars[0].trail = trail;
+            t.cars[0].hit_until = 8.0;
+            t.fill_slots();
+            for tick in 1..=160 {
+                t.step(f64::from(tick) * TICK, None);
+                let clear = t.cars.len() < 2 || !t.body(&t.cars[0]).overlaps(&t.body(&t.cars[1]));
+                assert!(
+                    clear,
+                    "quá {past} m, giây {:.2}: xe máy chạm đuôi xe buýt",
+                    t.time
+                );
+            }
+            waited += usize::from(t.cars.iter().any(|c| c.why == Why::Yield));
+        }
+        assert!(waited > 0, "không ca nào có đuôi xe chắn đường");
+    }
+
+    /// Lỗi V04-04, dải sâu 97000 (`binh_thuong 97006`): xe bán tải chạy 47 km/h tới chỗ rẽ trái, ước thời gian qua nút theo tốc độ ấy, trong khi nó phải
+    /// chậm lại còn 20 km/h; người chơi đi ngược chiều tới đúng lúc nó nằm ngang đường.
+    #[test]
+    fn a_car_slowing_for_its_left_turn_does_not_cut_across_the_player() {
+        for from in [112.0, 120.0, 136.0, 152.0] {
+            let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+            let left = link_between(&t, ("duong_ngoai", 1), "duong_len");
+            let mut pickup = put("pickup", left, -75.0, 0.0, None);
+            pickup.v = 13.5;
+            arrange(&mut t, &[pickup]);
+            let oncoming = t.map.junctions.iter().find(|j| j.links.contains(&left));
+            let oncoming = oncoming.unwrap().links.iter().copied().find(|&l| {
+                let p = &t.map.paths[l];
+                p.bearing.abs() < TURNING && !t.map.paths[left].previous.contains(&p.previous[0])
+            });
+            let map = t.map.clone();
+            let link = &map.paths[oncoming.unwrap()];
+            let (lane, next) = (
+                &map.paths[link.previous[0]].curve,
+                &map.paths[link.next[0]].curve,
+            );
+            for tick in 1..=260 {
+                let time = f64::from(tick) * TICK;
+                let u = 15.8 * time - from;
+                let (curve, u) = if u < 0.0 {
+                    (lane, lane.length() + u)
+                } else if u < link.length() {
+                    (&link.curve, u)
+                } else {
+                    (next, u - link.length())
+                };
+                let heading = curve.heading(u);
+                let player = Player {
+                    body: Body {
+                        at: curve.point(u),
+                        heading,
+                        half_length: 2.48,
+                        half_width: 0.94,
+                    },
+                    velocity: direction(heading) * 15.8,
+                };
+                t.step(time, Some(player));
+                let hit = t.events().iter().any(|e| matches!(e, Event::Hit { .. }));
+                assert!(
+                    !hit,
+                    "người chơi cách nút {from} m: bị chắn ở giây {time:.2}"
+                );
+            }
+        }
+    }
+
+    /// Lỗi V04-04, dải sâu 97000 (`dong 97002`, `97004`, `97006`, `binh_thuong 97006`): xe vào đoạn đại lộ ngắn ở làn sai so với chỗ phải rẽ, bị cuốn vòng
+    /// quanh khối phố, rồi lỡ lại đúng chỗ ấy ở mỗi vòng, tới 25 phút.
+    #[test]
+    fn a_driver_who_misses_the_turn_picks_another_way() {
+        for (model, link, wanted) in [
+            ("xe_so", (("dai_lo_2", 2), "ngang_3_nam"), "n3_bac"),
+            ("minivan", (("dai_lo_2", -1), "ngang_2_nam"), "n2_bac"),
+        ] {
+            let mut loops = 0;
+            for seed in 0..10 {
+                let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+                t.random = Random::new(seed);
+                let link = link_between(&t, link.0, link.1);
+                arrange(&mut t, &[put(model, link, -16.0, 0.0, None)]);
+                let gate = |g: &crate::traffic::map::Gate| t.net.nodes[g.node].id == wanted;
+                let missed = t.map.gates.iter().position(gate).unwrap();
+                t.cars[0].exit = missed;
+                for tick in 1..=1800 {
+                    t.step(f64::from(tick) * TICK, None);
+                    if t.cars
+                        .first()
+                        .is_none_or(|c| c.path != t.map.paths[link].previous[0])
+                    {
+                        break;
+                    }
+                }
+                // Rẽ vào phố ấy để đi hướng khác thì được, còn vẫn nhắm chỗ vừa lỡ là đi vòng.
+                let round = |c: &Car| c.path == link && c.exit == missed;
+                loops += usize::from(t.cars.first().is_some_and(round));
+            }
+            // Vẫn có người vòng lại, nhưng hiếm như lúc chọn đích ban đầu.
+            assert!(loops < 3, "{model}: {loops}/10 xe vẫn vòng quanh khối phố");
+        }
     }
 }

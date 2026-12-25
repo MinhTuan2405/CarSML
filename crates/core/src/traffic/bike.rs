@@ -1029,7 +1029,8 @@ impl Traffic {
             target = best_here.map_or(ride.target, |b| b.1);
         }
         // Không tới được đích từ làn này nữa mà đã ở vạch: đi hướng khác.
-        let lost = map.next(car.kind, car.exit, car.path).is_none()
+        let missed = car.grant.is_none() && self.missed_the_turn(i);
+        let lost = (missed || map.next(car.kind, car.exit, car.path).is_none())
             && !map.paths[car.path].is_dead_end()
             && map.paths[car.path].exit.is_none()
             && line.is_some_and(|s| s.1 - car.u - half < GIVE_UP);

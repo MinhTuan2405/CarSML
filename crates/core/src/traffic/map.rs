@@ -14,7 +14,7 @@ pub type PathId = usize;
 /// Gia tốc ngang chấp nhận khi vào cua, m/s² [ước].
 const SIDE: f64 = 2.0;
 /// Chậm dần trước chỗ phải chạy chậm hơn, m/s² [ước].
-const EASE: f64 = 1.2;
+pub(super) const EASE: f64 = 1.2;
 /// Chỗ được đổi làn ngắn hơn mức này (m) thì coi như không đổi được.
 const SHORTEST_ZONE: f64 = 40.0;
 /// Giá của một lần đổi làn, giây; đoạn càng ngắn càng đắt.

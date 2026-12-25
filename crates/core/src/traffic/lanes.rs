@@ -4,6 +4,7 @@ use super::body::Body;
 use super::follow::{self, Style};
 use super::map::PathId;
 use super::sim::{Ahead, Slot, TICK, Traffic, Who, Why};
+use super::spawn::ROUND_THE_BLOCK;
 use crate::road::curve::{direction, right_of, wrap};
 use crate::road::data::Class;
 
@@ -118,7 +119,8 @@ impl Traffic {
         let wish = self.wish(i);
         if wish.is_none() {
             // Làn này không tới được đích cũ và cũng không còn chỗ đổi: đi theo làn, chọn đích khác.
-            if !path.is_dead_end() && map.next(car.kind, car.exit, car.path).is_none() {
+            let lost = map.next(car.kind, car.exit, car.path).is_none();
+            if !path.is_dead_end() && (lost || self.missed_the_turn(i)) {
                 self.choose_other_exit(i);
             }
             self.cars[i].wish = None;
@@ -135,6 +137,21 @@ impl Traffic {
         if self.time - since >= WARN {
             self.begin_change(i, side, must);
         }
+    }
+
+    /// Không còn đủ chỗ sang làn phải sang, mà đi tiếp từ làn này thì phải vòng cả khối phố mới quay lại được: coi như lỡ chỗ rẽ. Giữ đích cũ thì xe vòng
+    /// lại đúng đoạn ngắn ấy, lỡ lần nữa, có khi chạy vòng mãi và làm tắc luôn khối phố.
+    pub(super) fn missed_the_turn(&self, i: usize) -> bool {
+        let car = &self.cars[i];
+        let path = &self.map.paths[car.path];
+        let (side, _, cost) = self.map.wanted_side(car.kind, car.exit, car.path);
+        let stay = self.map.after(car.kind, car.exit, car.path);
+        if side == 0 || stay - cost < ROUND_THE_BLOCK.0 {
+            return false;
+        }
+        // Xe máy thì chỉ hỏi khi đã ở sát vạch.
+        let beside = path.beside[usize::from(side > 0)];
+        self.is_bike(i) || beside.is_none_or(|b| b.to - car.u <= self.change_distance(i))
     }
 
     /// Muốn sang bên nào, và có bắt buộc không.

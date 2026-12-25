@@ -18,7 +18,7 @@ const BIKE_PERIOD: f64 = 0.25;
 const TRIP: f64 = 300.0;
 /// Đích phải đi lâu hơn hẳn đường chim bay là đích ở sau lưng, chỉ tới được bằng cách vòng quanh khu phố `[ước]`: quá `.0` giây cộng quãng chim bay chia
 /// cho `.1` m/s. Hầu như không ai đi như vậy nên trọng số chỉ còn `.2`, đủ để xe không còn đích nào khác vẫn đi được.
-const ROUND_THE_BLOCK: (f64, f64, f64) = (30.0, 7.0, 0.01);
+pub(super) const ROUND_THE_BLOCK: (f64, f64, f64) = (30.0, 7.0, 0.01);
 /// Thiếu xe nhiều (vừa tăng mức mật độ) thì thả nhanh gấp chừng này lần.
 const HURRY: f64 = 4.0;
 /// Lúc xếp xe quanh người chơi: khoảng trống phía trước và phía sau trên cùng đường, m.
