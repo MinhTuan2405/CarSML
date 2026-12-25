@@ -100,6 +100,7 @@ impl Traffic {
             }
         }
         self.keep_grants_in_line(&map);
+        self.let_the_player_through(&map);
         if self.bikes > 0 {
             self.untangle();
         }
@@ -247,6 +248,67 @@ impl Traffic {
                 }
             }
         }
+    }
+
+    /// Xe được cấp quyền từ xa, rồi người chơi đang có quyền ưu tiên tăng tốc: còn dừng êm được thì trả quyền, nhường lại.
+    fn let_the_player_through(&mut self, map: &Map) {
+        if self.player.is_none() {
+            return;
+        }
+        for junction in &map.junctions {
+            let Some(visitor) = self.visitor(map, junction) else {
+                continue;
+            };
+            for &lane in &junction.lanes {
+                let line = map.paths[lane].stop.unwrap().1;
+                for (car, distance) in self.queue(lane, line, FAR) {
+                    let Some(grant) = self.cars[car].grant else {
+                        continue;
+                    };
+                    let mut theirs = visitor.links.iter();
+                    if distance < 0.0
+                        || visitor.v < 0.5
+                        || !theirs.any(|&(l, _)| junction.yields(grant.link, l))
+                        || !self.can_still_stop(car, distance)
+                    {
+                        continue;
+                    }
+                    let c = Comer {
+                        car,
+                        link: grant.link,
+                        position: self.cars[car].u - map.paths[lane].length(),
+                        distance,
+                        first: true,
+                    };
+                    if self.yields_to_player(junction, &c, &visitor) {
+                        self.take_back(car);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Xe máy `i` đang chờ ở vạch, sắp đi thẳng, mà ô tô rẽ phải cùng làn đã được quyền tới sát, không còn dừng kịp trước nó: để ô tô qua đã.
+    fn is_about_to_be_cut(&self, i: usize, granted: &[(Grant, usize)]) -> bool {
+        let Some(b) = self.approach(i).filter(|_| self.is_bike(i)) else {
+            return false;
+        };
+        let bearing = |link: PathId| self.map.paths[link].bearing;
+        granted.iter().any(|&(g, k)| {
+            if self.is_bike(k)
+                || self.map.paths[g.link].previous[0] != self.map.paths[b.link].previous[0]
+                || bearing(g.link) < TURNING
+                || bearing(b.link) > bearing(g.link)
+            {
+                return false;
+            }
+            let to_the_right = |t: &Self| t.cars[i].ride.is_some_and(|r| r.x > 0.0);
+            let position = g.position(&self.map, &self.cars[k]);
+            // Từ mũi ô tô tới đuôi xe máy; đuôi ô tô còn chưa qua khỏi mũi xe máy.
+            let gap = b.position - self.half(i) - position - self.half(k);
+            let beside = position - self.half(k) < b.position + self.half(i);
+            to_the_right(self) && beside && !self.can_still_stop(k, gap)
+        })
     }
 
     /// Các xe trên làn vào nút, xe có mũi gần vạch nhất trước: (xe, từ mũi xe tới vạch).
@@ -520,6 +582,7 @@ impl Traffic {
                 )
             };
             let must_yield = taken
+                || self.is_about_to_be_cut(c.car, granted)
                 || held.iter().any(crosses)
                 || visitor
                     .as_ref()
@@ -1512,12 +1575,18 @@ mod tests {
     /// chậm lại còn 20 km/h; người chơi đi ngược chiều tới đúng lúc nó nằm ngang đường.
     #[test]
     fn a_car_slowing_for_its_left_turn_does_not_cut_across_the_player() {
-        for from in [112.0, 120.0, 136.0, 152.0] {
+        for (from, speeding) in [(120.0, false), (136.0, false), (142.0, true), (148.0, true)] {
             let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
             let left = link_between(&t, ("duong_ngoai", 1), "duong_len");
-            let mut pickup = put("pickup", left, -75.0, 0.0, None);
-            pickup.v = 13.5;
-            arrange(&mut t, &[pickup]);
+            let mut car = put(
+                "sedan",
+                left,
+                if speeding { -90.0 } else { -75.0 },
+                0.0,
+                None,
+            );
+            car.v = if speeding { 14.0 } else { 13.5 };
+            arrange(&mut t, &[car]);
             let oncoming = t.map.junctions.iter().find(|j| j.links.contains(&left));
             let oncoming = oncoming.unwrap().links.iter().copied().find(|&l| {
                 let p = &t.map.paths[l];
@@ -1529,25 +1598,29 @@ mod tests {
                 &map.paths[link.previous[0]].curve,
                 &map.paths[link.next[0]].curve,
             );
-            for tick in 1..=260 {
+            // Đi đều 57 km/h, hoặc từ 36 km/h tăng dần lên mức ấy.
+            let gains = |time: f64| if speeding { 10.0 + 1.8 * time } else { 15.8 }.min(15.8);
+            let mut u = -from;
+            for tick in 1..=300 {
                 let time = f64::from(tick) * TICK;
-                let u = 15.8 * time - from;
-                let (curve, u) = if u < 0.0 {
+                let v = gains(time);
+                u += v * TICK;
+                let (curve, at) = if u < 0.0 {
                     (lane, lane.length() + u)
                 } else if u < link.length() {
                     (&link.curve, u)
                 } else {
                     (next, u - link.length())
                 };
-                let heading = curve.heading(u);
+                let heading = curve.heading(at);
                 let player = Player {
                     body: Body {
-                        at: curve.point(u),
+                        at: curve.point(at),
                         heading,
                         half_length: 2.48,
                         half_width: 0.94,
                     },
-                    velocity: direction(heading) * 15.8,
+                    velocity: direction(heading) * v,
                 };
                 t.step(time, Some(player));
                 let hit = t.events().iter().any(|e| matches!(e, Event::Hit { .. }));
@@ -1574,8 +1647,7 @@ mod tests {
                 let link = link_between(&t, link.0, link.1);
                 arrange(&mut t, &[put(model, link, -16.0, 0.0, None)]);
                 let gate = |g: &crate::traffic::map::Gate| t.net.nodes[g.node].id == wanted;
-                let missed = t.map.gates.iter().position(gate).unwrap();
-                t.cars[0].exit = missed;
+                t.cars[0].exit = t.map.gates.iter().position(gate).unwrap();
                 for tick in 1..=1800 {
                     t.step(f64::from(tick) * TICK, None);
                     if t.cars
@@ -1585,12 +1657,29 @@ mod tests {
                         break;
                     }
                 }
-                // Rẽ vào phố ấy để đi hướng khác thì được, còn vẫn nhắm chỗ vừa lỡ là đi vòng.
-                let round = |c: &Car| c.path == link && c.exit == missed;
-                loops += usize::from(t.cars.first().is_some_and(round));
+                loops += usize::from(t.cars.first().is_some_and(|c| c.path == link));
             }
             // Vẫn có người vòng lại, nhưng hiếm như lúc chọn đích ban đầu.
             assert!(loops < 3, "{model}: {loops}/10 xe vẫn vòng quanh khối phố");
+        }
+    }
+
+    /// Lỗi V04-04 (`ha_noi_hai_phong_01 130 210 0 61024`): xe máy đứng ở vạch sát mép phải, được đi thẳng đúng lúc một ô tô rẽ phải, đã có quyền từ
+    /// xa, tới ngang bên và không còn dừng kịp.
+    #[test]
+    fn a_bike_at_the_line_lets_a_turning_car_beside_it_finish() {
+        for (back, v, goes) in [(-10.4, 9.2, false), (-8.0, 8.0, false), (-45.0, 9.0, true)] {
+            let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+            let right = link_between(&t, ("duong_ngoai_dong", -1), "duong_len");
+            let straight = link_between(&t, ("duong_ngoai_dong", -1), "duong_ngoai");
+            let mut suv = put("suv", right, back, 0.0, Some(1));
+            suv.v = v;
+            arrange(&mut t, &[suv, put("xe_ga", straight, -1.7, 2.85, None)]);
+            t.grant_junctions();
+            let granted = t.cars[1].grant.is_some();
+            assert_eq!(granted, goes, "ô tô còn cách {back} m");
+            let still = run_until_clear(&mut t, 12.0);
+            assert!(still.is_empty(), "{back}: {still:?}");
         }
     }
 }

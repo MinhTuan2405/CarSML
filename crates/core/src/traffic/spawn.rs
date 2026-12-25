@@ -171,6 +171,10 @@ impl Traffic {
         let (kind, path) = (self.cars[i].kind, self.cars[i].path);
         let map = self.map.clone();
         let here = map.paths[path].curve.point(map.paths[path].length());
+        // Đích ở sau lưng cũng là phải vòng quanh khối phố, dù tính theo giờ thì chưa tới mức `ROUND_THE_BLOCK`.
+        let along = direction(map.paths[path].curve.heading(map.paths[path].length()));
+        let behind =
+            |exit: usize| (self.net.nodes[map.gates[exit].node].at - here).dot(along) < 0.0;
         // Xe máy hỏi khi đã ở sát vạch, không còn chỗ sang làn khác: phải đi được từ chính làn này.
         let bike = self.is_bike(i);
         let reachable = |exit: usize| {
@@ -182,7 +186,7 @@ impl Traffic {
             .map(|e| {
                 let time = map.after(kind, e, path);
                 if reachable(e) {
-                    self.pull(e, time, here)
+                    self.pull(e, time, here) * if behind(e) { ROUND_THE_BLOCK.2 } else { 1.0 }
                 } else {
                     0.0
                 }

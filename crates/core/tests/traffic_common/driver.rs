@@ -217,7 +217,9 @@ impl Driver {
                 let light = junction.light(&t.net, map, link, t.time()).0;
                 let braking = self.v * self.v / 6.0;
                 let stop = base + line - HALF.0 - 0.5;
-                if junction.plan.is_some() && light != Light::Green && stop > braking {
+                // Tính tới chính vạch: dừng lố điểm định dừng vài phân thì vẫn là đang dừng, không phải là "không kịp nữa" rồi vượt đèn.
+                let before = stop + 0.5 > braking;
+                if junction.plan.is_some() && light != Light::Green && before {
                     room = room.min(stop);
                 }
             }

@@ -55,8 +55,17 @@ fn drive_on(minutes: f64, road: &str, seed: u64, crowd: (usize, usize, usize)) {
                     .stop
                     .is_some_and(|(_, line)| line - car.u < 30.0)
                     && let Some(link) = t.map.next(car.kind, car.exit, car.path)
-                    && last_link.insert(car.id, link) != Some(link)
                 {
+                    let before = last_link.insert(car.id, link);
+                    if before == Some(link) {
+                        continue;
+                    }
+                    // Tới gần vạch thì lỡ làn nên đi hướng khác: không còn là xe muốn đi hướng cũ.
+                    if let Some(old) = before
+                        && t.map.paths[old].previous[0] == car.path
+                    {
+                        wanted[old] = wanted[old].saturating_sub(1);
+                    }
                     wanted[link] += 1;
                 }
             }

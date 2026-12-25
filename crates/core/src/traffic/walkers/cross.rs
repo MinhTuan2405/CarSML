@@ -282,9 +282,11 @@ impl Traffic {
             if w.blocked > BACK_OUT {
                 w.next = self.back_out(way, people, w, left as usize, side, &walls);
             }
-            // Xe nhường mình mà mình đợi xe thì hai bên đợi nhau mãi.
-            if w.next.is_none() && w.blocked > GIVE_UP_ON_THE_ROAD {
-                w.blocked = 0.0;
+            // Xe nhường mình mà mình đợi xe thì hai bên đợi nhau mãi. Lùi một bước thì hết thấy xe chắn ở cuối tầm nhìn, bước lên lại thấy: nhích qua
+            // nhích lại như thế cũng là đứng.
+            let paces = self.time - w.mark.1 > GIVE_UP_ON_THE_ROAD;
+            if w.next.is_none() && (w.blocked > GIVE_UP_ON_THE_ROAD || paces) {
+                (w.blocked, w.mark) = (0.0, (w.at, self.time));
                 self.head_for(ways, w, from);
             }
         }
@@ -943,5 +945,42 @@ mod tests {
             }
         }
         panic!("vẫn chờ ở đó sau {turns} lần trả lượt");
+    }
+
+    /// Lỗi V04-04, dải sâu 105000 (`thu_chi_duong 35 50 60 105012`): xe đứng chắn hết vạch ở cuối tầm nhìn của người đang qua. Lùi một bước thì không
+    /// thấy nó nữa, bước lên lại thấy: người nhích qua nhích lại giữa đường 240 giây, xe thì chờ người.
+    #[test]
+    fn someone_pacing_before_a_blocked_crosswalk_turns_back() {
+        let (mut t, crossing) = empty("dai_lo_2", "nga_tu_2");
+        someone_at(&mut t, crossing);
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        let mut stood = None;
+        for i in 1..=6000 {
+            t.step(f64::from(i) * TICK, None);
+            let w = &t.people.list[0];
+            if stood.is_none() && w.go.is_some() {
+                // Làn xa nhất phải đi qua trong lượt này; đuôi và đầu xe thò ra hai bên vạch.
+                let until = w.go.and_then(|g| g.until).unwrap();
+                let x = c.x_of(&ways.ways[c.way], w.at);
+                let lanes = c.lanes.iter().filter(|l| l.stage == until);
+                let away = |l: &&CrossLane| ((l.lo + l.hi) / 2.0 - x).abs();
+                let lane = lanes.max_by(|a, b| away(a).total_cmp(&away(b))).unwrap();
+                let PathKind::Lane(id) = t.map.paths[lane.path].kind else {
+                    unreachable!()
+                };
+                let u = t.map.paths[lane.path].station((lane.near + lane.far) / 2.0);
+                t.place("citybus", id, u, 0.0).unwrap();
+                t.cars[0].limit = 0.0;
+                stood = Some(t.time);
+            } else if stood.is_some() && w.go.is_none() {
+                return;
+            }
+            assert!(
+                stood.is_none_or(|since| t.time - since < 60.0),
+                "vẫn ở giữa đường sau 60 giây"
+            );
+        }
+        panic!("không ai bước xuống");
     }
 }
