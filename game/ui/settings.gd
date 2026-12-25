@@ -36,6 +36,8 @@ const SCHEMA := {
 	"pad_dead_zone": {"default": 0.12, "min": 0.0, "max": 0.4},
 	"pad_steer_curve": {"default": 1.7, "min": 1.0, "max": 3.0},
 	"pad_rumble": {"default": true},
+	# HUD lúc lái (V04-11); đổi bằng phím `toggle_hud`.
+	"hud": {"default": true},
 }
 
 ## Mức đồ họa. "high" là đúng cấu hình trong project.godot và world/environment.gd, cũng là mức mà benchmark đo.

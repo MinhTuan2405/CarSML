@@ -67,7 +67,7 @@ const GROUPS := [
 	}],
 	["Trò chơi", {
 		"pause": "Tạm dừng", "restart": "Về điểm đầu", "key_guide": "Mở, đóng hướng dẫn phím",
-		"perf_overlay": "Card đồ họa và FPS",
+		"perf_overlay": "Card đồ họa và FPS", "toggle_hud": "Bật, tắt HUD",
 	}],
 	["Màn hình GPS", {
 		"gps_zoom": "Phóng, thu bản đồ", "gps_turn": "Xoay theo xe, theo bắc", "gps_overview": "Xem cả tuyến",

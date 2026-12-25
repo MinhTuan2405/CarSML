@@ -26,6 +26,8 @@
 #                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh);
 #                 đèn của các xe đó: den_phanh (đang phanh, đứng chờ, đã đi), xi_nhan (sáng, tắt), dem_pho, dem_cao_toc, dem_guong, den_can_canh (từng loại xe);
 #                 xe máy: xe_may_den_do (ghế lái và ba gương), xe_may_guong_trai, xe_may_sat_le, xe_may_tren_cao, xe_may_cho_hai (đang chạy, đang đứng)
+#   hud         : HUD lúc lái từ ghế lái và từ sau xe, ở 1920x1080, 1280x720, 960x540: thẻ phím đang hiện, đã mờ (ngày), hai cảnh báo (đêm); thẻ của
+#                 số sàn và tay cầm; HUD tắt mà câu báo còn; bảng phím
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -35,7 +37,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic | lessons) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic | lessons | hud) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -96,6 +98,7 @@ case $mode in
         *) want+=("$v") ;;
       esac
     done ;;
+  hud) want=({ghe,sau}_{1920,1280,960}_{ngay_the_phim,ngay_da_mo,dem_hai_canh_bao} ghe_the_{so_san,tay_cam} ghe_tat_hud_con_cau_bao huong_dan_phim) ;;
   lessons) want=(san_{tren_cao,nhin_cheo,tu_doc} nha_dieu_hanh {do_vao_chuong,do_song_song,con_so_san,de_pa_doc,quay_dau}_{ghe,sau} coc_do) ;;
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
