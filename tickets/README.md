@@ -14,7 +14,7 @@ Thư mục này nói mỗi việc là gì và thế nào là xong. Board nói vi
 | [v0.4](v0.4.md) | Giao thông | 9 |
 | [v0.5](v0.5.md) | Luật | 7 |
 | [v0.6](v0.6.md) | Học lái | 5 |
-| [v0.7](v0.7.md) | Mở rộng | 7 |
+| [v0.7](v0.7.md) | Mở rộng | 8 |
 | [v0.8](v0.8.md) | Tối ưu | 3 |
 | [v0.9](v0.9.md) | Hoàn thiện | 4 |
 | [v1.0](v1.0.md) | Phát hành | 3 |
