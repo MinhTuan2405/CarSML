@@ -318,7 +318,7 @@ Có người đi bộ (V04-03: 90 ô tô, 130 xe máy, 150 người), 2026-12-25
 | `--at pho` | 112,7 (78,0) / 119,3 (73,7) / 116,5 (84,1) | 124,5 (91,7) / 121,8 (86,6) / 132,5 (98,9) | 2-4 |
 | `--whole-route` | 128,9 (78,4) / 101,6 (49,3) / 112,5 (57,8) | 137,9 (84,5) / 125,4 (62,5) / 132,9 (82,9) | 1-4; lượt 2 có người 7-9, lượt 3 có người 9 rồi 2 |
 
-**Mức Cao vẫn trên 60 FPS trung bình ở mọi lượt.** Người lấy khoảng 0,6 ms mỗi khung ở phố. Khung trên 33 ms: 0 / 4 / 2 khi có người, 0 / 1 / 0 khi không. Chưa đo lại trên RTX 3060.
+**Mức Cao vẫn trên 60 FPS trung bình ở mọi lượt.** Người lấy khoảng 0,7 ms mỗi khung ở phố. Khung trên 33 ms: 0 / 4 / 2 khi có người, 0 / 1 / 0 khi không. Chưa đo lại trên RTX 3060.
 
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
