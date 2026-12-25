@@ -10,11 +10,11 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 
 | Lệnh | Việc |
 |---|---|
-| `scripts/build-all.sh` | Build và test toàn bộ, chạy được từ clone mới. Chạy trước khi merge |
+| `scripts/build-all.sh` | Build và test toàn bộ, chạy được từ clone mới. Chạy trước khi merge. Khoảng 5 phút khi đã dựng sẵn |
 | `scripts/check-environment.sh` | Báo công cụ còn thiếu |
-| `scripts/test.sh --quick` | Tầng nhanh, trong lúc sửa: fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test. @quick@. `--only <bài>...` chỉ build rồi chạy vài bài Godot, thí dụ `--only hnhp_queue menu-buttons` |
-| `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. @full@. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
-| `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: @deep_runs@ lượt giao thông 30 phút, có mật độ ngoài mức game. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** @deep@. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>` |
+| `scripts/test.sh --quick` | Tầng nhanh, trong lúc sửa: fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test. Khoảng 20 giây khi đã dựng sẵn, ngân sách 2 phút. `--only <bài>...` chỉ build rồi chạy vài bài Godot, thí dụ `--only hnhp_queue menu-buttons` |
+| `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. Khoảng 2,5 phút. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
+| `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: 300 lượt giao thông 30 phút, có mật độ ngoài mức game. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** Khoảng 6 phút. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>` |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
@@ -64,7 +64,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
   định dạng ở [README](data/roads/README.md). `data/signs/signs.json`: biển báo, căn cứ và phần chưa đối chiếu của từng mã ([README](data/signs/README.md)). `data/traffic/vehicles.toml`: xe do máy lái và kiểu tài xế. `data/people/`: bảng mô tả người và xe máy (node, clip, tốc độ bước, cách ghép; [README](data/people/README.md)). `data/update.json`: nguồn cập nhật. Bản xuất chép `data/` ra cạnh exe.
 - `game/`: project Godot. `boot.tscn` là cảnh khởi động: có tham số thử (xem `boot.gd`) thì chạy phần đó, không thì mở menu `ui/shell.gd`.
-- `scripts/`: build và test. `tools/`: tải và xử lý model, chụp ảnh.
+- `scripts/`: build và test; `scripts/tests/`: bảng bài Godot, ngân sách CPU, bộ chạy (`run.py`), ca âm của nó ở `scripts/test-runner.sh`. `tools/`: tải và xử lý model, chụp ảnh.
 
 ### Cảnh chơi trong `game/`
 

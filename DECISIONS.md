@@ -702,7 +702,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Ba tầng**: `test.sh --quick`, `test.sh` (và `build-all.sh`), `test-deep.sh`. Mô phỏng dài nhận ra bằng tên `long::`, nên thêm bài dài không phải sửa script.
 - **Một bảng cho mọi bài Godot** (`scripts/tests/godot.txt`) thay cho hai danh sách viết hai lần trong `test.sh`. `run.py` xếp bài nặng chạy trước, nhiều nhất 24 bài và 22 GB RAM cùng lúc, bài hết hạn thì dừng cả nhóm
   tiến trình. Log chỉ in của bài hỏng.
-- **So thời gian bằng giây CPU, không bằng giây đồng hồ**: máy dùng chung nên cùng một bài có thể lâu gấp đôi. Vượt ngân sách thì chỉ cảnh báo: CPU của cùng một bài vẫn chênh tới 1,5 lần giữa máy rảnh và máy bận
+- **So thời gian bằng giây CPU, không bằng giây đồng hồ**: máy dùng chung nên cùng một bài có thể lâu gấp đôi. Vượt ngân sách thì chỉ cảnh báo: CPU của cùng một bài vẫn chênh gần hai lần giữa máy rảnh và máy bận (`hnhp_traffic`: 88 tới 165 giây)
   (hai luồng chung một nhân), nên FAIL theo số này sẽ làm test chập chờn. Đề xuất: khi nào ba lần `build-all.sh` liền nhau cùng cảnh báo một bài thì mở ticket cho bài đó, chưa cho FAIL.
 - **Gộp bài khi chúng cần cùng một cảnh**, vì dựng cảnh tuyến đang chơi tốn khoảng 10 giây CPU, dựng hết mạng khoảng 45. Không gộp `hnhp_drive` với `hnhp_traffic`: một bài đo mặt đường khi đường trống, bài kia
   nhường xe nên chạy khác hẳn.

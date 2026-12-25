@@ -256,13 +256,13 @@ fn paths_join_without_a_step() {
 
 /// Mạng, số ô tô, số xe máy của tầng sâu. Có mật độ ngoài game, để tìm ca hiếm.
 const DEEP: [(&str, usize, usize); 12] = [
-    (HNHP, 80, 0),
+    (HNHP, 90, 0),
     (HNHP, 200, 0),
     ("thu_nut_giao", 40, 0),
     ("thu_nut_giao", 110, 0),
     ("thu_chi_duong", 45, 0),
     ("thu_chi_duong", 120, 0),
-    (HNHP, 80, 130),
+    (HNHP, 90, 130),
     (HNHP, 130, 210),
     ("thu_nut_giao", 30, 45),
     ("thu_nut_giao", 80, 120),

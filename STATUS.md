@@ -44,6 +44,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Mạng thử không hiện ở màn hình chọn tuyến khi mở game bình thường | `--menu-test routes` | PASS |
 | Model người và xe máy (V04-03a): 6 người đi bộ, 2 người lái, 2 xe; đủ node, clip, vật liệu, tam giác trong ngân sách; cổ chân trôi dưới 12 mm lúc đặt chân, đế giày sát đất; tay người lái ở tay cầm khi lái hết hai bên | `--people test` (trong `scripts/test.sh`), Godot headless. Chưa dựng model thì bỏ qua phần file | PASS. Chưa có hành vi: chưa ai đi trên phố trong game |
 | Hình người và xe máy trên phố mẫu | `tools/shoot.sh people`, 24 ảnh (có cận mặt đủ 8 người), đã mở xem và đặt cạnh `concept-01.png` | Đạt; nhìn sát thì tóc còn là khối cứng |
+| Bộ test gọn, bám yêu cầu (V04-08): mỗi bài ghi yêu cầu nó bảo vệ, ba tầng, bảng thời gian ở cuối | `scripts/test.sh` đo xen kẽ ba lượt với bản trước; số giữa. Lỗi cấy: báo cáo của ticket | PASS: `test.sh` từ 1.985 xuống 1.505 giây CPU, 209 xuống 157 giây thật; `cargo test` từ 485 xuống 110 giây CPU; `--quick` 17 giây. Lỗi cấy nào cũng có bài đỏ |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -362,6 +363,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
+- **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
+  cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
+  cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt.
 - Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
