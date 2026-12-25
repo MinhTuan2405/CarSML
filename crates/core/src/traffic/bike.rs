@@ -1290,9 +1290,9 @@ impl Traffic {
         self.cars[i].grant.is_some() && aside > clear && self.turns_across_player(i, a.link)
     }
 
-    /// Sắp rẽ mà thân sẽ quẹt vào người chơi đang đứng yên bên cạnh: còn đi được bao nhiêu mét. Chỗ hở tính theo làn thì đủ lúc đi thẳng, nhưng vào
-    /// cua thì thân xe quay vào góc xe họ.
-    fn room_before_standing_player(&self, i: usize) -> Option<f64> {
+    /// Sắp rẽ, hay đang rẽ, mà thân sẽ quẹt vào người chơi đang đứng yên: còn đi được bao nhiêu mét. Chỗ hở tính theo làn thì đủ lúc đi thẳng, nhưng
+    /// vào cua thì thân xe máy quay vào góc xe họ, còn mũi xe buýt thò sang làn bên.
+    pub(super) fn room_before_standing_player(&self, i: usize) -> Option<f64> {
         /// Nhìn tới trước chừng này mét, và chừa chừng này mét `[ước]`.
         const LOOK: f64 = 8.0;
         const CLEAR: f64 = 0.15;
@@ -1300,6 +1300,11 @@ impl Traffic {
         let a = self.approach(i)?;
         self.cars[i].grant?;
         if self.map.paths[a.link].bearing.abs() < TURNING {
+            return None;
+        }
+        if crate::road::curve::flat_distance(player.body.at, self.cars[i].trail.at)
+            > 2.0 * LOOK + self.half(i)
+        {
             return None;
         }
         let there = player.body.grown(CLEAR);

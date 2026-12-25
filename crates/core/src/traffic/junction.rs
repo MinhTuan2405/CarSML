@@ -1753,4 +1753,46 @@ mod tests {
             assert!(!left_behind, "vẫn đứng cạnh người chơi, chạy đi: {leaves}");
         }
     }
+
+    /// Lỗi V04-04, `thua 131009`: đèn vừa xanh, người chơi nhích quá vạch 3 m rồi dừng vì xe buýt còn đang rẽ phải; mũi xe buýt thò sang làn họ mà
+    /// nó vẫn đi. Đứng đúng vạch thì xe buýt rẽ được, không phải chờ.
+    #[test]
+    fn a_turning_bus_does_not_hit_a_player_standing_past_the_line() {
+        for (past, passes) in [(3.0, false), (0.0, true)] {
+            let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+            let right = link_between(&t, ("dai_lo_1", -2), "pho_2");
+            let mut bus = put("citybus", right, 9.8, 0.0, Some(1));
+            bus.v = 0.4;
+            arrange(&mut t, &[bus]);
+            let map = t.map.clone();
+            let segment = t.net.segment_index("pho_2").unwrap();
+            let lane = map.lane(crate::road::LaneId { segment, lane: 1 }).unwrap();
+            let (curve, line) = (&map.paths[lane].curve, map.paths[lane].stop.unwrap().1);
+            let u = line + past - 2.48;
+            let player = |back: f64| Player {
+                body: Body {
+                    at: curve.point(u - back),
+                    heading: curve.heading(u - back),
+                    half_length: 2.48,
+                    half_width: 0.94,
+                },
+                velocity: crate::vehicle::Vec3::ZERO,
+            };
+            let gone = |t: &Traffic| t.cars.iter().all(|c| c.path != right);
+            for tick in 1..=600 {
+                let time = f64::from(tick) * TICK;
+                // Người chơi lùi về vạch sau 15 giây.
+                t.step(time, Some(player(if time > 15.0 { past } else { 0.0 })));
+                let hit = t.events().iter().any(|e| matches!(e, Event::Hit { .. }));
+                assert!(!hit, "quá vạch {past} m: tông người chơi ở giây {time:.2}");
+                if tick == 299 {
+                    assert_eq!(gone(&t), passes, "quá vạch {past} m, sau 15 giây");
+                }
+            }
+            assert!(
+                gone(&t),
+                "quá vạch {past} m: người chơi lùi rồi mà vẫn đứng"
+            );
+        }
+    }
 }

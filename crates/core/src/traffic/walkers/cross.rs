@@ -241,7 +241,9 @@ impl Traffic {
         let x = way.rows[w.cell.0].s * f64::from(dir);
         let left = ((kerb + 0.6 - x) / ALONG).ceil();
         if left <= 0.0 {
-            arrive(ways, c, w);
+            if !arrive(ways, c, w) {
+                w.next = way_ashore(ways, c, w);
+            }
             return;
         }
         let soon = way.rows[w.cell.0].s + f64::from(dir) * 2.0 * ALONG;
@@ -710,14 +712,31 @@ impl Traffic {
     }
 }
 
-/// Đã lên bờ bên kia: đi tiếp trên vỉa hè.
-fn arrive(ways: &Ways, c: &Crossing, w: &mut Walker) {
+/// Đã lên bờ bên kia: đi tiếp trên vỉa hè. Trả false khi từ đây không bước sang ô nào của vỉa hè được.
+fn arrive(ways: &Ways, c: &Crossing, w: &mut Walker) -> bool {
     let landing = c.landings[1 - w.legs[0].1].0;
-    if let Some(cell) = ways.join(landing, w.at) {
-        (w.way, w.cell, w.next, w.go) = (landing, cell, Some(cell), None);
-        (w.doing, w.waited, w.hurry) = (Doing::Walk, 0.0, false);
-        w.legs.remove(0);
-    }
+    let Some(cell) = ways.join(landing, w.at) else {
+        return false;
+    };
+    (w.way, w.cell, w.next, w.go) = (landing, cell, Some(cell), None);
+    (w.doing, w.waited, w.hurry) = (Doing::Walk, 0.0, false);
+    w.legs.remove(0);
+    true
+}
+
+/// Đã lên bờ mà vật cản chắn mất lối sang vỉa hè: ô gần nhất trên chỗ qua đường đi thẳng tới được và có lối sang.
+fn way_ashore(ways: &Ways, c: &Crossing, w: &Walker) -> Option<Cell> {
+    let landing = c.landings[1 - w.legs[0].1].0;
+    let way = &ways.ways[c.way];
+    let rows = (-2..=2).filter_map(|by| way.step(w.cell.0, by));
+    let cells = rows.flat_map(|r| (0..way.bins).map(move |b| (r, b)));
+    let away = |cell: &Cell| flat_distance(way.point(*cell), w.at);
+    cells
+        .filter(|&cell| {
+            let p = way.point(cell);
+            way.is_free(cell) && ways.is_clear(w.at, p) && ways.join(landing, p).is_some()
+        })
+        .min_by(|a, b| away(a).total_cmp(&away(b)))
 }
 
 /// Người ở `x`, đi theo chiều `dir`, đã qua khỏi làn này.
@@ -982,5 +1001,66 @@ mod tests {
             );
         }
         panic!("không ai bước xuống");
+    }
+
+    fn real_sidewalks(t: &mut Traffic) {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let file = "data/people/sidewalk_ha_noi_hai_phong_01.json";
+        let text = std::fs::read_to_string(format!("{root}/../../{file}")).unwrap();
+        let posts = crate::traffic::walkers::read_posts(&text).unwrap();
+        t.open_sidewalks(t.people.kinds.clone(), &posts);
+    }
+
+    /// Lỗi V04-04, `binh_thuong 131024`: người quay về bờ lên đúng chỗ có vật cản, không bước sang vỉa hè được nên đứng đó mãi.
+    #[test]
+    fn someone_who_lands_beside_an_obstacle_still_gets_off_the_crossing() {
+        let (mut t, _) = empty("pho_2", "nga_ba");
+        real_sidewalks(&mut t);
+        let ways = t.people.ways.clone();
+        let mut tried = 0;
+        for (n, c) in ways.crossings.iter().enumerate() {
+            let way = &ways.ways[c.way];
+            for side in [0, 1] {
+                let kerb = if side == 0 {
+                    -c.stages[0].0
+                } else {
+                    c.stages[c.stages.len() - 1].1
+                };
+                let dir = f64::from(if side == 0 { -1 } else { 1 });
+                for (r, row) in way.rows.iter().enumerate() {
+                    // Hàng đầu tiên tính là đã lên bờ.
+                    let x = row.s * dir;
+                    if x < kerb + 0.6 || x > kerb + 0.6 + ALONG {
+                        continue;
+                    }
+                    for b in (0..way.bins).filter(|&b| way.is_free((r, b))) {
+                        let at = way.point((r, b));
+                        if ways.join(c.landings[side].0, at).is_some() {
+                            continue;
+                        }
+                        tried += 1;
+                        t.people.list.clear();
+                        someone_at(&mut t, n);
+                        let w = &mut t.people.list[0];
+                        (w.way, w.cell, w.next, w.at) = (c.way, (r, b), None, at);
+                        (w.doing, w.legs) = (Doing::Cross, vec![(n, 1 - side)]);
+                        w.go = Some(Go {
+                            crossing: n,
+                            until: Some(if side == 0 { 0 } else { c.stages.len() - 1 }),
+                        });
+                        for _ in 0..400 {
+                            t.step(t.time + TICK, None);
+                        }
+                        let stuck = t
+                            .people
+                            .list
+                            .iter()
+                            .any(|w| w.go.is_some_and(|g| g.crossing == n) && w.still > 10.0);
+                        assert!(!stuck, "chỗ qua {n}, bờ {side}, ô {:?}: đứng mãi", (r, b));
+                    }
+                }
+            }
+        }
+        assert!(tried > 0, "không có ô nào như thế");
     }
 }

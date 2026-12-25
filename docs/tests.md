@@ -174,6 +174,7 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::junction::tests::a_driver_who_misses_the_turn_picks_another_way` | 4,5 | chắn lỗi cũ | V04-04, dải sâu 97000: xe lỡ chỗ rẽ chạy vòng quanh khối phố tới 25 phút |
 | `traffic::junction::tests::a_bike_at_the_line_lets_a_turning_car_beside_it_finish` | 0,6 | chắn lỗi cũ | V04-04, `130 210 0 61024`: xe máy ở vạch được đi đúng lúc ô tô rẽ phải sát bên không còn dừng kịp; và `un_tac 119001`: ô tô ấy đứng yên thì không chờ nhau |
 | `traffic::junction::tests::a_bike_does_not_clip_a_standing_player_when_turning_left` | 0,6 | chắn lỗi cũ | V04-04, dải sâu 119000 (`dong 119006`): xe máy rẽ trái quẹt góc xe người chơi đang đứng ở vạch |
+| `traffic::junction::tests::a_turning_bus_does_not_hit_a_player_standing_past_the_line` | 0,4 | chắn lỗi cũ | V04-04, `thua 131009`: mũi xe buýt đang rẽ phải tông người chơi đứng quá vạch 3 m; đứng đúng vạch thì xe buýt vẫn rẽ được |
 | `traffic::junction::tests::a_bus_shut_out_for_a_whole_green_gets_room_kept_for_it` | <0,1 | chắn lỗi cũ | V04-04, mức Ùn tắc: xe nhỏ của hướng kia lấp hết chỗ trống bên kia nút, xe buýt lỡ mãi mọi pha xanh |
 | `traffic::junction::tests::a_turning_bus_stops_clear_of_a_bike_outside_its_lane` | <0,1 | chắn lỗi cũ | V04-09, seed 20000: xe buýt rẽ trái đè lên xe máy còn kẹt ngoài dải làn trong nút |
 | `traffic::lanes::tests::sees_the_player_behind_a_car_that_is_leaving_the_lane` | <0,1 | chắn lỗi cũ | V04-04: ô tô sang làn mà không thấy người chơi khuất sau xe đang rời làn ấy |
@@ -185,6 +186,7 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::walkers::cross::tests::someone_held_up_at_the_kerb_asks_the_lights_again` | 0,5 | chắn lỗi cũ | V04-03, seed 43004: bị đám đông chắn ở mép bờ, tới lúc trống lối thì bước ra khi xe đang xanh |
 | `traffic::walkers::cross::tests::someone_turned_back_at_the_kerb_every_time_goes_another_way` | <1 | chắn lỗi cũ | "Không kẹt": người bị chắn ở mép bờ mỗi lần được bước xuống từng đứng quá 240 giây, vì đồng hồ chờ về 0 mỗi lần trả lượt (seed sâu 61023) |
 | `traffic::walkers::cross::tests::someone_pacing_before_a_blocked_crosswalk_turns_back` | 0,6 | chắn lỗi cũ | V04-04, dải sâu 105000: người nhích qua nhích lại giữa đường trước xe chắn hết vạch, xe chờ người, 240 giây |
+| `traffic::walkers::cross::tests::someone_who_lands_beside_an_obstacle_still_gets_off_the_crossing` | 1 | chắn lỗi cũ | V04-04, `binh_thuong 131024`: lên bờ đúng chỗ có vật cản thì đứng mãi. Thử mọi ô như thế của tuyến đang chơi, với vật trên vỉa hè thật |
 | `traffic::sim::tests::a_car_does_not_keep_an_older_grant_than_the_one_ahead` | 0,5 | chắn lỗi cũ | V04-01: chờ vòng tròn ở nút giao, DECISIONS "Ô tô, xe tải, xe buýt tự chạy" |
 | `traffic::sim::tests::a_long_vehicle_swings_out_no_more_than_expected` | 0,1 | chắn lỗi cũ | V04-01: xe buýt vượt xe dừng giữa lúc đổi làn quẹt đuôi |
 | `traffic::spawn::tests::random_numbers_follow_the_weights_and_the_seed` | <0,1 | yêu cầu | Mục 25: tỉ lệ loại xe; tất định theo seed |

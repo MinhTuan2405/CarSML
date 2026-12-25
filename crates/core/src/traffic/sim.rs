@@ -821,6 +821,9 @@ impl Traffic {
                 Why::Yield,
             );
         }
+        if let Some(room) = self.room_before_standing_player(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Player);
+        }
         if let Some(room) = self.room_before_the_end(i) {
             limit(follow::stop_within(v, room, style.brake, dt), Why::Seen);
         }
