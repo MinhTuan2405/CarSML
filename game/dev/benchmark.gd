@@ -9,6 +9,7 @@ extends Node
 ## `--town`: đo ở góc phố mẫu (dev/town_sample.gd), xe đứng tại vạch dừng; `--town-drive`: xe chạy dọc phố.
 ## `--at pho | duong_dan | cao_toc`: đo trên tuyến đang chơi: chạy qua hai ngã tư ở đại lộ (có dừng ở vạch), lên đường dẫn rồi nhập, giữa cao tốc.
 ## `--quality low | medium | high`: mức đồ họa, mặc định high.
+## `--density vang | thua | binh_thuong | dong | cao_diem | un_tac`: mức mật độ giao thông, mặc định binh_thuong.
 ## `--whole-route`: lái hết tuyến đang chơi; `--opening`: chỉ đo lúc mở cảnh. Cả hai ở route_bench.gd.
 ## Không ghi gì thì vẫn là cao tốc mẫu, để so được với các số đo cũ.
 ## `--fixed-fps 60` làm mỗi khung hình luôn là 1/60 giây trong game, nên lần nào cũng vẽ đúng cùng một loạt khung hình;
@@ -62,6 +63,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	use_level(level)
+	var density: String = args[args.find("--density") + 1] if args.has("--density") else Settings.value("density")
+	if not density in Settings.SCHEMA.density.options:
+		printerr("[BENCH] --density phải là một trong: ", ", ".join(Settings.SCHEMA.density.options))
+		get_tree().quit(1)
+		return
+	Settings.set_value("density", density)
 	if args.has("--whole-route") or args.has("--opening"):
 		var file := args[args.find("--benchmark") + 1] if args.find("--benchmark") + 1 < args.size() else ""
 		set_process(false)

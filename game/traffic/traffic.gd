@@ -61,6 +61,9 @@ signal blind_spot(id: int, side: int)
 var core: RefCounted
 ## Đèn xe rọi mặt đường lúc trời tối. Đứng cạnh node này trong cây chứ không phải con: mỗi con trực tiếp là thân một xe.
 var beams := CarBeams.new()
+## Khung hình vừa rồi: thời gian lõi chạy các nhịp, và thời gian đặt hình các xe, micro giây; cho dev/route_bench.gd.
+var core_usec := 0
+var draw_usec := 0
 var _path: RoadPath
 var _kinds: Array[Dictionary] = []
 var _tick := 0.05
@@ -194,10 +197,12 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	_late = minf(_late + delta, MOST_CATCH_UP)
+	var from := Time.get_ticks_usec()
 	_tell_player()
 	while _late >= _tick:
 		_late -= _tick
 		core.call("step", _time() - _late)
+	core_usec = Time.get_ticks_usec() - from
 	for e: Dictionary in core.call("events"):
 		if e.kind == "hit":
 			hit.emit(e.id, e.speed)
@@ -205,7 +210,9 @@ func _process(delta: float) -> void:
 			blind_spot.emit(e.id, e.side)
 		else:
 			print("[TRAFFIC] xe %d đứng %.0f giây vì %s: %s" % [e.id, e.seconds, e.why, core.call("car", e.id)])
+	from = Time.get_ticks_usec()
 	_draw(_late / _tick, delta, BUILDS_PER_FRAME)
+	draw_usec = Time.get_ticks_usec() - from
 
 
 func _time() -> float:

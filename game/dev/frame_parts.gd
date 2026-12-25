@@ -34,7 +34,7 @@ func run(delta: float) -> void:
 	for n: Array in _nodes:
 		var from := Time.get_ticks_usec()
 		n[1]._process(delta)
-		_add("script " + n[0], (Time.get_ticks_usec() - from) / 1000.0)
+		add("script " + n[0], (Time.get_ticks_usec() - from) / 1000.0)
 
 
 ## Gọi ở đầu mỗi khung hình đang đo.
@@ -42,20 +42,20 @@ func begin() -> void:
 	var cpu_main := main_thread_ms()
 	var cpu_all := process_ms()
 	if _cpu_main > 0.0:
-		_add("cpu luồng chính", cpu_main - _cpu_main)
-		_add("cpu mọi luồng", cpu_all - _cpu_all)
+		add("cpu luồng chính", cpu_main - _cpu_main)
+		add("cpu mọi luồng", cpu_all - _cpu_all)
 	_cpu_main = cpu_main
 	_cpu_all = cpu_all
 	if _drawn > 0:
-		_add("sau khi vẽ tới khung sau", (Time.get_ticks_usec() - _drawn) / 1000.0)
+		add("sau khi vẽ tới khung sau", (Time.get_ticks_usec() - _drawn) / 1000.0)
 	_drawing = Time.get_ticks_usec()
 
 
 func _before_draw() -> void:
 	if recording:
 		var now := Time.get_ticks_usec()
-		_add("đầu khung tới lúc vẽ", (now - _drawing) / 1000.0)
-		_add("TIME_PHYSICS_PROCESS", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		add("đầu khung tới lúc vẽ", (now - _drawing) / 1000.0)
+		add("TIME_PHYSICS_PROCESS", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		_drawing = now
 
 
@@ -64,16 +64,16 @@ func _after_draw() -> void:
 		return
 	_drawn = Time.get_ticks_usec()
 	var total := (_drawn - _drawing) / 1000.0
-	_add("vẽ và đưa lên màn hình", total)
+	add("vẽ và đưa lên màn hình", total)
 	var setup := RenderingServer.get_frame_setup_time_cpu()
-	_add("  chuẩn bị khung", setup)
+	add("  chuẩn bị khung", setup)
 	for v in _viewports:
 		# Khung nhìn không vẽ ở khung hình này thì số cũ còn đó, nên chỉ camera chính là cộng được.
 		var ms := RenderingServer.viewport_get_measured_render_time_cpu(v.get_viewport_rid())
-		_add("  cpu " + ("camera chính" if v is Window else String(v.name)), ms)
+		add("  cpu " + ("camera chính" if v is Window else String(v.name)), ms)
 
 
-func _add(part: String, ms: float) -> void:
+func add(part: String, ms: float) -> void:
 	if not recording:
 		return
 	if not samples.has(part):

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3] [--low-beam | --high-beam] [--small-window] [--town | --town-drive] [--at pho|duong_dan|cao_toc | --whole-route | --opening] [--quality low|medium|high] [--night]
+# Đo FPS trong cabin ở 1920x1080, ba gương bật, xe đang chạy. Dùng: scripts/benchmark.sh [số lần, mặc định 3] [--low-beam | --high-beam] [--small-window] [--town | --town-drive] [--at pho|duong_dan|cao_toc | --whole-route | --opening] [--quality low|medium|high] [--density <mức>] [--night]
 #   --at: đo trên tuyến đang chơi, ở phố (qua hai ngã tư), đường dẫn lên và nhập cao tốc, hoặc giữa cao tốc. Không ghi thì đo ở cao tốc mẫu
 #   --town: đứng ở vạch dừng của ngã tư đô thị mẫu; --town-drive: chạy 20 km/h dọc phố đó
 #   --whole-route: tài xế máy lái từ ô đỗ tới đích, kèm danh sách khung hình dài và bộ nhớ (khoảng 5 phút một lần)
 #   --opening: chỉ mở cảnh ở đầu tuyến: thời gian tới lúc lái được, bộ nhớ lúc đứng yên
 #   --night: trời tối, xe do máy lái bật đèn; dùng kèm --low-beam để xe người chơi cũng bật
 #   --quality: mức đồ họa, mặc định high
+#   --density: mức mật độ giao thông, id trong data/traffic/density.toml, mặc định binh_thuong
 # Cần GPU, xvfb và game/models/. Kết quả từng lần: .scratch/benchmark/<giờ>-<lần>.json, kèm tình trạng máy lúc đo.
 # Máy không có màn hình nên khung hình đi qua Xvfb, tốn thêm khoảng 5 ms mỗi khung so với màn hình thật (đo bằng cảnh rỗng).
 # Mốc 60 FPS của V01-04 tính bằng `scripts/benchmark.sh 3 --small-window`: vẫn vẽ đủ 1920x1080, thu vào cửa sổ nhỏ để bỏ khâu chép hình đó.

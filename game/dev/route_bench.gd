@@ -30,6 +30,9 @@ var _draws := PackedInt32Array()
 var _triangles := 0.0
 var _most_triangles := 0
 var _long := []
+## Số xe nhiều nhất trên mạng, và số xe có hình trong tầm vẽ ở từng khung hình.
+var _most_cars := 0
+var _drawn := PackedInt32Array()
 var _memory := {}
 var _open_ms := {}
 var _models := []
@@ -111,6 +114,10 @@ func _measure() -> void:
 		_draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		var triangles := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 		_triangles += triangles
+		_most_cars = maxi(_most_cars, _main.traffic.core.call("count"))
+		_drawn.append(_main.traffic.cars().size())
+		_parts.add("giao thông: lõi", _main.traffic.core_usec / 1000.0)
+		_parts.add("giao thông: đặt hình", _main.traffic.draw_usec / 1000.0)
 		_most_triangles = maxi(_most_triangles, triangles)
 		if ms > LONG_MS:
 			_long.append({"ms": snappedf(ms, 0.1), "s": int(s), "parts": _last_parts()})
@@ -148,8 +155,9 @@ func _report() -> void:
 			worst_draw = i
 	var size := get_viewport().get_visible_rect().size
 	_write({
-		"level": _level, "gpu": RenderingServer.get_video_adapter_name(), "resolution": "%dx%d" % [size.x, size.y],
-		"window": "%dx%d" % [get_window().size.x, get_window().size.y], "arrived": _main.has_arrived,
+		"level": _level, "density": Settings.value("density"), "cars_on_network_most": _most_cars, "cars_drawn_most": Array(_drawn).max(),
+		"cars_drawn_average": roundi(Array(_drawn).reduce(func(a: int, b: int) -> int: return a + b, 0) / float(_drawn.size())), "gpu": RenderingServer.get_video_adapter_name(), "resolution": "%dx%d" % [size.x, size.y],
+		"window": "%dx%d" % [get_window().size.x, get_window().size.y], "arrived": _main.has_arrived, "station_at_end": int(_main.place.x),
 		"open_ms": _open_ms, "frames": _times.size(), "seconds": snappedf(total / 1000.0, 0.1),
 		"fps_average": snappedf(_times.size() * 1000.0 / total, 0.1), "fps_1_percent_low": snappedf(count * 1000.0 / slow, 0.1),
 		"longest_ms": snappedf(sorted[-1], 0.1), "over_33_ms": _long.size(),
