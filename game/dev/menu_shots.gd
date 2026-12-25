@@ -79,6 +79,7 @@ func _screens() -> void:
 		await _save("tam_dung" + tag)
 		_shell.act("main_menu")
 		await _trip_states(tag)
+		await _lesson_screens(tag)
 		if tag != "":
 			continue
 		await _controls_states()
@@ -124,6 +125,25 @@ func _trip_states(tag: String) -> void:
 	if tag == "":
 		await _save("menu_chuyen_hong")
 	_shell.main_menu.set_trip({}, false)
+
+
+## Danh sách bài tập, màn trượt và màn đạt. Xe đặt sẵn trên cọc rồi trong ô, để không phải lái cả bài.
+func _lesson_screens(tag: String) -> void:
+	_shell.act("learn")
+	await _save("hoc_lai" + tag)
+	for shot: Array in [["bai_truot", Vector3(0.6, 0, 0.7)], ["bai_dat", Vector3.ZERO]]:
+		_shell.act("main_menu")
+		_shell.act("learn")
+		_shell.screens[-1].find_child("lesson_do_vao_chuong", true, false).pressed.emit()
+		while _shell._cover or _shell.state == Shell.State.MENU:
+			await get_tree().process_frame
+		_shell.world.car.reset(_shell.world.yard.stalls.chuong_dich.transform.translated(shot[1]))
+		while _shell.state == Shell.State.DRIVING:
+			await get_tree().process_frame
+		await _save(shot[0] + tag)
+	_shell.act("main_menu")
+	# Các ảnh sau vẫn chụp ở mạng mặc định.
+	await _shell.open_route("ha_noi_hai_phong_01")
 
 
 ## Chọn tuyến theo tên và đường thứ mấy của nó, như người chơi bấm.
