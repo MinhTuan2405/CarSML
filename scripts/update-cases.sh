@@ -86,7 +86,10 @@ installed() {
   same installed_copy_has_new_files "$GAME/CarSML.pck" /releases/ok/CarSML/CarSML.pck
   is apps_shows_new_version "$(value DisplayVersion)" "$NEW"
   rm -rf "${GAME:?}/../server"
-  uninstall "$GAME"
+  # `play` trả về ngay khi thấy dòng RESULT, lúc bản mới mở lại còn đang thoát. Bộ gỡ chạy lặng gặp exe còn bị giữ thì thoát mã 4 và không gỡ gì.
+  if wait_prefix; then pass installed_copy_exits; else fail "installed_copy_exits: còn $(pgrep -af 'CarSML|cmd\.exe' | paste -sd' ')"; fi
+  uninstall_checked "$GAME"
+  is uninstall_after_update_exit_code "$RC" 0
   is uninstall_after_update_leaves_player_files_only "$(cd "$GAME" && find . -mindepth 1 | paste -sd' ')" "./ghi chú.txt"
   no_key uninstall_after_update_removes_registry_entry
 }

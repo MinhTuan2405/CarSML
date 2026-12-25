@@ -37,11 +37,23 @@ run_setup() { # <file exe> <thư mục Linux, rỗng là để bộ cài tự ch
   RC=0
   (cd / && timeout 150 wine "$exe" /S "$@" "${words[@]}") >>/logs/setup-wine.log 2>&1 || RC=$?
 }
+# Chờ tới khi prefix đang dùng không còn tiến trình Windows nào. Mã 124 là quá hạn.
+wait_prefix() { timeout 100 "$(command -v wineserver || echo /usr/lib/x86_64-linux-gnu/wine/wineserver)" --wait; }
 # Bộ gỡ tự chép mình ra thư mục tạm rồi chạy tiếp ở đó, nên chờ tới khi prefix không còn tiến trình nào.
 uninstall() { # <thư mục cài> [tham số...]
   local dir=$1; shift
   (cd / && timeout 100 wine "$dir/CarSML-go-cai-dat.exe" /S "$@") >>/logs/setup-wine.log 2>&1
-  timeout 100 "$(command -v wineserver || echo /usr/lib/x86_64-linux-gnu/wine/wineserver)" --wait
+  wait_prefix
+}
+# Như `uninstall` nhưng lấy được mã thoát, ở RC: gọi thẳng thì bộ gỡ thoát 0 ngay còn bản chép nó sinh ra mới làm việc. Ở đây tự chép rồi chạy với
+# `_?=` như chính NSIS làm; như /D, `_?=` đứng cuối và không được có dấu nháy.
+uninstall_checked() { # <thư mục cài>
+  local copy=/tmp/go-${WINEPREFIX##*/}.exe words
+  cp "$1/CarSML-go-cai-dat.exe" "$copy"
+  read -ra words <<<"_?=$(windows_path "$1")"
+  RC=0
+  (cd / && timeout 100 wine "$copy" /S "${words[@]}") >>/logs/setup-wine.log 2>&1 || RC=$?
+  wait_prefix
 }
 # Chuỗi trong mục gỡ. Đọc bằng `reg export` vì `reg query` làm mất dấu tiếng Việt.
 value() {
