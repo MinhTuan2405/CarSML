@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V06-01.
 
 ## Đã kiểm chứng
 
@@ -151,6 +151,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Chỉ đường trong lõi (V03-05) | `cargo test -p carsml-core --test road_guidance` | PASS: chỉ dẫn, đếm ngược tới 0 trên mọi tuyến, rẽ sai, lỡ lối ra, ngõ cụt, ngược chiều; mọi làn mỗi 20 m của hai mạng thử đều ra đường không quay đầu hoặc báo không có |
 | Tài xế máy cố tình đi sai rồi theo GPS tới đích (V03-05) | `--drive-test guide_wrong_turn`, `guide_missed_exit`, `guide_right`, `guide_no_way` | PASS: hai ca sai đều tính lại đúng một lần và tới Phố Đích; đi đúng thì không tính lại lần nào |
 | Chọn tuyến, đổi mạng, tiếp tục chuyến ở mạng khác mạng mặc định (V03-05) | `--menu-test routes`, `trip`, `trip_back` | PASS: đúng tuyến, đúng đường đã tính lại, đúng lý trình; mọi nút đều có tác dụng |
+| Năm bài ở sân tập (V06-01): mỗi bài lái sai thì trượt đúng lý do, tập lại về chỗ đầu mà cảnh không dựng lại, lái đúng thì đạt | `--drive-test lessons`, xe thật và tài xế máy; lõi: `cargo test -p carsml-core --test lesson` | PASS: đỗ dọc 30,5 giây, đỗ ngang 26,3, côn 35,8, dốc 33,1, quay đầu 42,9 |
+| Menu Học lái: vào ra danh sách, kết quả lưu lại, tập lại, bài kế, về danh sách, tạm dừng, phím thật lái được, chuyến đang lưu còn nguyên | `--menu-test lessons`, `buttons`, `layout` | PASS |
+| Hình sân tập, từng bài, danh sách, màn đạt và trượt ở ba cỡ cửa sổ | `tools/shoot.sh lessons`, `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 | Chi phí màn hình GPS (V03-05) | Cùng cảnh, cùng đoạn đường, 1080p, xen kẽ bản cũ và mới ba lượt 8 giây, tải máy 40-49 | Script mỗi khung hình 0,010 lên 0,032 ms (trung bình), cỡ 11 lần vẽ mỗi giây; CPU luồng chính 14,7 và 14,9 ms, chênh nhỏ hơn dao động giữa các lượt. Thời gian GPU của khung nhìn này chưa đo được (Godot trả 0) |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
@@ -341,6 +344,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa kiểm chứng
 
+- **Bài tập (V06-01) chưa có người lái thử**: mới có tài xế máy. Mức khó, câu hướng dẫn, mức cho phép có hợp lý không thì phải người chơi mới biết. "Khởi hành êm" chưa đo độ giật. FPS trong sân chưa đo.
 - Lưu chuyến đi trên Windows thật: đóng bằng Alt+F4, tắt máy lúc đang chơi, ổ đĩa đầy.
 - Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.

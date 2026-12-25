@@ -5,7 +5,7 @@
   "order": 5,
   "title": "Quay đầu trong đường hẹp",
   "description": "Đường cụt rộng 9 m. Đi vào, quay đầu bằng cách tiến và lùi, rồi chạy ra.",
-  "objective": "Đầu xe quay ngược lại và ra khỏi đường hẹp, đổi giữa tiến và lùi không quá 4 lần, không đè vạch, không chạm cọc.",
+  "objective": "Quay đầu xe rồi ra khỏi đường hẹp, đổi tiến lùi không quá 4 lần, không đè vạch, chạm cọc.",
   "road": "san_tap",
   "route": "san_tap",
   "vehicle": {"gearbox": "auto"},
