@@ -166,6 +166,9 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::junction::tests::a_holder_that_must_move_over_first_gives_its_turn_back` | <0,1 | chắn lỗi cũ | V04-09, seed 20006: xe máy qua vạch, giữ lượt sớm nhất mà không còn chỗ để nép vào, nút đứng mãi |
 | `traffic::junction::tests::a_bike_leaves_the_kept_room_open_across_the_whole_lane` | 0,2 | chắn lỗi cũ | V04-04, mức Ùn tắc seed 10: xe máy hướng chính lấp chỗ chừa cho ô tô phố ngang, làn phố ngang đứng 883 giây |
 | `traffic::junction::tests::a_bike_waits_when_its_own_file_beyond_the_junction_is_full` | 0,2 | chắn lỗi cũ | V04-04, mức Ùn tắc seed 15: xe máy vào nút khi hàng của nó bên kia đã đầy, đứng chắn giữa nút, phố ngang đứng 282 giây |
+| `traffic::junction::tests::a_van_and_a_bike_parting_side_by_side_do_not_wait_for_each_other` | 0,5 | chắn lỗi cũ | V04-04, dải sâu 83000: xe rẽ trái và xe máy rẽ phải từ cùng làn đứng ngang nhau, chờ nhau mãi |
+| `traffic::junction::tests::a_bike_past_the_line_lets_the_player_by_before_turning_across` | 0,2 | chắn lỗi cũ | V04-04, dải sâu 83000 và `hnhp_guide`: xe máy đã qua vạch rẽ trái cắt ngang mũi người chơi |
+| `traffic::junction::tests::a_bus_merges_ahead_of_bikes_that_stand_back_for_it` | 0,3 | chắn lỗi cũ | V04-04, dải sâu 83000: xe buýt ở cuối làn nhập và xe máy chừa chỗ cho nó chờ nhau, đại lộ kẹt |
 | `traffic::junction::tests::a_bus_shut_out_for_a_whole_green_gets_room_kept_for_it` | <0,1 | chắn lỗi cũ | V04-04, mức Ùn tắc: xe nhỏ của hướng kia lấp hết chỗ trống bên kia nút, xe buýt lỡ mãi mọi pha xanh |
 | `traffic::junction::tests::a_turning_bus_stops_clear_of_a_bike_outside_its_lane` | <0,1 | chắn lỗi cũ | V04-09, seed 20000: xe buýt rẽ trái đè lên xe máy còn kẹt ngoài dải làn trong nút |
 | `traffic::lanes::tests::sees_the_player_behind_a_car_that_is_leaving_the_lane` | <0,1 | chắn lỗi cũ | V04-04: ô tô sang làn mà không thấy người chơi khuất sau xe đang rời làn ấy |
@@ -561,6 +564,7 @@ V04-04: xe vào ra ở chỗ khuất, ba vùng cập nhật, các mức mật đ
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
 | `a_level_fills_each_region_as_its_table_says` | 0,9 | yêu cầu | Mục 26: mỗi mức cho đúng số xe của bảng ở từng loại đường và khu |
+| `everyone_starts_slow_enough_to_stop_behind_the_one_ahead` | 1,2 | chắn lỗi cũ | V04-04, dải sâu 83000: xe xếp sẵn chạy quá nhanh sau xe phải dừng ở vạch, đè nhau ở giây 1,5 |
 | `a_watched_dead_end_keeps_its_cars_until_the_player_leaves` | 0,1 | yêu cầu | Đứng ở ngã tư nhìn cuối phố ngang: xe chờ, không biến mất trước mắt |
 | `changing_the_level_adds_and_removes_only_out_of_sight` | 3,0 | yêu cầu | Đổi mức mười lần khi đang chạy: không xe nào hiện ra hay biến mất ở chỗ thấy được, số xe về đúng mức mới |
 | `changing_zones_moves_nothing` | 2,3 | yêu cầu | Đổi vùng cập nhật không làm xe nhảy chỗ, nhảy tốc độ, chồng nhau hay vượt đỏ |

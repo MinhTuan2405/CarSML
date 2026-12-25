@@ -293,7 +293,7 @@ impl Traffic {
 
     /// Người chơi đang chạy cùng chiều bên cạnh xe máy `i`, hay ở trước mà sắp bị nó đuổi kịp: rẽ về phía người chơi là cắt ngang đầu xe họ, nên đợi
     /// họ qua đã.
-    fn turns_across_player(&self, i: usize, link: PathId) -> bool {
+    pub(super) fn turns_across_player(&self, i: usize, link: PathId) -> bool {
         let Some(player) = self.player else {
             return false;
         };
@@ -797,6 +797,30 @@ impl Traffic {
         touch.map_or(before, |t| t.0)
     }
 
+    /// Trong nút, xe `k` đứng yên đã lâu chỉ vì chờ xe `i`, và xe `i` đi tiếp thì không chạm nó: cứ đi. Hai xe cùng chờ nhau mà xe nào cũng đi được
+    /// thì xe máy đi trước, rồi tới xe được quyền sớm hơn. Xét bằng thân xe thật, vì các dải ngang dùng để giữ khoảng cách luôn rộng hơn thân.
+    pub(super) fn goes_round(&self, i: usize, k: usize) -> bool {
+        /// Nhìn tới trước chừng này mét, và hở ít nhất chừng này mét `[ước]`.
+        const LOOK: f64 = 3.0;
+        const CLEAR: f64 = 0.02;
+        let clear = |i: usize, k: usize| {
+            let (car, other) = (&self.cars[i], &self.cars[k]);
+            let (Some(mine), Some(theirs)) = (car.grant, other.grant) else {
+                return false;
+            };
+            let standing = self.body(other).grown(CLEAR);
+            mine.junction == theirs.junction
+                && other.why == Why::Behind(car.id)
+                && other.still > super::bike::STOOD
+                && !self
+                    .bodies_ahead(i, mine.position(&self.map, car) + LOOK)
+                    .iter()
+                    .any(|(_, body)| body.overlaps(&standing))
+        };
+        let rank = |i: usize| (!self.is_bike(i), self.cars[i].grant.map(|g| g.order));
+        clear(i, k) && (rank(i) < rank(k) || !clear(k, i))
+    }
+
     /// Thân xe `i` ở từng nửa mét từ chỗ đang đứng tới hết đường rẽ, không quá `to`: (vị trí tâm xe, thân). Xe máy thì coi như giữ nguyên chỗ
     /// lệch ngang tới khi mép đường buộc nó vào.
     fn bodies_ahead(&self, i: usize, to: f64) -> Vec<(f64, Body)> {
@@ -925,6 +949,7 @@ mod tests {
     use crate::road::Network;
     use crate::traffic::map::Trail;
     use crate::traffic::spec::Spec;
+    use crate::traffic::{Event, Player};
     use std::sync::Arc;
 
     fn read(path: &str) -> String {
@@ -1292,5 +1317,83 @@ mod tests {
             None,
             "hàng của nó trống"
         );
+    }
+
+    /// Lỗi V04-04, dải sâu 83000 (`130 210 250 83005`, `130 210 0 83020`): xe tải nhỏ rẽ trái và xe máy rẽ phải từ cùng một làn, đứng ngang hông nhau ở
+    /// đầu nút. Xe tải chờ xe máy được đi trước, xe máy lại tụt lại vì xe tải ngang bên: cả nút đứng mãi.
+    #[test]
+    fn a_van_and_a_bike_parting_side_by_side_do_not_wait_for_each_other() {
+        // Vài chỗ đứng quanh thế khóa ở seed 83005: mũi xe này ngang giữa xe kia.
+        for (van, bike) in [(2.5, 2.0), (3.0, 2.5), (3.5, 2.0), (4.0, 2.5)] {
+            let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+            let left = link_between(&t, ("ngang_1_nam", -1), "pho_1");
+            let right = link_between(&t, ("ngang_1_nam", -1), "pho_2");
+            arrange(
+                &mut t,
+                &[
+                    put("postvan", left, van, 0.0, Some(5)),
+                    put("xe_so", right, bike, 1.7, Some(1)),
+                ],
+            );
+            let still = run_until_clear(&mut t, 15.0);
+            assert!(still.is_empty(), "{van} {bike}: {still:?}");
+        }
+    }
+
+    /// Lỗi V04-04, dải sâu 83000 (`vang 83005`): xe máy sát lề, đã qua vạch, rẽ trái ngay trước mũi người chơi đang chạy tới bên trái nó.
+    #[test]
+    fn a_bike_past_the_line_lets_the_player_by_before_turning_across() {
+        let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+        let left = link_between(&t, ("pho_1", 1), "ngang_1_bac");
+        let mut bike = put("xe_ga", left, -2.4, 1.7, Some(1));
+        bike.v = 2.7;
+        arrange(&mut t, &[bike]);
+        let lane = &t.map.paths[t.map.paths[left].previous[0]].curve;
+        let end = lane.length();
+        let (at, heading) = (lane.point(end - 9.0), lane.heading(end - 9.0));
+        let mut turned = false;
+        for tick in 1..=240 {
+            let time = f64::from(tick) * TICK;
+            let player = Player {
+                body: Body {
+                    at: at + direction(heading) * (6.0 * time),
+                    heading,
+                    half_length: 2.48,
+                    half_width: 0.94,
+                },
+                velocity: direction(heading) * 6.0,
+            };
+            t.step(time, Some(player));
+            let hit = t.events().iter().any(|e| matches!(e, Event::Hit { .. }));
+            assert!(!hit, "chạm người chơi ở giây {time:.2}");
+            turned |= t.cars.first().is_none_or(|c| c.path == left && c.u > 15.0);
+        }
+        assert!(turned, "người chơi qua rồi thì phải rẽ tiếp");
+    }
+
+    /// Lỗi V04-04, dải sâu 83000 (`un_tac 83003`): xe buýt đứng ở cuối làn nhập, xe máy ở làn bên đứng yên ngay sau đuôi nó để chừa chỗ, còn xe buýt chờ
+    /// xe máy ấy đi khỏi. Một xe con cũng đang dừng nhường. Đứng 240 giây, cả đại lộ sau đó kẹt theo.
+    #[test]
+    fn a_bus_merges_ahead_of_bikes_that_stand_back_for_it() {
+        let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+        let segment = t.net.segment_index("dai_lo_3").unwrap();
+        let map = t.map.clone();
+        for (model, lane, u, x) in [
+            ("citybus", 2, 160.0, 0.0),
+            ("hatchback", 1, 151.3, 0.0),
+            ("xe_ga", 1, 153.8, 1.65),
+            ("xe_so", 1, 153.3, 2.74),
+            ("xe_so", 1, 153.3, 3.82),
+        ] {
+            let lane = crate::road::LaneId { segment, lane };
+            let path = map.lane(lane).unwrap();
+            let id = t.place(model, lane, map.paths[path].station(u), 0.0);
+            t.shift_bike(id.unwrap(), x);
+        }
+        // Xe buýt đã đứng chờ một lúc, nên mọi xe quanh nó cũng đã dừng.
+        t.cars[0].hit_until = 6.0;
+        t.fill_slots();
+        let still = run_until_clear(&mut t, 40.0);
+        assert!(still.is_empty(), "{still:?}");
     }
 }

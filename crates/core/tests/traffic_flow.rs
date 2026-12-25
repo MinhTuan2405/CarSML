@@ -184,6 +184,18 @@ fn a_level_fills_each_region_as_its_table_says() {
     }
 }
 
+/// Lỗi V04-04, dải sâu 83000 (`cao_diem 83002`): xe máy xếp sẵn chạy 10,8 m/s ngay sau một xe phải dừng nhường ở vạch, và đâm vào nó ở giây 1,5.
+#[test]
+fn everyone_starts_slow_enough_to_stop_behind_the_one_ahead() {
+    for seed in [83002, 83003, 83004] {
+        let mut t = at_level("cao_diem", seed);
+        t.populate(None);
+        let mut audit = Audit::default();
+        run(&mut t, 5.0, &mut audit);
+        audit.finish();
+    }
+}
+
 /// Hai lượt cùng seed, cùng đường đi của người chơi thì giống nhau tới từng bit, kể cả khi có đổi vùng, thêm bớt xe và đổi mức.
 #[test]
 fn the_same_drive_gives_the_same_traffic_to_the_last_bit() {

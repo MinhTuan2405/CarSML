@@ -597,8 +597,9 @@ impl Traffic {
             self.cars[i].v = 0.0;
         }
         self.fill_slots();
-        // Hai lượt: lượt sau thấy tốc độ của xe đầu ở đoạn kế.
-        for _ in 0..2 {
+        // Lặp tới khi không ai đổi nữa: xe đầu đoạn này nhìn xe cuối đoạn kế, mà xe ấy có thể vừa bị hạ tốc độ.
+        for _ in 0..6 {
+            let mut settled = true;
             for &i in &order {
                 let half = self.half(i);
                 let car = &self.cars[i];
@@ -610,14 +611,29 @@ impl Traffic {
                         junction.light(&self.net, &self.map, l, self.time).0 == Light::Green
                             && junction.plan.is_some()
                     });
-                    if !open {
-                        let room = line - car.u - half - car.style.gap;
-                        v = v.min(follow::stoppable(room, 1.2, TICK));
+                    // Đèn xanh cũng phải còn dừng được: chưa ai có quyền vào nút, có thể còn phải nhường.
+                    let brake = if open { 2.0 } else { 1.2 };
+                    let room = line - car.u - half - car.style.gap;
+                    v = v.min(follow::stoppable(room, brake, TICK));
+                }
+                settled &= (v - car.v).abs() < 0.1;
+                self.cars[i].v = v;
+                // Xe sau trong cùng hàng phải thấy tốc độ vừa đặt, không phải của lượt trước.
+                let path = self.cars[i].path;
+                let near = self.map.paths[path].near.each_ref();
+                let near = near.map(|n| n.as_ref().map(|n| n.path));
+                for p in near.into_iter().flatten().chain([path]) {
+                    for slot in &mut self.slots[p] {
+                        if slot.who == Who::Car(i) {
+                            slot.v = v;
+                        }
                     }
                 }
-                self.cars[i].v = v;
             }
             self.fill_slots();
+            if settled {
+                break;
+            }
         }
     }
 
