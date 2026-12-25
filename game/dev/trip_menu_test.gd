@@ -21,7 +21,7 @@ func _init(test: Node, shell: Node) -> void:
 
 
 func leave() -> void:
-	_check("no_trip_no_button", [_texts(), _shell.main_menu._trip_line.visible], [["Bắt đầu lái", "Cài đặt", "Hướng dẫn phím", "Thoát"], false])
+	_check("no_trip_no_button", [_texts(), _shell.main_menu._trip_line.visible], [["Bắt đầu lái", "Học lái", "Cài đặt", "Hướng dẫn phím", "Thoát"], false])
 	await _click("start")
 	await _click("begin")
 	_check("no_question_without_a_trip", _shell.state, Shell.State.DRIVING)
@@ -30,7 +30,7 @@ func leave() -> void:
 	var then := _picture()
 	await _click("main_menu")
 	await _test._frames(2)
-	_check("trip_offered_first", _texts(), ["Tiếp tục chuyến đi", "Chuyến mới", "Cài đặt", "Hướng dẫn phím", "Thoát"])
+	_check("trip_offered_first", _texts(), ["Tiếp tục chuyến đi", "Chuyến mới", "Học lái", "Cài đặt", "Hướng dẫn phím", "Thoát"])
 	print("[MENU] dòng chuyến đi: ", _shell.main_menu._trip_line.text)
 	_check("trip_line", _shell.main_menu._trip_line.text.begins_with("Hà Nội - Hải Phòng, chặng 1, đã đi 0,1\u00a0km, lưu lúc "), true)
 	_check("continue_has_focus", _shell.main_menu._continue.has_focus(), true)

@@ -72,6 +72,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `drive-hill` | 5 | 5 | 6 | yêu cầu | V02-07 "test trong game đề-pa lên dốc đạt" | Giữ |
 | `drive-lights` | 7 | 7 | 9 | yêu cầu | V02-03 "đèn chiếu sáng thật ra cảnh và báo đúng trên táp-lô" | Giữ |
 | `drive-shifter` | 5 | 5 | 7 | yêu cầu | V02-07 "cần số ở đúng vị trí từng số", tiếng hộp số | Giữ |
+| `drive-lessons` | 15 | 12 | mới | yêu cầu | V06-01 "năm bài đều đạt được, trượt được và tập lại được": xe thật, mỗi bài một lượt sai đúng lý do, một lượt đúng | Dài vì là mười lượt lái, khoảng ba phút giờ game; dùng chung một cảnh sân |
 | `drive-signs` | 8 | 17 | 14 | yêu cầu | V03-04 trên mạng thử, có cả biển không dùng ở tuyến đang chơi | Giữ |
 | `drive-town` | 5 | 5 | 6 | yêu cầu | V03-01, mục 15: góc phố mẫu, số vật liệu | Giữ |
 | `drive-town_drive` | 7 | 8 | 9 | yêu cầu | V03-01: lái qua phố, đâm nhà thì dừng | Giữ |
@@ -86,6 +87,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `menu-trip_back` | 13 | 39 | 51 | yêu cầu | V03-07 "thoát giữa đường, mở lại": tiến trình khác mở lại đúng chỗ, file hỏng | Giữ; dài vì mỗi ca file hỏng phải mở lại vỏ game |
 | `menu-trip_roads` | 15 | 35 | 39 | yêu cầu | V03-05, V03-07: chuyến ở mạng khác, chuyến đã tính lại đường | Giữ |
 | `menu-routes` | 10 | 19 | 16 | yêu cầu | V03-05, mục 12: màn hình chọn tuyến | Giữ |
+| `menu-lessons` | 9 | 25 | mới | yêu cầu | V06-01: vào ra danh sách, kết quả lưu lại, không nút chết, tạm dừng, chuyến đang lưu còn nguyên | Dài vì đổi cảnh giữa sân và tuyến mặc định nhiều lần |
 | `menu-buttons` | 6 | 19 | 17 | yêu cầu | V01-11 "không có nút bấm nào không hoạt động" | Giữ |
 | `menu-controls` | 7 | 18 | 15 | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng; V06-04: vô lăng đã cân chỉnh không bấm hộ menu, rút thì dừng và báo | Giữ |
 | `menu-layout` | 14 | 17 | 13 | yêu cầu | V01-11, mục 46: menu nằm trong màn hình ở mọi cỡ cửa sổ | Giữ |
@@ -282,6 +284,31 @@ V02-02, V02-06, V02-07, mục 19. Cả file: 0,1 giây thật, 0,4 giây CPU.
 | `slow_release_without_gas_creeps_away` | <0,1 | yêu cầu | Điểm bám côn |
 | `stalled_car_stops_however_the_clutch_was_dumped` | 0,1 | chắn lỗi cũ | V02-06: xe chết máy rung bần bật thay vì dừng (commit "Solve the clutch with secant stiffness") |
 | `stalls_when_braked_to_a_stop_in_gear_or_started_in_third` | <0,1 | yêu cầu | V02-02: chết máy |
+
+### `lesson`
+
+V06-01: bài tập là dữ liệu, mỗi mảnh điều kiện một ca nhỏ, mỗi bài một lượt đạt và một lượt trượt trên quỹ đạo dựng sẵn. Cả file: 0,0 giây thật.
+
+| Bài | Giây | Loại | Bảo vệ |
+|---|---|---|---|
+| `a_cone_counts_when_the_body_reaches_its_foot` | <0,1 | yêu cầu | Chạm cọc |
+| `a_lesson_that_names_a_missing_stall_is_refused` | <0,1 | yêu cầu | Dữ liệu bài sai thì báo lỗi, không mở |
+| `a_line_counts_by_the_body_and_says_which_side` | <0,1 | yêu cầu | Đè vạch, nói đúng phần xe |
+| `clutch_control` | <0,1 | yêu cầu | Bài côn: đạt, trượt, tập lại |
+| `direction_changes_ignore_a_small_rock_back` | <0,1 | yêu cầu | Số lần đổi tiến lùi |
+| `every_lesson_file_opens_and_names_real_things` | <0,1 | yêu cầu | Mọi file bài mở được, chỉ tên vật có thật |
+| `hill_start` | <0,1 | yêu cầu | Bài dốc: đạt, trượt, tập lại |
+| `in_stall_needs_four_corners_a_straight_car_and_the_right_way_round` | <0,1 | yêu cầu | Xe nằm trong ô |
+| `leaving_the_area_counts` | <0,1 | yêu cầu | Ra khỏi khu vực bài |
+| `parallel_parking` | <0,1 | yêu cầu | Bài đỗ ngang: đạt, trượt, tập lại |
+| `reversing_into_the_stall` | <0,1 | yêu cầu | Bài đỗ dọc: đạt, trượt, tập lại |
+| `rollback_is_measured_from_the_furthest_point_and_not_in_reverse` | <0,1 | yêu cầu | Tụt dốc |
+| `stalls_count_once_each` | <0,1 | yêu cầu | Chết máy |
+| `still_and_parked_must_hold_together_long_enough` | <0,1 | yêu cầu | Đứng yên, về P hoặc kéo phanh tay đủ lâu |
+| `the_course_must_be_done_in_order` | <0,1 | yêu cầu | Các chặng theo thứ tự |
+| `time_runs_out` | <0,1 | yêu cầu | Hết giờ |
+| `touching_a_parked_car_counts` | <0,1 | yêu cầu | Chạm xe đỗ |
+| `turning_round_in_a_narrow_road` | <0,1 | yêu cầu | Bài quay đầu: đạt, trượt, tập lại |
 
 ### `road_errors`
 
@@ -597,3 +624,4 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |
 | V06-04 | Kiểm tra bằng thiết bị giả lập | `drive-wheel`, `drive-wheel_parts`, `menu-controls`, `menu-layout`. Thiết bị thật: chưa có test |
 | V04-08 | Bảng này, ba tầng, không mất lớp bảo vệ | `test-runner.sh`, bước so `docs/tests.md` |
+| V06-01 | Năm bài đều đạt được, trượt được, tập lại được | `drive-lessons`, `lesson`; menu: `menu-lessons`; ảnh: `tools/shoot.sh lessons`, `scripts/shoot-menus.sh` |

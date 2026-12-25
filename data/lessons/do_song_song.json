@@ -1,0 +1,34 @@
+{
+  "format": "carsml-lesson",
+  "version": 1,
+  "id": "do_song_song",
+  "order": 2,
+  "title": "Đỗ ngang: ghép xe song song",
+  "description": "Lùi vào chỗ trống giữa hai xe đang đỗ sát lề.",
+  "objective": "Cả thân xe nằm trong ô giữa hai xe, lệch không quá 6 độ, không chạm xe nào, đứng yên 1,5 giây.",
+  "road": "san_tap",
+  "route": "san_tap",
+  "vehicle": {"gearbox": "auto"},
+  "spawn": {"at": [23.1, 34], "heading_deg": 0},
+  "initial": {"engine": "running"},
+  "target": "o_ghep",
+  "success": [
+    {"type": "in_stall", "stall": "o_ghep", "angle_deg": 6},
+    {"type": "parked"},
+    {"type": "still", "seconds": 1.5}
+  ],
+  "failure": [
+    {"type": "touch_cone"},
+    {"type": "hit"},
+    {"type": "parked_badly", "stall": "o_ghep", "angle_deg": 6, "seconds": 1.5},
+    {"type": "outside", "area": [-31, -54, 31, 54]},
+    {"type": "time", "seconds": 240}
+  ],
+  "steps": [
+    {"text": "Giữ phanh ({brake}), vào D ({gear_d}) rồi nhả phanh, chạy chậm dọc hai xe đang đỗ, cách chúng khoảng 1 m.", "until": [{"type": "near", "at": [23.1, 17], "radius": 2.5}]},
+    {"text": "Dừng khi xe bạn ngang với xe phía trước ô trống.", "until": [{"type": "near", "at": [23.1, 13.5], "radius": 2.5}, {"type": "still", "seconds": 0.3}]},
+    {"text": "Vào số lùi ({gear_r}), đánh lái phải ({steer_right}), lùi chậm cho đuôi xe chui vào ô.", "until": [{"type": "near", "at": [24.4, 17.5], "radius": 1.5}]},
+    {"text": "Đuôi đã vào: đánh hết lái trái ({steer_left}), lùi tiếp để đưa đầu xe vào. Coi chừng góc trước bên phải.", "until": [{"type": "in_stall", "stall": "o_ghep", "angle_deg": 6}]},
+    {"text": "Cả xe đã vào ô. Dừng hẳn, về P ({gear_p})."}
+  ]
+}

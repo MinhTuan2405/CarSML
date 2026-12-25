@@ -8,6 +8,7 @@ use super::data::{Border, MedianKind, Surface};
 use super::markings::{self, Stripe};
 use super::network::{Arm, JunctionShape, Network, NodeKind, RampLine, ramp_offset, sign_of};
 use super::shape::{LEFT, RIGHT};
+use super::yard::PaintColor;
 use crate::vehicle::Vec3;
 use std::collections::{BTreeMap, HashMap};
 
@@ -205,6 +206,7 @@ pub fn build(net: &Network) -> Model {
     for i in 0..net.parkings.len() {
         b.parking(i);
     }
+    b.yard();
     b.model
 }
 
@@ -1209,6 +1211,22 @@ impl Builder<'_> {
             center + out * (radius - 0.06),
             super::curve::heading_of(out),
         );
+    }
+
+    /// Vạch của sân tập.
+    fn yard(&mut self) {
+        let net = self.net;
+        for (color, quad) in net.yard.iter().flat_map(|y| &y.paint) {
+            let Some(place) = net.locate(quad[0], None) else {
+                continue;
+            };
+            let chunk = self.chunk(place.segment, place.s);
+            let material = match color {
+                PaintColor::White => Material::White,
+                PaintColor::Yellow => Material::Yellow,
+            };
+            flat_quad(self.part(chunk, material), *quad);
+        }
     }
 
     fn parking(&mut self, index: usize) {

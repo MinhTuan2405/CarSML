@@ -737,3 +737,16 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Biển báo: chỉ sửa trường đối chiếu**. Tám mã lên `da_doi_chieu` sau khi so màu và hình với bản màu của quy chuẩn. `R.301g`, `R.301h` theo Phụ lục D, vì Phụ lục M của chính quy chuẩn ghi lệch tên hai hình này. `R.122` giữ
   `chua_doi_chieu` vì Bảng 1 Điều 12 (600 mm) và hình ở Phụ lục M (700 mm) của quy chuẩn không khớp nhau; game theo Bảng 1.
 - **Không sửa số nào trong game ở ticket này**. Chỗ game khác luật ghi ở `data/laws/vietnam/game_numbers.json` và STATUS để mở ticket.
+
+## 2026-12-25: Sân tập và bài cơ bản (V06-01)
+
+- **Bài tập là dữ liệu** (`data/lessons/*.json`), lõi chỉ có các mảnh điều kiện nhỏ. Bài mới ghép từ mảnh đang có thì không phải sửa code; V06-02, V06-03 dùng tiếp `Session` và `Fault`.
+- **Mọi kích thước sân và mức cho phép là `[ước]`**, chọn để xe 4,96 m tập được: quỹ đạo mẫu cách cọc và xe đỗ khoảng 0,2 tới 0,7 m. Không lấy theo sân sát hạch và màn hình danh sách nói rõ điều đó.
+- **Sân là một mạng đường có thêm khóa `yard`**, không phải một cảnh Godot riêng, nên mặt đường, dốc, tải theo đoạn và va chạm dùng lại phần có sẵn. Tuyến của nó đánh dấu `internal` nên không hiện ở màn hình chọn tuyến.
+- **Lõi xét bằng hình chữ nhật của thân xe**, không bằng va chạm của Godot: tất định, test được không cần cảnh, và cọc có thể đổ mà không đẩy xe. Cọc trong cảnh chỉ diễn lại kết quả của lõi; xe đỗ và hàng rào thì xe va vào thật.
+- **"Khởi hành êm" ở bài côn hiện nghĩa là máy không chết lần nào và không đè vạch.** Chưa có mức giật tối đa: chưa có căn cứ để chọn số. Cần thì thêm một `Limit` đo gia tốc.
+- **Đề-pa lên dốc cho tụt 30 cm và chết máy một lần**; bài côn không cho chết máy lần nào.
+- **Bài quyết định hộp số và tắt hỗ trợ côn, số**, vì bật hỗ trợ thì không còn gì để tập. "Tự vào D, R" cũng tắt: giữ phanh lúc đứng yên là xe tự vào R, rồi phím phanh thành phím ga, trái với câu hướng dẫn. Đổi Cài đặt lúc đang tập chỉ có tác dụng khi rời bài.
+- **Học lái không phải một chuyến**: không gọi `trips.begin()`, chuyến đang lưu còn nguyên. GPS và phần theo dõi tuyến đứng yên vì sân không có đích.
+- **Tập lại là `world.restart()`**, cùng đường với phím về điểm đầu, nên không dựng lại cảnh. Esc ở màn kết quả cũng là tập lại, vì lượt đó đã xong.
+- **Khung hướng dẫn lệch trái** để không che gương trong, thứ phải nhìn khi lùi.

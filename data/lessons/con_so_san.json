@@ -1,0 +1,32 @@
+{
+  "format": "carsml-lesson",
+  "version": 1,
+  "id": "con_so_san",
+  "order": 3,
+  "title": "Côn: khởi hành và dừng không chết máy",
+  "description": "Xe số sàn, không có hỗ trợ côn. Nổ máy, đi vào ô vàng thứ nhất, dừng, khởi hành lại và dừng ở ô thứ hai.",
+  "objective": "Dừng gọn trong hai ô vàng, máy không chết lần nào, không đè vạch hai bên.",
+  "road": "san_tap",
+  "route": "san_tap",
+  "vehicle": {"gearbox": "manual"},
+  "spawn": {"at": [1.75, 40], "heading_deg": 0},
+  "initial": {"engine": "off"},
+  "target": "dung_1",
+  "course": [{"stop": {"area": "dung_1", "seconds": 1.5}}, {"gate": "roi_o_1"}, {"stop": {"area": "dung_2", "seconds": 1.5}}],
+  "success": [{"type": "course"}, {"type": "engine_running"}],
+  "failure": [
+    {"type": "stalls", "most": 0},
+    {"type": "touch_line", "lines": ["lan_con_trai", "lan_con_phai"]},
+    {"type": "wrong_order"},
+    {"type": "outside", "area": [-31, -54, 31, 54]},
+    {"type": "time", "seconds": 180}
+  ],
+  "steps": [
+    {"text": "Giữ côn ({clutch}) rồi nhấn {engine_start} để nổ máy.", "until": [{"type": "engine_running"}]},
+    {"text": "Vẫn giữ côn, lên số 1 ({shift_up}).", "until": [{"type": "gear", "is": "forward"}]},
+    {"text": "Giữ ga nhẹ ({throttle}) rồi mới nhả côn ({clutch}). Nhả côn khi chưa có ga là chết máy.", "until": [{"type": "near", "at": [1.75, 26], "radius": 6}]},
+    {"text": "Sắp tới ô vàng: nhả ga, đạp côn ({clutch}) rồi phanh ({brake}) cho xe dừng gọn trong ô.", "until": [{"type": "course", "legs": 1}]},
+    {"text": "Tốt. Khởi hành lại: giữ côn, số 1, có ga nhẹ rồi nhả côn.", "until": [{"type": "course", "legs": 2}]},
+    {"text": "Chạy tới ô vàng thứ hai. Đạp côn trước khi xe dừng hẳn để máy không chết."}
+  ]
+}

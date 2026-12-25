@@ -9,6 +9,7 @@ const GPU_CLASS := "CarSmlGpu"
 const ROADS_CLASS := "CarSmlRoads"
 const TRIP_CLASS := "CarSmlTrip"
 const TRAFFIC_CLASS := "CarSmlTraffic"
+const LESSON_CLASS := "CarSmlLesson"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
 
@@ -17,7 +18,7 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS) and ClassDB.class_exists(TRAFFIC_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS) and ClassDB.class_exists(TRAFFIC_CLASS) and ClassDB.class_exists(LESSON_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
@@ -29,6 +30,7 @@ func run() -> int:
 		_check_lights()
 		_check_roads()
 		_check_traffic()
+		_check_lessons()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -314,6 +316,31 @@ func _check_trip(car: Object) -> void:
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
+
+
+func _check_lessons() -> void:
+	var lesson: Object = ClassDB.instantiate(LESSON_CLASS)
+	var roads: Object = ClassDB.instantiate(ROADS_CLASS)
+	_check("lesson_list", lesson.call("list").map(func(l: Dictionary) -> Array: return [l.id, l.has("error"), l.get("road")])[0], ["do_vao_chuong", false, "san_tap"])
+	roads.call("load_file", "thu_nut_giao")
+	_check("yard_only_where_declared", roads.call("yard"), {})
+	_check("lesson_needs_a_yard", lesson.call("open", roads, "do_vao_chuong", "sedan_d") != "", true)
+	_check("yard_loads", roads.call("load_file", "san_tap"), [] as Array[Dictionary])
+	var yard: Dictionary = roads.call("yard")
+	_check("yard_has_everything", [yard.stalls.size() > 0, yard.cones.size() > 0, yard.cars.size(), yard.fences.size() > 0, yard.buildings.size(), yard.houses.size()], [true, true, 4, true, 1, 1])
+	_check("lesson_bad_id", lesson.call("open", roads, "../x", "sedan_d") != "", true)
+	_check("lesson_opens", [lesson.call("open", roads, "do_vao_chuong", "sedan_d"), lesson.call("target"), lesson.call("step").index], ["", "chuong_dich", 0])
+	var setup: Dictionary = lesson.call("setup")
+	_check("lesson_setup", [setup.manual, setup.engine_running, setup.aids.auto_clutch, setup.spawn.origin, setup.restart == setup.spawn], [false, true, false, Vector3(-16.5, 0, 36), true])
+	var car: Object = ClassDB.instantiate(CAR_CLASS)
+	car.call("load_vehicle", "sedan_d")
+	car.call("reset", setup.spawn)
+	_check("lesson_running", [lesson.call("advance", car, 0.0, 0.1), snappedf(lesson.call("seconds"), 0.01), lesson.call("fault")], ["running", 0.1, {}])
+	# Đặt giữa hai chuồng: đè đúng hàng cọc.
+	car.call("reset", Transform3D(yard.stalls[2].transform.basis, yard.stalls[2].transform.origin + Vector3(0.6, 0, 0.7)))
+	_check("lesson_failed", [lesson.call("advance", car, 0.0, 0.1), lesson.call("fault").kind, lesson.call("fault").object, lesson.call("cones_hit").size() > 0], ["failed", "touch_cone", "cọc góc chuồng", true])
+	lesson.call("restart")
+	_check("lesson_restarts", [lesson.call("seconds"), lesson.call("cones_hit").size()], [0.0, 0])
 
 
 ## Đạp hết ga vào tường, dừng lại, rồi lùi ra. Trả các số đo dọc đường.

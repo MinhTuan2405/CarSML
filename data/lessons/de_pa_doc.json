@@ -1,0 +1,31 @@
+{
+  "format": "carsml-lesson",
+  "version": 1,
+  "id": "de_pa_doc",
+  "order": 4,
+  "title": "Dốc: dừng và khởi hành ngang dốc",
+  "description": "Xe số sàn, không có hỗ trợ giữ dốc. Lên dốc, dừng trong ô vàng giữa dốc rồi đi tiếp lên đỉnh.",
+  "objective": "Dừng gọn trong ô giữa dốc, khởi hành mà xe tụt không quá 30 cm, chết máy không quá một lần.",
+  "road": "san_tap",
+  "route": "san_tap",
+  "vehicle": {"gearbox": "manual"},
+  "spawn": {"at": [1.9, -62], "heading_deg": 0},
+  "initial": {"engine": "running"},
+  "target": "dung_doc",
+  "course": [{"stop": {"area": "dung_doc", "seconds": 1.5}}, {"gate": "dinh_doc"}],
+  "success": [{"type": "course"}],
+  "failure": [
+    {"type": "rollback", "cm": 30},
+    {"type": "stalls", "most": 1},
+    {"type": "wrong_order"},
+    {"type": "outside", "area": [-31, -142, 31, 54]},
+    {"type": "time", "seconds": 180}
+  ],
+  "steps": [
+    {"text": "Giữ côn ({clutch}), lên số 1 ({shift_up}), có ga nhẹ rồi nhả côn để lên dốc.", "until": [{"type": "near", "at": [1.9, -86], "radius": 5}]},
+    {"text": "Tới ô vàng: đạp côn ({clutch}) và phanh ({brake}), dừng gọn trong ô.", "until": [{"type": "course", "legs": 1}]},
+    {"text": "Giữ phanh tay ({handbrake}) và côn ({clutch}), rồi nhả phanh chân. Vào số 1 nếu đang ở N.", "until": [{"type": "parked"}, {"type": "gear", "is": "forward"}]},
+    {"text": "Vẫn giữ {handbrake}: có ga ({throttle}), nhả côn. Thấy xe kéo tới thì nhả phanh tay.", "until": [{"type": "near", "at": [1.9, -104], "radius": 6}]},
+    {"text": "Giữ đều ga, chạy lên đỉnh dốc."}
+  ]
+}

@@ -727,6 +727,60 @@ impl CarSmlRoads {
         .collect()
     }
 
+    /// Vật của sân tập (khóa `yard`), rỗng là mạng này không có: `stalls` (`id`, `transform`, `size` [rộng, dài], -Z là hướng đầu xe khi đỗ
+    /// đúng), `cones` (vị trí), `cars` (`model`, `transform`, `size` rộng, cao, dài), `fences`, `buildings`, `houses`. Vạch nằm sẵn trong lưới đường.
+    #[func]
+    fn yard(&self) -> VarDictionary {
+        let Some(yard) = self.net.as_ref().and_then(|n| n.yard.as_ref()) else {
+            return VarDictionary::new();
+        };
+        let size = |s: [f64; 3]| Vector3::new(s[0] as f32, s[1] as f32, s[2] as f32);
+        let stalls: Array<VarDictionary> = yard
+            .stalls
+            .iter()
+            .map(|s| {
+                vdict! {
+                    "id" => s.id.as_str(),
+                    "transform" => upright(to_godot(s.center), s.heading),
+                    "size" => pair(s.half) * 2.0,
+                }
+            })
+            .collect();
+        let cars: Array<VarDictionary> = yard
+            .cars
+            .iter()
+            .map(|c| {
+                vdict! {
+                    "model" => c.model.as_str(),
+                    "transform" => upright(to_godot(c.at), c.heading),
+                    "size" => size(c.size),
+                }
+            })
+            .collect();
+        let fences: Array<PackedVector3Array> = yard.fences.iter().map(|f| points(f)).collect();
+        let buildings: Array<VarDictionary> = yard
+            .buildings
+            .iter()
+            .map(|b| {
+                let at = Vector3::new(b.at[0] as f32, 0.0, b.at[1] as f32);
+                vdict! {
+                    "text" => b.text.as_str(),
+                    "transform" => upright(at, b.heading_deg.to_radians()),
+                    "size" => size(b.size),
+                }
+            })
+            .collect();
+        let houses: Array<PackedVector2Array> = yard
+            .houses
+            .iter()
+            .map(|h| [pair(h.from), pair(h.to)].into_iter().collect())
+            .collect();
+        let cones: PackedVector3Array = yard.cones.iter().map(|c| to_godot(c.at)).collect();
+        vdict! {
+            "stalls" => &stalls, "cones" => &cones, "cars" => &cars, "fences" => &fences, "buildings" => &buildings, "houses" => &houses,
+        }
+    }
+
     /// Cách mọi mặt đường, vỉa hè, bãi đỗ ít nhất `margin` mét.
     #[func]
     fn is_clear(&self, position: Vector3, margin: f64) -> bool {
@@ -1078,6 +1132,6 @@ fn rect(b: Bounds) -> Rect2 {
     Rect2::from_position_end(low, Vector2::new(b.high[0] as f32, b.high[1] as f32))
 }
 
-fn upright(at: Vector3, heading: f64) -> Transform3D {
+pub(crate) fn upright(at: Vector3, heading: f64) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, -heading as f32), at)
 }

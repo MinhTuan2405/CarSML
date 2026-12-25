@@ -13,6 +13,7 @@ const Stream := preload("res://world/stream.gd")
 const Lod := preload("res://world/lod.gd")
 const Roadside := preload("res://world/roadside.gd")
 const RouteScenery := preload("res://world/route_scenery.gd")
+const Yard := preload("res://world/yard.gd")
 const Signs := preload("res://world/signs/signs.gd")
 const Signals := preload("res://world/signs/signals.gd")
 const Traffic := preload("res://traffic/traffic.gd")
@@ -49,6 +50,8 @@ var traffic: Traffic
 var stream := Stream.new()
 ## Phố và ngoại thành hai bên đường; null khi tuyến không có.
 var scenery: RouteScenery
+## Cọc, xe đỗ, hàng rào, nhà của sân tập; null khi mạng không có khóa `yard`.
+var yard: Yard
 var signs: Signs
 ## Đèn tín hiệu; `signals.time` là đồng hồ đèn, lưu cùng chuyến đi.
 var signals: Signals
@@ -101,8 +104,10 @@ func _build() -> String:
 	traffic.signals = signals
 	if RouteScenery.wanted(path):
 		scenery = RouteScenery.new(path, signs, stream)
+	if Yard.wanted(path):
+		yard = Yard.new(path, stream)
 	# Biển đứng trước phố, để phố biết chỗ nào không được trồng cây, dựng cột. Bộ tải đứng trước xe, để mặt đường có trước khi xe chạy.
-	for n: Node in [surroundings, signs, signals, scenery, Roadside.new(path, stream), Road.new(path, stream), stream]:
+	for n: Node in [surroundings, signs, signals, scenery, yard, Roadside.new(path, stream), Road.new(path, stream), stream]:
 		if n:
 			add_child(n)
 	# Luồng phụ tính cảnh quanh điểm đầu trong lúc luồng chính dựng các xe.
