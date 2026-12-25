@@ -20,7 +20,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
 | `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, bộ cài `Setup.exe`, `SHA256SUMS`, `RELEASE_NOTES.md`. File FPS phải có dòng `Cách đo:`. Không đưa lên mạng |
 | `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, thử bộ cài, rồi cho bản 0.0.1 (cả bản cài bằng bộ cài) tự cập nhật lên đúng ZIP đó; kèm ca âm |
-| `scripts/test-installer.sh [thư mục dist]` | Cài, cài đè, gỡ bằng Wine; file riêng của người chơi phải còn. `CASES="real wipe traps refusals"` chọn ca. Khoảng nửa phút |
+| `scripts/test-installer.sh [thư mục dist]` | Cài, cài đè, gỡ bằng Wine; file riêng của người chơi phải còn. `CASES="real wipe traps refusals"` chọn ca. Khoảng 45 giây |
 | `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container, chạy smoke test và lái hết tuyến |
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
 | `scripts/test-update.sh --released <ZIP>...` | Cho bản đã phát hành (ZIP tải từ GitHub) tự cập nhật lên bản mới. Chạy tay khi đổi khuôn `SHA256SUMS`, ZIP hay danh sách file |

@@ -96,7 +96,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `menu-quit` | 6 | 13 | 10 | yêu cầu | V01-11: nút Thoát kết thúc tiến trình | Giữ |
 | `menu-safe` | 6 | 13 | 10 | yêu cầu | V01-16, mục 50: chế độ an toàn | Giữ |
 | `menu-broken` | 1 | <1 | <1 | yêu cầu | Mục 50: file cài đặt hỏng | Giữ |
-| `menu-damaged` | 12 | 16 | mới | yêu cầu | V09-03 "save hỏng không làm game sập", mục 50: cả năm file của người chơi hỏng theo năm kiểu (cụt, rác, rỗng, sai checksum, version lạ), kèm ca lành không được báo gì | Mới; quá 10 giây CPU vì mỗi kiểu phải mở vỏ game và vào cảnh lái thật |
+| `menu-damaged` | 18 | 17 | mới | yêu cầu | V09-03 "save hỏng không làm game sập", mục 50: cả năm file của người chơi hỏng theo năm kiểu (cụt, rác, rỗng, sai checksum, version lạ), kèm ca lành không được báo gì | Mới; quá 10 giây CPU vì mỗi kiểu phải mở vỏ game và vào cảnh lái thật |
 | `menu-update` | 2 | <1 | <1 | yêu cầu | V01-14: hỏi, tải, kiểm, giải nén với máy chủ giả, các ca lỗi | Giữ |
 
 ## Test Rust
@@ -528,9 +528,9 @@ Các bước này nằm ngoài bảng `scripts/tests/godot.txt`, chạy trong co
 | `test-runner.sh` | 4 | hạ tầng | V04-08: bài hỏng, treo, im lặng, có cảnh báo lạ đều bị bộ chạy test báo | Mới |
 | `build-windows.sh` | 13 | yêu cầu | V01-01 "bản Windows xuất ra được" | Giữ |
 | `test-windows.sh`: smoke, `route`, `gpu-logic`, `gpu-relaunch`, menu `write` `read` `buttons` `broken` `safe` `fps`, game mở thường | 39 | yêu cầu | V01-01 "mở được bằng Wine", V01-11, V01-16. Lặp lại vài bài Linux là cố ý: DLL và Wine là bản khác | Giữ |
-| `test-update.sh`: cập nhật đúng; checksum sai; gói có đường dẫn thoát; đầy đĩa; JSON hỏng; mất mạng; quay lui; bản cài bằng bộ cài tự cập nhật rồi gỡ | 160 | yêu cầu | V01-14 đúng câu **Xong khi**, kèm "tắt mạng thì game vẫn vào được"; V09-03 "gỡ sạch" | Giữ, không bỏ ca âm nào |
+| `test-update.sh`: cập nhật đúng; checksum sai; gói có đường dẫn thoát; đầy đĩa; JSON hỏng; mất mạng; quay lui; bản cài bằng bộ cài tự cập nhật rồi gỡ | 140 | yêu cầu | V01-14 đúng câu **Xong khi**, kèm "tắt mạng thì game vẫn vào được"; V09-03 "gỡ sạch" | Giữ, không bỏ ca âm nào |
 | `test-update.sh --released <ZIP>...` | chạy tay | yêu cầu | V09-03: bản đã phát hành đọc được `SHA256SUMS` có thêm dòng của bộ cài và cập nhật được | Ngoài `build-all.sh` vì cần ZIP tải từ GitHub |
-| `test-installer.sh`: cài lặng vào thư mục có dấu cách và chữ Việt, so với ZIP, smoke test, cài đè, gỡ giữ và xóa dữ liệu; file riêng còn nguyên; các ca từ chối; dữ liệu máy dựng | 35 | yêu cầu | V09-03 "Cài và gỡ sạch" | Mới, toàn bộ bằng Wine |
+| `test-installer.sh`: cài lặng vào thư mục có dấu cách và chữ Việt, so với ZIP, smoke test, cài đè, gỡ giữ và xóa dữ liệu; file riêng còn nguyên; các ca từ chối; dữ liệu máy dựng | 46 | yêu cầu | V09-03 "Cài và gỡ sạch" | Mới, toàn bộ bằng Wine |
 | Rà mọi log của lần chạy | 0 | yêu cầu | V02-09 "không còn cảnh báo trong log" | Giữ |
 | `test-package.sh`: ZIP, checksum, version, model, đường dẫn máy dựng, lái hết tuyến, bộ cài, tự cập nhật, cập nhật rồi gỡ; ca âm | chạy lúc phát hành | yêu cầu | V01-12, V01-14, V02-12, V09-03 | Giữ, ngoài `build-all.sh` vì cần `game/models/` |
 | `test-update-live.sh` | chạy sau phát hành | yêu cầu | V01-14 qua HTTPS thật | Giữ, ngoài `build-all.sh` vì cần mạng và một bản đã phát hành |
