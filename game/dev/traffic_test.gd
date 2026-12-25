@@ -250,7 +250,7 @@ func _person_beside() -> void:
 		check("feet_do_not_slide", slide / steps * 60.0 < MOST_SLIDE, true)
 
 
-## Đường không có xe nào khác. Một người vừa bước xuống vạch thì đèn của người chơi sang xanh, xe đang đứng cách vạch một quãng bắt đầu đi.
+## Đường không có xe nào khác. Một người vừa xuống tới lòng đường thì đèn của người chơi sang xanh, xe đang đứng cách vạch một quãng bắt đầu đi.
 func _late_on_the_crosswalk() -> void:
 	var core: RefCounted = _main.traffic.core
 	var path: RoadPath = _main.path
@@ -259,7 +259,7 @@ func _late_on_the_crosswalk() -> void:
 	for sees: bool in [true, false]:
 		_struck.clear()
 		_wait_for("pho_1", "red", 18.0)
-		var s: float = line.s - RoutePilot.NOSE - 20.0
+		var s: float = line.s - RoutePilot.NOSE - 14.0
 		_main.car.driver = Still.new()
 		_main.car.reset(path.upright(s, path.drive_x(s)))
 		_main.place.x = s
@@ -275,7 +275,11 @@ func _late_on_the_crosswalk() -> void:
 		_main.traffic.restart()
 		_main.traffic.staged = Callable()
 		var id: int = ids[0]
-		check("someone_steps_on_the_crosswalk", await wait_for(func() -> bool: return core.call("walker", id).get("crossing", false), 20.0), true)
+		# Đợi họ xuống hẳn lòng đường: đèn đổi lúc còn trên bờ thì họ ở lại.
+		var stepped_down := func() -> bool:
+			var on: Dictionary = core.call("walker", id)
+			return on.get("crossing", false) and path.locate(on.at.origin, line.s).y < path.edge_at(line.s, 1)
+		check("someone_steps_on_the_crosswalk", await wait_for(stepped_down, 20.0), true)
 		_wait_for("pho_1", "green", 15.0)
 		var pilot := RoutePilot.new(path, s, _main.signals, _main.traffic)
 		if not sees:
