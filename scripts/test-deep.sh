@@ -4,8 +4,8 @@
 # Khi nào: chỉ khi sửa luật chạy trong crates/core/src/traffic, một lần trước khi báo xong. Một dải seed là đủ; chọn dải chưa ai chạy (xem STATUS.md)
 # rồi ghi dải đó vào báo cáo. Hỏng chỉ vì trái yêu cầu (xe chồng nhau, vượt đèn đỏ, kẹt vĩnh viễn...); xe đứng lâu mà chưa kẹt thì in "đáng xem".
 #
-#   scripts/test-deep.sh traffic [seed đầu]                      cả bảng DEEP của traffic_long.rs; đổi bằng SEEDS=25 THREADS=12 MIX="mạng ô_tô xe_máy,..."
-#   scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <seed>       một lượt
+#   scripts/test-deep.sh traffic [seed đầu]                      cả bảng DEEP của traffic_long.rs; đổi bằng SEEDS=25 THREADS=12 MIX="mạng ô_tô xe_máy người,..."
+#   scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <người> <seed>  một lượt
 source "$(dirname "$0")/lib.sh"
 cd "$ROOT"
 deep() { cargo test --locked -p carsml-core --test traffic_long "$1" -- --ignored --exact --nocapture; }
@@ -18,6 +18,6 @@ case ${1:-} in
     grep -E '^\[DEEP\]|^real|^user|đáng xem|^error' "$log" || true
     [[ $rc -eq 0 ]] || die "Có lượt hỏng, xem $log"
     ;;
-  one) (($# == 5)) || die "Cần: one <mạng> <ô tô> <xe máy> <seed>"; ONE="$2 $3 $4 $5" deep one_run ;;
+  one) (($# == 6)) || die "Cần: one <mạng> <ô tô> <xe máy> <người> <seed>"; ONE="$2 $3 $4 $5 $6" deep one_run ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;
 esac

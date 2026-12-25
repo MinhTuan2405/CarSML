@@ -281,7 +281,7 @@ fn people_step_aside_for_each_other_and_for_posts() {
     let a = person(&mut t, MAN, ("pho_2", 1, 180.0), 2.0, ("pho_2", 1, 222.0));
     let b = person(&mut t, "nguoi_ba", ("pho_2", 1, 215.0), 2.0, ("pho_2", 1, 178.0));
     let mut crowd = Crowd::new();
-    crowd.posts = posts;
+    crowd.watch(&posts);
     let start = t.time();
     let mut last = [0.0; 2];
     for i in 1..=1600 {
@@ -379,7 +379,7 @@ fn the_checker_catches_every_fault() {
     blamed("xuyên vật", &|t, crowd, a, _| {
         let at = t.walker(a).unwrap().at;
         let body = Body { at, heading: 0.0, half_length: 0.0, half_width: 0.0 };
-        crowd.posts = vec![Post { body, round: 0.2 }];
+        crowd.watch(&[Post { body, round: 0.2 }]);
     });
     blamed("xe đang có đèn xanh", &|t, _, a, _| {
         let c = zebra(t, "pho_1", "nga_tu_1");
@@ -452,7 +452,7 @@ fn explore() {
     }
     println!("xếp được {} người", t.walkers().len());
     let (mut audit, mut crowd) = (Audit::default(), Crowd::new());
-    crowd.posts = things;
+    crowd.watch(&things);
     let mut spent = 0.0;
     for i in 1..=(n("MINUTES", "10") * 1200) {
         let b = Instant::now();

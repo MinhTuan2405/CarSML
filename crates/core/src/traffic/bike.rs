@@ -1128,6 +1128,9 @@ impl Traffic {
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
         }
+        if let Some(room) = self.someone_before(i) {
+            limit(follow::stop_within(v, room, style.brake, TICK), Why::Walker);
+        }
         let now = {
             let turn = wrap(car.trail.heading - path.curve.heading(car.u));
             let wide = w * turn.cos().abs() + half * turn.sin().abs();

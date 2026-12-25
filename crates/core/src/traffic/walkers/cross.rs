@@ -3,7 +3,7 @@
 use super::spawn::Avoid;
 use super::ways::{ALONG, ASIDE, CrossLane, Crossing, RADIUS, Way, Ways};
 use super::{Doing, Go, People, Walker, around};
-use crate::road::curve::{direction, flat_distance, heading_of, wrap};
+use crate::road::curve::{direction, flat_distance, heading_of, right_of, wrap};
 use crate::signals::Light;
 use crate::traffic::Body;
 use crate::traffic::map::{PathId, PathKind};
@@ -497,6 +497,25 @@ impl Traffic {
         let through = gap + LONGEST_ZEBRA + 2.0 * self.half(car);
         let time = if v < 4.0 { 1.0 + through / 4.0 } else { through / v };
         time + GAP > f64::from(soon) * TICK
+    }
+
+    /// Người đang ở dưới lòng đường ngay trước đầu xe, theo hướng xe đang ôm: còn cách bao nhiêu mét. Chốt cuối cho xe đã vào quá vạch, khi chỗ chắn
+    /// ngang làn của `place_walkers` không còn giữ nó lại nữa.
+    pub(in crate::traffic) fn someone_before(&self, i: usize) -> Option<f64> {
+        /// Dừng cách người chừng này, m [ước].
+        const SHORT: f64 = 0.4;
+        let car = &self.cars[i];
+        let (half, wide) = (self.half(i), self.half_width(i) + RADIUS + 0.15);
+        let ahead = direction(car.trail.heading);
+        let reach = half + SHORT + 1.0 + car.v * car.v / 6.0;
+        let gaps = self.people.list.iter().filter(|w| w.go.is_some()).filter_map(|w| {
+            let to = w.at - car.trail.at;
+            let along = to.dot(ahead);
+            let aside = to.dot(right_of(car.trail.heading)) - car.bend * along * along / 2.0;
+            let before = along > half - 0.2 && along < reach && aside.abs() < wide && to.y.abs() < 2.0;
+            before.then_some((along - half - RADIUS - SHORT).max(0.0))
+        });
+        gaps.min_by(f64::total_cmp)
     }
 
     /// Có xe đứng ở vạch đã lâu chỉ vì hết người này tới người khác qua chỗ này: để nó đi trước.

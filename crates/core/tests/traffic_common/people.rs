@@ -9,7 +9,7 @@ use carsml_core::traffic::walkers::{Doing, Walker};
 use carsml_core::traffic::{Player, TICK, Traffic, WalkerKind};
 use carsml_core::vehicle::Vec3;
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub fn kinds() -> Vec<WalkerKind> {
     let path = format!("{}/../../data/people/models.json", env!("CARGO_MANIFEST_DIR"));
@@ -20,6 +20,14 @@ pub fn kinds() -> Vec<WalkerKind> {
 pub fn posts(road: &str) -> Vec<Post> {
     let path = format!("{}/../../data/people/sidewalk_{road}.json", env!("CARGO_MANIFEST_DIR"));
     std::fs::read_to_string(path).map_or(Vec::new(), |t| carsml_core::traffic::walkers::read_posts(&t).unwrap())
+}
+
+/// Vỉa hè của một mạng, tính một lần cho cả file test: mất vài giây.
+pub fn shared_ways(road: &str, t: &Traffic) -> Arc<Ways> {
+    static KNOWN: Mutex<BTreeMap<String, Arc<Ways>>> = Mutex::new(BTreeMap::new());
+    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let build = || Arc::new(Ways::new(&t.net, &t.map, &posts(road)));
+    known.entry(road.into()).or_insert_with(build).clone()
 }
 
 /// Mở vỉa hè cho mạng đang chạy, với các vật `posts` trên đó, và giữ `count` người.
@@ -77,6 +85,11 @@ fn green_across(net: &Network, segment: usize, node: usize, time: f64) -> bool {
     })
 }
 
+/// Ô vuông rộng hơn nửa vật dài nhất.
+fn square(p: Vec3) -> (i32, i32) {
+    ((p.x / 8.0).floor() as i32, (p.z / 8.0).floor() as i32)
+}
+
 struct Seen {
     at: Vec3,
     ground: Ground,
@@ -87,8 +100,8 @@ struct Seen {
 #[derive(Default)]
 pub struct Crowd {
     seen: BTreeMap<u32, Seen>,
-    /// Người đang chạm người chơi: chuyện của người chơi, không phải lỗi của lõi.
-    pub posts: Vec<Post>,
+    /// Các vật trên vỉa hè, xếp theo ô vuông.
+    posts: BTreeMap<(i32, i32), Vec<Post>>,
     pub problems: Vec<String>,
     pub count: usize,
     /// Lượt bước xuống đường: ở vạch có đèn, ở vạch không đèn, giữa đoạn.
@@ -98,6 +111,7 @@ pub struct Crowd {
     /// Người và xe do máy lái gần nhau nhất, m, tính từ mép người.
     pub closest: f64,
     pub walked: f64,
+    looks: u64,
     pub everyone: std::collections::BTreeSet<u32>,
 }
 
@@ -109,7 +123,14 @@ impl Crowd {
         }
     }
 
-    fn blame(&mut self, what: String) {
+    /// Kiểm thêm việc đi xuyên các vật này.
+    pub fn watch(&mut self, posts: &[Post]) {
+        for post in posts {
+            self.posts.entry(square(post.body.at)).or_default().push(*post);
+        }
+    }
+
+    pub fn blame(&mut self, what: String) {
         self.count += 1;
         if self.problems.len() < 30 {
             self.problems.push(what);
@@ -121,6 +142,7 @@ impl Crowd {
         let time = t.time() + TICK;
         let list = t.walkers();
         self.most = self.most.max(list.len());
+        self.looks += 1;
         self.apart(t, time);
         self.vehicles(t, player, time);
         let mut now = BTreeMap::new();
@@ -169,7 +191,13 @@ impl Crowd {
 
     fn follow(&mut self, t: &Traffic, w: &Walker, time: f64) -> Seen {
         let net = &t.net;
-        let ground = ground(net, w.at);
+        // Tra mặt đường tốn nhất bộ kiểm. Người đang đi dọc vỉa hè thì bốn nhịp tra một lần (chưa đầy 0,4 m), người qua đường thì nhịp nào cũng tra.
+        let same = self.seen.get(&w.id).filter(|old| {
+            let away = flat_distance(w.at, old.at);
+            let skip = (self.looks + u64::from(w.id)) % 4 != 0 && away < 0.15 && !w.is_crossing();
+            old.ground == Ground::Off && (skip || away < 1e-6)
+        });
+        let ground = same.map_or_else(|| ground(net, w.at), |old| old.ground);
         match ground {
             Ground::Junction => self.blame(format!("{time:.2}s: {} ở giữa nút giao", who(t, w))),
             Ground::Road(segment, s, _) => {
@@ -180,11 +208,12 @@ impl Crowd {
             }
             Ground::Off => {}
         }
-        let posts = std::mem::take(&mut self.posts);
-        if posts.iter().any(|p| (p.body.at.x - w.at.x).abs() < 5.0 && p.distance(w.at) < THIN) {
+        let (x, z) = square(w.at);
+        let mut near = (x - 1..=x + 1).flat_map(|x| (z - 1..=z + 1).map(move |z| (x, z)));
+        let hits = |cell| self.posts.get(&cell).is_some_and(|p: &Vec<Post>| p.iter().any(|p| p.distance(w.at) < THIN));
+        if near.any(hits) {
             self.blame(format!("{time:.2}s: {} đi xuyên vật trên vỉa hè", who(t, w)));
         }
-        self.posts = posts;
         let Some(old) = self.seen.remove(&w.id) else {
             return Seen { at: w.at, ground, doing: w.doing, rest: (w.at, time) };
         };

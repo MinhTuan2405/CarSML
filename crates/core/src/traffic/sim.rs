@@ -620,6 +620,9 @@ impl Traffic {
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
         }
+        if let Some(room) = self.someone_before(i) {
+            limit(follow::stop_within(v, room, style.brake, TICK), Why::Walker);
+        }
         let x = car.change.map_or(0.0, |c| c.offset());
         let lateral = if car.change.is_some() {
             (-half_width, half_width)
