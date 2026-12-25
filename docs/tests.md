@@ -70,7 +70,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `drive-hill` | 5 | 5 | 6 | yêu cầu | V02-07 "test trong game đề-pa lên dốc đạt" | Giữ |
 | `drive-lights` | 7 | 7 | 9 | yêu cầu | V02-03 "đèn chiếu sáng thật ra cảnh và báo đúng trên táp-lô" | Giữ |
 | `drive-shifter` | 5 | 5 | 7 | yêu cầu | V02-07 "cần số ở đúng vị trí từng số", tiếng hộp số | Giữ |
-| `drive-lessons` | 25 | 25 | mới | yêu cầu | V06-01 "năm bài đều đạt được, trượt được và tập lại được": xe thật, mỗi bài một lượt sai đúng lý do, một lượt đúng | Dài vì là mười lượt lái, khoảng ba phút giờ game; dùng chung một cảnh sân |
+| `drive-lessons` | 15 | 12 | mới | yêu cầu | V06-01 "năm bài đều đạt được, trượt được và tập lại được": xe thật, mỗi bài một lượt sai đúng lý do, một lượt đúng | Dài vì là mười lượt lái, khoảng ba phút giờ game; dùng chung một cảnh sân |
 | `drive-signs` | 8 | 17 | 14 | yêu cầu | V03-04 trên mạng thử, có cả biển không dùng ở tuyến đang chơi | Giữ |
 | `drive-town` | 5 | 5 | 6 | yêu cầu | V03-01, mục 15: góc phố mẫu, số vật liệu | Giữ |
 | `drive-town_drive` | 7 | 8 | 9 | yêu cầu | V03-01: lái qua phố, đâm nhà thì dừng | Giữ |
@@ -85,7 +85,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | `menu-trip_back` | 13 | 39 | 51 | yêu cầu | V03-07 "thoát giữa đường, mở lại": tiến trình khác mở lại đúng chỗ, file hỏng | Giữ; dài vì mỗi ca file hỏng phải mở lại vỏ game |
 | `menu-trip_roads` | 15 | 35 | 39 | yêu cầu | V03-05, V03-07: chuyến ở mạng khác, chuyến đã tính lại đường | Giữ |
 | `menu-routes` | 10 | 19 | 16 | yêu cầu | V03-05, mục 12: màn hình chọn tuyến | Giữ |
-| `menu-lessons` | 7 | 20 | mới | yêu cầu | V06-01: vào ra danh sách, kết quả lưu lại, không nút chết, tạm dừng, chuyến đang lưu còn nguyên | Dài vì đổi cảnh giữa sân và tuyến mặc định nhiều lần |
+| `menu-lessons` | 9 | 25 | mới | yêu cầu | V06-01: vào ra danh sách, kết quả lưu lại, không nút chết, tạm dừng, chuyến đang lưu còn nguyên | Dài vì đổi cảnh giữa sân và tuyến mặc định nhiều lần |
 | `menu-buttons` | 6 | 19 | 17 | yêu cầu | V01-11 "không có nút bấm nào không hoạt động" | Giữ |
 | `menu-controls` | 7 | 18 | 15 | yêu cầu | V02-05: gán lại phím, trùng phím, file hỏng | Giữ |
 | `menu-layout` | 14 | 17 | 13 | yêu cầu | V01-11, mục 46: menu nằm trong màn hình ở mọi cỡ cửa sổ | Giữ |
