@@ -172,7 +172,8 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::junction::tests::a_bike_stops_for_a_tail_left_in_its_way` | 0,6 | chắn lỗi cũ | V04-04, dải sâu 97000: xe buýt vừa qua hết vùng cắt thì dừng, xe máy chạy vào đuôi nó |
 | `traffic::junction::tests::a_car_slowing_for_its_left_turn_does_not_cut_across_the_player` | 1,0 | chắn lỗi cũ | V04-04, dải sâu 97000: xe rẽ trái ước thời gian quá ngắn, chắn ngang mũi người chơi |
 | `traffic::junction::tests::a_driver_who_misses_the_turn_picks_another_way` | 4,5 | chắn lỗi cũ | V04-04, dải sâu 97000: xe lỡ chỗ rẽ chạy vòng quanh khối phố tới 25 phút |
-| `traffic::junction::tests::a_bike_at_the_line_lets_a_turning_car_beside_it_finish` | 0,6 | chắn lỗi cũ | V04-04, `130 210 0 61024`: xe máy ở vạch được đi đúng lúc ô tô rẽ phải sát bên không còn dừng kịp |
+| `traffic::junction::tests::a_bike_at_the_line_lets_a_turning_car_beside_it_finish` | 0,6 | chắn lỗi cũ | V04-04, `130 210 0 61024`: xe máy ở vạch được đi đúng lúc ô tô rẽ phải sát bên không còn dừng kịp; và `un_tac 119001`: ô tô ấy đứng yên thì không chờ nhau |
+| `traffic::junction::tests::a_bike_does_not_clip_a_standing_player_when_turning_left` | 0,6 | chắn lỗi cũ | V04-04, dải sâu 119000 (`dong 119006`): xe máy rẽ trái quẹt góc xe người chơi đang đứng ở vạch |
 | `traffic::junction::tests::a_bus_shut_out_for_a_whole_green_gets_room_kept_for_it` | <0,1 | chắn lỗi cũ | V04-04, mức Ùn tắc: xe nhỏ của hướng kia lấp hết chỗ trống bên kia nút, xe buýt lỡ mãi mọi pha xanh |
 | `traffic::junction::tests::a_turning_bus_stops_clear_of_a_bike_outside_its_lane` | <0,1 | chắn lỗi cũ | V04-09, seed 20000: xe buýt rẽ trái đè lên xe máy còn kẹt ngoài dải làn trong nút |
 | `traffic::lanes::tests::sees_the_player_behind_a_car_that_is_leaving_the_lane` | <0,1 | chắn lỗi cũ | V04-04: ô tô sang làn mà không thấy người chơi khuất sau xe đang rời làn ấy |

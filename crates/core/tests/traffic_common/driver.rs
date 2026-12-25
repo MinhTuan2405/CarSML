@@ -193,6 +193,8 @@ impl Driver {
             .filter(|w| w.is_crossing() && flat_distance(w.at, self.trail.at) < reach + 10.0)
             .map(|w| (w.at, direction(w.heading) * w.v))
             .collect();
+        // Thân xe đi theo đường nhưng quay chậm hơn nó: tính theo tim đường thì sượt đuôi xe đang đứng ở chỗ rẽ.
+        let mut trail = self.trail;
         let mut d = 1.0_f64;
         while d < reach {
             while d - base > map.paths[path].length() {
@@ -224,9 +226,10 @@ impl Driver {
                 }
             }
             let x = (self.x.abs() - 0.12 * d).max(0.0) * self.x.signum();
+            trail.pull(p.curve.at(u, x));
             let mine = Body {
-                at: p.curve.at(u, x),
-                heading: p.curve.heading(u),
+                at: trail.at,
+                heading: trail.heading,
                 half_length: HALF.0,
                 half_width: HALF.1 + 0.35,
             };

@@ -166,15 +166,22 @@ impl Traffic {
         gate.flow * (-time / TRIP).exp() * if around { share } else { 1.0 }
     }
 
+    /// Như `pull`, cho xe đang chạy trên `path` phải đổi đích. Đích ở sau lưng cũng là phải vòng quanh khối phố, dù tính theo giờ thì chưa tới mức
+    /// `ROUND_THE_BLOCK`.
+    fn pull_from(&self, path: PathId, exit: usize, time: f64) -> f64 {
+        let curve = &self.map.paths[path].curve;
+        let (here, along) = (
+            curve.point(curve.length()),
+            direction(curve.heading(curve.length())),
+        );
+        let behind = (self.net.nodes[self.map.gates[exit].node].at - here).dot(along) < 0.0;
+        self.pull(exit, time, here) * if behind { ROUND_THE_BLOCK.2 } else { 1.0 }
+    }
+
     /// Đích cũ không còn tới được từ làn đang đi: chọn đích khác, để xe không đứng chờ mãi.
     pub(super) fn choose_other_exit(&mut self, i: usize) {
         let (kind, path) = (self.cars[i].kind, self.cars[i].path);
         let map = self.map.clone();
-        let here = map.paths[path].curve.point(map.paths[path].length());
-        // Đích ở sau lưng cũng là phải vòng quanh khối phố, dù tính theo giờ thì chưa tới mức `ROUND_THE_BLOCK`.
-        let along = direction(map.paths[path].curve.heading(map.paths[path].length()));
-        let behind =
-            |exit: usize| (self.net.nodes[map.gates[exit].node].at - here).dot(along) < 0.0;
         // Xe máy hỏi khi đã ở sát vạch, không còn chỗ sang làn khác: phải đi được từ chính làn này.
         let bike = self.is_bike(i);
         let reachable = |exit: usize| {
@@ -186,7 +193,7 @@ impl Traffic {
             .map(|e| {
                 let time = map.after(kind, e, path);
                 if reachable(e) {
-                    self.pull(e, time, here) * if behind(e) { ROUND_THE_BLOCK.2 } else { 1.0 }
+                    self.pull_from(path, e, time)
                 } else {
                     0.0
                 }
@@ -201,14 +208,17 @@ impl Traffic {
     pub(super) fn choose_hidden_exit(&mut self, i: usize) {
         let (kind, path) = (self.cars[i].kind, self.cars[i].path);
         let map = self.map.clone();
-        let here = map.paths[path].curve.point(map.paths[path].length());
         let weights: Vec<f64> = (0..map.gates.len())
             .map(|e| {
                 let time = map.after(kind, e, path);
                 let open = map.gates[e].leaves
                     && !self.avoided(e, time)
                     && map.next(kind, e, path).is_some();
-                if open { self.pull(e, time, here) } else { 0.0 }
+                if open {
+                    self.pull_from(path, e, time)
+                } else {
+                    0.0
+                }
             })
             .collect();
         if let Some(exit) = self.random.pick(weights.into_iter()) {

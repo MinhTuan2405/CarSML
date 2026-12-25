@@ -1242,6 +1242,9 @@ impl Traffic {
             let speed = follow::stop_within(v, room, style.brake * 1.25, dt);
             limit(speed, Why::Yield);
         }
+        if let Some(room) = self.room_before_standing_player(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Player);
+        }
         if let Some(room) = self.room_before_narrow(i) {
             // Đã dời vào chỗ còn đủ rộng thì vẫn được bò tới.
             let speed = follow::stop_within(v, room, style.brake, dt);
@@ -1285,6 +1288,34 @@ impl Traffic {
         let aside = to.dot(right_of(player.body.heading)).abs();
         let clear = player.body.half_width + self.half_width(i) + 0.2;
         self.cars[i].grant.is_some() && aside > clear && self.turns_across_player(i, a.link)
+    }
+
+    /// Sắp rẽ mà thân sẽ quẹt vào người chơi đang đứng yên bên cạnh: còn đi được bao nhiêu mét. Chỗ hở tính theo làn thì đủ lúc đi thẳng, nhưng vào
+    /// cua thì thân xe quay vào góc xe họ.
+    fn room_before_standing_player(&self, i: usize) -> Option<f64> {
+        /// Nhìn tới trước chừng này mét, và chừa chừng này mét `[ước]`.
+        const LOOK: f64 = 8.0;
+        const CLEAR: f64 = 0.15;
+        let player = self.player.filter(|p| p.velocity.length() < 0.5)?;
+        let a = self.approach(i)?;
+        self.cars[i].grant?;
+        if self.map.paths[a.link].bearing.abs() < TURNING {
+            return None;
+        }
+        let there = player.body.grown(CLEAR);
+        let ours = self.bodies_ahead(i, a.position + LOOK);
+        let (here, first) = ours.first()?;
+        if first.overlaps(&there) {
+            return None;
+        }
+        let touch = ours.iter().find(|(_, body)| body.overlaps(&there))?;
+        // Còn ở trên làn thì dừng trên làn, để người chơi đứng mãi thì còn đổi được hướng (`go_another_way_round_the_player`).
+        let stop = if *here < 0.0 {
+            (touch.0 - 0.6).min(-0.1)
+        } else {
+            touch.0 - 0.6
+        };
+        Some(stop - here)
     }
 
     /// Vật `t` có tâm ở sau mình mà cũng đang chờ mình đi: mình nằm ngay trên phần đường của nó.

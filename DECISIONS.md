@@ -742,6 +742,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Giờ tới và qua nút tính cả quãng chậm lại trước chỗ rẽ** (`times`), và người chơi chạy nhanh thì được tính từ xa 14 giây `[ước]`. Trước đó xe rẽ trái ước theo tốc độ đang chạy nên cắt ngang mũi người chơi đi ngược chiều.
 - **Gỡ vòng chờ thì chỉ đưa một xe lên đầu, các xe còn lại giữ thứ tự** (`untangle`). Đổi chỗ hai xe thì xe bị đẩy xuống có thể đang nằm trên đường của xe có lượt ở giữa. Xe vừa qua hết vùng cắt mà dừng thì xe sau vẫn xét đuôi thật của nó (`room_before_tail`).
 - **Quyền vào nút cấp từ xa được xét lại khi người chơi có ưu tiên chạy nhanh lên** (`let_the_player_through`): xe còn dừng êm được thì trả quyền. Xe máy ở vạch không được đi khi ô tô rẽ phải cùng làn đã tới sát, không còn dừng kịp (`is_about_to_be_cut`).
+- **Xe máy không rẽ sát mũi người chơi đang đứng yên** (`room_before_standing_player`): đợi họ đi; đợi quá 15 giây `[ước]` thì bỏ rẽ, chọn hướng khác, để người chơi đỗ mãi ở vạch không làm kẹt đường.
 - **Người đang qua đường mà 8 giây không tiến được 0,8 m trước xe chắn thì quay về bờ**, kể cả khi còn nhích qua nhích lại.
 - **Sửa hai chỗ của bộ kiểm dài, không nới ngưỡng nào**: người chơi giả dừng lố vài phân ở vạch rồi vượt đèn đỏ (hai lượt "chạm người chơi" là lỗi của nó); xe tới gần vạch mới đổi hướng thì không còn tính là "muốn đi hướng cũ".
 - **Xe không được thả vào làn ngay trước người đang qua đường** (`has_room`): chỗ chắn của người bị bỏ qua khi xe "không còn dừng kịp", mà xe vừa hiện ra thì luôn không kịp.
