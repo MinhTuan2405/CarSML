@@ -2,7 +2,7 @@
 
 use super::follow::travel_time;
 use super::map::{Junction, Map, Meeting, PathId};
-use super::sim::{Car, TICK, Traffic, Who, Why};
+use super::sim::{Car, Slot, TICK, Traffic, Who, Why};
 use crate::road::curve::wrap;
 use crate::signals::Light;
 
@@ -257,7 +257,7 @@ impl Traffic {
         let around = map.paths[lane].next.iter().chain([&lane]);
         around.flat_map(|&p| &self.slots[p]).any(|s| match s.who {
             Who::Car(j) => self.hooked_by(i, j),
-            Who::Player => false,
+            Who::Player | Who::Walker { .. } => false,
         })
     }
 
@@ -433,6 +433,8 @@ impl Traffic {
                 Some(Why::Light)
             } else if let Some(who) = self.no_room(map, c, granted) {
                 Some(who)
+            } else if self.waits_for_walker(map, c) {
+                Some(Why::Walker)
             } else if must_yield {
                 // Chờ lâu nhất mà đường còn bận: giữ chỗ, không ai được cấp quyền mới cắt ngang nữa.
                 if urgent[n] && taken {
@@ -462,7 +464,24 @@ impl Traffic {
         }
     }
 
-    /// Bên kia nút còn đủ chỗ cho cả thân xe không, tính cả các xe đã được cấp quyền mà chưa tới đó.
+    /// Có người đang qua vạch ngay trước mặt, trên chính nhánh mình đang đứng.
+    fn waits_for_walker(&self, map: &Map, c: &Comer) -> bool {
+        let from = map.paths[c.link].previous[0];
+        let car = &self.cars[c.car];
+        self.slots[from].iter().any(|s| {
+            let gap = s.u - s.half - car.u - self.half(c.car);
+            matches!(s.who, Who::Walker { .. }) && self.heeds(c.car, s.who, gap)
+        })
+    }
+
+    /// Chỗ `slot` ở làn ra có chắn xe này không: người còn lâu mới tới làn đó thì không.
+    fn in_the_way(&self, map: &Map, c: &Comer, slot: &Slot) -> bool {
+        let gap = slot.u - slot.half + map.paths[c.link].length() - c.position - self.half(c.car);
+        self.heeds(c.car, slot.who, gap)
+    }
+
+    /// Bên kia nút còn đủ chỗ cho cả thân xe không, tính cả các xe đã được cấp quyền mà chưa tới đó. Có vạch đi bộ ở đó thì đuôi xe phải qua khỏi
+    /// vạch.
     fn no_room(&self, map: &Map, c: &Comer, granted: &[(Grant, usize)]) -> Option<Why> {
         let to = map.paths[c.link].next[0];
         if self.is_bike(c.car) {
@@ -473,8 +492,9 @@ impl Traffic {
         let last = self.slots[to]
             .iter()
             .filter(|s| !self.slot_is_bike(s) || (s.lo < w && s.hi > -w))
+            .filter(|s| self.in_the_way(map, c, s))
             .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)))?;
-        let free = last.u - last.half + last.v.max(0.0).powi(2) / 6.0;
+        let free = last.u - last.half + last.v.max(0.0).powi(2) / 6.0 - map.paths[to].zebra;
         if free > 80.0 {
             return None;
         }
@@ -491,6 +511,7 @@ impl Traffic {
         (free - coming < 2.0 * self.half(c.car) + car.style.gap + 0.5).then_some(match last.who {
             Who::Car(k) => Why::Room(self.cars[k].id),
             Who::Player => Why::Player,
+            Who::Walker { .. } => Why::Walker,
         })
     }
 
@@ -513,8 +534,12 @@ impl Traffic {
             let first = self.slots[to]
                 .iter()
                 .filter(|s| s.lo < right - 0.1 && s.hi > right - FILE + 0.1)
+                .filter(|s| self.in_the_way(map, c, s))
                 .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)));
-            let free = first.map_or(80.0, |s| s.u - s.half + s.v.max(0.0).powi(2) / 6.0);
+            let zebra = map.paths[to].zebra;
+            let free = first.map_or(80.0, |s| {
+                s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - zebra
+            });
             places += (free / length).clamp(0.0, 12.0).floor();
             last = last.or(first);
         }
@@ -527,6 +552,7 @@ impl Traffic {
         (places < coming + 1.0).then_some(match last.who {
             Who::Car(k) => Why::Room(self.cars[k].id),
             Who::Player => Why::Player,
+            Who::Walker { .. } => Why::Walker,
         })
     }
 

@@ -40,6 +40,9 @@ pub struct Traffic {
     /// Số xe máy giữ trên mạng; không ghi là không có.
     #[serde(default)]
     pub bikes: usize,
+    /// Số người đi bộ giữ ở từng khu (`zone` của đoạn); khu không ghi thì không có ai.
+    #[serde(default)]
+    pub people: BTreeMap<Zone, usize>,
 }
 
 fn default_field_level() -> f64 {
@@ -382,7 +385,9 @@ fn default_slot_offset() -> f64 {
 }
 
 /// Cảnh hai bên một đoạn đường.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Zone {
     /// Phố trung tâm, nhiều cửa hàng.

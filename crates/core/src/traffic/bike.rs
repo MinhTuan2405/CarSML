@@ -534,7 +534,7 @@ impl Traffic {
     fn thing(&self, i: usize, slot: &Slot, along: f64, (lo, hi): (f64, f64)) -> Thing {
         let (left, right, first) = match slot.who {
             Who::Car(k) => self.sweeps(i, k),
-            Who::Player => (false, false, false),
+            Who::Player | Who::Walker { .. } => (false, false, false),
         };
         Thing {
             from: along - slot.half,
@@ -570,7 +570,8 @@ impl Traffic {
         let here = &self.slots[path];
         let (a, b) = within(here, from, to);
         for slot in &here[a..b] {
-            if slot.who != Who::Car(i) {
+            let gap = base + slot.u - slot.half - self.half(i);
+            if slot.who != Who::Car(i) && self.heeds(i, slot.who, gap) {
                 out.push(self.thing(i, slot, base + slot.u, slot.wide));
             }
         }
@@ -593,7 +594,7 @@ impl Traffic {
                 8.0 + (self.map.paths[near.path].length() - self.map.paths[path].length()).abs();
             let (a, b) = within(there, from - slack, to + slack);
             for slot in &there[a..b] {
-                if slot.who == Who::Car(i) || slot.who == Who::Player {
+                if slot.who == Who::Car(i) || !matches!(slot.who, Who::Car(_)) {
                     continue;
                 }
                 // Xe đã có chỗ ở chính làn này thì không tính hai lần.
@@ -888,7 +889,7 @@ impl Traffic {
     pub(super) fn lets_in(&self, t: &Thing, gap: f64, v: f64) -> bool {
         let style = match t.who {
             Who::Car(k) => self.cars[k].style,
-            Who::Player => super::lanes::PLAYER_STYLE,
+            Who::Player | Who::Walker { .. } => super::lanes::PLAYER_STYLE,
         };
         self.fits_behind(&style, t.v, gap, v)
     }
@@ -1138,6 +1139,7 @@ impl Traffic {
             let reason = match t.who {
                 Who::Car(k) => Why::Behind(self.cars[k].id),
                 Who::Player => Why::Player,
+                Who::Walker { .. } => Why::Walker,
             };
             let room = self.side_room(i, t.bike) - SLACK;
             let gap = t.from - half;
@@ -1187,7 +1189,7 @@ impl Traffic {
             && car.grant.is_none_or(|g| g.junction != junction)
         {
             let reason = match car.why {
-                w @ (Why::Yield | Why::Room(_) | Why::Closed) => w,
+                w @ (Why::Yield | Why::Room(_) | Why::Closed | Why::Walker) => w,
                 _ => Why::Light,
             };
             // Còn phải sang làn khác thì đợi ở chỗ còn đủ đường để lách sang.

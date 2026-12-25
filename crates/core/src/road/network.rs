@@ -33,6 +33,8 @@ pub struct Network {
     pub cars: Option<usize>,
     /// Số xe máy muốn giữ.
     pub bikes: usize,
+    /// Số người đi bộ muốn giữ ở từng khu.
+    pub people: Vec<(Zone, usize)>,
     pub(super) grid: Grid,
     /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
     pub(super) around: Vec<Around>,

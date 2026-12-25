@@ -1,6 +1,8 @@
 //! Bộ kiểm giao thông: nhìn từng nhịp từ bên ngoài, không dựa vào điều mà các xe tự nói về mình (trừ gốc của việc đứng chờ).
 #![allow(dead_code)]
 
+pub mod people;
+
 use carsml_core::road::Network;
 use carsml_core::road::curve::{direction, flat_distance, wrap};
 use carsml_core::road::data::Class;
@@ -71,6 +73,7 @@ impl Default for Audit {
             lane_changes: 0,
             most_waiting: 0,
             blind_spots: 0,
+            touched: Vec::new(),
             beside: Default::default(),
             tightest: f64::INFINITY,
             signal_lead: [(0, f64::INFINITY); 2],
@@ -98,6 +101,8 @@ pub struct Audit {
     pub lane_changes: usize,
     pub most_waiting: usize,
     pub blind_spots: usize,
+    /// Những người đi bộ mà xe người chơi đã chạm.
+    pub touched: Vec<u32>,
     /// Số xe máy từng đi ngang hông một ô tô cùng chiều, cách dưới 1 m.
     pub beside: std::collections::BTreeSet<u32>,
     /// Khe hở hẹp nhất từng có giữa hai thân xe mà có ít nhất một xe máy, m, dò theo các mức của `ROOMS`.
@@ -136,6 +141,7 @@ impl Audit {
                 }
                 Event::Hit { id, .. } => self.blame(format!("{time:.1}s: xe {id} chạm người chơi")),
                 Event::BlindSpot { .. } => self.blind_spots += 1,
+                Event::Struck { walker, .. } => self.touched.push(walker),
             }
         }
         self.overlaps(t, time);
