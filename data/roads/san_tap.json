@@ -50,27 +50,27 @@
     "stalls": [
       {"id": "chuong_1", "at": [-26, 25.6], "heading_deg": 90, "size": [2.8, 5.8]},
       {"id": "chuong_2", "at": [-26, 22.8], "heading_deg": 90, "size": [2.8, 5.8]},
-      {"id": "chuong_dich", "at": [-26, 20], "heading_deg": 90, "size": [2.8, 5.8]},
+      {"id": "chuong_dich", "name": "ô chuồng", "at": [-26, 20], "heading_deg": 90, "size": [2.8, 5.8]},
       {"id": "chuong_4", "at": [-26, 17.2], "heading_deg": 90, "size": [2.8, 5.8]},
       {"id": "chuong_5", "at": [-26, 14.4], "heading_deg": 90, "size": [2.8, 5.8]},
-      {"id": "o_ghep", "at": [26, 20], "size": [2.5, 8.0], "paint": "closed"},
-      {"id": "dung_1", "at": [1.75, 14], "size": [3.4, 9], "paint": "closed", "color": "yellow"},
-      {"id": "dung_2", "at": [1.75, -20], "size": [3.4, 9], "paint": "closed", "color": "yellow"},
-      {"id": "dung_doc", "at": [1.9, -94], "size": [3.2, 9], "paint": "closed", "color": "yellow"}
+      {"id": "o_ghep", "name": "ô ghép", "at": [26, 20], "size": [2.5, 8.0], "paint": "closed"},
+      {"id": "dung_1", "name": "ô vàng thứ nhất", "at": [1.75, 14], "size": [3.4, 9], "paint": "closed", "color": "yellow"},
+      {"id": "dung_2", "name": "ô vàng thứ hai", "at": [1.75, -20], "size": [3.4, 9], "paint": "closed", "color": "yellow"},
+      {"id": "dung_doc", "name": "ô vàng giữa dốc", "at": [1.9, -94], "size": [3.2, 9], "paint": "closed", "color": "yellow"}
     ],
     "lines": [
-      {"id": "lan_con_trai", "points": [[-0.5, 48], [-0.5, -28]]},
-      {"id": "lan_con_phai", "points": [[4.0, 48], [4.0, -28]]},
-      {"id": "hep_trai", "points": [[-27, -6], [-27, -46]]},
-      {"id": "hep_phai", "points": [[-18, -6], [-18, -46]]},
-      {"id": "hep_cuoi", "points": [[-27, -46], [-18, -46]]}
+      {"id": "lan_con_trai", "name": "vạch trái của làn", "points": [[-0.5, 48], [-0.5, -28]]},
+      {"id": "lan_con_phai", "name": "vạch phải của làn", "points": [[4.0, 48], [4.0, -28]]},
+      {"id": "hep_trai", "name": "vạch phía tây của đường hẹp", "points": [[-27, -6], [-27, -46]]},
+      {"id": "hep_phai", "name": "vạch phía đông của đường hẹp", "points": [[-18, -6], [-18, -46]]},
+      {"id": "hep_cuoi", "name": "vạch cuối đường hẹp", "points": [[-27, -46], [-18, -46]]}
     ],
     "cones": [
-      {"id": "coc_chuong", "points": [[-23.0, 18.42], [-23.0, 21.58], [-29.1, 18.42], [-29.1, 21.58]]},
-      {"id": "coc_loi_chuong", "points": [[-11, 36], [-11, 6]], "every": 6},
-      {"id": "coc_hep_trai", "points": [[-27.3, -6], [-27.3, -46.3]], "every": 5},
-      {"id": "coc_hep_phai", "points": [[-17.7, -6], [-17.7, -46.3]], "every": 5},
-      {"id": "coc_hep_cuoi", "points": [[-25, -46.3], [-22.5, -46.3], [-20, -46.3]]}
+      {"id": "coc_chuong", "name": "cọc góc chuồng", "points": [[-23.0, 18.42], [-23.0, 21.58], [-29.1, 18.42], [-29.1, 21.58]]},
+      {"id": "coc_loi_chuong", "name": "cọc bên phải lối đi", "points": [[-11, 36], [-11, 6]], "every": 6},
+      {"id": "coc_hep_trai", "name": "cọc phía tây của đường hẹp", "points": [[-27.3, -6], [-27.3, -46.3]], "every": 5},
+      {"id": "coc_hep_phai", "name": "cọc phía đông của đường hẹp", "points": [[-17.7, -6], [-17.7, -46.3]], "every": 5},
+      {"id": "coc_hep_cuoi", "name": "cọc cuối đường hẹp", "points": [[-25, -46.3], [-22.5, -46.3], [-20, -46.3]]}
     ],
     "gates": [
       {"id": "vao_hep", "at": [-22.5, -8], "heading_deg": 0, "width": 9},
@@ -79,13 +79,13 @@
       {"id": "dinh_doc", "at": [1.75, -118], "heading_deg": 0, "width": 8}
     ],
     "cars": [
-      {"model": "hatchback", "at": [-26.3, 25.6], "heading_deg": 90, "size": [1.74, 1.35, 3.96]},
-      {"model": "suv", "at": [-26.1, 14.4], "heading_deg": 90, "size": [2.06, 1.73, 4.62]},
-      {"model": "sedan", "at": [26, 13.5], "heading_deg": 0, "size": [1.94, 1.34, 4.36]},
-      {"model": "hatchback", "at": [26, 26.3], "heading_deg": 0, "size": [1.74, 1.35, 3.96]}
+      {"model": "hatchback", "name": "xe đỗ trong chuồng bên phải", "at": [-26.3, 25.6], "heading_deg": 90, "size": [1.74, 1.35, 3.96]},
+      {"model": "suv", "name": "xe đỗ trong chuồng bên trái", "at": [-26.1, 14.4], "heading_deg": 90, "size": [2.06, 1.73, 4.62]},
+      {"model": "sedan", "name": "xe đỗ phía trước", "at": [26, 13.5], "heading_deg": 0, "size": [1.94, 1.34, 4.36]},
+      {"model": "hatchback", "name": "xe đỗ phía sau", "at": [26, 26.3], "heading_deg": 0, "size": [1.74, 1.35, 3.96]}
     ],
-    "fences": [[[-31.5, -54.5], [-31.5, 54.5], [31.5, 54.5], [31.5, -54.5]], [[-4, -143.5], [4, -143.5]]],
+    "fences": [[[-5, -54.5], [-31.5, -54.5], [-31.5, 54.5], [31.5, 54.5], [31.5, -54.5], [5, -54.5]], [[-4, -143.5], [4, -143.5]]],
     "buildings": [{"text": "NHÀ ĐIỀU HÀNH", "at": [-12, 64], "heading_deg": 0, "size": [18, 4.2, 8]}],
-    "houses": [{"from": [-42, 56], "to": [-42, -56]}]
+    "houses": [{"from": [-41, 60], "to": [-41, -56]}]
   }
 }

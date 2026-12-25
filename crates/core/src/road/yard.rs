@@ -6,7 +6,7 @@ use super::data::File;
 use super::network::Network;
 use crate::vehicle::Vec3;
 use serde::Deserialize;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// Vạch cao hơn mặt đường chừng này, trên vạch của đoạn đường một chút để không nháy.
 const PAINT: f64 = 0.014;
@@ -51,6 +51,8 @@ pub enum PaintColor {
 #[serde(deny_unknown_fields)]
 struct StallData {
     id: String,
+    #[serde(default)]
+    name: String,
     at: [f64; 2],
     #[serde(default)]
     heading_deg: f64,
@@ -66,6 +68,8 @@ struct StallData {
 #[serde(deny_unknown_fields)]
 struct LineData {
     id: String,
+    #[serde(default)]
+    name: String,
     points: Vec<[f64; 2]>,
     #[serde(default)]
     color: PaintColor,
@@ -75,6 +79,8 @@ struct LineData {
 #[serde(deny_unknown_fields)]
 struct ConeData {
     id: String,
+    #[serde(default)]
+    name: String,
     points: Vec<[f64; 2]>,
     /// Có thì rải cọc dọc đường gãy khúc qua `points`, cách nhau nhiều nhất chừng này; không thì mỗi điểm một cọc.
     every: Option<f64>,
@@ -94,6 +100,8 @@ struct GateData {
 #[serde(deny_unknown_fields)]
 struct CarData {
     model: String,
+    #[serde(default)]
+    name: String,
     at: [f64; 2],
     #[serde(default)]
     heading_deg: f64,
@@ -156,6 +164,7 @@ pub struct Gate {
 #[derive(Clone, Debug)]
 pub struct ParkedCar {
     pub model: String,
+    pub name: String,
     pub at: Vec3,
     pub heading: f64,
     /// Rộng, cao, dài.
@@ -164,6 +173,8 @@ pub struct ParkedCar {
 
 #[derive(Clone, Debug, Default)]
 pub struct Yard {
+    /// Mã -> tên gọi cho người chơi, chỉ các ô, vạch, hàng cọc có ghi tên.
+    pub names: BTreeMap<String, String>,
     pub stalls: Vec<Stall>,
     pub lines: Vec<YardLine>,
     pub cones: Vec<Cone>,
@@ -283,11 +294,19 @@ pub(super) fn add(file: &File, net: &mut Network, problems: &mut Problems) {
         check(format!("yard/cars/{i}"), &c.model, false, &[at], &c.size);
         yard.cars.push(ParkedCar {
             model: c.model.clone(),
+            name: c.name.clone(),
             at,
             heading: c.heading_deg.to_radians(),
             size: c.size,
         });
     }
+    let named = (data.stalls.iter().map(|s| (&s.id, &s.name)))
+        .chain(data.lines.iter().map(|l| (&l.id, &l.name)))
+        .chain(data.cones.iter().map(|c| (&c.id, &c.name)));
+    yard.names = named
+        .filter(|(_, name)| !name.is_empty())
+        .map(|(id, name)| (id.clone(), name.clone()))
+        .collect();
     yard.fences = data
         .fences
         .iter()

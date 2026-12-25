@@ -274,7 +274,7 @@ fn touching_a_parked_car_counts() {
     l.go(0.2, 0.0);
     assert_eq!(
         (l.fault().kind, l.fault().object.as_str()),
-        (FaultKind::Hit, "sedan")
+        (FaultKind::Hit, "xe đỗ phía trước")
     );
     assert!(matches!(
         l.fault().part,

@@ -104,6 +104,7 @@ Vạch dừng, vạch người đi bộ, chỗ cột đèn ở mỗi vạch dừ
 
 Chỉ mạng dùng cho bài tập lái (`data/lessons/`) mới có. Mọi chỗ là `[x, z]`, `heading_deg` 0 là bắc (-z), dương là quay phải; cao độ lấy theo mặt đường.
 Vạch vẽ sẵn vào lưới đường; cọc, xe đỗ, hàng rào, nhà do `game/world/yard.gd` dựng. Mã của ô, vạch, hàng cọc, cổng không được trùng nhau.
+Ô, vạch, hàng cọc, xe đỗ ghi thêm `name`: tên dùng khi báo trượt cho người chơi.
 
 | Khóa | Nghĩa |
 |---|---|
@@ -143,6 +144,7 @@ Chỗ trên tuyến ghi bằng một số (lý trình dọc tuyến) hoặc `["�
 `traffic_note`, `map_version`, `data_source`, `validation_status`. Chiều dài lấy từ hình học: `length`, và quãng phải lái là `finish - start`.
 
 Chỗ `sign` không ghi `signs` là chỗ để dành: không lỗi, không dựng gì, nhưng cây và cột vẫn tránh ra.
+
 ## Điều được kiểm
 
 File sai thì không dựng gì cả, và mỗi lỗi nêu dòng, tên và lý do. Các ngưỡng là số ước để bắt lỗi nhập liệu, **không phải tiêu chuẩn thiết kế đường**.

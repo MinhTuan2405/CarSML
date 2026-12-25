@@ -177,7 +177,7 @@ impl Session {
             half: g.half,
         });
         let cars = yard.cars.iter().map(|c| Line {
-            id: c.model.clone(),
+            id: c.name.clone(),
             rect: Rect::new(c.at, c.heading, [c.size[0] / 2.0, c.size[2] / 2.0]),
         });
         let out = Self {
@@ -248,6 +248,11 @@ impl Session {
     /// Bước hướng dẫn đang hiện.
     pub fn step_index(&self) -> usize {
         self.now.step
+    }
+
+    /// Số chặng của `course` đã xong.
+    pub fn legs_done(&self) -> usize {
+        self.now.legs
     }
 
     /// Các cọc đã bị chạm, theo thứ tự trong `Yard::cones`.
