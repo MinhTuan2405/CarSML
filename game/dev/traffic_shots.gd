@@ -4,6 +4,7 @@ extends "res://dev/test_steps.gd"
 
 const Main := preload("res://main.tscn")
 const NetPilot := preload("res://dev/net_pilot.gd")
+const Walkers := preload("res://traffic/walkers.gd")
 ## Chờ điều đáng chụp xảy ra nhiều nhất chừng này giây.
 const PATIENCE := 60.0
 
@@ -11,6 +12,8 @@ var _main: Node3D
 var _above := Camera3D.new()
 var _dir: String
 var _only: PackedStringArray
+## Người đặt trong lần `_stage` gần nhất.
+var _walkers: Array[int] = []
 
 
 func _init(dir: String) -> void:
@@ -33,7 +36,9 @@ func _ready() -> void:
 	for shot: Array in [["cho_den_do", _red], ["nguoc_chieu", _oncoming], ["doi_lan", _lane_change], ["nhap_lan", _merge], ["nga_tu_tren_cao", _crossroads],
 			["can_canh", _close], ["den_phanh", _brake_lamps], ["xi_nhan", _turn_signal], ["dem_pho", _night_street], ["dem_cao_toc", _night_highway],
 			["dem_guong", _night_mirrors], ["den_can_canh", _lamps_close], ["xe_may_den_do", _bikes_at_red], ["xe_may_guong_trai", _bike_in_mirror],
-			["xe_may_sat_le", _bikes_by_the_kerb], ["xe_may_tren_cao", _bikes_from_above], ["xe_may_cho_hai", _two_up]]:
+			["xe_may_sat_le", _bikes_by_the_kerb], ["xe_may_tren_cao", _bikes_from_above], ["xe_may_cho_hai", _two_up],
+			["nguoi_qua_duong", _people_crossing], ["nguoi_via_he", _people_on_the_sidewalk], ["nguoi_cho_goc_pho", _person_waiting],
+			["nguoi_nga_tu_tren_cao", _people_from_above], ["nguoi_can_canh", _two_people_close]]:
 		if _only.is_empty() or shot[0] in _only:
 			# Những giây chờ mô phỏng thì không cần vẽ; `_save` bật lại.
 			RenderingServer.render_loop_enabled = false
@@ -320,6 +325,110 @@ func _two_up() -> void:
 		await _save("xe_may_cho_hai_" + shot[0])
 
 
+## Ngồi ở ghế lái chờ đèn đỏ, người qua vạch trước mũi xe từ cả hai bên.
+func _people_crossing() -> void:
+	_red_with_people()
+	await _until_crossing(3)
+	await _save("nguoi_qua_duong", true)
+
+
+## Người đứng ở vạch từ hai bờ đại lộ, đèn của người chơi sắp đỏ.
+func _red_with_people() -> void:
+	var line := _line("dai_lo_1")
+	_put("dai_lo_1", line - 5.5)
+	_wait_for_light("dai_lo_1", 1, "red", 20.0)
+	_stage([], func() -> void:
+		var walkers := ["nguoi_nam_tre", "nguoi_nu_tre", "nguoi_ong", "nguoi_ba", "nguoi_hoc_sinh", "nguoi_co"]
+		for i in 6:
+			var side := 1 if i % 2 == 0 else -1
+			_walker(walkers[i], "dai_lo_1", side, line + 2.0 - 0.8 * (i / 2), 0.4 + 0.5 * (i / 2), -side, line - 40.0))
+
+
+func _until_crossing(count: int) -> void:
+	var there := func() -> bool:
+		var near: Dictionary = _main.traffic.core.call("people", _main.car.position, 22.0, 1.0)
+		var on := 0
+		for i in near.ids.size():
+			var to: Vector3 = _main.car.global_transform.affine_inverse() * near.at[i].origin
+			if near.doings[i] == Walkers.CROSS and to.z < -3.0 and absf(to.x) < 5.0:
+				on += 1
+		return on >= count
+	if not await wait_for(there, PATIENCE):
+		push_error("Không có đủ người qua đường trước mũi xe")
+
+
+## Vỉa hè phố có người đi hai chiều, nhìn từ ghế lái và từ ngay trên vỉa hè.
+func _people_on_the_sidewalk() -> void:
+	_put("pho_2", 60.0)
+	_stage([], func() -> void:
+		var walkers := ["nguoi_nam_tre", "nguoi_ba", "nguoi_nu_tre", "nguoi_co", "nguoi_hoc_sinh", "nguoi_ong"]
+		for i in 6:
+			_walker(walkers[i], "pho_2", 1, 66.0 + 6.0 * i, 1.0 + 0.3 * (i % 2), 1, 160.0 if i % 2 == 0 else 20.0))
+	await seconds(3.0)
+	await _save("nguoi_via_he")
+	var path: RefCounted = _main.path
+	var s: float = path.starts[path.segments.find("pho_2")] + 58.0
+	var frame: Transform3D = path.upright(s, path.edge_at(s, 1))
+	_above.look_at_from_position(frame * Vector3(1.4, 1.75, 0.0), frame * Vector3(1.0, 1.2, -14.0))
+	_above.make_current()
+	await _save("nguoi_via_he_ngang_tam_nguoi")
+
+
+## Một người đứng ở góc phố chờ sang, xe đang xanh.
+func _person_waiting() -> void:
+	var line := _line("pho_1")
+	_put("pho_1", line - 14.0)
+	_wait_for_light("pho_1", 1, "green", 15.0)
+	_stage([], func() -> void: _walker("nguoi_nu_tre", "pho_1", 1, line + 2.0, 0.5, -1, line - 40.0))
+	await seconds(3.0)
+	var one: Dictionary = _main.traffic.core.call("walker", _walkers[0])
+	print("@@người chờ: ", one)
+	await _save("nguoi_cho_goc_pho")
+	var body: Transform3D = one.at
+	# Đứng giữa lòng đường nhìn chếch vào.
+	_above.look_at_from_position(body * Vector3(1.6, 1.6, -3.6), body * Vector3(0, 0.95, 0))
+	_above.make_current()
+	await _save("nguoi_cho_goc_pho_can_canh")
+
+
+func _people_from_above() -> void:
+	_red_with_people()
+	await _until_crossing(2)
+	_main.car.set_seen_from_inside(false)
+	var line := _line("dai_lo_1")
+	var frame: Transform3D = _main.path.upright(_main.path.starts[_main.path.segments.find("dai_lo_1")] + line, 0.0)
+	_above.look_at_from_position(frame * Vector3(5, 15, -17), frame * Vector3(1, 0, 3))
+	_above.make_current()
+	await _save("nguoi_nga_tu_tren_cao")
+	_main.car.set_seen_from_inside(true)
+
+
+## Hai người đi cạnh nhau, nhìn gần, ở hai thời điểm cách nhau một phần tư giây.
+func _two_people_close() -> void:
+	_put("pho_2", 90.0)
+	_stage([], func() -> void:
+		_walker("nguoi_nam_tre", "pho_2", 1, 84.0, 0.9, 1, 160.0)
+		_walker("nguoi_nu_tre", "pho_2", 1, 85.0, 1.5, 1, 160.0))
+	await seconds(4.0)
+	for n in 2:
+		var at: Transform3D = _main.traffic.core.call("walker", _walkers[0]).at
+		_above.look_at_from_position(at * Vector3(-2.4, 1.3, -2.4), at * Vector3(0.3, 0.9, 0.0))
+		_above.make_current()
+		await _save("nguoi_can_canh_%d" % (n + 1))
+		await seconds(0.25)
+
+
+## Đặt một người lúc đang xếp cảnh: đứng ở lý trình `along` của đoạn, bên `side` (1 là phải), cách bó vỉa `aside`, đi tới chỗ kia.
+func _walker(model: String, segment: String, side: int, along: float, aside: float, to_side: int, to: float) -> void:
+	var path: RefCounted = _main.path
+	var start: float = path.starts[path.segments.find(segment)]
+	var on := func(s: float) -> Dictionary: return path.net.call("locate", path.at(s, path.lane_x(s, 1)), path.heading(s))
+	var id: int = _main.traffic.core.call("place_walker", model, segment, side, on.call(start + along).s, aside)
+	if id <= 0 or not _main.traffic.core.call("send_walker", id, segment, to_side, on.call(start + to).s):
+		push_error("Không đặt được %s ở %s %.0f" % [model, segment, along])
+	_walkers.append(id)
+
+
 func _along_of(body: Node3D) -> float:
 	var path: RefCounted = _main.path
 	return path.locate(body.position, _main.place.x).x - path.starts[path.segments.find("dai_lo_1")]
@@ -370,16 +479,20 @@ func _wait_for_light(segment: String, lane: int, color: String, left: float) -> 
 
 
 ## Xếp lại xe trên mạng, trong đó các xe [loại, đoạn, làn, mét tính từ đầu đoạn như `_put`, m/s] có trước. Trả id của chúng.
-func _stage(cars: Array) -> Array[int]:
+## `people` đặt người bằng `_walker`, ngay sau các xe.
+func _stage(cars: Array, people := Callable()) -> Array[int]:
 	var traffic: Node3D = _main.traffic
 	var path: RefCounted = _main.path
 	var ids: Array[int] = []
+	_walkers.clear()
 	traffic.staged = func() -> void:
 		for c: Array in cars:
 			# Tuyến bắt đầu mỗi đoạn ở mép nút, còn lõi đếm từ tâm nút, nên đổi qua chỗ trên bản đồ.
 			var s: float = path.starts[path.segments.find(c[1])] + c[3]
 			var on: Dictionary = path.net.call("locate", path.at(s, path.lane_x(s, c[2])), path.heading(s) + (PI if c[2] < 0 else 0.0))
 			ids.append(traffic.core.call("place", c[0], on.segment, c[2], on.s, c[4]))
+		if people.is_valid():
+			people.call()
 	traffic.restart()
 	traffic.staged = Callable()
 	return ids

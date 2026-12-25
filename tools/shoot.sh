@@ -85,14 +85,17 @@ case $mode in
     mapfile -t -O ${#want[@]} want < <(with_mirrors {nga_tu,cao_toc}_ghe_{thap,vua,cao}) ;;
   traffic)
     want=()
-    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh,den_phanh,xi_nhan,dem_pho,dem_cao_toc,dem_guong,den_can_canh,xe_may_den_do,xe_may_guong_trai,xe_may_sat_le,xe_may_tren_cao,xe_may_cho_hai}"); do
+    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh,den_phanh,xi_nhan,dem_pho,dem_cao_toc,dem_guong,den_can_canh,xe_may_den_do,xe_may_guong_trai,xe_may_sat_le,xe_may_tren_cao,xe_may_cho_hai,nguoi_qua_duong,nguoi_via_he,nguoi_cho_goc_pho,nguoi_nga_tu_tren_cao,nguoi_can_canh}"); do
       case $v in
         cho_den_do) want+=(cho_den_do cho_den_do_Glass{L,C,R}) ;;
         den_phanh) want+=(den_phanh_{dang_phanh,da_di} den_phanh_dung_cho{,_GlassL,_GlassC,_GlassR}) ;;
         xi_nhan) want+=(xi_nhan_{sang,tat}) ;;
         dem_guong) want+=(dem_guong{,_GlassL,_GlassC,_GlassR}) ;;
         den_can_canh) want+=(den_{dau,duoi}_{sedan,hatchback,suv,minivan,pickup,postvan,citybus,xe_so,xe_ga}) ;;
-        xe_may_den_do|xe_may_guong_trai) want+=("$v"{,_GlassL,_GlassC,_GlassR}) ;;
+        nguoi_via_he) want+=(nguoi_via_he{,_ngang_tam_nguoi}) ;;
+        nguoi_cho_goc_pho) want+=(nguoi_cho_goc_pho{,_can_canh}) ;;
+        nguoi_can_canh) want+=(nguoi_can_canh_{1,2}) ;;
+        xe_may_den_do|xe_may_guong_trai|nguoi_qua_duong) want+=("$v"{,_GlassL,_GlassC,_GlassR}) ;;
         xe_may_cho_hai) want+=(xe_may_cho_hai_{chay,dung}) ;;
         can_canh) want+=(can_canh_{sedan,citybus,pickup}) ;;
         *) want+=("$v") ;;

@@ -92,6 +92,8 @@ pub struct Path {
     pub stop: Option<(usize, f64)>,
     /// Đầu cụt ở cuối làn: xe ra khỏi mạng ở đây.
     pub exit: Option<usize>,
+    /// Mép xa của vạch đi bộ ngay sau nút giao, tính từ đầu làn; 0 là không có vạch.
+    pub zebra: f64,
     /// Đi hết thì mất chừng này giây.
     time: f64,
     pub turn: Turn,
@@ -262,9 +264,20 @@ pub struct Map {
     guides: Vec<Guide>,
     /// Với mỗi loại xe: dùng `guides` nào.
     guide_of: Vec<usize>,
+    /// Xe lớn nhất: dài, rộng, chiều dài cơ sở.
+    largest: (f64, f64, f64),
 }
 
 impl Map {
+    /// Mọi chỗ mà thân xe lớn nhất quét qua khi rẽ ở nút này.
+    pub(super) fn swept(&self, junction: usize) -> Vec<Body> {
+        let links = self.junctions[junction].links.iter();
+        links
+            .flat_map(|&l| sweep(&self.paths, l, self.largest))
+            .map(|s| s.1)
+            .collect()
+    }
+
     pub fn new(net: &Network, spec: &Spec) -> Self {
         let mut paths: Vec<Path> = net.lane_ids().map(|id| lane_path(net, id)).collect();
         let lanes = paths.len();
@@ -368,6 +381,7 @@ impl Map {
             gates,
             guides: Vec::new(),
             guide_of: Vec::new(),
+            largest,
         };
         for v in &spec.vehicles {
             let bike = v.bike.is_some();
@@ -529,6 +543,7 @@ fn add_link(paths: &mut Vec<Path>, net: &Network, link: usize, curve: &Curve) ->
         beside: [None, None],
         stop: None,
         exit: None,
+        zebra: 0.0,
         time,
         turn: l.turn,
         bearing: wrap(curve.headings[curve.headings.len() - 1] - curve.headings[0]),
@@ -610,6 +625,8 @@ fn lane_path(net: &Network, id: LaneId) -> Path {
     }
     let (speed, time) = speeds(&curve, |i| seg.speed_kmh(stations[i]) / 3.6);
     let room = lane_room(seg, id, &stations);
+    let entry = &seg.ends[usize::from(id.lane < 0)];
+    let zebra = entry.crosswalk.map_or(0.0, |c| (c.1 - entry.cut).max(0.0));
     Path {
         kind: PathKind::Lane(id),
         class: seg.class,
@@ -621,6 +638,7 @@ fn lane_path(net: &Network, id: LaneId) -> Path {
         beside: [None, None],
         stop: None,
         exit: None,
+        zebra,
         time,
         turn: Turn::Through,
         bearing: 0.0,

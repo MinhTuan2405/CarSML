@@ -23,6 +23,8 @@ const MORE_CHOICES: usize = 2;
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub(crate) struct CarSmlRoads {
+    /// Tên file mạng đường, rỗng khi nạp từ chữ.
+    road: String,
     /// Dùng chung với luồng đang tìm đường lại.
     net: Option<Arc<Network>>,
     model: Option<mesh::Model>,
@@ -45,6 +47,10 @@ impl CarSmlRoads {
         self.net.clone()
     }
 
+    pub(crate) fn road(&self) -> &str {
+        &self.road
+    }
+
     /// Đọc `data/roads/<id>.json`. Trả danh sách lỗi `line`, `place`, `reason`, `text`, `at` ([x, z], có thể thiếu); rỗng là được.
     #[func]
     fn load_file(&mut self, id: GString) -> Array<VarDictionary> {
@@ -54,7 +60,11 @@ impl CarSmlRoads {
         }
         let path = data_dir().join("roads").join(format!("{id}.json"));
         match std::fs::read_to_string(&path) {
-            Ok(text) => self.read(&text),
+            Ok(text) => {
+                let problems = self.read(&text);
+                self.road = id;
+                problems
+            }
             Err(e) => one_problem(format!("không đọc được {path:?}: {e}")),
         }
     }
@@ -798,6 +808,7 @@ impl CarSmlRoads {
 
 impl CarSmlRoads {
     fn read(&mut self, text: &str) -> Array<VarDictionary> {
+        self.road.clear();
         self.net = None;
         self.model = None;
         self.cells = None;

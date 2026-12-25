@@ -206,6 +206,9 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
         routes: Vec::new(),
         cars: file.traffic.as_ref().map(|t| t.cars),
         bikes: file.traffic.as_ref().map_or(0, |t| t.bikes),
+        people: file.traffic.as_ref().map_or(Vec::new(), |t| {
+            t.people.iter().map(|(z, n)| (*z, *n)).collect()
+        }),
         yard: None,
         grid: Grid::default(),
         around: Vec::new(),

@@ -816,3 +816,26 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Sửa bằng một `Mutex` quanh chỗ đọc và thay bảng**, chép phần cần dùng ở ngoài khóa. Không nạp sẵn bảng ở `warm_up`: không biết trước lưới lớn nhất, đoán thiếu thì lỗi cũ còn nguyên.
   Không để mỗi luồng tự tính: vòng lặp GDScript đó chậm. Một khúc phố 27 m xin khóa 5 lần (0,8 lần mỗi nhà), mỗi lần khoảng 0,3 µs khi bảng đã đủ dài; chưa đo FPS.
 - **Bài `kit-threads` đưa bảng về rỗng nhiều lượt** để cửa sổ vài giây đầu lặp lại hơn nghìn lần; mã cũ sập ở cả 8 lần chạy. 200 lượt mở, rời cảnh cũng đưa bảng về rỗng trước mỗi lượt.
+
+## 2026-12-25: Người đi bộ (V04-03)
+
+- **Người là một phần của lõi giao thông**, chạy cùng nhịp 20 Hz, nhưng có dòng số ngẫu nhiên riêng: bật hay tắt người không đổi cách sinh xe. Vỉa hè và mỗi chỗ qua đường là một lưới ô (0,3 m dọc,
+  0,1 m ngang); mỗi người chọn ô kế tiếp rẻ nhất trong vài mét tới, tính cả chỗ người khác sắp tới. Đã cân nhắc lực đẩy kiểu "social force": khó bảo đảm không ai xuyên cột hay bước xuống lòng đường.
+- **Vật trên vỉa hè là một file dữ liệu** (`data/people/sidewalk_<mạng>.json`, ghi từ cảnh bằng `game/dev/traffic_sidewalk.gd`), lõi không hỏi cảnh: cảnh tải theo đoạn, sau khi người đã đi rồi, và
+  test lõi không có Godot. Đổi cách bày vỉa hè mà quên ghi lại thì `hnhp_scene` báo FAIL.
+- **Vỉa hè có nhiều khúc chỉ lọt một người** (cây, dãy xe máy đỗ). Chặn hẳn những khúc đó thì vỉa hè vỡ thành hơn 100 mảnh, nên giữ lại và coi mỗi khúc là một cái cổng: mỗi chiều được ưu tiên 20 giây, chiều kia lùi ra
+  chỗ rộng. Ưu tiên theo từng người thì đám đông lẫn lộn kẹt mãi. Hai người lách qua nhau gần nhất 0,28 m giữa hai tâm `[ước]`: nghiêng vai chứ không xuyên nhau.
+- **Người đã bị chặn thì được bước sát người khác, miễn là tới ô kế trước khi chạm.** Lúc đi thường, ai cũng chậm lại khi có người trong 0,34 m phía trước, kể cả đứng chéo. Áp luật đó cho người đang gỡ mình ra khỏi
+  đám đông thì ô trống tìm được cũng không bước tới được: bốn người vừa lên bờ từng khóa nhau hơn 240 giây (tầng sâu, seed 43022). Khoảng cách tối thiểu giữa hai người vẫn giữ nguyên.
+- **Pha cho người đi bộ suy từ đèn của xe**: bước xuống khi mọi làn cắt vạch đều không xanh và còn đủ giờ qua hết, hay qua tới dải phân cách đủ rộng. Chưa có đèn cho người đi bộ; muốn có thì cần model đèn và một ticket riêng.
+- **Người và xe rẽ thay phiên nhau theo chu kỳ đèn.** Hai bên được đi cùng một lúc, và phố ngang chỉ xanh 18 giây, nên người qua đại lộ không ngớt thì xe rẽ không bao giờ đi được (tầng sâu, seed 43003: hơn 240
+  giây). Xe đã đứng cộng lại quá 8 giây `[ước]` vì người thì một chu kỳ người ở lại trên vỉa hè trong lúc xe ấy xanh, chu kỳ sau người đi. Đã cân nhắc "ai chờ lâu hơn đi trước": dòng người đều thì lúc nào cũng có
+  người chờ lâu, xe lại đứng mãi.
+- **Quyền bước xuống được hỏi lại mỗi nhịp khi còn trên bờ**, vì đám đông có thể chắn người ta tới khi đèn đã đổi.
+- **Xe thấy người bằng một chỗ bị chiếm ngang cả làn** ở chỗ qua đường, đúng cách V04-02 đã chừa sẵn, cộng một lần nhìn cuối (`someone_before`) cho người đứng ngay trước thân xe. Người đứng trên vỉa hè không chiếm chỗ, nên xe
+  không phanh vô cớ.
+- **Chạm người chỉ ghi sự kiện** (`Event::Struck`, tín hiệu `struck` của `traffic.gd`): ai, ở đâu, tốc độ xe, có trên vạch không, đèn đang màu gì. Không kết luận lỗi, không có hiệu ứng thương tích (mục 27); v0.5 dùng sự
+  kiện này.
+- **Xe máy không rẽ cắt qua đầu người chơi đang đi cạnh**: lỗi có từ V04-02, lộ ra khi có người đi bộ làm dòng xe chậm lại. Nó giữ hay trả lượt vào nút như ô tô nhường xe máy bên phải (`is_hooked`).
+- **Tài xế máy của test nhìn cả người** (`dev/traffic_sense.gd`). Trên tuyến này vạch nào cũng có đèn, nên gặp người trước mũi xe lúc xanh là chuyện may rủi; ca "đèn vừa xanh mà còn người trên vạch" được dựng riêng ở
+  `hnhp_queue`, kèm ca âm là tài xế không nhìn.

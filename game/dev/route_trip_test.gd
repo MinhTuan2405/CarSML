@@ -57,10 +57,12 @@ func _in_town() -> void:
 	check("remaining_distance_kept", absf((_main.path.finish - _main.place.x) - (_main.path.finish - place.x)) < 0.1, true)
 	await seconds(1)
 	_compare("one_second_later", _picture(), later)
-	var pilot := RoutePilot.new(_main.path, _main.place.x, _main.signals)
+	# Có xe đang chờ đèn ở phía trước nên tài xế phải nhìn xe, không thì húc vào đuôi hàng. Xe rẽ phải chờ người qua đường
+	# (V04-03) nên hàng có thể mất ba lượt xanh mới tới mình.
+	var pilot := RoutePilot.new(_main.path, _main.place.x, _main.signals, _main.traffic)
 	_main.car.driver = pilot
 	target = _main.path.starts[_main.path.segments.find("dai_lo_1")] + 30.0
-	check("drives_on_past_the_next_light", await wait_for(func() -> bool: return _main.place.x > target, 150.0), true)
+	check("drives_on_past_the_next_light", await wait_for(func() -> bool: return _main.place.x > target, 300.0), true)
 
 
 ## Chưa ra tới đường: chuyến ngắn hơn mức tối thiểu thì không lưu, nhích vài mét trong bãi thì lưu và mở lại vẫn ở trong bãi.

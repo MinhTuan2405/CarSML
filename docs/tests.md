@@ -16,7 +16,7 @@ Ba tầng:
 |---|---|---|---|
 | `scripts/test.sh --quick` | Trong lúc sửa. Sửa cảnh hay menu thì thêm `--only <bài>...` cho bài liên quan | fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test | 16 tới 21 giây khi chỉ dịch lại ít. Ngân sách 2 phút |
 | `scripts/test.sh`, `scripts/build-all.sh` | Trước khi báo xong; trước khi merge thì `build-all.sh` | Thêm mô phỏng 30 phút, mọi bài Godot; `build-all.sh` thêm bản Windows, Wine, cập nhật | `test.sh` 134 tới 170 giây, khoảng 1.500 giây CPU; `build-all.sh` 309 tới 326 giây khi đã dựng sẵn |
-| `scripts/test-deep.sh traffic <seed đầu>` | Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong | 300 lượt 30 phút: 12 cặp mạng và mật độ, mỗi cặp 25 seed | 6 phút 16 giây, 4.270 giây CPU |
+| `scripts/test-deep.sh traffic <seed đầu>` | Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong | 425 lượt 30 phút: 17 bộ mạng và mật độ (5 bộ có người đi bộ, V04-03), mỗi bộ 25 seed | 21 phút 34 giây với 8 luồng, 9.935 giây CPU |
 
 Thêm test giao thông (V04-03 người đi bộ, V04-04 mật độ): ca nhỏ một điều vào `traffic.rs`, `traffic_bikes.rs` hoặc file riêng cho người đi bộ; lượt 30 phút
 chỉ thêm vào `mod long` của `traffic_long.rs` khi một dòng **Xong khi** đòi, còn mạng và mật độ khác thì thêm dòng vào bảng `DEEP` cùng file.
@@ -28,12 +28,12 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | Bài | Giây thật | Giây CPU | CPU trước | Loại | Bảo vệ | Quyết định |
 |---|---|---|---|---|---|---|
 | `smoke-linux` | 2 | 1 | 1 | yêu cầu | V01-01 "một hàm Rust chạy được trong Godot trên Linux"; mỗi hàm của cầu nối một dòng kiểm | Giữ; chạy cả ở tầng nhanh |
-| `drive-hnhp_traffic` | 118 | 119 | 93 | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm ai, không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03 | Giữ, dài vì phải đi hết tuyến. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
+| `drive-hnhp_traffic` | 118 | 119 | 93 | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm xe nào; V04-03: phố có người trên vỉa hè và qua đường, không chạm ai; không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03 | Giữ, dài vì phải đi hết tuyến. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
 | `drive-hnhp_guide` | 64 | 68 | 63 | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive`. Bớt ít: 62 xuống 55 giây CPU khi chạy riêng |
 | `drive-hnhp_drive` | 48 | 48 | 45 | yêu cầu | V03-03 "lái được từ bãi đỗ đến lối ra": đúng làn, dừng đèn đỏ, không vấp, không rời đường | Giữ, dài vì phải đi hết tuyến |
-| `drive-hnhp_queue` | 69 | 79 | 47 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
+| `drive-hnhp_queue` | 69 | 79 | 47 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên; V04-03: hình người đúng chỗ, chân không trượt, người ở gần có thân va chạm, tài xế máy chờ người còn trên vạch lúc đèn sang xanh, tài xế không nhìn (ca âm) thì chạm và game ghi sự kiện | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
 | `drive-hnhp_trip` | 40 | 70 | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
-| `drive-hnhp_scene` | 32 | 60 | 48 | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
+| `drive-hnhp_scene` | 32 | 60 | 48 | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà; V04-03: `data/people/sidewalk_*.json` khớp vật trên vỉa hè của cảnh | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
 | `drive-hnhp_signs` | 12 | 56 | 41 | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển; V05-06 biển khu đông dân cư, tốc độ tối thiểu và IE.474 đúng chỗ, đúng chiều | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
 | `drive-hnhp_lamps` | 19 | 31 | 35 | yêu cầu | V04-06 đèn phanh, xi nhan trước khi đổi làn, đèn lúc trời tối | Giữ |
 | `drive-hnhp_hud` | 5 | 30 | mới | yêu cầu | V04-11: giới hạn tốc độ đúng ở hai bên mọi chỗ đổi, cảnh báo bật tắt theo trạng thái thật, thẻ phím mờ rồi hiện lại, ghế lái không lặp táp-lô, Tab ẩn hết trừ câu báo | Thêm (V04-11). Trên 10 giây CPU vì dựng cảnh tuyến đang chơi, nơi có mọi chỗ đổi giới hạn; lúc dò các chỗ đó thì ngừng tải cảnh |
@@ -160,6 +160,8 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::follow::tests::stops_exactly_where_asked_with_gentle_braking` | <0,1 | yêu cầu | V04-01: dừng trước vạch, phanh êm |
 | `traffic::follow::tests::travel_time_matches_a_simulation` | <0,1 | yêu cầu | V04-01: thời gian dự tính dùng để nhường |
 | `traffic::junction::tests::three_vehicles_waiting_in_a_circle_change_turns` | 0,1 | chắn lỗi cũ | V04-02: ô tô, xe máy và xe hướng khác chờ nhau thành vòng trong nút thì đổi lượt (V04-08 thêm: lỗi cấy cho thấy chưa bài bắt buộc nào giữ) |
+| `traffic::walkers::cross::tests::people_and_a_turning_car_take_turns` | 0,6 | chắn lỗi cũ | V04-03, seed 43003: phố ngang chỉ xanh 18 giây, đúng lúc đó ai cũng qua đại lộ, xe rẽ đứng quá 240 giây; nay thay phiên từng chu kỳ |
+| `traffic::walkers::cross::tests::someone_held_up_at_the_kerb_asks_the_lights_again` | 0,5 | chắn lỗi cũ | V04-03, seed 43004: bị đám đông chắn ở mép bờ, tới lúc trống lối thì bước ra khi xe đang xanh |
 | `traffic::sim::tests::a_car_does_not_keep_an_older_grant_than_the_one_ahead` | 0,5 | chắn lỗi cũ | V04-01: chờ vòng tròn ở nút giao, DECISIONS "Ô tô, xe tải, xe buýt tự chạy" |
 | `traffic::sim::tests::a_long_vehicle_swings_out_no_more_than_expected` | 0,1 | chắn lỗi cũ | V04-01: xe buýt vượt xe dừng giữa lúc đổi làn quẹt đuôi |
 | `traffic::spawn::tests::random_numbers_follow_the_weights_and_the_seed` | <0,1 | yêu cầu | Mục 25: tỉ lệ loại xe; tất định theo seed |
@@ -515,6 +517,7 @@ V04-02 "xe máy đi chung với ô tô không xuyên nhau". Cả file: 3,7 giây
 | `a_car_that_waited_long_keeps_its_turn_behind_a_car_driving_away` | 0,3 | chắn lỗi cũ | Seed 9113: hai xe đầu làn tranh lượt mỗi nhịp, cả làn đứng mãi (commit 7c8fa6a) |
 | `a_car_turning_right_lets_the_motorbike_beside_it_go_first` | 0,3 | yêu cầu | Ô tô rẽ phải nhường xe máy bên cạnh |
 | `bunches_up_at_the_red_light_then_leaves_before_the_cars` | 0,3 | yêu cầu | Xe máy dồn lên vạch, đi trước |
+| `does_not_turn_left_across_a_player_riding_beside_it` | 0,3 | chắn lỗi cũ | V04-03: xe máy đi bên phải người chơi rồi rẽ trái cắt đầu xe họ, gặp khi lái hết tuyến |
 | `does_not_slip_in_on_the_right_of_a_car_about_to_turn_right` | 0,6 | yêu cầu | Không chui vào bên phải xe sắp rẽ phải |
 | `filters_up_to_the_line_between_standing_cars_but_not_through_a_tight_gap` | 1,1 | yêu cầu | Luồn giữa xe đứng, khe hẹp thì thôi |
 | `keeps_station_beside_a_moving_car_without_either_braking` | 0,3 | yêu cầu | Đi song song không phanh vô cớ |
@@ -541,11 +544,34 @@ v0.4 "chạy 30 phút không kẹt vĩnh viễn, không xuyên nhau", V04-01, V0
 | `long::player_parked_on_the_route` | 6,1 | yêu cầu | Như trên, 10 chỗ khác trên tuyến đang chơi |
 | `long::player_parked_where_no_lights_are` | 4,1 | yêu cầu | Như trên, 20 chỗ ở mạng thử không đèn |
 | `long::playing_route_crowded` | 18,1 | vượt yêu cầu | 15 phút ở 130 ô tô và 210 xe máy, gấp rưỡi mức game: hàng chờ dài, nơi từng có ca chờ vòng tròn. Ticket không đòi nên không chạy đủ 30 phút |
+| `long::playing_route_with_people` | 45 | yêu cầu | V04-03 "tránh xe, không đi xuyên vật": 30 phút ở mật độ game, thêm 150 người (`people` trong file mạng đường). Xét thêm mọi nhịp: người chạm xe, chồng nhau, đi xuyên vật trên vỉa hè, xuống lòng đường ngoài chỗ qua, bước xuống khi xe đang xanh, kẹt. Dài vì thêm 150 người, và mỗi nhịp phải tra mặt đường của từng người; riêng `traffic_long` chạy song song nên bài này quyết định thời gian thật của file |
 | `long::playing_route_seed_1` | 16,3 | yêu cầu | 30 phút ở mật độ game (90 ô tô, 130 xe máy, đọc từ file mạng đường) |
 | `long::playing_route_seed_2` | 15,9 | yêu cầu | Như trên, seed khác: mỗi seed ra một dòng xe khác hẳn |
 | `one_run` | - | hạ tầng | Tầng sâu: chạy lại đúng một lượt, `scripts/test-deep.sh one` |
 | `paths_join_without_a_step` | 0,6 | yêu cầu | Mục 25 "không đổi làn tức thời": đường chạy nối liền nhau |
 | `stuck_is_longer_than_three_light_cycles` | <0,1 | hạ tầng | Giữ định nghĩa "kẹt vĩnh viễn" đúng khi đổi chu kỳ đèn |
+
+### `traffic_walkers`
+
+V04-03 "người sang đường tránh xe, không đi xuyên vật"; mục 25, 27. Mỗi ca một điều, trên mạng không có xe nào ngoài xe bài thử đặt. Cả file: 3,8 giây thật.
+
+| Bài | Giây | Loại | Bảo vệ |
+|---|---|---|---|
+| `a_touch_is_recorded_and_the_person_goes_back_to_the_kerb` | <1 | yêu cầu | Mục 27: chạm người thì ghi đúng một sự kiện, người đứng lại rồi về bờ, không kết luận lỗi |
+| `a_crowded_corner_does_not_spill_onto_the_road` | 2 | chắn lỗi cũ | Góc phố quá đông: người vừa qua tới bờ lách qua lách lại, chân từng thò xuống lòng đường lúc xe xanh |
+| `a_knot_on_the_kerb_comes_undone` | <1 | chắn lỗi cũ | "Không kẹt": bốn người lên bờ sát nhau ở chỗ hẹp cạnh cột từng khóa nhau hơn 240 giây (seed sâu 43022) |
+| `cars_ignore_someone_standing_on_the_sidewalk` | <1 | yêu cầu | Xe không phanh vì người đứng trên vỉa hè |
+| `cars_stop_for_someone_waiting_where_no_lights_are` | <1 | yêu cầu | Vạch không đèn: xe nhường người chờ |
+| `nobody_appears_or_vanishes_near_the_player` | <1 | yêu cầu | Không ai hiện ra, biến mất trong 60 m quanh người chơi |
+| `nobody_steps_out_in_front_of_a_rushing_player` | <1 | yêu cầu | Người chờ cho xe người chơi đang lao tới đi qua |
+| `nobody_walks_into_a_player_on_the_sidewalk` | <1 | chắn lỗi cũ | Xe người chơi ra khỏi bãi băng qua vỉa hè: người từng bước vào sườn xe; xe đỗ đó thì đi vòng |
+| `people_step_aside_for_each_other_and_for_posts` | <1 | yêu cầu | Hai người ngược chiều, và cột chắn giữa vỉa hè |
+| `same_seed_same_people` | 1 | yêu cầu | Tất định theo seed |
+| `the_checker_catches_every_fault` | 1 | hạ tầng | Ca âm: bộ kiểm `Crowd` bắt được cả tám loại lỗi |
+| `the_playing_route_has_people` | <1 | yêu cầu | File mạng đường có khai số người, và chỉ ở khu có vỉa hè |
+| `turning_cars_yield_to_people_on_the_side_road` | <1 | yêu cầu | Xe rẽ nhường người đang qua nhánh nó rẽ vào |
+| `waits_for_the_light_then_crosses` | <1 | yêu cầu | Đợi đèn rồi mới qua |
+| `walks_round_a_player_standing_on_the_crosswalk` | <1 | yêu cầu | Người chơi đè lên một phần vạch thì đi vòng |
 
 ### `carsml_godot`
 
@@ -646,6 +672,7 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V03-07 | Thoát giữa đường, mở lại đúng vị trí và trạng thái xe | `drive-trip`, `drive-hnhp_trip`, `drive-net_trip`, `menu-trip` rồi `menu-trip_back`, `save` |
 | V04-01 | 30 phút không va chạm hoặc kẹt | `traffic_long long::*`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue` |
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
+| V04-03 | Người sang đường tránh xe, không đi xuyên vật | `traffic_long long::playing_route_with_people`, `traffic_walkers`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`; ảnh: `tools/shoot.sh traffic` |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
 | V04-11 | HUD lúc lái: thẻ phím, giới hạn, cảnh báo, phím bật tắt | `drive-hnhp_hud`, `drive-controls`, `drive-gamepad_parts`; ảnh: `tools/shoot.sh hud` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |

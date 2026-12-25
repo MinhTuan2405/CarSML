@@ -158,10 +158,15 @@ func _check_traffic() -> void:
 	traffic.call("set_bikes", traffic.call("wanted_bikes"))
 	traffic.call("populate")
 	_check("traffic_populates_bikes", [traffic.call("wanted_bikes"), traffic.call("count")], [130, 220])
+	var people: Dictionary = traffic.call("people", Vector3.ZERO, INF, 1.0)
+	_check("traffic_populates_people", [traffic.call("wanted_people"), people.ids.size(), traffic.call("walker_kinds").size()], [150, 150, 6])
 	traffic.call("no_player")
 	for i in 40:
 		traffic.call("step", i * float(traffic.call("tick")))
 	var near: Dictionary = traffic.call("near", Vector3.ZERO, INF, 0.5)
+	people = traffic.call("people", Vector3.ZERO, INF, 0.5)
+	_check("people_walk", [people.at.size() == people.ids.size() and people.doings.size() == people.ids.size(), Array(people.speeds).max() > 0.5], [true, true])
+	_check("people_nearby", traffic.call("people", people.at[0].origin, 1.0, 0.5).ids.has(people.ids[0]), true)
 	_check("traffic_moves", [near.ids.size() == traffic.call("count"), near.at.size() == near.ids.size() and near.bends.size() == near.ids.size(), Array(near.speeds).max() > 5.0], [true, true, true])
 	var lit: Dictionary = traffic.call("car", near.ids[0])
 	_check("traffic_lamps", [near.lamps.size() == near.ids.size(), Array(near.lamps).max() > 0, lit.has_all(["brake_lamp", "left_lamp", "right_lamp"])], [true, true, true])
@@ -171,6 +176,9 @@ func _check_traffic() -> void:
 	var id: int = traffic.call("place", "sedan", "ct_2", 1, 100.0, 20.0)
 	traffic.call("direct", id, 15.0, "ct_dong")
 	var car: Dictionary = traffic.call("car", id)
+	var walker: int = traffic.call("place_walker", "nguoi_ba", "pho_1", 1, 60.0, 2.0)
+	_check("traffic_places_a_person", [traffic.call("walker", walker).get("model"), traffic.call("walker", walker).get("crossing"), traffic.call("send_walker", walker, "pho_1", 1, 100.0), traffic.call("place_walker", "khong_co", "pho_1", 1, 0.0, 0.0), traffic.call("walker", 9999)], ["nguoi_ba", false, true, -1, {}])
+	traffic.call("set_people", 0)
 	_check("traffic_places_a_car", [car.segment, car.lane, car.model, traffic.call("place", "sedan", "khong_co", 1, 0.0, 0.0), traffic.call("events")], ["ct_2", 1, "sedan", -1, []])
 
 

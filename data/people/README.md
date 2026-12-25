@@ -4,8 +4,11 @@
 Số liệu gốc để sửa người, xe, màu nằm ở `tools/people/cast.py`. `--people test` (trong `scripts/test.sh`) kiểm bảng này với file.
 
 File model ở `game/models/<tên>.glb`, **không có trong git**. Code dùng chúng phải tự lo lúc thiếu: hỏi `ResourceLoader.exists(...)` trước khi `load`, thiếu thì bỏ
-người và xe máy đi (không dựng khối thay), không `push_error`. Tên file ghép bằng biến thì `scripts/build-windows.sh` không biết để đòi, nên ghi một dòng
+người và xe máy đi, không `push_error`. Riêng người đi bộ trong giao thông (`game/traffic/walker_model.gd`, V04-03) thì dựng hình khối đơn giản, vì clone mới vẫn phải thấy và
+thử được chỗ họ đứng. Tên file ghép bằng biến thì `scripts/build-windows.sh` không biết để đòi, nên ghi một dòng
 `preload`-được dạng `res://models/<tên>.glb` cho mỗi file ở nơi dùng nếu muốn bản phát hành thiếu file là FAIL.
+
+`sidewalk_<mạng đường>.json` (V04-03) là các vật trên vỉa hè mà người đi bộ phải tránh, do `game/dev/traffic_sidewalk.gd` ghi từ cảnh; đừng sửa tay.
 
 `game/dev/people_kit.gd` có sẵn cách ghép: chọn bản gần/xa, đặt người lên xe, lái, đổi màu.
 

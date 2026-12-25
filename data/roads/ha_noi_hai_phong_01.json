@@ -10,7 +10,7 @@
   ],
   "name": "Hà Nội - Hải Phòng, chặng 1",
   "field_level": -0.4,
-  "traffic": {"cars": 90, "bikes": 130},
+  "traffic": {"cars": 90, "bikes": 130, "people": {"trung_tam": 70, "dan_cu": 55, "ven_do": 25}},
   "sections": {
     "pho_hai_lan": {
       "class": "street",
@@ -269,7 +269,7 @@
         "road_types": ["Đường đô thị", "Đường ngoại thành", "Đường dẫn cao tốc", "Cao tốc"],
         "directions": ["Hà Nội - Hải Phòng"],
         "weather": ["Trời nắng"],
-        "traffic_note": "Có ô tô, xe tải nhỏ, xe buýt trên mọi loại đường; xe máy ở phố, đại lộ, ngoại thành, không lên cao tốc. Xe dừng đèn đỏ và nhường đường. Số xe là ước lượng. Chưa có người đi bộ.",
+        "traffic_note": "Có ô tô, xe tải nhỏ, xe buýt trên mọi loại đường; xe máy ở phố, đại lộ, ngoại thành, không lên cao tốc. Xe dừng đèn đỏ và nhường đường. Người đi bộ trên vỉa hè, qua đường ở vạch và ở phố nhỏ. Số xe, số người là ước lượng.",
         "map_version": "0.3.0",
         "data_source": "Hình học do dự án tự dựng theo đặc trưng hành lang Hà Nội - Hải Phòng, không lấy từ bản đồ nào.",
         "validation_status": "Đã qua bộ kiểm dữ liệu của game. Chưa đối chiếu với đường thật; giới hạn tốc độ là số [ước]."
