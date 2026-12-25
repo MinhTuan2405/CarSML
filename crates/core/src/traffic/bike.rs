@@ -1308,7 +1308,8 @@ impl Traffic {
             return None;
         }
         let there = player.body.grown(CLEAR);
-        let ours = self.bodies_ahead(i, a.position + LOOK);
+        let past = if self.is_bike(i) { 0.0 } else { self.half(i) };
+        let ours = self.bodies_beyond(i, a.position + LOOK, past);
         let (here, first) = ours.first()?;
         if first.overlaps(&there) {
             return None;

@@ -964,6 +964,11 @@ impl Traffic {
     /// Thân xe `i` ở từng nửa mét từ chỗ đang đứng tới hết đường rẽ, không quá `to`: (vị trí tâm xe, thân). Xe máy thì coi như giữ nguyên chỗ
     /// lệch ngang tới khi mép đường buộc nó vào.
     pub(super) fn bodies_ahead(&self, i: usize, to: f64) -> Vec<(f64, Body)> {
+        self.bodies_beyond(i, to, 0.0)
+    }
+
+    /// Như trên, dò thêm `past` mét vào làn ra: xe dài đã hết đường rẽ mà mũi còn chếch.
+    pub(super) fn bodies_beyond(&self, i: usize, to: f64, past: f64) -> Vec<(f64, Body)> {
         const STEP: f64 = 0.5;
         let car = &self.cars[i];
         let Some(grant) = car.grant else {
@@ -979,11 +984,13 @@ impl Traffic {
         let mut trail = car.trail;
         let mut out = vec![(start, self.body(car))];
         let mut at = start + STEP;
-        while at <= to.min(link.length()) {
+        while at <= to.min(link.length() + past) {
             let (path, u) = if at < 0.0 {
                 (from, from.length() + at)
-            } else {
+            } else if at <= link.length() {
                 (link, at)
+            } else {
+                (&self.map.paths[link.next[0]], at - link.length())
             };
             let x = car.ride.map_or(0.0, |ride| {
                 let (lo, hi) = path.hard_room(u);
@@ -1758,7 +1765,7 @@ mod tests {
     /// nó vẫn đi. Đứng đúng vạch thì xe buýt rẽ được, không phải chờ.
     #[test]
     fn a_turning_bus_does_not_hit_a_player_standing_past_the_line() {
-        for (past, passes) in [(3.0, false), (0.0, true)] {
+        for (past, passes) in [(3.0, false), (2.24, false), (0.0, true)] {
             let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
             let right = link_between(&t, ("dai_lo_1", -2), "pho_2");
             let mut bus = put("citybus", right, 9.8, 0.0, Some(1));
