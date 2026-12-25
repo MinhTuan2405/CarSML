@@ -1,10 +1,13 @@
 extends "res://dev/net_test.gd"
 ## Test tuyến đang chơi (data/roads/ha_noi_hai_phong_01.json) với đủ cảnh hai bên, chạy qua `--drive-test <bài>`:
 ## hnhp_drive  Tài xế máy đi từ ô đỗ tới đích: ra khỏi bãi, đúng làn, không vượt đèn đỏ, dừng ở vạch không đèn, giữ tốc độ, không vấp, không rời đường.
-## hnhp_scene  Không vật nào nằm trong phần xe chạy hay che vạch dừng, chỗ cột đèn; nhà cạnh nhau không lặp; đích và vùng ánh sáng đúng.
+## hnhp_scene  Không vật nào nằm trong phần xe chạy hay che vạch dừng, chỗ cột đèn; nhà cạnh nhau không lặp; đích và vùng ánh sáng đúng. Không xe
+##             nào sinh ra hay chạy lấn vào cột, thân cây, nhà, kể cả xe buýt ôm cua.
 ## hnhp_seams  Dò mặt va chạm dọc mọi làn, mọi đường rẽ và cả tuyến.   Lưu chuyến trên tuyến này: route_trip_test.gd.
 
 const RoutePilot := preload("res://dev/route_pilot.gd")
+const Solids := preload("res://world/solids.gd")
+const Traffic := preload("res://traffic/traffic.gd")
 const HousePlan := preload("res://world/town/house_plan.gd")
 
 const HNHP := "ha_noi_hai_phong_01"
@@ -16,8 +19,15 @@ const OVER := 3.0
 ## Hộp dò vật cản trong mỗi làn: rộng, cao, dài; đáy cách mặt đường chừng này.
 const LANE_BOX := Vector3(2.6, 3.4, 4.0)
 const LANE_BOX_LIFT := 0.35
+## Số phút giao thông của `_check_posts` `[ước]`, và chỗ hở ít nhất giữa thân xe với vật ven đường, m.
+const MINUTES := 10
+const POST_ROOM := 0.1
+const TICK := 0.05
 const EYE := 1.2
 const SIGNAL_HEIGHT := 3.0
+
+var _box := BoxShape3D.new()
+var _query := PhysicsShapeQueryParameters3D.new()
 
 
 func _init() -> void:
@@ -150,7 +160,6 @@ func _scene() -> void:
 	main.car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
 	_check_data(path)
 	_check_houses(scenery)
-	main.traffic.free()
 	# Dò khắp mạng nên cần mọi đoạn cùng có mặt.
 	main.stream.load_everything()
 	await get_tree().physics_frame
@@ -158,6 +167,7 @@ func _scene() -> void:
 	_check_lanes_free(path, space)
 	_check_sight(path, space)
 	_check_light(main)
+	await _check_posts(main)
 	main.queue_free()
 	await frames(2)
 
@@ -301,3 +311,68 @@ func _check_light(main: Node3D) -> void:
 		last = now
 		s += 5.0
 	check("town_light_blends", [least, last, jump < 0.03], [0.0, 1.0, true])
+
+
+## Mọi loại xe qua mọi đường rẽ, vì chạy ngẫu nhiên thì có chỗ rẽ hiếm khi có xe buýt; rồi dòng xe ở mật độ game chạy khắp mạng, để có đổi làn và xe
+## máy luồn theo mép.
+func _check_posts(main: Node3D) -> void:
+	# Chỉ cần lõi: trong cảnh không có thân xe nào, nên phép dò chỉ thấy vật ven đường.
+	main.set_process(false)
+	main.traffic.running = false
+	var core: RefCounted = main.traffic.core
+	var kinds: Array = core.call("kinds")
+	var bad := {}
+	var lanes := {}
+	var looked := 0
+	var turns := 0
+	for k in kinds.size():
+		for turn: Dictionary in core.call("turns", k):
+			turns += 1
+			for at: Transform3D in turn.at:
+				var beside := _beside(at, kinds[k].size, POST_ROOM)
+				if beside != "":
+					bad["%s: %s rẽ %s/%d>%s/%d" % [beside, kinds[k].model, turn.from, turn.from_lane, turn.to, turn.to_lane]] = at.origin
+	check("every_turn_is_swept", turns >= kinds.size() * 30, true)
+	core.call("no_player")
+	core.call("start", 11, 0.0)
+	core.call("set_target", core.call("wanted_cars"))
+	core.call("set_bikes", core.call("wanted_bikes"))
+	core.call("populate")
+	check("the_road_is_full", core.call("count"), core.call("wanted_cars") + core.call("wanted_bikes"))
+	for tick in MINUTES * 60 * 20:
+		# Hai nhịp một lần: xe nhanh nhất đi chưa tới 3 m, ngắn hơn thân xe, nên không cột nào lọt giữa hai lần dò.
+		if tick % 2 == 0:
+			var now: Dictionary = core.call("near", Vector3.ZERO, INF, 1.0)
+			for i in now.ids.size():
+				looked += 1
+				var beside := _beside(now.at[i], kinds[now.kinds[i]].size, POST_ROOM)
+				var on: Dictionary = core.call("car", now.ids[i])
+				if beside != "":
+					bad["%s: %s" % [beside, on.get("segment", on.get("junction"))]] = "%s ở %s" % [on.model, now.at[i].origin]
+				if on.has("segment"):
+					lanes["%s/%d" % [on.segment, on.lane]] = true
+		core.call("step", tick * TICK)
+		if tick % 200 == 0:
+			await frames(1)
+	print("[DRIVE] quét %d lượt rẽ của %d loại xe; %d phút giao thông, dò %d lần, xe đã chạy trên %d làn" % [turns, kinds.size(), MINUTES, looked, lanes.size()])
+	for where: String in bad:
+		print("[DRIVE] lấn: %s, %s" % [where, bad[where]])
+	check("no_car_runs_into_the_roadside", bad.size(), 0)
+	# Ca âm: dựng một cột giữa làn thì phép dò phải thấy.
+	var at: Transform3D = core.call("near", Vector3.ZERO, INF, 1.0).at[0]
+	Solids.roadside(self, [Solids.pole(0.1, 5.0, at)])
+	await frames(2)
+	check("the_checker_sees_a_post_in_the_lane", _beside(at, kinds[0].size, 0.0) != "", true)
+
+
+## Vật rắn ven đường nằm trong thân xe nới rộng thêm `room` mét; rỗng là không có. Mặt đường và xe khác không tính.
+func _beside(at: Transform3D, size: Vector3, room: float) -> String:
+	_box.size = Vector3(size.x + room * 2, size.y - 0.3, size.z + room * 2)
+	_query.shape = _box
+	_query.collision_mask = SOLID
+	_query.transform = at.orthonormalized().translated_local(Vector3.UP * (size.y + 0.3) / 2)
+	for hit: Dictionary in get_viewport().find_world_3d().direct_space_state.intersect_shape(_query, 8):
+		var body: Node = hit.collider
+		if not body.name.begins_with("Ground") and not body.get_parent() is Traffic:
+			return "%s/%s" % [body.get_parent().name, body.name]
+	return ""

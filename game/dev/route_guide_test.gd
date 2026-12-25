@@ -1,6 +1,6 @@
 extends "res://dev/test_steps.gd"
-## `--drive-test hnhp_guide`: trên tuyến đang chơi, tài xế rẽ phải ở ngã tư thứ hai trong phố thay vì đi thẳng, rồi theo đường mới của GPS tới
-## đích. Đo luôn thời gian tính lại đường từ nhiều chỗ trên mạng.
+## `--drive-test hnhp_guide`: trên tuyến đang chơi, tài xế rẽ phải ở ngã tư thứ hai trong phố thay vì đi thẳng, rồi theo đường mới của GPS về
+## lại tuyến; đoạn cao tốc sau đó giống hệt hnhp_drive nên xe nhảy tới gần đích rồi chạy nốt. Đo luôn thời gian tính lại đường từ nhiều chỗ trên mạng.
 
 const Main := preload("res://main.tscn")
 const RoadPath := preload("res://world/road_path.gd")
@@ -10,6 +10,8 @@ const WRONG := ["pho_dau", "pho_bai", "pho_1", "pho_2", "dai_lo_1", "ngang_2_nam
 const NEW_WAY := ["ngang_2_nam", "pho_vong_nam", "-ngang_3_nam", "dai_lo_3"]
 ## Tìm ở luồng phụ, nhưng lâu hơn mức này (ms) thì câu "đang tìm đường" đứng lâu hơn ý định.
 const SLOWEST := 250.0
+## Chạy nốt chừng này mét cuối, đủ để GPS báo tới nơi.
+const LAST := 400.0
 
 var _main: Node3D
 
@@ -46,7 +48,17 @@ func _wrong_turn() -> void:
 		if _main.place.x > _main.path.starts[3] + 100.0:
 			worst.scene = maxf(worst.scene, absf(_main._scene_place.y - _main.place.y))
 		return _main.has_arrived
-	check("arrives", await wait_for(step, 800.0), true)
+	var back: float = _main.path.starts[3] + 400.0
+	check("back_on_the_route", await wait_for(func() -> bool: return step.call() or _main.place.x > back, 400.0), true)
+	var path: RoadPath = _main.path
+	var s := path.finish - LAST
+	_main.car.reset(path.upright(s, path.drive_x(s)))
+	_main.place.x = s
+	_main._track()
+	_main._track_scene(INF)
+	_main.stream.settle(_main.car.position)
+	_main.car.driver = RoutePilot.new(path, s, _main.signals)
+	check("arrives", await wait_for(step, 120.0), true)
 	print("[DRIVE] tới sau %.0f s, %s" % [_main.seconds, worst])
 	check("road_is_there_before_the_car", _main.stream.late, 0)
 	check("recalculates_once", nav.reroutes, 1)

@@ -1,8 +1,9 @@
 extends "res://dev/trip_test.gd"
 ## `--drive-test hnhp_trip`: trên tuyến đang chơi, lái từ ô đỗ qua ngã tư đầu, lưu khi đang chạy giữa phố, dựng lại cảnh, vào đúng chỗ rồi
-## lái tiếp. Lưu cả lúc xe còn ở trong ô đỗ và lúc đang trên cao tốc giữa các xe khác.
+## lái tiếp. Lưu cả lúc xe còn ở trong ô đỗ và lúc đang trên cao tốc giữa các xe khác; mở lại ở đó thì chỉ dựng các đoạn quanh xe.
 
 const RoutePilot := preload("res://dev/route_pilot.gd")
+const Stream := preload("res://world/stream.gd")
 
 
 func _ready() -> void:
@@ -96,3 +97,18 @@ func _on_the_expressway() -> void:
 		near += int(body.position.distance_to(_main.car.position) < 6.0)
 	check("traffic_is_back", _main.traffic.cars().size() > 50, true)
 	check("no_car_on_top_of_the_player", near, 0)
+	# Đợi theo đồng hồ thật: luồng phụ dựng cảnh theo giờ thật, còn headless thì tua nhanh giờ trong game.
+	_main.car.driver = null
+	_main.car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
+	var stream: Stream = _main.stream
+	var far := func() -> Array:
+		return stream.pieces.filter(func(p: Stream.Piece) -> bool: return p.state >= Stream.SHOWN and p.gap > p.reach + Stream.KEEP + 1.0).map(func(p: Stream.Piece) -> String: return p.label)
+	var until := Time.get_ticks_msec() + 40000
+	await frames(Stream.SCAN_FRAMES + 1)
+	while Time.get_ticks_msec() < until and not (stream.is_idle() and far.call().is_empty()):
+		await frames(1)
+		OS.delay_usec(4000)
+	print("[DRIVE] mở lại giữa cao tốc: giữ %d trên %d đoạn" % [stream.shown, stream.pieces.size()])
+	check("only_pieces_around_the_car", far.call().slice(0, 5), [])
+	check("a_small_part_of_the_network", stream.shown > 0 and stream.shown < stream.pieces.size() / 2, true)
+	check("four_wheels_on_ground", _main.car.state.wheels_on_ground, 4)

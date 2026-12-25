@@ -1,6 +1,6 @@
 extends "res://dev/trip_test.gd"
 ## Lưu chuyến và giao thông trên mạng đường có nút giao (data/roads/thu_nut_giao.json), chạy qua `--drive-test <bài>`:
-## net_trip  Lưu ngay sau khi rẽ phải ở ngã tư, dựng lại cảnh, vào đúng chỗ, lái tiếp tới đích. Rồi lưu giữa ngã tư ở lượt qua thứ
+## net_trip  Lưu ngay sau khi rẽ phải ở ngã tư, dựng lại cảnh, vào đúng chỗ, lái tiếp (tới đích rồi xóa file: bài trip). Rồi lưu giữa ngã tư ở lượt qua thứ
 ##           hai của tuyến đi thẳng: mở lại vẫn phải ở lượt hai. Chuyến của tuyến khác thì bị từ chối.
 ## net_traffic  Mạng thử không có xe trong dữ liệu nên bài này thêm vào, rồi `Traffic.restart` ở mọi chỗ trên cả ba tuyến.
 
@@ -88,18 +88,10 @@ func _after_a_turn() -> void:
 	_main.traffic.amount = 0
 	_main.traffic.restart()
 	_main.car.driver = _pilot()
-	var ends := {"four_wheels": true}
-	var arrived := func() -> bool:
-		ends.four_wheels = ends.four_wheels and _main.car.state.wheels_on_ground == 4
-		return _main.has_arrived
-	check("drives_on_to_the_finish", await wait_for(arrived, 300.0), true)
-	check("wheels_stay_on_the_road", ends.four_wheels, true)
-	check("finish_is_on_the_exit", _segment(), "loi_ra")
-	print("[DRIVE] tới đích sau %.0f giây, %.0f m tính cả phần trước khi lưu, tuyến dài %.0f m" % [_main.seconds, _trips.distance, _main.path.finish - _main.path.start])
-	# Đường xe chạy cắt góc ở khúc rẽ nên không dài đúng bằng đường gốc.
-	check("whole_trip_counted", absf(_trips.distance - (_main.path.finish - _main.path.start)) < 40.0, true)
-	await frames(2)
-	check("finished_trip_is_deleted", _files(), [])
+	await seconds(8)
+	check("drives_on", _here().x - place.x > 60.0, true)
+	check("wheels_stay_on_the_road", _main.car.state.wheels_on_ground, 4)
+	check("keeps_the_lane", absf(_main.place.y - _main.path.drive_x(_main.place.x)) < 0.6, true)
 	await _close()
 
 

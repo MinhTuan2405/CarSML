@@ -38,11 +38,11 @@ const OTHER_TESTS := {
 	"trip": "res://dev/trip_test.gd", "signs": "res://dev/signs_test.gd",
 	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
 	"guide_no_way": "res://dev/guide_test.gd",
-	"stream_fast": "res://dev/stream_test.gd", "stream_lanes": "res://dev/stream_test.gd", "stream_rebuild": "res://dev/stream_test.gd", "stream_trip": "res://dev/stream_test.gd",
-	"stream_levels": "res://dev/stream_test.gd", "stream_quit": "res://dev/stream_test.gd",
+	"stream_fast": "res://dev/stream_test.gd", "stream_lanes": "res://dev/stream_test.gd", "stream_rebuild": "res://dev/stream_test.gd",
+	"stream_quit": "res://dev/stream_test.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
-	"hnhp_traffic": "res://dev/traffic_test.gd", "hnhp_queue": "res://dev/traffic_test.gd", "hnhp_hit": "res://dev/traffic_test.gd", "hnhp_posts": "res://dev/traffic_test.gd", "hnhp_lamps": "res://dev/traffic_lamps_test.gd",
+	"hnhp_traffic": "res://dev/traffic_test.gd", "hnhp_queue": "res://dev/traffic_test.gd", "hnhp_lamps": "res://dev/traffic_lamps_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2
