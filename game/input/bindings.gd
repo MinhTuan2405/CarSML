@@ -120,9 +120,6 @@ static func save() -> void:
 static func load_file() -> void:
 	reset_all()
 	var saved := Settings._read(FILE)
-	if saved.is_empty():
-		# Máy tắt đúng lúc đổi tên thì chỉ còn file tạm.
-		saved = Settings._read(FILE + ".tmp")
 	var known := actions()
 	for action: Variant in saved:
 		var line: Variant = saved[action]

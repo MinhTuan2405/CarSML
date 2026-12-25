@@ -10,7 +10,8 @@ build_linux_lib
 godot_import
 log=$LOG_DIR/menu-shots.log
 want=(menu_dang_tai huong_dan_phim can_chinh_chua_co can_chinh{,_dang_do}{,_1280,_2560} dieu_khien_{cho_phim,trung_phim} co_ban_moi dang_tai_ban_moi cap_nhat_loi
-  menu_chuyen_hong {menu_co_chuyen,hoi_bo_chuyen,chon_tuyen_mot_duong,chon_tuyen,chon_tuyen_khac}{,_1280,_2560}
+  menu_chuyen_hong {menu_file_hong,menu_co_chuyen,hoi_bo_chuyen,chon_tuyen_mot_duong,chon_tuyen,chon_tuyen_khac}{,_1280,_2560}
+  luat_{2026_08_14,2026_08_15,2024_12_31,sua_doi,ap_dung}{,_1280,_2560} bien_{danh_sach,da_doi_chieu,con_mo,khong_thay}{,_1280,_2560}
   {hoc_lai,bai_dat,bai_truot}{,_1280,_2560}
   {menu_chinh,menu_chinh_f3,cai_dat,dieu_khien,dang_lai,dang_lai_f3,tam_dung}{,_1280,_2560} cabin_{low,medium,high} cau_bao_{trong_xe,o_menu} cai_dat_an_toan)
 [[ -z ${WM:-} ]] || want+=(toan_man_hinh)

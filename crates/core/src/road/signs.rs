@@ -292,6 +292,17 @@ impl Network {
         let Some(value) = sign.value else {
             return;
         };
+        // Tốc độ tối thiểu là của cả mặt cắt, không đổi theo lý trình.
+        if sign.code == "R.306" {
+            if seg.min_kmh != Some(value) {
+                bad(format!(
+                    "biển \"R.306\" ghi {value} nhưng tốc độ tối thiểu của đoạn (\"min_kmh\") là {}",
+                    seg.min_kmh
+                        .map_or("không có".into(), |v| format!("{v} km/h"))
+                ));
+            }
+            return;
+        }
         let (s, what) = match sign.code.as_str() {
             "P.127" => {
                 let extra = sign.extra.as_ref();

@@ -42,9 +42,25 @@ fn library_has_every_required_sign() {
         "P.127", "DP.134", "P.102", "P.123a", "P.123b", "P.124a", "P.130", "R.122", "W.208",
         "I.401", "W.209", "W.224", "W.201a", "W.201b", "W.203a", "R.301a", "R.301h", "IE.452",
         "IE.453c", "IE.454", "IE.474", "I.414c", "TEN_PHO", "S.502", "I.408", "IE.464a", "IE.467b",
+        "R.420", "R.421", "R.306", "P.121",
     ] {
         assert!(lib.find(code).is_some(), "thiếu {code}");
     }
+    // V05-06: trị số của biển là số có trong luật, và bốn mã đứng ngoài nhóm chưa đọc quy chuẩn.
+    let numbers = |code: &str| lib.find(code).unwrap().value.clone().unwrap().allowed;
+    assert!(numbers("R.306").contains(&60.0));
+    assert!(
+        [35.0, 55.0, 70.0, 100.0]
+            .iter()
+            .all(|m| numbers("P.121").contains(m))
+    );
+    for code in ["R.420", "R.421", "R.306"] {
+        let sign = lib.find(code).unwrap();
+        assert_eq!(sign.validation_status, Status::DaDoiChieu, "{code}");
+        assert_eq!(sign.category, "hieu_lenh", "{code}");
+    }
+    // Điều 47.25: IE.474 bên lề hoặc trên giá, không ở mũi tách.
+    assert_ne!(lib.find("IE.474").unwrap().placement.mount, "gore");
     // Biển không có trong quy chuẩn không bao giờ được coi là đã đối chiếu.
     let street = lib.find("TEN_PHO").unwrap();
     assert_eq!(street.validation_status, Status::ChuaDoiChieu);
@@ -129,6 +145,15 @@ fn speed_sign_must_match_the_limit() {
     let r = broken("[[70, 40], [420, 50]]", "[[70, 30], [420, 50]]");
     expect(&r, &["pho_vong_40", "30 km/h"]);
     expect(&r, &["pho_vong_het_40", "trước", "30 km/h"]);
+    // Biển tốc độ tối thiểu so với "min_kmh" của mặt cắt, không so với giới hạn.
+    let minimum = |v: u32| {
+        broken(
+            r#""signs": [{"code": "P.127", "value": 100}]"#,
+            &format!(r#""signs": [{{"code": "R.306", "value": {v}}}]"#),
+        )
+    };
+    assert_eq!(minimum(60), "");
+    expect(&minimum(80), &["ct_2_toc_do", "ghi 80", "60 km/h"]);
     let r = broken(r#""value": 100"#, r#""value": 105"#);
     expect(&r, &["ct_2_toc_do", "không có số 105"]);
 }

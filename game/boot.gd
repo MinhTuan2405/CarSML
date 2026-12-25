@@ -1,6 +1,7 @@
 extends Node
 ## Cảnh khởi động. Không có tham số thử thì mở menu (ui/shell.gd). Tham số cho người chơi:
 ##   --windowed         chạy cửa sổ lần này     --reset-settings  đưa cài đặt về mặc định
+##   --no-audio         tắt tiếng lần này
 ##   --safe-mode        OpenGL, cửa sổ, nhẹ nhất --keep-gpu        không tự chuyển sang card rời
 ## Tham số để thử, ghi sau dấu `--`:
 ##   --smoke-test       kiểm tra lõi Rust rồi thoát

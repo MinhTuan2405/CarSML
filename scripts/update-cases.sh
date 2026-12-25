@@ -6,6 +6,8 @@ OLD=$1 NEW=$2
 # Dấu cách, dấu tiếng Việt, ngoặc và & là những thứ hay làm hỏng script .cmd.
 PLACE="Trò chơi (x86) & bạn"
 
+# Hàm cài, gỡ cho ca `installed`; nạp trước để pass, fail bên dưới thắng.
+[[ ! -f /installer-cases.sh ]] || source /installer-cases.sh
 fail() { echo "[UPDATE] FAIL $*"; touch /tmp/failed; }
 pass() { echo "[UPDATE] PASS $*"; }
 expect() { # <tên> <biểu thức grep> <file>
@@ -66,6 +68,32 @@ update_ok() {
   expect new_version_smoke_test "RESULT PASS" /logs/smoke-new.log
 }
 
+# Cài bằng bộ cài, tự cập nhật, rồi gỡ: chỉ còn file của người chơi. Bản cũ có cu.txt mà bản mới đã bỏ.
+installed() {
+  open_prefix installed
+  mkdir -p "$USER_DIR" "$GAME"
+  LOG=$USER_DIR/update-test.log
+  echo "của người chơi" >"$GAME/ghi chú.txt"
+  run_setup /old-setup.exe "$GAME"
+  is setup_installs_old_version "$RC $(value DisplayVersion)" "0 $OLD"
+  # Máy chủ giả chạy mãi nên cần Wine prefix riêng: bộ gỡ chờ mọi tiến trình trong prefix của game kết thúc.
+  local mine=$WINEPREFIX
+  export WINEPREFIX=/tmp/prefix-server; cp -r /opt/wineprefix "$WINEPREFIX"
+  server_copy; serve ok 8106
+  export WINEPREFIX=$mine
+  play 8106
+  expect installed_copy_updates "^mở game version=$NEW core=$NEW last_run=updated" "$LOG"
+  same installed_copy_has_new_files "$GAME/CarSML.pck" /releases/ok/CarSML/CarSML.pck
+  is apps_shows_new_version "$(value DisplayVersion)" "$NEW"
+  rm -rf "${GAME:?}/../server"
+  # `play` trả về ngay khi thấy dòng RESULT, lúc bản mới mở lại còn đang thoát. Bộ gỡ chạy lặng gặp exe còn bị giữ thì thoát mã 4 và không gỡ gì.
+  if wait_prefix; then pass installed_copy_exits; else fail "installed_copy_exits: còn $(pgrep -af 'CarSML|cmd\.exe' | paste -sd' ')"; fi
+  uninstall_checked "$GAME"
+  is uninstall_after_update_exit_code "$RC" 0
+  is uninstall_after_update_leaves_player_files_only "$(cd "$GAME" && find . -mindepth 1 | paste -sd' ')" "./ghi chú.txt"
+  no_key uninstall_after_update_removes_registry_entry
+}
+
 refused() { # <ca> <cổng> <mã lỗi>
   setup "$1"; server_copy
   serve "$1" "$2"
@@ -119,9 +147,12 @@ rollback() {
 
 # Mỗi đợt ba ca cho nhẹ máy. Máy chủ giả không tự thoát, chúng tắt theo container.
 run() { local pids=(); for case in "$@"; do $case & pids+=($!); done; wait "${pids[@]}"; }
-# Tham số thứ ba: chỉ chạy một ca, để thử nhanh khi sửa.
-if [[ -n ${3:-} ]]; then run "$3"; exit; fi
-run update_ok "refused checksum 8102 checksum" rollback
-run "refused escape 8103 unsafe_archive" disk_full silent
+# Tham số thứ ba: chỉ chạy các ca này, để thử nhanh khi sửa và cho gói thật.
+if [[ -n ${3:-} ]]; then
+  run $3
+else
+  run update_ok "refused checksum 8102 checksum" rollback
+  run "refused escape 8103 unsafe_archive" disk_full silent installed
+fi
 if [[ -e /tmp/failed ]]; then echo "[UPDATE] RESULT FAIL"; exit 1; fi
 echo "[UPDATE] RESULT PASS"

@@ -211,7 +211,7 @@ func _check_drives_with_new_key() -> void:
 	t._check("old_key_does_nothing", [car.state.selector, absf(car.state.speed_kmh) < 0.1], ["P", true])
 	await _hold(KEY_I, 180)
 	t._check("new_key_drives", [car.state.selector, car.state.speed_kmh > 10.0], ["D", true])
-	t._check("hud_shows_new_key", shell.world.hud._keys.text.begins_with("I S: ga, phanh"), true)
+	t._check("hud_shows_new_key", shell.world.hud.keys.text().begins_with("I S: Ga, phanh"), true)
 	shell.world.key_guide.open()
 	var shown := []
 	for l: Label in shell.world.key_guide.find_children("*", "Label", true, false):
@@ -312,6 +312,8 @@ func _check_wheel_in_menus() -> void:
 func _check_files() -> void:
 	Bindings.load_file()
 	t._check("saved_and_read_again", Bindings.codes("throttle", false), [KEY_I, KEY_UP])
+	# Không có bản dự phòng; có thì xem damaged_test.gd.
+	DirAccess.remove_absolute("user://controls.backup.json")
 	for text: String in ["", "{", "[]", "null", "{\"values\": 5}", "\u0001"]:
 		t._write_settings(text, Bindings.FILE)
 		Bindings.load_file()

@@ -10,6 +10,7 @@ signal camera_pressed
 signal guide_pressed
 signal seat_pressed
 signal overlay_pressed
+signal hud_pressed
 ## Một phím của màn hình GPS, xem `press` của player/gps.gd.
 signal gps_pressed(action: String)
 ## Câu nhắc cho người lái, ví dụ khi cần số không gạt được. ui/hint.gd hiện nó vài giây.
@@ -130,6 +131,8 @@ func _press(action: String) -> void:
 			pause_pressed.emit()
 		"perf_overlay":
 			overlay_pressed.emit()
+		"toggle_hud":
+			hud_pressed.emit()
 
 
 ## Thả hết bàn đạp, trả lái, bỏ yêu cầu gạt số. Gọi khi đưa xe về điểm đầu.

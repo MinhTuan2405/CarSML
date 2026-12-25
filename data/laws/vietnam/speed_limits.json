@@ -111,7 +111,8 @@
    "status": "da_doi_chieu",
    "unverified": "",
    "params": {
-    "max_kmh": 60
+    "max_kmh": 60,
+    "carriageway": "duong_doi"
    },
    "note": "Trích từ bảng: các ô được ghi nối nhau theo thứ tự trong văn bản; hai số cuối là cột \"Đường đôi; đường một chiều có từ hai làn xe cơ giới trở lên\" rồi cột \"Đường hai chiều; đường một chiều có một làn xe cơ giới\"."
   },
@@ -141,7 +142,8 @@
    "status": "da_doi_chieu",
    "unverified": "",
    "params": {
-    "max_kmh": 50
+    "max_kmh": 50,
+    "carriageway": "duong_hai_chieu"
    },
    "note": "Trích từ bảng: các ô được ghi nối nhau theo thứ tự trong văn bản; hai số cuối là cột \"Đường đôi; đường một chiều có từ hai làn xe cơ giới trở lên\" rồi cột \"Đường hai chiều; đường một chiều có một làn xe cơ giới\"."
   },
@@ -171,7 +173,8 @@
    "status": "da_doi_chieu",
    "unverified": "",
    "params": {
-    "max_kmh": 90
+    "max_kmh": 90,
+    "carriageway": "duong_doi"
    },
    "note": "Trích từ bảng: các ô được ghi nối nhau theo thứ tự trong văn bản; hai số cuối là cột \"Đường đôi; đường một chiều có từ hai làn xe cơ giới trở lên\" rồi cột \"Đường hai chiều; đường một chiều có một làn xe cơ giới\"."
   },
@@ -201,7 +204,8 @@
    "status": "da_doi_chieu",
    "unverified": "",
    "params": {
-    "max_kmh": 80
+    "max_kmh": 80,
+    "carriageway": "duong_hai_chieu"
    },
    "note": "Trích từ bảng: các ô được ghi nối nhau theo thứ tự trong văn bản; hai số cuối là cột \"Đường đôi; đường một chiều có từ hai làn xe cơ giới trở lên\" rồi cột \"Đường hai chiều; đường một chiều có một làn xe cơ giới\"."
   },
