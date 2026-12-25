@@ -129,7 +129,7 @@ const TABLES := {
 		"wheel_gears_help": "Bấm một ô rồi gạt cần vào số đó. Cần tuần tự: gán hai nút của nó cho “Lên một số”, “Xuống một số” ở màn hình Điều khiển.",
 		"wheel_unnamed": "Thiết bị %d",
 		"wheel_none": "chưa cân chỉnh",
-		"wheel_at": "%s, trục %d",
+		"wheel_at": "Trục %d, %s",
 		"wheel_button": "Nút %d",
 		"wheel_calibrate": "Cân chỉnh",
 		"wheel_next": "Tiếp",

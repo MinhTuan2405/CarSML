@@ -214,7 +214,7 @@ func refresh() -> void:
 		var device := Profiles.holder(role)
 		var part: Dictionary = Profiles.entry_of(device)[role] if device >= 0 else {}
 		any = any or device >= 0
-		row.from.text = Texts.t("wheel_at") % [Profiles.title_of(device), part.axis + 1] if device >= 0 else Texts.t("wheel_none")
+		row.from.text = Texts.t("wheel_at") % [part.axis + 1, Profiles.title_of(device)] if device >= 0 else Texts.t("wheel_none")
 		row.from.tooltip_text = row.from.text
 		row.clear.disabled = device < 0
 		var mine := capture != null and capture.role == role
