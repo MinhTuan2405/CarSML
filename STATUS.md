@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-06, V04-07, V04-08.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-06, V04-07, V04-08, V04-10, V04-11, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
 
 ## Đã kiểm chứng
 
@@ -46,6 +46,12 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 @@STATUS_ROW@@
 | Hình người và xe máy trên phố mẫu | `tools/shoot.sh people`, 24 ảnh (có cận mặt đủ 8 người), đã mở xem và đặt cạnh `concept-01.png` | Đạt; nhìn sát thì tóc còn là khối cứng |
 | Bộ test gọn, bám yêu cầu (V04-08): mỗi bài ghi yêu cầu nó bảo vệ, ba tầng, bảng thời gian ở cuối | `scripts/test.sh` đo xen kẽ ba lượt với bản trước; số giữa. Lỗi cấy: báo cáo của ticket | PASS: `test.sh` từ 1.985 xuống 1.505 giây CPU, 209 xuống 157 giây thật; `cargo test` từ 485 xuống 110 giây CPU; `--quick` 17 giây. Lỗi cấy nào cũng có bài đỏ |
+| Bảng quy định giao thông (V05-01): 117 dòng ở `data/laws/vietnam/`, mỗi dòng có văn bản, điều khoản, hiệu lực, câu trích, URL nguồn chính thức; 46 mã biển so lại với bản màu của QCVN 41:2024 | Script dựng bảng cắt từng câu trích từ toàn văn đã tải và dừng nếu câu không có trong văn bản; mức tiền đọc từ câu đầu của khoản, điểm trừ từ khoản 16 Điều 6; `uv run tools/signs/draw_atlas.py --check` | 113 dòng đã đối chiếu, 4 chưa (lý do ghi ở từng dòng). Biển: 32 mã đã đối chiếu, 14 chưa. Nghị định 238/2026/NĐ-CP có thật, hiệu lực 15/08/2026, không đổi mức tiền hay điểm trừ của ô tô trong bảng |
+| Đổi ngày thì áp đúng bản luật của ngày đó (V05-02): 14/08/2026 và 15/08/2026 chỉ khác ở điểm có `amendment`; trước 01/01/2025 thì báo không có dữ liệu; bốn bậc vượt tốc độ ở biên; dòng chưa đối chiếu không có mức phạt; thêm văn bản chỉ bằng dữ liệu | `cargo test -p carsml-core --test law` | PASS; bộ kiểm có ca âm cho từng phép kiểm |
+| Màn hình Luật và biển báo: đổi ngày bằng nút thì nội dung đổi ngay, mở lại vẫn giữ ngày; tìm biển theo mã, theo tên có dấu và không dấu; mọi nút bằng chuột, cuộn bằng phím | `--menu-test law`, `layout`; giữ ngày qua hai tiến trình: `write` rồi `read` | PASS |
+| `tools/laws/` tải lại 19 file từ nguồn chính thức và dựng lại bảng | `fetch.py` rồi `build_laws.py` vào thư mục khác, so bằng `diff -r`, 2026-12-25 | SHA-256 khớp cả 19; bảng giống hệt bản V05-01, chỉ thêm `carriageway` ở bốn dòng tốc độ |
+| HUD lúc lái (V04-11): giới hạn tốc độ đúng ở hai bên cả 10 chỗ đổi trên tuyến đang chơi và đổi trong một nhịp hỏi khi xe chạy qua; ba cảnh báo bật tắt theo trạng thái thật; thẻ phím mờ rồi hiện lại; ghế lái không lặp táp-lô; Tab ẩn hết trừ câu báo; các phần không đè nhau, không vào vùng nhìn đường | `--drive-test hnhp_hud`, `controls`, `gamepad_parts`; `--menu-test controls` | PASS |
+| Hình HUD: ghế lái và sau xe, ở 1920x1080, 1280x720, 960x540; ngày có và không có thẻ phím, đêm có hai cảnh báo; thẻ số sàn, tay cầm; HUD tắt | `tools/shoot.sh hud`, 22 ảnh, đã mở xem | Đạt: không cắt, không tràn |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -64,6 +70,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
 | Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
 | Biển báo (V03-04, V04-07): 46 mã, 24 mã đối chiếu đủ với QCVN 41:2024/BGTVT; mọi chỗ khai biển có đủ tấm, quay về xe tới, cách mép đường ít nhất 0,5 m, đủ độ cao, người lái nhìn thấy | `cargo test -p carsml-core --test signs`; `--drive-test signs`. Ca âm: biển quay ngược, biển lấn đường | PASS; hai ca âm FAIL đúng |
+| Bốn biển V05-06 (`R.420`, `R.421`, `R.306`, `P.121`): 50 mã, 35 đã đối chiếu; ba mã đầu đứng trên tuyến, `P.121` chỉ ở thư viện; `IE.474` ở bên phải cao tốc, trước lối ra | `cargo test -p carsml-core --test signs`; `--drive-test hnhp_signs`; `tools/shoot.sh signs`, đã mở ảnh xem và đặt cạnh bản màu của quy chuẩn | PASS. Ở 1080p mức Thấp, `IE.474` cách 80 m thấy biển và mũi tên nhưng chữ mờ |
 | Đèn tín hiệu: dò cả chu kỳ không có hai hướng cắt nhau cùng xanh; mở lại chuyến đã lưu thì đèn đúng pha | `cargo test -p carsml-core signals`, `--test signs`; `--drive-test net_trip` | PASS |
 | Tài xế máy dừng ở vạch khi đèn đỏ, đi khi xanh, qua ba lượt nút có đèn (ngã tư, ngã ba, ngã tư) | `--drive-test net_straight`, `net_left`, `net_merge`. Ca âm: tài xế không nhìn đèn | PASS: chờ đỏ khoảng 43 giây, không lần nào vượt; ca âm vượt đỏ hai lần, FAIL đúng |
 | Cây ven đường không mọc trên đường khác của mạng, cả ba tuyến của `thu_nut_giao`; cảnh cao tốc mẫu không đổi | `--drive-test signs` (`no_tree_on_any_road`); so ảnh `tools/shoot.sh` trước và sau | PASS; trước khi sửa thì FAIL với 128 cây trên tuyến `di_thang` |
@@ -126,9 +133,20 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Lái hết đoạn cao tốc mẫu chỉ bằng sự kiện tay cầm giả (cần, cò analog), có đoạn phanh xuống 40 km/h, đổi camera, xi nhan | `--drive-test gamepad`, Godot headless | PASS: 119 s, không nhịp nào ra khỏi mặt đường, không phím nào được nhấn |
 | Vùng chết, đường cong, hết cần ở 100 km/h, rút và cắm lại, số sàn bằng LB, rung khi ABS, đụng và cà hộ lan, dòng phím ở HUD theo hộp số | `--drive-test gamepad_parts` | PASS: đầu xe lệch nhiều nhất 1,7 độ. Rung mới kiểm lệnh gửi tới Godot |
 | Mọi nút tay cầm mặc định có tác dụng; mọi hành động có dòng trong màn hình Điều khiển | `--drive-test controls` | PASS |
+| Vô lăng, bàn đạp rời, cần chữ H **giả lập** (V06-04): lái hết đoạn cao tốc mẫu bằng xe số sàn không hỗ trợ, tự đề-pa, gạt cần H lên tới số 5 | `--drive-test wheel`, Godot headless | PASS: 110 s, không ra khỏi mặt đường, không nghiến số, không chết máy |
+| Cân chỉnh vô lăng giả lập: tự nhận trục, chiều, trục đảo, trục nghỉ ở -1; bỏ dở không lưu gì; file hỏng bỏ từng phần; góc trong cabin lệch dưới 0,5 độ ở bảy góc từ -450 tới 450 độ; chưa đạp côn thì nghiến số một lần và có câu nhắc; rút giữa chừng thì lái tiếp bằng phím; hai vô lăng cùng tên và GUID giữ cân chỉnh riêng | `--drive-test wheel_parts`; phần menu: `--menu-test controls`, `layout` | PASS |
 | Gán lại phím: từng ô, trùng phím thì hỏi, đổi chỗ, hủy, về mặc định, F11 bị từ chối, lái bằng phím mới, file hỏng bỏ từng dòng; đi menu bằng tay cầm giả; rút tay cầm thì dừng | `--menu-test controls`; giữ qua lần mở sau: `write` rồi `read` | PASS |
 | Hình màn hình Điều khiển ở ba cỡ cửa sổ, lúc chờ phím và lúc hỏi đổi chỗ | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
+| Bộ cài (V09-03): cài lặng vào thư mục có dấu cách và chữ Việt, đủ file, giống ZIP từng byte, game chạy được từ bản đã cài; cài đè bản cũ giữ dữ liệu; từ chối thư mục lạ, game đang chạy, thiếu chỗ, bản cũ hơn | `scripts/test-installer.sh`, Wine 10 | PASS |
+| Bộ gỡ: hết file của game, hết khóa registry và lối tắt; file riêng của người chơi trong thư mục game còn nguyên; giữ hoặc xóa chuyến đi và cài đặt theo lựa chọn | `scripts/test-installer.sh`, Wine 10 | PASS |
+| Bản cài bằng bộ cài tự cập nhật rồi gỡ vẫn sạch, kể cả file mà bản mới đã bỏ; mục Apps đổi version | `scripts/test-update.sh`, ca `installed` | PASS |
+| Bản 0.1.0, 0.2.0, 0.3.0 **đã phát hành** (ZIP tải từ GitHub) đọc được `SHA256SUMS` có thêm dòng của bộ cài và cập nhật được | `scripts/test-update.sh --released` | PASS cả ba |
+| Các trang của bộ cài và bộ gỡ bằng tiếng Việt, đủ dấu, không tràn | Bấm qua từng trang bằng Wine trên Xvfb, đã mở ảnh xem | Đạt |
+| File cài đặt, phím, vô lăng, ghế, chuyến đi bị cụt, rác, rỗng, sai checksum, version lạ: game vẫn tới menu và lái được, nói file nào hỏng và đã làm gì, giữ file hỏng dưới tên khác; file lành thì không báo | `--menu-test damaged` | PASS |
+| Hình câu báo file hỏng ở menu chính | `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 | Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
+| Nhiều luồng phụ cùng dựng lưới phố không làm hỏng bộ nhớ (V04-10) | Bài `kit-threads`, chạy với `kit.gd` cũ rồi mới | Mã cũ: sập signal 11 ở `_indices`. Mã mới: PASS, 1.200 lượt không bảng nào sai |
+| Mở và rời cảnh lái 200 lượt liền, lượt nào cũng rời lúc luồng phụ đang dựng (V04-10) | `scripts/test-open-leave.sh 200 1`, Godot headless, 2026-12-25, tải máy 18 tới 45 | PASS: không sập, log không có ERROR hay WARNING, 8 phút 23 giây |
 | Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | PASS lúc tải máy trên 80: dòng rò 34 -> 0, Jolt 0. 34 cảnh báo còn lại đều do ca âm, có `[MONG ĐỢI]` |
 | Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
 | `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | PASS; `body` 5/5 lần đủ ảnh ở tải 40-93, lần lâu nhất 162 giây kể cả chờ khóa GPU; cả 11 chế độ đủ ảnh |
@@ -152,6 +170,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Chỉ đường trong lõi (V03-05) | `cargo test -p carsml-core --test road_guidance` | PASS: chỉ dẫn, đếm ngược tới 0 trên mọi tuyến, rẽ sai, lỡ lối ra, ngõ cụt, ngược chiều; mọi làn mỗi 20 m của hai mạng thử đều ra đường không quay đầu hoặc báo không có |
 | Tài xế máy cố tình đi sai rồi theo GPS tới đích (V03-05) | `--drive-test guide_wrong_turn`, `guide_missed_exit`, `guide_right`, `guide_no_way` | PASS: hai ca sai đều tính lại đúng một lần và tới Phố Đích; đi đúng thì không tính lại lần nào |
 | Chọn tuyến, đổi mạng, tiếp tục chuyến ở mạng khác mạng mặc định (V03-05) | `--menu-test routes`, `trip`, `trip_back` | PASS: đúng tuyến, đúng đường đã tính lại, đúng lý trình; mọi nút đều có tác dụng |
+| Năm bài ở sân tập (V06-01): mỗi bài lái sai thì trượt đúng lý do, tập lại về chỗ đầu mà cảnh không dựng lại, lái đúng thì đạt | `--drive-test lessons`, xe thật và tài xế máy; lõi: `cargo test -p carsml-core --test lesson` | PASS: đỗ dọc 30,5 giây, đỗ ngang 26,3, côn 35,8, dốc 33,1, quay đầu 42,9 |
+| Menu Học lái: vào ra danh sách, kết quả lưu lại, tập lại, bài kế, về danh sách, tạm dừng, phím thật lái được, chuyến đang lưu còn nguyên | `--menu-test lessons`, `buttons`, `layout` | PASS |
+| Hình sân tập, từng bài, danh sách, màn đạt và trượt ở ba cỡ cửa sổ | `tools/shoot.sh lessons`, `scripts/shoot-menus.sh`, đã mở ảnh xem | Đạt |
 | Chi phí màn hình GPS (V03-05) | Cùng cảnh, cùng đoạn đường, 1080p, xen kẽ bản cũ và mới ba lượt 8 giây, tải máy 40-49 | Script mỗi khung hình 0,010 lên 0,032 ms (trung bình), cỡ 11 lần vẽ mỗi giây; CPU luồng chính 14,7 và 14,9 ms, chênh nhỏ hơn dao động giữa các lượt. Thời gian GPU của khung nhìn này chưa đo được (Godot trả 0) |
 
 Lần thử clone mới dùng lại cache cargo, toolchain, export template và image đã có trên server; máy chưa có các thứ đó sẽ lâu hơn.
@@ -344,6 +365,11 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa kiểm chứng
 
+- HUD (V04-11): chưa có người ngồi lái thử. 12 giây rồi mờ và 45 giây đứng yên rồi hiện lại là số `[ước]`; FPS sau thay đổi chưa đo.
+- Luật (V05-01): chưa đọc ý nghĩa từng loại vạch kẻ đường (QCVN 41:2024 Phụ lục G), Điều 47 Nghị định 168/2024 (xử phạt qua thiết bị kỹ thuật), Luật Đường bộ 35/2024; không tìm thấy quy định về sai số thiết bị đo tốc độ và
+  thời gian đèn vàng. `vbpl.vn`, `moc.gov.vn`, `tieuchuan.vsqi.gov.vn` không vào được từ máy dựng, nên việc tìm văn bản sửa đổi chỉ dựa vào Công báo. Chưa có người có chuyên môn pháp luật xem bảng.
+- Luật và biển báo (V05-02): chưa thử bằng tay cầm thật và trên Windows thật; tên ngắn của các hành vi ở `ui/texts.gd` do dự án đặt, chưa có người có chuyên môn luật xem. Thư viện có 50 biển, thuộc 34 trong 180 số hiệu của quy chuẩn. Phần học nhận biết biển và tình huống có hình của mục 28 chưa làm.
+- **Bài tập (V06-01) chưa có người lái thử**: mới có tài xế máy. Mức khó, câu hướng dẫn, mức cho phép có hợp lý không thì phải người chơi mới biết. "Khởi hành êm" chưa đo độ giật. FPS trong sân chưa đo.
 - Lưu chuyến đi trên Windows thật: đóng bằng Alt+F4, tắt máy lúc đang chơi, ổ đĩa đầy.
 - Tự chuyển sang card rời trên laptop hai card, và Direct3D 12 với cảnh của game.
 - Tiếng xe nghe có giống thật và dễ chịu không: server không có loa, mới đo bằng script.
@@ -352,7 +378,15 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Xe giao thông húc xe người chơi vào hộ lan.
 - Vì sao ban đêm lệnh vẽ lên 2530: bóng của đèn cốt và quầng sáng là suy đoán, chưa đo tách riêng.
 - FPS khi bật pha. Bật cốt thêm khoảng 95 lệnh vẽ và 0.4 triệu tam giác mỗi khung, FPS xem bảng vòng 2.
+- **Bộ cài trên Windows thật (V09-03)**: SmartScreen với file chưa ký, dòng CarSML trong Settings, Apps, lối tắt trên Desktop và Start Menu, phần mềm diệt virus. Wine không có các phần này; mới kiểm khóa registry và file `.lnk`.
+  Cách thử: chạy Setup, cài vào `D:\Games\CarSML`, mở game từ lối tắt, tạo một file riêng trong thư mục đó, gỡ từ Settings, Apps; chỉ file riêng được còn lại.
 - Tay cầm thật: thứ tự nút, độ trôi của cần, rung mạnh yếu, cắm rút thật, trên Windows thật. Mới thử bằng sự kiện giả, chưa có thiết bị nào được thử.
+- **Vô lăng, bàn đạp, cần số (V06-04): đã thử bằng thiết bị giả lập, chưa thử thiết bị thật nào.** Chưa biết Godot báo trục, nút, tên, GUID của thiết bị thật ra sao, nhất là trên Windows. Khi có thiết bị thì thử năm bước:
+  1. Cắm thiết bị, mở game, vào Cài đặt, Điều khiển, "Vô lăng, bàn đạp, cần số": dòng "Đang cắm" phải có tên thiết bị.
+  2. Cân chỉnh vô lăng (thẳng, hết trái, Tiếp, hết phải, Tiếp), đặt Góc quay đúng số độ của vô lăng; rồi ga, phanh, côn (đạp hết, nhả). Thanh phải chạy đúng chiều và về 0 khi nhả.
+  3. Có cần chữ H thì bấm từng ô R, 1 tới 6 rồi gạt cần. Cần tuần tự: gán hai nút ở màn hình Điều khiển.
+  4. Lái: vô lăng trong xe phải ở cùng góc với tay, cả khi xoay nhanh. Đổi sang số sàn, tắt Tự côn, thử đề-pa bằng côn thật.
+  5. Rút vô lăng khi đang chạy: game dừng và báo; cắm lại thì lái tiếp, không phải cân chỉnh lại. Tắt mở lại game: cân chỉnh còn nguyên.
 - GPS với người thật ngồi lái: chữ có đủ to trên màn hình 15 inch không, báo làn có đủ sớm không.
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - Tiếng hộp số (vào số, rít, máy chết): chưa ai nghe bằng tai. Mới đo lúc máy không tải, chưa đo có bị tiếng máy át ở vòng tua cao không.
@@ -366,6 +400,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
+- **Game khác luật ở hai chỗ, V05-01 tìm ra, chưa sửa** (chi tiết ở `data/laws/vietnam/game_numbers.json`): (1) xe do máy lái bám xe trước gần hơn Bảng 3 của Thông tư 38/2024 từ 60 km/h trở lên (sedan, tài xế thường: 38 m ở
+  100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
 - **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
   cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
   cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt.
@@ -386,10 +422,15 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
   người đi ngược chiều, leo vỉa hè. Muốn rẽ trái mà tới sát vạch vẫn không sang được làn trong thì đi thẳng, tìm đường khác. Trong gương, xe máy ở gần là bản rút gọn nên thân xe và người còn thấy mặt phẳng.
 - Người đi bộ (V04-03): số người theo khu, tốc độ, khoảng cách tránh nhau, thời gian nhường đều là `[ước]`. Chưa có đèn cho người đi bộ. Trên tuyến đang chơi vạch nào cũng có đèn nên cảnh xe
   nhường người ở vạch không đèn chỉ mới thử ở mạng thử. Người vẫn đi xuyên phần tán lá thấp; ngoài phố (`ngoai_thanh`, cao tốc) không có ai. Chưa có người bán hàng, người ngồi quán, trẻ em.
+- Bộ cài và exe chưa ký số nên SmartScreen có thể cảnh báo (V09-04). Chữ trên nút của hộp thoại (OK, Retry) theo ngôn ngữ của Windows.
+- Một file cài đặt đọc được nhưng có vài giá trị sai thì các giá trị đó về mặc định mà không có câu báo.
 - Camera ngoài tránh thân cây chứ không tránh tán lá, cọc tiêu và cột kilomet.
 - Xe vẫn đi xuyên qua cọc tiêu, cột kilomet, cây ở xa đường, bụi chuối, chậu cây và bàn ghế vỉa hè (V04-07 chỉ làm cột, thân cây gần đường, thùng rác).
 - Tay cầm: cần phải nhìn trái, phải theo nấc như phím, chưa quay theo độ đẩy. Côn là nút nên phần nhả côn do game làm. Pha, đèn khẩn cấp, gạt mưa, chọn thẳng
   P R N D chưa có nút mặc định vì hết nút; gán được trong màn hình Điều khiển.
+- **Vô lăng (V06-04): chưa hỗ trợ phản hồi lực**, vì Godot 4.8 chỉ có rung kiểu tay cầm; mô-men để nối sau này là `steering_torque` của `CarSim.get_state()`. Bánh xe trong lõi quay nhiều nhất 32 độ mỗi giây (khoảng 500 độ mỗi giây
+  ở vành vô lăng; trả lái lúc đứng yên bằng nửa mức đó), nên đánh lái nhanh hơn thì vô lăng trong xe theo sau tay một chút. Xe số tự động bật "Tự vào D, R" thì khi lùi hai bàn đạp ga và phanh đổi việc cho nhau, như phím; tắt mục đó để có bàn đạp như xe thật.
+  Trục của thiết bị đã cân chỉnh chỉ dùng cho lái, ga, phanh, côn: chưa có phanh tay analog. Hai thiết bị giống hệt nhau (cùng tên, cùng GUID) phân biệt theo thứ tự Godot thấy, đổi cổng cắm thì có thể đổi chỗ.
 - Màn hình Điều khiển chỉ đổi phím chính của mỗi hành động; phím phụ (mũi tên, phím số) chỉ đổi khi việc khác lấy mất.
 - Laptop phải chuyển card thì mỗi lần vào game là mở hai lần, thêm khoảng một lần khởi động.
 - Hộp báo lỗi khi mọi driver đều hỏng là tiếng Anh, vì nó nằm trong Godot.
@@ -402,12 +443,15 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
-- Biển báo (V03-04): 22 trong 46 mã còn điều chưa đối chiếu (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu biển suy từ
-  bản Công báo in xám. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.
+- **Lần sập signal 11 của `menu-trip_back`** (V05-02, 2026-12-25): đã tìm ra một lỗi hỏng bộ nhớ ở luồng dựng nhà và sửa ở V04-10. Lần sập đó không để lại core dump, nên việc nó do đúng lỗi này là suy ra từ chỗ hỏng, thời điểm và đối chứng. Các bản đã phát hành từ v0.3 còn lỗi. Gặp lại signal 11 ở luồng dựng cảnh thì giữ core dump.
+- `scripts/tests/run.py` thỉnh thoảng dừng với `ChildProcessError` khi chạy nhiều bài: Python tự thu tiến trình của đối tượng `Popen` đã bị bỏ, trước khi `os.wait4` kịp hỏi. Chạy lại thì qua. Cách sửa: giữ `child` trong `running`.
+- Biển báo (V03-04, đối chiếu lại ở V05-01): 15 trong 50 mã (thêm bốn mã ở V05-06) còn điều chưa đối chiếu hoặc game vẽ khác quy chuẩn (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu đã
+  so với bản màu của quy chuẩn; mã sRGB vẫn là số ước vì quy chuẩn chỉ gọi tên màu. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.
+  Thư viện chưa có R.307 "Hết tốc độ tối thiểu". Chiều về phố trên `duong_ngoai` sau nút đường dẫn chưa có P.127 ghi 60 cho tới chỗ có `R.420`.
 - Đèn tín hiệu: chưa có chế độ nháy vàng, đèn cho người đi bộ.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
-- Tuyến Hà Nội - Hải Phòng (V03-03): Số hiệu cao tốc trên biển là số giả `CT.00`. Giới hạn tốc độ là số ước, chưa đối chiếu với luật. Hình học tự dựng, không phải bản sao đường có thật.
+- Tuyến Hà Nội - Hải Phòng (V03-03): Số hiệu cao tốc trên biển là số giả `CT.00`. Giới hạn tốc độ đã so với Thông tư 38/2024 (V05-01, `data/laws/vietnam/game_numbers.json`): không số nào vượt mức luật cho, nhưng tuyến chưa có biển khu đông dân cư. Hình học tự dựng, không phải bản sao đường có thật.
 - Cảnh của tuyến mới còn yếu: tường hông nhà ngoại thành trơn; bụi chuối thô khi đứng sát; núi đá vôi ở xa không
   đúng với đồng bằng dọc hành lang này; chữ của `--road-view` chồng nhau khi xem cả tuyến.
 - GPS (V03-05): chưa có giọng nói vì chưa có file tiếng. Đi khỏi tuyến trong file thì hai bên đường trống, vì cảnh dựng theo tuyến đó. Tay cầm

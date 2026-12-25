@@ -1,0 +1,186 @@
+{
+ "format": "carsml-law-game-numbers",
+ "version": 1,
+ "checked_on": "2026-12-25",
+ "notes": [
+  "Mỗi dòng: một số đang dùng trong game, luật nói gì về nó (rules là id trong các file cùng thư mục), và kết luận.",
+  "verdict: khop = đúng với luật; theo_bien = luật để cho biển hoặc phương án tổ chức giao thông quyết định, số trong game là số tự chọn hợp lệ; luat_khong_cho_so = luật không có con số, số trong game là [ước] và không được dùng làm ngưỡng phạt; luat_khong_buoc = luật không buộc và không cấm điều game đang làm; khac = game làm khác luật, cần ticket; chua_ro = chưa tìm được quy định.",
+  "Ticket này không sửa code hay dữ liệu đường: các dòng khac và chua_ro là việc để mở ticket."
+ ],
+ "rows": [
+  {
+   "id": "G-TOC-DO-PHO",
+   "number": "Giới hạn 50 km/h trên phố hai làn, hai chiều (mặt cắt pho_hai_lan, pho_bai_ben_phai)",
+   "where": "data/roads/ha_noi_hai_phong_01.json: sections.*.speed_kmh",
+   "game_value": "50 km/h",
+   "rules": [
+    "TT38-D6-B1-HAI-CHIEU",
+    "TT38-D3-K1"
+   ],
+   "law_says": "Trong khu đông dân cư, đường hai chiều: tối đa 50 km/h khi không có biển.",
+   "verdict": "khop",
+   "note": "V05-06: tuyến đã có biển R.420 \"Bắt đầu khu đông dân cư\" và R.421 \"Hết khu đông dân cư\" ở ranh giới phố với ngoại thành (duong_ngoai, hai chiều) và R.420 trên lối ra cao tốc trước Phố Hàng Mây Tre. Xe xuất phát bên trong khu nên không đi qua R.420 đầu tiên. Biển P.127 trong phố vẫn giữ."
+  },
+  {
+   "id": "G-TOC-DO-DAI-LO",
+   "number": "Giới hạn 60 km/h trên đại lộ có dải phân cách, hai làn mỗi chiều (mặt cắt dai_lo)",
+   "where": "data/roads/ha_noi_hai_phong_01.json: sections.dai_lo.speed_kmh",
+   "game_value": "60 km/h",
+   "rules": [
+    "TT38-D6-B1-DOI",
+    "TT38-D3-K2-4"
+   ],
+   "law_says": "Trong khu đông dân cư, đường đôi: tối đa 60 km/h khi không có biển.",
+   "verdict": "khop",
+   "note": "Cùng ghi chú về biển khu đông dân cư như dòng trên (V05-06)."
+  },
+  {
+   "id": "G-TOC-DO-40",
+   "number": "Các đoạn 40 km/h: pho_2 từ lý trình 90 đến 270, pho_vong_nam, cau_vuot",
+   "where": "data/roads/ha_noi_hai_phong_01.json: segments.*.speed_kmh, speeds",
+   "game_value": "40 km/h",
+   "rules": [
+    "TT38-D4-K2"
+   ],
+   "law_says": "Có biển tốc độ thì theo biển; biển có thể ghi thấp hơn mức mặc định. Thông tư không cho con số 40 cho trường hợp nào của ô tô con.",
+   "verdict": "theo_bien",
+   "note": "Game tự sinh biển P.127 ở chỗ đổi giới hạn."
+  },
+  {
+   "id": "G-TOC-DO-NGOAI-THANH",
+   "number": "Giới hạn 60 km/h trên đường ngoại thành hai chiều, một làn mỗi chiều (mặt cắt duong_ngoai_thanh)",
+   "where": "data/roads/ha_noi_hai_phong_01.json: sections.duong_ngoai_thanh.speed_kmh",
+   "game_value": "60 km/h",
+   "rules": [
+    "TT38-D6-B2-HAI-CHIEU",
+    "TT38-D4-K2"
+   ],
+   "law_says": "Ngoài khu đông dân cư, đường hai chiều, ô tô chở người đến 28 chỗ: tối đa 80 km/h khi không có biển.",
+   "verdict": "theo_bien",
+   "note": "Game đặt biển P.127 ghi 60, thấp hơn mức mặc định 80: hợp lệ. Nếu bỏ biển thì mức mặc định là 80 (hoặc 50 nếu coi đoạn này là khu đông dân cư)."
+  },
+  {
+   "id": "G-TOC-DO-DUONG-DAN",
+   "number": "Đường dẫn lên cao tốc 50 rồi 80 km/h; lối ra 80, 60, 40 km/h",
+   "where": "data/roads/ha_noi_hai_phong_01.json: segments duong_len, loi_ra",
+   "game_value": "50 / 80 / 60 / 40 km/h",
+   "rules": [
+    "TT38-D9-K4"
+   ],
+   "law_says": "Trị số trên đường nhánh ra, vào cao tốc do phương án tổ chức giao thông quy định; Thông tư không cho con số.",
+   "verdict": "theo_bien",
+   "note": ""
+  },
+  {
+   "id": "G-TOC-DO-CAO-TOC",
+   "number": "Giới hạn 100 km/h trên cao tốc (mặt cắt cao_toc, cao_toc_lan_phu)",
+   "where": "data/roads/ha_noi_hai_phong_01.json: sections.cao_toc.speed_kmh",
+   "game_value": "100 km/h",
+   "rules": [
+    "TT38-D9-K1",
+    "TT38-D9-K2"
+   ],
+   "law_says": "Cao tốc phải có biển tốc độ tối đa; tối đa cho phép là 120 km/h.",
+   "verdict": "theo_bien",
+   "note": "100 nằm trong mức cho phép. Tuyến có biển P.127 và biển IE.452 ghi trị số."
+  },
+  {
+   "id": "G-TOC-DO-TOI-THIEU",
+   "number": "Tốc độ tối thiểu 60 km/h trên cao tốc",
+   "where": "data/roads/ha_noi_hai_phong_01.json: sections.cao_toc.min_kmh",
+   "game_value": "60 km/h",
+   "rules": [
+    "TT38-D9-K3",
+    "TT38-D9-K1",
+    "ND168-D6-K3-O"
+   ],
+   "law_says": "Tốc độ tối thiểu cho phép trên cao tốc là 60 km/h và phải được đặt biển.",
+   "verdict": "khop",
+   "note": "min_kmh dùng để vẽ số trên biển IE.452 và để kiểm số trên biển R.306; chưa có gì trong lõi dùng nó để đánh giá người chơi. V05-06: biển R.306 ghi 60 đứng cùng cột P.127 ở ct_0, ct_1 (sau chỗ nhập), ct_4 (sau lối ra, và đầu chiều về). Thư viện chưa có R.307 \"Hết tốc độ tối thiểu\"."
+  },
+  {
+   "id": "G-KHOANG-CACH",
+   "number": "Khoảng cách xe do máy lái muốn giữ với xe trước = gap của tài xế + tốc độ x (headway của xe x headway của tài xế): xe 1,3 đến 1,9 giây (xe máy 0,9), tài xế nhân 0,8 / 1,0 / 1,35, gap 1,7 / 2,1 / 2,6 m",
+   "where": "data/traffic/vehicles.toml: headway, gap; crates/core/src/traffic/follow.rs (wanted_gap); crates/core/src/traffic/sim.rs (k.headway * d.headway)",
+   "game_value": "Sedan: tài xế \"normal\" 24 m ở 60 km/h, 38 m ở 100 km/h; \"impatient\" 19 m và 31 m; \"careful\" 32 m và 51 m. Chỉ citybus với tài xế \"careful\" đạt Bảng 3 ở 60 đến 100 km/h (45 m, 60 m, 74 m); pickup và postvan \"careful\" chỉ đạt ở đúng 60 km/h",
+   "rules": [
+    "TT38-D11-K1",
+    "TT38-D11-B3-60",
+    "TT38-D11-B3-60-80",
+    "TT38-D11-B3-80-100",
+    "TT38-D11-B3-100-120",
+    "TT38-D11-DUOI-60",
+    "ND168-D6-K4-L",
+    "ND168-D6-K5-D"
+   ],
+   "law_says": "Khi không có biển: 35 m ở 60 km/h; 55 m khi trên 60 đến 80; 70 m khi trên 80 đến 100; 100 m khi trên 100 đến 120. Dưới 60 km/h không có số.",
+   "verdict": "khac",
+   "note": "Từ 60 km/h trở lên gần như mọi xe do máy lái bám gần hơn Bảng 3 (55% tài xế là \"normal\", 20% \"impatient\"). Ngoài cao tốc chỉ bị phạt khi để xảy ra va chạm (hoặc có biển P.121); trên cao tốc thì không giữ khoảng cách đã là hành vi bị phạt. Số trong game tính bằng công thức trên từ file thông số, chưa đo trong mô phỏng. Với người chơi: V05-03 lấy ngưỡng từ following_distance.json, không lấy từ thói quen của xe máy lái."
+  },
+  {
+   "id": "G-XI-NHAN-CHUYEN-LAN",
+   "number": "Xe do máy lái bật xi nhan 3 giây (ô tô), 1,5 giây (xe máy) rồi mới sang làn",
+   "where": "crates/core/src/traffic/lanes.rs: WARN = 3.0; crates/core/src/traffic/bike.rs: WARN = 1.5",
+   "game_value": "3,0 s và 1,5 s",
+   "rules": [
+    "L36-D13-K2",
+    "ND168-D6-K2-A",
+    "ND168-D6-K5-G"
+   ],
+   "law_says": "\"Khi chuyển làn đường phải có tín hiệu báo trước\". Luật và nghị định không cho số giây hay số mét.",
+   "verdict": "luat_khong_cho_so",
+   "note": "Giữ làm thói quen lái của xe máy lái thì được. V05-03 không được phạt người chơi vì \"xi nhan chưa đủ 3 giây\": chỉ có thể xét có tín hiệu trước khi bánh xe qua vạch hay không."
+  },
+  {
+   "id": "G-XI-NHAN-RE",
+   "number": "Xi nhan trước khi rẽ; mấu tự trả xi nhan theo góc vô lăng",
+   "where": "crates/core/src/lights.rs: CANCEL_ARM, CANCEL_AT",
+   "game_value": "Không có ngưỡng thời gian",
+   "rules": [
+    "L36-D15-K2",
+    "ND168-D6-K3-C"
+   ],
+   "law_says": "Trước khi chuyển hướng phải có tín hiệu báo hướng rẽ và phải dùng liên tục trong quá trình chuyển hướng. Không có số giây hay số mét.",
+   "verdict": "luat_khong_cho_so",
+   "note": "Mấu tự trả có thể tắt xi nhan khi xe chưa rẽ xong; khi V05-03 xét \"liên tục trong quá trình chuyển hướng\" phải tính tới điều này."
+  },
+  {
+   "id": "G-DEN-XE-MAY",
+   "number": "Xe máy do máy lái luôn bật đèn trước, cả ban ngày",
+   "where": "game/traffic/bike_model.gd; DECISIONS.md (đèn trước xe máy luôn bật)",
+   "game_value": "Luôn bật",
+   "rules": [
+    "L36-D20-K1",
+    "ND168-D6-K3-G"
+   ],
+   "law_says": "Phải bật đèn chiếu sáng phía trước từ 18 giờ đến 06 giờ hoặc khi tầm nhìn bị hạn chế. Không có quy định buộc xe máy bật đèn ban ngày, và cũng không cấm. Mức phạt xe máy không bật đèn trong khung giờ đó ở điểm g khoản 1 Điều 7 Nghị định 168/2024 (200.000 đến 400.000 đồng), chưa đưa vào bảng vì bảng chỉ có ô tô.",
+   "verdict": "luat_khong_buoc",
+   "note": "Không trái luật. Đây là lựa chọn hình ảnh (xe đời mới không có công tắc tắt đèn), không phải quy định; đừng ghi trong game rằng luật bắt buộc."
+  },
+  {
+   "id": "G-DEN-VANG",
+   "number": "Đèn vàng 3 giây, mọi hướng cùng đỏ 2 giây, xanh 18 đến 28 giây",
+   "where": "data/roads/ha_noi_hai_phong_01.json: junction.signals",
+   "game_value": "vàng 3 s, cùng đỏ 2 s, xanh 18 đến 28 s",
+   "rules": [
+    "L36-D11-K4-B"
+   ],
+   "law_says": "QCVN 41:2024/BGTVT Phụ lục A mục A.2: \"Thời gian đèn xanh tối thiểu cho một hướng giao thông ít nhất là 15 giây\". Không tìm thấy số giây cho đèn vàng trong phần quy chuẩn đã đọc.",
+   "verdict": "chua_ro",
+   "note": "Xanh trong game đều từ 18 giây: đạt mức tối thiểu. Thời gian vàng và cùng đỏ là [ước]."
+  },
+  {
+   "id": "G-DEN-VANG-XE-MAY-LAI",
+   "number": "Xe do máy lái gặp đèn vàng: chỉ dừng nếu phanh êm hơn 2,0 m/s² mà kịp trước vạch, không thì đi tiếp",
+   "where": "crates/core/src/traffic/junction.rs: SOFT = 2.0",
+   "game_value": "2,0 m/s²",
+   "rules": [
+    "L36-D11-K4-B",
+    "ND168-D6-K9-B"
+   ],
+   "law_says": "Đèn vàng phải dừng lại trước vạch dừng; chỉ xe đang ở trên vạch dừng hoặc đã qua vạch mới được đi tiếp.",
+   "verdict": "khac",
+   "note": "Luật không có ngoại lệ \"không kịp dừng êm\". Với xe máy lái đây là cách lái thường gặp ngoài đường; với người chơi thì V05-03 phải xét theo câu chữ của luật, và nên cân nhắc ghi đây là \"cần xem xét thêm\" thay vì phạt khi phanh gấp mới kịp."
+  }
+ ]
+}

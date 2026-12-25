@@ -98,7 +98,8 @@ def godot(wanted):
             env["XDG_DATA_HOME"] = str(users / t["user"])
         with open(LOGS / f"{t['name']}.log", "wb") as log:
             child = subprocess.Popen([os.environ["GODOT"], "--headless", *t["args"]], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        running[child.pid] = dict(chain=chain, began=time.time(), late=False)
+        # Giữ `child`: bỏ nó đi thì lần Popen sau tự dọn tiến trình đã xong, và wait4 bên dưới không còn gì để đọc.
+        running[child.pid] = dict(chain=chain, began=time.time(), late=False, child=child)
 
     def stop(*_):
         for pid in running:

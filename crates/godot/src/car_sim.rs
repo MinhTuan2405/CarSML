@@ -4,7 +4,7 @@
 use carsml_core::units::ms_to_kmh;
 use carsml_core::vehicle::{
     BodyBox, Contact, Controls, DriverAids, EngineState, Gearbox, Ground, Pose, Refusal, Selector,
-    Vec3, VehicleSim, VehicleSnapshot, VehicleSpec, World,
+    Vec3, VehicleSim, VehicleSnapshot, VehicleSpec, VehicleState, World,
 };
 use godot::classes::{
     BoxShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -261,6 +261,9 @@ impl CarSim {
             "wheel_steer" => &four(s.wheel_steer),
             // rad, dương là trái.
             "steering_wheel" => s.steering_wheel,
+            // Góc vô lăng khi đánh hết lái, rad; mô-men tự trả lái trên vành vô lăng, N·m, dương là kéo sang trái.
+            "steering_wheel_max" => sim.spec().steering.max_angle_deg.to_radians() * sim.spec().steering.ratio,
+            "steering_torque" => sim.steering_torque(),
             // rad/s, dương khi xe tiến.
             "wheel_speed" => &four(s.wheel_speed),
             // rad, 0..2π.
@@ -284,6 +287,10 @@ impl CarSim {
 
 /// Cho `CarSmlTrip` (trip.rs): lưu và nạp lại chuyến đang chạy.
 impl CarSim {
+    pub(crate) fn state(&self) -> Option<VehicleState> {
+        self.sim.as_ref().map(|s| s.state().clone())
+    }
+
     pub(crate) fn snapshot(&self) -> Option<VehicleSnapshot> {
         self.sim.as_ref().map(VehicleSim::snapshot)
     }

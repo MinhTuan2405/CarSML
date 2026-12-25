@@ -1,0 +1,491 @@
+{
+ "format": "carsml-law-sources",
+ "version": 1,
+ "checked_on": "2026-12-25",
+ "notes": [
+  "Chỉ ghi URL, ngày giờ tải (UTC), cỡ file và SHA-256. File tải về và toàn văn không nằm trong repo: tải lại theo URL rồi so SHA-256.",
+  "Mọi file đều tải từ máy chủ chính thức: congbao.chinhphu.vn / congbaocdn.chinhphu.vn (Công báo), vanban.chinhphu.vn / datafiles.chinhphu.vn (Cổng thông tin điện tử Chính phủ).",
+  "read: toan_van = đã đọc cả văn bản; mot_phan = chỉ đọc các điều ghi ở read_parts; chua_doc = đã tải, chưa đọc."
+ ],
+ "documents": [
+  {
+   "id": "luat-36-2024",
+   "number": "36/2024/QH15",
+   "type": "Luật",
+   "title": "Luật Trật tự, an toàn giao thông đường bộ",
+   "issuer": "Quốc hội",
+   "issued": "2024-06-27",
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "published": "Công báo số 977+978 và 979+980 ngày 24-08-2024",
+   "page_url": "https://vanban.chinhphu.vn/?pageid=27160&docid=211194&classid=1&typegroupid=3",
+   "relations": [
+    {
+     "kind": "duoc_sua_boi",
+     "target": "luat-118-2025",
+     "note": "Từ 01/07/2026. Trong Chương II (quy tắc giao thông): sửa khoản 3 Điều 10, khoản 3 Điều 27 và đổi tên bộ ở vài khoản (trong đó có khoản 13 Điều 11, khoản 4 Điều 12); Điều 13 đến 22, 24 đến 26, 28 đến 33 giữ nguyên từng chữ (so từng điều của Luật gốc với VBHN 55)"
+    },
+    {
+     "kind": "duoc_hop_nhat_trong",
+     "target": "vbhn-55-2026"
+    },
+    {
+     "kind": "thay_the",
+     "target": "Luật Giao thông đường bộ 23/2008/QH12",
+     "note": "Điều 88 khoản 3: Luật 23/2008/QH12 hết hiệu lực từ ngày Luật này có hiệu lực, trừ các trường hợp ở Điều 89"
+    }
+   ],
+   "note": "Khoản 3 Điều 10 (trẻ em trên ô tô) có ngày hiệu lực riêng: 01/01/2026 theo bản gốc, Luật 118/2025 đổi thành 01/07/2026.",
+   "read": "mot_phan",
+   "read_parts": "Điều 9 đến 16, 18, 20, 22, 25, 26, 58, 88; mọi điều được so tự động với VBHN 55",
+   "files": [
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/9/36-2024-qh15.pdf",
+     "downloaded_at": "2026-12-25T05:39:36Z",
+     "bytes": 782574,
+     "sha256": "e83b092fd1e93a63d3082424bd63e7ad99afcf39ba3729f6d82ce19fe8b33690",
+     "pages": 21
+    },
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/9/36-2024-qh15_tiep.pdf",
+     "downloaded_at": "2026-12-25T05:39:36Z",
+     "bytes": 751786,
+     "sha256": "55ba152f3abe925d9a75418c3e61bc0122824db41a0d2352053dbff2c6264f8c",
+     "pages": 61
+    }
+   ]
+  },
+  {
+   "id": "luat-118-2025",
+   "number": "118/2025/QH15",
+   "type": "Luật",
+   "title": "Luật sửa đổi, bổ sung một số điều của 10 luật có liên quan đến an ninh, trật tự",
+   "issuer": "Quốc hội",
+   "issued": "2025-12-10",
+   "effective_from": "2026-07-01",
+   "effective_to": null,
+   "published": "Công báo số 35 ngày 21-01-2026",
+   "page_url": "",
+   "relations": [
+    {
+     "kind": "sua_doi",
+     "target": "luat-36-2024",
+     "note": "Điều 7 của Luật 118/2025. Điểm a khoản 20 Điều 7 (sửa khoản 2 Điều 88 của Luật 36/2024) có hiệu lực từ 01/01/2026 (Điều 11 khoản 2)"
+    }
+   ],
+   "read": "mot_phan",
+   "read_parts": "Điều 7 (các khoản sửa Luật 36/2024), Điều 11",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/180507251028987904/2026/1/23/118signed-17691635738211760822134.pdf",
+     "downloaded_at": "2026-12-25T05:59:39Z",
+     "bytes": 584142,
+     "sha256": "5f8d088496958e23d8f86b91876a4a932f92187ef970f176e07869be97d0ad1d",
+     "pages": 28
+    }
+   ]
+  },
+  {
+   "id": "vbhn-55-2026",
+   "number": "55/VBHN-VPQH",
+   "type": "Văn bản hợp nhất",
+   "title": "Luật Trật tự, an toàn giao thông đường bộ (hợp nhất Luật 36/2024/QH15 và Luật 118/2025/QH15)",
+   "issuer": "Văn phòng Quốc hội",
+   "issued": "2026-03-23",
+   "effective_from": null,
+   "effective_to": null,
+   "published": "Công báo số 193 ngày 09-04-2026",
+   "page_url": "https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-55-vbhn-vpqh-469185.htm",
+   "relations": [
+    {
+     "kind": "hop_nhat",
+     "target": "luat-36-2024"
+    },
+    {
+     "kind": "hop_nhat",
+     "target": "luat-118-2025"
+    }
+   ],
+   "note": "Văn bản hợp nhất không có ngày hiệu lực riêng: hiệu lực của từng điều theo luật gốc và luật sửa đổi.",
+   "read": "mot_phan",
+   "read_parts": "Các câu trích trong traffic_rules.json và Điều 58; mọi điều được so tự động với Luật gốc",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/180507251028987904/2026/4/9/469185-1775546423_v1_1775697063_signed.pdf",
+     "downloaded_at": "2026-12-25T05:39:57Z",
+     "bytes": 2285766,
+     "sha256": "e05459f00c88251bf739da75c40a5208272d46e473d14aad72a42f08c06ec140",
+     "pages": 74
+    },
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/3/55-vbhn-vpqh.pdf",
+     "downloaded_at": "2026-12-25T05:39:37Z",
+     "bytes": 2379606,
+     "sha256": "9a20c8e616d444e3abe63c765a225d0797b7079c9a18e5fe7da0fc4f46847dac",
+     "note": "Bản trên vanban.chinhphu.vn (docid 217295), không dùng để trích"
+    }
+   ]
+  },
+  {
+   "id": "luat-35-2024",
+   "number": "35/2024/QH15",
+   "type": "Luật",
+   "title": "Luật Đường bộ",
+   "issuer": "Quốc hội",
+   "issued": "2024-06-27",
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "published": "Công báo số 983+984 ngày 25-08-2024",
+   "page_url": "",
+   "relations": [],
+   "note": "Điều 85: hiệu lực từ 01/01/2025, riêng điểm a, b khoản 2 Điều 42, Điều 43, Điều 50, khoản 1 Điều 84 từ 01/10/2024. Chưa tra các luật sửa nó.",
+   "read": "mot_phan",
+   "read_parts": "Chỉ Điều 85 (hiệu lực) và dòng thông qua; nội dung chưa đọc",
+   "files": [
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/9/35-2024-qh15.pdf",
+     "downloaded_at": "2026-12-25T05:39:38Z",
+     "bytes": 743123,
+     "sha256": "debf33ad3b4781c04c143b3b684aaace3e4ecc24110d87ca551ab1cd0221c9fc",
+     "pages": 69
+    }
+   ]
+  },
+  {
+   "id": "nd-168-2024",
+   "number": "168/2024/NĐ-CP",
+   "type": "Nghị định",
+   "title": "Quy định xử phạt vi phạm hành chính về trật tự, an toàn giao thông trong lĩnh vực giao thông đường bộ; trừ điểm, phục hồi điểm giấy phép lái xe",
+   "issuer": "Chính phủ",
+   "issued": "2024-12-26",
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "published": "Công báo số 75+76 và 77+78 ngày 16-01-2025",
+   "page_url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-168-2024-nd-cp-43733-54010",
+   "relations": [
+    {
+     "kind": "duoc_sua_boi",
+     "target": "nd-238-2026",
+     "note": "Từ 15/08/2026. Sửa, không thay thế"
+    }
+   ],
+   "note": "Điểm m khoản 3 Điều 6 có hiệu lực từ 01/01/2026 (Điều 53 khoản 2).",
+   "read": "mot_phan",
+   "read_parts": "Điều 4, 5, 6 (toàn bộ), 7 khoản 1 và 2, 50, 51, 53, 54",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/12/43733/54010-1-202575-76168-2024-nd-cp.pdf",
+     "downloaded_at": "2026-12-25T05:39:56Z",
+     "bytes": 1353298,
+     "sha256": "d771ae0ac2c72f03ea5d5e97f5dd463dde73d2a6be8cb0187660873f5232664d",
+     "pages": 95
+    },
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/12/43733/54013-1-202577-78168-2024-nd-cp.pdf",
+     "downloaded_at": "2026-12-25T05:39:56Z",
+     "bytes": 520637,
+     "sha256": "1d6debc31b4babd0a043a50d3732be1618734122ef00a6610c5483faad473496",
+     "pages": 34
+    }
+   ]
+  },
+  {
+   "id": "nd-238-2026",
+   "number": "238/2026/NĐ-CP",
+   "type": "Nghị định",
+   "title": "Sửa đổi, bổ sung một số điều của Nghị định số 168/2024/NĐ-CP",
+   "issuer": "Chính phủ",
+   "issued": "2026-06-26",
+   "effective_from": "2026-08-15",
+   "effective_to": null,
+   "published": "Công báo số 391 ngày 13-07-2026",
+   "page_url": "https://congbao.chinhphu.vn/van-ban/nghi-dinh-so-238-2026-nd-cp-469913/66580.htm",
+   "relations": [
+    {
+     "kind": "sua_doi",
+     "target": "nd-168-2024",
+     "note": "Với Điều 6 (ô tô): Điều 2 thêm khoản 1a (cảnh cáo, thiết bị an toàn cho trẻ em) và viết lại điểm m khoản 3; Điều 19 thêm cụm từ vào điểm h khoản 3, điểm a khoản 2, điểm g và điểm i khoản 5, điểm c khoản 7, thay cụm từ ở điểm p khoản 5. KHÔNG đổi mức tiền hay điểm trừ của hành vi nào trong bảng penalties.json. Điều 17 viết lại điểm đ khoản 1 Điều 50"
+    }
+   ],
+   "read": "mot_phan",
+   "read_parts": "Điều 2, 17, 19, 20, 21; đã tìm mọi chỗ văn bản nhắc tới Điều 6",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/180507251028987904/2026/7/13/469913-1783914973_v1_1783915444_signed.pdf",
+     "downloaded_at": "2026-12-25T05:39:35Z",
+     "bytes": 858174,
+     "sha256": "e0a45c4b1fbb1ef3f2cb98031ebb20a27428802b50f02648cfccc4096ee89f2b",
+     "pages": 14
+    }
+   ]
+  },
+  {
+   "id": "nd-336-2025",
+   "number": "336/2025/NĐ-CP",
+   "type": "Nghị định",
+   "title": "Quy định xử phạt vi phạm hành chính trong hoạt động đường bộ",
+   "issuer": "Chính phủ",
+   "issued": "2025-12-22",
+   "effective_from": "2026-03-01",
+   "effective_to": null,
+   "published": "Công báo số 01 ngày 06-01-2026",
+   "page_url": "",
+   "relations": [],
+   "note": "Không sửa, không thay Nghị định 168/2024. Chỗ duy nhất nhắc số 168/2024 là tên Điều 25, điều này bãi bỏ một số điều khoản của Nghị định 100/2019/NĐ-CP (văn bản đã được 123/2021 và 168/2024 sửa).",
+   "read": "mot_phan",
+   "read_parts": "Điều 25, 26, 27 và mọi chỗ nhắc tới số 168/2024",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/180507251028987904/2026/1/8/336signed-17678729023141607911083.pdf",
+     "downloaded_at": "2026-12-25T05:47:39Z",
+     "bytes": 682298,
+     "sha256": "b9f4cca1bf925df56a3c9430ceee19c5bde8a337c5b8fca4c575a0a1ef3710c1",
+     "pages": 32
+    }
+   ]
+  },
+  {
+   "id": "tt-38-2024",
+   "number": "38/2024/TT-BGTVT",
+   "type": "Thông tư",
+   "title": "Quy định về tốc độ và khoảng cách an toàn của xe cơ giới, xe máy chuyên dùng tham gia giao thông trên đường bộ",
+   "issuer": "Bộ Giao thông vận tải",
+   "issued": "2024-11-15",
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "published": "Công báo số 1355+1356 ngày 18-12-2024",
+   "page_url": "https://vanban.chinhphu.vn/?pageid=27160&docid=211873&classid=1",
+   "relations": [
+    {
+     "kind": "thay_the",
+     "target": "Thông tư 31/2019/TT-BGTVT",
+     "note": "Điều 12 khoản 1"
+    }
+   ],
+   "read": "mot_phan",
+   "read_parts": "Điều 3 đến 12",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43378/53130-1-20241355-135638-2024-tt-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:39:38Z",
+     "bytes": 463837,
+     "sha256": "e27582e2bce4aee27ebc85ffc43731790f887782375ab76e52e2f61981603689",
+     "pages": 8
+    },
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/11/38-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:39:57Z",
+     "bytes": 676782,
+     "sha256": "b0addaf053bd302cf17b9c07ebf5403e29a10f6164ab9112ef0e7c85190c37dc",
+     "note": "Bản trên vanban.chinhphu.vn, không dùng để trích"
+    }
+   ]
+  },
+  {
+   "id": "qcvn-41-2024",
+   "number": "QCVN 41:2024/BGTVT (Thông tư 51/2024/TT-BGTVT)",
+   "type": "Quy chuẩn kỹ thuật quốc gia",
+   "title": "Quy chuẩn kỹ thuật quốc gia về báo hiệu đường bộ",
+   "issuer": "Bộ Giao thông vận tải",
+   "issued": "2024-11-15",
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "published": "Công báo số 1359+1360 đến 1367+1368 ngày 19-12-2024",
+   "page_url": "https://vanban.chinhphu.vn/?pageid=27160&docid=211908&classid=1&orggroupid=4",
+   "relations": [
+    {
+     "kind": "thay_the",
+     "target": "Thông tư 54/2019/TT-BGTVT (QCVN 41:2019/BGTVT)",
+     "note": "Điều 2 khoản 2 của Thông tư 51/2024/TT-BGTVT"
+    }
+   ],
+   "note": "Bản Công báo in hình xám; bản kèm Thông tư trên vanban.chinhphu.vn (51-bgtvt-kem.pdf) có hình màu. Kết quả đối chiếu từng biển nằm ở data/signs/signs.json.",
+   "read": "mot_phan",
+   "read_parts": "Thông tư ban hành; Điều 12 (Bảng 1, 2), 16, 17, 18, 39, 41, 47; Phụ lục A mục A.2; các mục và hình của Phụ lục B, C, D, E, F, M, P về 45 mã biển trong game. Phụ lục G (vạch kẻ đường) chưa đọc",
+   "files": [
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43387/53148-1-20241359-136051-2024-tt-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:47:16Z",
+     "bytes": 3100255,
+     "sha256": "0964e7bbfed0fb80733ec769e13415c532812cfca1be817e2c588f0cdac33070",
+     "pages": 95
+    },
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43387/53152-1-20241361-136251-2024-tt-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:47:16Z",
+     "bytes": 7844253,
+     "sha256": "075d30abc3368ec4635800e2aeba4352711689b9a14b687b9ab0def7761c7a13",
+     "pages": 95
+    },
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43387/53155-1-20241363-136451-2024-tt-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:47:17Z",
+     "bytes": 20423367,
+     "sha256": "1a11c6fff98980035c2160128b07db41f0d4534ba143eeea1aa7253f82c2372b",
+     "pages": 95
+    },
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43387/53158-1-20241365-136651-2024-tt-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:47:20Z",
+     "bytes": 30815075,
+     "sha256": "0b34bcb003a07adb2fbaeb7d1ccfb273d63101ae44891bcef0f9b27d14251ebb",
+     "pages": 95
+    },
+    {
+     "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2024/11/43387/53161-1-20241367-136851-2024-tt-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:47:20Z",
+     "bytes": 6365125,
+     "sha256": "dbcbc88a366ca522ddd40b414df1adf191cfb047407275344e03a780177a1c8e",
+     "pages": 45
+    },
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/11/51-bgtvt.pdf",
+     "downloaded_at": "2026-12-25T05:48:21Z",
+     "bytes": 566925,
+     "sha256": "dc822815eb51c6674a40ce91127b636f11a7479c76f24d9a00445dcf248b6689",
+     "note": "Thông tư ban hành, 1 trang"
+    },
+    {
+     "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/11/51-bgtvt-kem.pdf",
+     "downloaded_at": "2026-12-25T05:48:21Z",
+     "bytes": 25535085,
+     "sha256": "b6b99d0a0aeb13fe79072831857ece15bb254d8fb7817e80e4a2739a0d2145ce",
+     "pages": 403,
+     "note": "Bản màu, 403 trang; \"bản màu trang N\" trong signs.json là trang của file này"
+    }
+   ]
+  }
+ ],
+ "amendment_checks": [
+  {
+   "checked_on": "2026-12-25",
+   "where": "Công báo, tìm văn bản quy phạm pháp luật: https://api-searchcongbao.chinhphu.vn/search/van-ban/nhom/vbqpp (API mà trang congbao.chinhphu.vn dùng)",
+   "searches": [
+    {
+     "query": "118/2025/QH15",
+     "issued_from": "2025-06-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 17
+    },
+    {
+     "query": "36/2024/QH15",
+     "issued_from": "2025-06-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 13
+    },
+    {
+     "query": "sửa đổi, bổ sung một số điều của Luật Trật tự, an toàn giao thông đường bộ",
+     "issued_from": "2025-06-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 4
+    },
+    {
+     "query": "168/2024/NĐ-CP",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 21
+    },
+    {
+     "query": "38/2024/TT-BGTVT",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 12
+    },
+    {
+     "query": "51/2024/TT-BGTVT",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 13
+    },
+    {
+     "query": "báo hiệu đường bộ",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 1
+    },
+    {
+     "query": "tốc độ và khoảng cách an toàn",
+     "issued_from": null,
+     "issued_to": null,
+     "other_filters": {},
+     "results": 5
+    },
+    {
+     "query": "khoảng cách an toàn",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 7
+    },
+    {
+     "query": "Luật Trật tự, an toàn giao thông đường bộ",
+     "issued_from": "2025-06-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {
+      "ten_loai_van_ban": [
+       "Luật"
+      ]
+     },
+     "results": 0
+    },
+    {
+     "query": "tốc độ",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 10
+    },
+    {
+     "query": "trật tự, an toàn giao thông đường bộ",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 5
+    },
+    {
+     "query": "xử phạt vi phạm hành chính giao thông đường bộ",
+     "issued_from": "2024-11-01",
+     "issued_to": "2026-12-25",
+     "other_filters": {},
+     "results": 2
+    }
+   ],
+   "result": "Sửa Nghị định 168/2024: chỉ thấy 238/2026/NĐ-CP. Sửa Luật 36/2024: chỉ thấy Luật 118/2025/QH15 (Luật 135/2025/QH15 và 146/2025/QH15 hiện trong kết quả nhưng toàn văn không nhắc Luật 36/2024: đã tải và tìm chữ). Sửa hoặc thay Thông tư 38/2024: không thấy. Sửa hoặc thay QCVN 41:2024 (Thông tư 51/2024): không thấy. Các nghị định 236/2026, 241/2026 sửa nghị định khác (151/2024, 165/2024)."
+  },
+  {
+   "checked_on": "2026-12-25",
+   "where": "Nguồn thứ cấp (báo, trang tra cứu), chỉ để biết có gì cần tìm, không dùng làm căn cứ",
+   "searches": [],
+   "result": "Có dự thảo thông tư sửa Thông tư 38/2024 (đăng lấy ý kiến tháng 11/2026) và dự thảo QCVN 41:2026/BXD; chưa thấy bản ban hành ở nguồn chính thức."
+  }
+ ],
+ "not_reachable": [
+  {
+   "site": "vbpl.vn",
+   "tried_on": "2026-12-25",
+   "result": "Trang là ứng dụng JavaScript: tải bằng curl chỉ nhận vỏ trang, không đọc được lược đồ hay toàn văn"
+  },
+  {
+   "site": "moc.gov.vn",
+   "tried_on": "2026-12-25",
+   "result": "Không kết nối được từ máy dựng"
+  },
+  {
+   "site": "tieuchuan.vsqi.gov.vn",
+   "tried_on": "2026-12-25",
+   "result": "Không kết nối được từ máy dựng"
+  },
+  {
+   "site": "vanban.chinhphu.vn (ô tìm kiếm)",
+   "tried_on": "2026-12-25",
+   "result": "Tìm kiếm trả HTTP 500 khi gọi bằng máy; trang của từng văn bản và file đính kèm thì tải được"
+  }
+ ]
+}

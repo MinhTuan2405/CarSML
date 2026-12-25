@@ -709,6 +709,114 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Không đổi mức tối ưu của lõi trong bản dev**: `opt-level` 3 chỉ bớt khoảng 14% CPU của bài giao thông, trong khi mỗi lần sửa lõi phải dịch lâu hơn.
 - **`docs/tests.md` là bảng kiểm kê sống**: `test.sh` so nó với danh sách bài có thật, lệch thì FAIL. Thời gian trong bảng là số lúc làm ticket, không cập nhật từng lần.
 
+## 2026-12-25: Vô lăng, bàn đạp, cần số (V06-04)
+
+- **Góc thật bằng góc trong xe, tính bằng độ**: xoay 90 độ thì vô lăng trong cabin ở 90 độ, dù vô lăng thật quay 270 hay 1080 độ. Vô lăng quay ít thì tăng Độ nhạy. Không làm mượt, không giới hạn theo tốc độ: người
+  có vô lăng tự biết đánh bao nhiêu. Giới hạn tốc độ quay của lõi giữ nguyên, vì đổi nó là đổi vật lý xe cho cả phím và tay cầm.
+- **Cân chỉnh chỉ lưu hai đầu của trục** (hết trái, hết phải; nhả, đạp hết). Trục đảo, trục nghỉ ở -1, ga và phanh chung một trục đều ra từ hai số đó, không cần cờ riêng.
+- **Vô lăng cần bấm "Tiếp", bàn đạp thì tự xong.** Xoay hết lái phải đổi tay nên đứng giữa chừng không có nghĩa là đã hết; game nhớ chỗ xa nhất, nên buông tay để bấm chuột cũng được. Bàn đạp xong khi đã đi rồi quay
+  về chỗ bắt đầu và đứng yên 0,4 giây `[ước]`.
+- **Trục chưa báo lần nào thì coi như chưa đạp.** Godot trả 0 cho trục chưa có sự kiện, mà với bàn đạp nghỉ ở -1 thì 0 là đạp nửa chừng.
+- **Thiết bị đã cân chỉnh thôi làm tay cầm**: trục của nó không lái theo đường tay cầm, không đi giữa các nút của menu; nút số của cần H không bấm hộ nút A. Các nút còn lại gán bằng khung gán phím có sẵn.
+- **Cần H xin số tới khi vào được**: gạt mà chưa đạp côn thì lõi nghiến một lần và từ chối, giữ cần rồi đạp thêm côn là vào. Phím E, Q vẫn sang số được; cần thật chỉ giành lại khi nó dời chỗ.
+- **Phím giành lái khi được nhấn, vô lăng giành lại khi xoay quá 3 độ** `[ước]`, để người cắm sẵn vô lăng vẫn chơi được bằng bàn phím.
+- **Khóa của thiết bị là GUID và tên**, cái thứ hai giống hệt có thêm `#2` và giữ khóa đó tới khi rút.
+- **Không làm giả phản hồi lực.** Godot 4.8 (`--dump-extension-api`) chỉ có `Input.start_joy_vibration`. Lõi đưa ra `steering_torque` tính từ lực ngang hai bánh trước có sẵn và khoảng lệch 0,04 m `[ước]`; chỉ đọc, không vào file lưu.
+
+## 2026-12-25: Đối chiếu văn bản luật (V05-01)
+
+- **Chỉ trích từ toàn văn tải ở nguồn chính thức** (Công báo, Cổng thông tin điện tử Chính phủ); báo và trang tra cứu chỉ dùng để biết số hiệu. Câu trích, mức tiền, điểm trừ do script cắt và đọc từ văn bản đã tải rồi so lại,
+  không gõ tay, vì gõ lại một bảng 54 mức phạt thế nào cũng lệch một số.
+- **File tải về và toàn văn không vào repo**: `data/` được chép ra cạnh exe, và `scripts/package.sh` chỉ nhận `.json`, `.toml`, `README.md` trong `data/`. `sources.json` giữ URL, giờ tải, SHA-256 để tải lại và so.
+  Script dựng bảng nằm ở `tools/laws/` từ V05-02.
+- **Mỗi mức phạt một dòng có khoảng hiệu lực riêng**. Điểm bị Nghị định 238/2026 thêm cụm từ có hai dòng (đến 14/08/2026 và từ 15/08/2026) dù mức tiền không đổi, để V05-02 chọn theo ngày mà không phải biết lịch sử sửa đổi.
+  Dòng sau giữ câu gốc và thêm câu sửa nguyên văn (`amendment`): không có văn bản hợp nhất chính thức của hai nghị định, và tự ghép câu rồi gọi là trích dẫn là bịa nguồn.
+- **`da_doi_chieu` chỉ khi đã đọc đúng điều khoản đó**. Thứ đã tìm mà không thấy (sai số thiết bị đo tốc độ) cũng là một dòng `chua_doi_chieu`, để người làm V05-03 không tự đặt một số rồi coi là luật.
+- **`evidence` (bằng chứng cần) là điều dự án suy ra** từ cấu thành của điều khoản, ghi rõ như vậy trong README; văn bản không có mục này.
+- **Luật 36/2024 trích từ bản gốc, rồi kiểm rằng câu đó còn nguyên trong Văn bản hợp nhất 55/VBHN-VPQH** (trường `consolidated`): bản gốc có ngày hiệu lực rõ ràng, bản hợp nhất cho biết Luật 118/2025 không đụng tới câu ấy.
+- **Biển báo: chỉ sửa trường đối chiếu**. Tám mã lên `da_doi_chieu` sau khi so màu và hình với bản màu của quy chuẩn. `R.301g`, `R.301h` theo Phụ lục D, vì Phụ lục M của chính quy chuẩn ghi lệch tên hai hình này. `R.122` giữ
+  `chua_doi_chieu` vì Bảng 1 Điều 12 (600 mm) và hình ở Phụ lục M (700 mm) của quy chuẩn không khớp nhau; game theo Bảng 1.
+- **Không sửa số nào trong game ở ticket này**. Chỗ game khác luật ghi ở `data/laws/vietnam/game_numbers.json` và STATUS để mở ticket.
+
+## 2026-12-25: Bộ đọc luật và màn hình Luật và biển báo (V05-02)
+
+- **Một dòng sai thì từ chối cả bảng**. Bộ kiểm chạy mỗi lần đọc, không chỉ trong test: bảng luật nửa đúng nửa sai mà vẫn áp phạt thì tệ hơn là nói không tra được.
+- **`Rule` không cho đọc thẳng mức tiền**, phải hỏi `penalty()`, và hàm đó trả `None` với dòng `chua_doi_chieu`. V05-03 không thể vô ý phạt theo dòng chưa đối chiếu, kể cả khi có người điền sẵn số tiền.
+- **Ngày không có dữ liệu là một câu trả lời riêng** (`NoAnswer::NoData`), khác với "có luật nhưng không dòng nào nói về nơi này" (danh sách rỗng). Không bao giờ lấy tạm bản của ngày khác.
+- **`params.carriageway` thêm vào bốn dòng tốc độ mặc định**: hai dòng của khu đông dân cư (và hai dòng ngoài khu) trước đó chỉ khác nhau ở chữ trong `context`, nên máy không chọn được. Bộ kiểm coi đó là xung đột.
+- **Ngày áp dụng luật là một cài đặt có lưu, rỗng nghĩa là theo ngày của máy**. V05-03 đọc `Settings.law_day()`. Đổi ở màn hình Luật và biển báo, không ở màn hình chọn tuyến.
+- **Hai câu trích để riêng** khi một điểm bị sửa, vì chưa có bản hợp nhất chính thức. `context`, `trigger`, `exceptions`, `effect` là lời tóm tắt của dự án nên hiện dưới nhãn "Cách trò chơi hiểu"; `evidence` chỉ dành cho V05-03 nên không hiện.
+- **Hình biển trong menu vẽ từ đúng lưới của biển ngoài đường** (`Face.draw`, cùng tấm ảnh), làm phẳng bằng `sign_picture.gdshader`. Không có bộ hình thứ hai để lệch nhau.
+- **Thư viện nói rõ mình thiếu**: số hiệu trong quy chuẩn được đếm bằng máy vào `standard_numbers.json`, câu trên màn hình tính từ hai file dữ liệu.
+
+## 2026-12-25: Sân tập và bài cơ bản (V06-01)
+
+- **Bài tập là dữ liệu** (`data/lessons/*.json`), lõi chỉ có các mảnh điều kiện nhỏ. Bài mới ghép từ mảnh đang có thì không phải sửa code; V06-02, V06-03 dùng tiếp `Session` và `Fault`.
+- **Mọi kích thước sân và mức cho phép là `[ước]`**, chọn để xe 4,96 m tập được: quỹ đạo mẫu cách cọc và xe đỗ khoảng 0,2 tới 0,7 m. Không lấy theo sân sát hạch và màn hình danh sách nói rõ điều đó.
+- **Sân là một mạng đường có thêm khóa `yard`**, không phải một cảnh Godot riêng, nên mặt đường, dốc, tải theo đoạn và va chạm dùng lại phần có sẵn. Tuyến của nó đánh dấu `internal` nên không hiện ở màn hình chọn tuyến.
+- **Lõi xét bằng hình chữ nhật của thân xe**, không bằng va chạm của Godot: tất định, test được không cần cảnh, và cọc có thể đổ mà không đẩy xe. Cọc trong cảnh chỉ diễn lại kết quả của lõi; xe đỗ và hàng rào thì xe va vào thật.
+- **"Khởi hành êm" ở bài côn hiện nghĩa là máy không chết lần nào và không đè vạch.** Chưa có mức giật tối đa: chưa có căn cứ để chọn số. Cần thì thêm một `Limit` đo gia tốc.
+- **Đề-pa lên dốc cho tụt 30 cm và chết máy một lần**; bài côn không cho chết máy lần nào.
+- **Bài quyết định hộp số và tắt hỗ trợ côn, số**, vì bật hỗ trợ thì không còn gì để tập. "Tự vào D, R" cũng tắt: giữ phanh lúc đứng yên là xe tự vào R, rồi phím phanh thành phím ga, trái với câu hướng dẫn. Đổi Cài đặt lúc đang tập chỉ có tác dụng khi rời bài.
+- **Học lái không phải một chuyến**: không gọi `trips.begin()`, chuyến đang lưu còn nguyên. GPS và phần theo dõi tuyến đứng yên vì sân không có đích.
+- **Tập lại là `world.restart()`**, cùng đường với phím về điểm đầu, nên không dựng lại cảnh. Esc ở màn kết quả cũng là tập lại, vì lượt đó đã xong.
+- **Khung hướng dẫn lệch trái** để không che gương trong, thứ phải nhìn khi lùi.
+
+## 2026-12-25: Biển khu đông dân cư, tốc độ tối thiểu, lối ra (V05-06)
+
+- **Khu đông dân cư là các đoạn có dãy nhà phố** (`zone` `trung_tam`, `dan_cu`, `ven_do`), vì QCVN 41:2024 Phụ lục D (D.17) tả khu này bằng nhà sát đường và lối ra vào dày. `ngoai_thanh` có nhà lẻ thưa dần nên nằm ngoài.
+  Ranh giới là nút `het_dai_lo`: `R.421` cho chiều ra, `R.420` cho chiều về. Phố Hàng Mây Tre là khu thứ hai, `R.420` đứng trên lối ra cao tốc. Không đặt ở các đầu cụt của mạng: đó là chỗ bản đồ dừng, phố vẫn đi tiếp;
+  cũng không đặt lại sau từng ngã tư (Điều 34.3). Vì vậy Phố Hàng Mây Tre không có `R.421`, và người chơi xuất phát đã ở trong khu.
+- **Giữ P.127 trong phố**. Khi đã có `R.420`, Thông tư 38/2024 Điều 6 tự cho 50 (hai chiều) và 60 (đường đôi), nên biển trùng mức đó không còn bắt buộc, nhưng vẫn hợp lệ. Vẫn cần nó sau đoạn 40 km/h, và ở ranh giới:
+  `P.127` 60 đứng cùng cột `R.421`, vì hết khu dân cư thì mức mặc định cao hơn 60.
+- **`R.306` đi cùng cột `P.127` ở đầu mỗi chiều cao tốc và sau chỗ nhập, tách**: Thông tư 38/2024 Điều 9 buộc cao tốc có biển tối đa và tối thiểu, Điều 34.3 của quy chuẩn buộc nhắc lại sau nút giao. Lõi báo lỗi khi số khác `min_kmh`.
+  Biển hết hiệu lực là `R.307`, thư viện chưa có và ticket không cho thêm mã thứ năm.
+- **`P.121` chỉ ở thư viện**: quy chuẩn không nói đoạn nào phải đặt, và Thông tư 38/2024 Điều 11 đã cho khoảng cách khi không có biển. Đặt lên tuyến là tự nghĩ ra một mệnh lệnh.
+- **`IE.474` rời mũi tách ra lề phải `ct_3`, trước nút tách 50 m**: Điều 47.25 đặt nó bên lề hoặc trên giá, trước lối ra. Khoảng 50 m là số [ước], quy chuẩn không cho số. `thu_nut_giao.json` đã đặt ở lề, trước nút, nên không sửa.
+
+## 2026-12-25: HUD lúc lái (V04-11)
+
+- **Mỗi thứ trên HUD phải có nguồn thật và có ích lúc đang lái.** Giới hạn tốc độ: `CarSmlRoads.locate` tại chỗ xe đang đứng, vì người chơi có thể đi khỏi tuyến; ngoài mặt đường thì ẩn, không đoán.
+  "Vượt giới hạn": so số đang hiện trên đồng hồ với số trên biển, để hai con số người chơi thấy không bao giờ trái nhau. "Phanh tay còn kéo": phanh tay của xe khi số tốc độ trên 0.
+  "Chưa bật đèn cốt": trời tối (`environment.is_night`) mà đèn chưa ở nấc cốt; đèn vị trí không soi được đường nên vẫn báo.
+- **Không báo xi nhan bật quá lâu**: lõi tự trả xi nhan theo vô lăng, không có trạng thái "đã rẽ xong", nên phải đoán. Không có dây an toàn, nhiên liệu vì game chưa có.
+- **Ghế lái chỉ có giới hạn, cảnh báo, thẻ phím.** Tốc độ, số, chỗ rẽ đã ở táp-lô và GPS; chỉ hiện ở camera sau xe, thành một cụm góc trái dưới.
+- **Mọi thứ nằm ở hai góc dưới**, chừa vùng giữa để nhìn đường và gương. Chữ dựa vào nền thẻ mờ, không dùng viền chữ.
+- **Thẻ phím chỉ giữ việc cần để xe lăn bánh**; "về điểm đầu" bỏ khỏi HUD, vẫn có trong bảng F1. Mờ sau 12 giây xe lăn bánh `[ước]`: đọc hết các thẻ khoảng 10 giây. Hiện lại sau 45 giây đứng yên `[ước]`:
+  lâu hơn lượt đỏ dài nhất trên tuyến (38 giây) để chờ đèn thì thẻ không bật lên. Hiện lại ngay khi hết tạm dừng, đổi thiết bị, đổi phím hay hộp số.
+- **Tab tắt HUD là một cài đặt** (`hud`), nhớ qua lần chơi sau; vì vậy lúc tắt có câu nhắc phím bật lại. Câu báo đã đến nơi và câu nhắc lái không thuộc HUD nên vẫn hiện.
+
+## 2026-12-25: Bộ cài và bộ gỡ, file hỏng (V09-03)
+
+- **NSIS, cài theo tài khoản.** Dựng được trên Ubuntu trong image Docker của dự án, không cần Windows hay sudo. Ghi vào HKCU và mặc định vào `%LOCALAPPDATA%\Programs\CarSML`, nên không hỏi quyền quản trị và bộ
+  tự cập nhật ghi đè được thư mục game. Không cài cho mọi tài khoản: khi đó tự cập nhật sẽ hỏng.
+- **Bộ gỡ làm theo danh sách, không xóa đệ quy.** Gói có `CarSML-files.txt` kể mọi file; bộ gỡ xóa đúng các file đó rồi các thư mục đã rỗng. Người chơi có thể đã chọn `D:\` hay để ảnh, bản mod trong thư mục game.
+  Dòng nào trỏ ra ngoài hay có ký tự đại diện thì bỏ qua. Chỉ thư mục dữ liệu `%APPDATA%\CarSML` được xóa cả cây, khi người chơi tự đánh dấu ô xóa, và không đi qua liên kết thư mục.
+- **Danh sách nằm trong gói, không do bộ cài ghi ra**, để bản giải nén từ ZIP cũng có và bộ tự cập nhật thay nó như mọi file khác. Bản mới bỏ bớt file thì lần mở đầu sau cập nhật, game chép các dòng cũ mà file còn
+  trên đĩa sang danh sách mới. Cùng lúc đó version trong mục Apps được sửa theo.
+- **Từ chối thay vì đoán**: thư mục có sẵn file trùng tên mà không phải của CarSML, thư mục nằm trong dữ liệu người chơi, game đang chạy, thiếu chỗ, đang có bản mới hơn. Đã cài rồi thì nâng cấp tại chỗ, không hỏi lại thư mục,
+  để không có hai bản mà mục Apps chỉ biết một.
+- **Nén zlib, không LZMA.** Setup 235,5 MB dựng trong khoảng 15 giây; LZMA solid 211,5 MB nhưng hơn 90 giây. Bớt 10% không đáng để mỗi lần chạy test chờ thêm.
+- **Chữ tiếng Việt của NSIS được đổi sang dạng dựng sẵn (NFC) lúc dựng**: file gốc dùng dấu tổ hợp rời, nhiều phông vẽ lệch dấu.
+- **Mọi file JSON của người chơi đi qua `system/player_file.gd`**: ghi file tạm rồi đổi tên, giữ bản ngay trước đó, file hỏng đổi tên thành `.broken-N` chứ không xóa. Trước đây file cài đặt hỏng bị ghi đè lặng lẽ.
+- **File đọc được mà có vài giá trị sai thì chỉ các giá trị đó về mặc định**, không coi cả file là hỏng và không báo. Người chơi tự xóa file là muốn về mặc định, nên bản dự phòng không chen vào.
+- **Câu báo nằm ở menu chính, không phải hộp thoại**, và mất khi bắt đầu lái: người chơi cần biết nhưng không có gì phải chọn.
+- **`--reset-settings` chỉ đưa cài đặt về mặc định**, không đụng phím, cân chỉnh vô lăng, ghế và chuyến đi: các phần đó có nút về mặc định riêng.
+- **`scripts/tests/run.py` giữ đối tượng `Popen` tới khi đọc xong mã thoát.** Bỏ nó đi thì lần `Popen` sau tự dọn tiến trình đã xong, và bộ chạy sập với `ChildProcessError` khi có bài kết thúc rất nhanh.
+
+## 2026-12-25: Game sập hiếm ở luồng dựng nhà phố (V04-10)
+
+- **Không việc nào ở luồng phụ chạm vào cây cảnh.** Dòng `propagate_notification` trên `/root` là hệ quả, như ở V02-09: trình bắt sập của Godot (`crash_handler_linuxbsd.cpp`) gửi
+  `NOTIFICATION_CRASH` từ luồng vừa sập. Thấy dòng đó thì tìm lỗi bộ nhớ, đừng tìm lời gọi node.
+- **Nguyên nhân: bảng chỉ số dùng chung `Kit._pattern` bị thay mà không giữ khóa.** Mọi lưới của phố, ngoại thành, góc phố, đèn đều lấy bảng này ở luồng phụ. Gặp lưới lớn hơn thì luồng đó
+  gán bảng mới, và Godot xóa bảng cũ ngay; luồng khác đang lấy đúng bảng đó thì tăng, giảm số đếm trên vùng nhớ đã xóa. Bộ nhớ hỏng rồi mới sập ở chỗ bất kỳ, nên ngăn xếp chỉ vào một vòng lặp
+  số học trong `house.gd`. Chú thích cũ "thay cả mảng một lần nên luồng khác đang đọc bản cũ không sao" là sai: gán một mảng trong GDScript không phải một bước.
+- **Hiếm vì bảng chỉ dài ra trong vài giây đầu sau khi mở game**, và chỗ hở chỉ là vài lệnh máy. Bảng đã đủ dài thì không ai thay nó nữa, nên mở lại cảnh trong cùng tiến trình hầu như không gặp.
+- **Lần sập gốc không có core dump**: nói nó do đúng lỗi này là suy ra từ chỗ hỏng (`house.gd _window_bay`), thời điểm và thí nghiệm đối chứng, không phải thấy tận mắt.
+- **Sửa bằng một `Mutex` quanh chỗ đọc và thay bảng**, chép phần cần dùng ở ngoài khóa. Không nạp sẵn bảng ở `warm_up`: không biết trước lưới lớn nhất, đoán thiếu thì lỗi cũ còn nguyên.
+  Không để mỗi luồng tự tính: vòng lặp GDScript đó chậm. Một khúc phố 27 m xin khóa 5 lần (0,8 lần mỗi nhà), mỗi lần khoảng 0,3 µs khi bảng đã đủ dài; chưa đo FPS.
+- **Bài `kit-threads` đưa bảng về rỗng nhiều lượt** để cửa sổ vài giây đầu lặp lại hơn nghìn lần; mã cũ sập ở cả 8 lần chạy. 200 lượt mở, rời cảnh cũng đưa bảng về rỗng trước mỗi lượt.
+
 ## 2026-12-25: Người đi bộ (V04-03)
 
 - **Người là một phần của lõi giao thông**, chạy cùng nhịp 20 Hz, nhưng có dòng số ngẫu nhiên riêng: bật hay tắt người không đổi cách sinh xe. Vỉa hè và mỗi chỗ qua đường là một lưới ô (0,3 m dọc,

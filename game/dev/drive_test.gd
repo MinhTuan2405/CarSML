@@ -9,15 +9,19 @@ extends Node
 ##        vật lý.
 ## keys   Giả lập nhấn phím qua hệ thống input của Godot: vào D, chạy, lái hai bên, phanh dừng, vào R, lùi.
 ## gamepad  Lái hết tuyến chỉ bằng sự kiện tay cầm giả (gamepad_test.gd); gamepad_parts thử từng phần của tay cầm.
+## wheel, wheel_parts  Vô lăng, bàn đạp, cần chữ H giả lập: wheel_test.gd.
 ## chase  Lái hết tuyến ở camera sau xe, đổi góc 20 lần; chase_blocks: camera tránh cột, biển, giá long môn (chase_test.gd).
 ## controls, camera, brake, manual_keys, lights  Nằm ở controls_test.gd, camera_test.gd, brake_test.gd, manual_test.gd, lights_test.gd.
 ## net_merge, net_straight, net_left, net_seams, net_view  Mạng đường có nút giao: net_test.gd.
 ## net_trip, net_traffic  Lưu giữa tuyến trên mạng rồi đi tiếp; xếp xe giao thông quanh chỗ mở lại: net_trip_test.gd.
 ## hnhp_drive, hnhp_scene, hnhp_seams, hnhp_trip, hnhp_guide, hnhp_signs  Tuyến đang chơi Hà Nội - Hải Phòng: route_test.gd, route_*_test.gd.
 ## hnhp_lamps  Đèn phanh, xi nhan, đèn ban đêm của xe do máy lái: traffic_lamps_test.gd.
+## hnhp_hud  HUD lúc lái: giới hạn tốc độ, cảnh báo, thẻ phím, phím bật tắt: hud_test.gd.
 ## signs  Biển báo, đèn tín hiệu: đủ tấm, đúng hướng, không khuất: signs_test.gd.
 ## poles, poles_ct  Đâm vào từng loại cột, cây ven đường: pole_test.gd.
 ## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
+## lessons  Năm bài ở sân tập: đạt, trượt, tập lại: lesson_test.gd.
+## open_leave  Mở và rời cảnh lái nhiều lượt, chạy tay bằng scripts/test-open-leave.sh: open_leave.gd.
 ## trip  Lưu giữa tuyến, dựng lại cảnh từ file, chạy tiếp tới đích; số sàn; file hỏng: trip_test.gd.
 
 const Main := preload("res://main.tscn")
@@ -31,19 +35,22 @@ const OTHER_TESTS := {
 	"manual_keys": "res://dev/manual_test.gd", "lights": "res://dev/lights_test.gd",
 	"chase": "res://dev/chase_test.gd", "chase_blocks": "res://dev/chase_test.gd",
 	"gamepad": "res://dev/gamepad_test.gd", "gamepad_parts": "res://dev/gamepad_test.gd",
+	"wheel": "res://dev/wheel_test.gd", "wheel_parts": "res://dev/wheel_test.gd",
 	"poles": "res://dev/pole_test.gd", "poles_ct": "res://dev/pole_test.gd",
 	"hill": "res://dev/hill_test.gd", "shifter": "res://dev/shifter_test.gd",
 	"net_merge": "res://dev/net_test.gd", "net_straight": "res://dev/net_test.gd", "net_left": "res://dev/net_test.gd",
 	"net_seams": "res://dev/net_test.gd", "net_view": "res://dev/net_test.gd",
 	"net_trip": "res://dev/net_trip_test.gd", "net_traffic": "res://dev/net_trip_test.gd",
+	"lessons": "res://dev/lesson_test.gd",
 	"trip": "res://dev/trip_test.gd", "signs": "res://dev/signs_test.gd",
 	"guide_right": "res://dev/guide_test.gd", "guide_wrong_turn": "res://dev/guide_test.gd", "guide_missed_exit": "res://dev/guide_test.gd",
 	"guide_no_way": "res://dev/guide_test.gd",
 	"stream_fast": "res://dev/stream_test.gd", "stream_lanes": "res://dev/stream_test.gd", "stream_rebuild": "res://dev/stream_test.gd",
-	"stream_quit": "res://dev/stream_test.gd",
+	"stream_quit": "res://dev/stream_test.gd", "open_leave": "res://dev/open_leave.gd",
 	"town": "res://dev/town_test.gd", "town_drive": "res://dev/town_test.gd",
 	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
 	"hnhp_traffic": "res://dev/traffic_test.gd", "hnhp_queue": "res://dev/traffic_test.gd", "hnhp_lamps": "res://dev/traffic_lamps_test.gd",
+	"hnhp_hud": "res://dev/hud_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2

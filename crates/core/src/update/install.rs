@@ -14,6 +14,7 @@
 //! ```
 
 use super::UpdateError;
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -28,6 +29,12 @@ pub const LOCK_NAME: &str = "running.lock";
 pub const HELPER_NAME: &str = "apply.cmd";
 const HELPER: &str = include_str!("apply.cmd");
 const EXE: &str = "CarSML.exe";
+/// Mọi file của gói, mỗi dòng một đường dẫn kiểu Windows, do `scripts/package/stage.sh` ghi. Bộ gỡ (`installer/carsml.nsi`) chỉ xóa file có
+/// tên trong này.
+const FILE_LIST: &str = "CarSML-files.txt";
+/// Có file này cạnh exe nghĩa là game được cài bằng bộ cài.
+#[cfg(windows)]
+const UNINSTALLER: &str = "CarSML-go-cai-dat.exe";
 
 /// Kết quả lần thay file trước, do `apply.cmd` ghi lại.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,10 +101,74 @@ pub fn take_last_run(install_dir: &Path) -> Option<LastRun> {
         Some(_) => return Some(LastRun::Broken),
         None => None,
     };
+    if last == Some(LastRun::Updated) {
+        // Hỏng thì chỉ là bộ gỡ để sót file cũ, không đáng làm hỏng việc mở game.
+        let _ = keep_old_files_listed(install_dir, &staging);
+        show_version_in_apps(install_dir);
+    }
     // Dọn không hết (file còn bị giữ) thì lần mở sau dọn tiếp.
     let _ = clear(&staging);
     last
 }
+
+/// `apply.cmd` chỉ thay những mục có trong bản mới, nên file ở tầng ngoài mà bản mới bỏ đi vẫn còn trên đĩa. Chép tên chúng từ danh sách
+/// của bản cũ sang danh sách mới để bộ gỡ vẫn biết đó là file của game.
+fn keep_old_files_listed(install_dir: &Path, staging: &Path) -> io::Result<()> {
+    let old = fs::read_to_string(staging.join("old").join(FILE_LIST))?;
+    let mut list = fs::read_to_string(install_dir.join(FILE_LIST))?;
+    let known: HashSet<String> = list.lines().map(str::to_ascii_lowercase).collect();
+    let left: Vec<&str> = old
+        .lines()
+        .filter(|line| !line.is_empty() && !known.contains(&line.to_ascii_lowercase()))
+        .filter(|line| install_dir.join(line.replace('\\', "/")).is_file())
+        .collect();
+    if left.is_empty() {
+        return Ok(());
+    }
+    for line in left {
+        list += &format!("{line}\r\n");
+    }
+    let temp = staging.join(FILE_LIST);
+    fs::write(&temp, list)?;
+    fs::rename(temp, install_dir.join(FILE_LIST))
+}
+
+/// Mục "Apps" của Windows hiện version mà bộ cài đã ghi; tự cập nhật xong thì sửa cho đúng bản đang có. Bản giải nén từ ZIP không có mục đó.
+#[cfg(windows)]
+fn show_version_in_apps(install_dir: &Path) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\CarSML";
+
+    if !install_dir.join(UNINSTALLER).is_file() {
+        return;
+    }
+    // Đường dẫn đầy đủ, để không chạy nhầm một reg.exe nằm cạnh game.
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let reg = |args: &[&str]| {
+        std::process::Command::new(format!(r"{system}\System32\reg.exe"))
+            .args(args)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    if reg(&["query", KEY]) {
+        reg(&[
+            "add",
+            KEY,
+            "/v",
+            "DisplayVersion",
+            "/d",
+            crate::VERSION,
+            "/f",
+        ]);
+    }
+}
+
+#[cfg(not(windows))]
+fn show_version_in_apps(_install_dir: &Path) {}
 
 /// Xóa thư mục tạm của lần trước. Thư mục trùng tên mà không có dấu của game thì không đụng vào.
 fn clear(staging: &Path) -> io::Result<()> {
@@ -108,7 +179,7 @@ fn clear(staging: &Path) -> io::Result<()> {
     if !marker.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            format!("{staging:?} không phải do game tạo"),
+            format!("thư mục {STAGING_DIR} không phải do game tạo"),
         ));
     }
     // state.txt xóa trước để không báo lại kết quả cũ, dấu nhận biết xóa sau cùng để lần sau còn dọn tiếp được.
@@ -210,6 +281,26 @@ mod tests {
         let staging = prepare_staging(dir.path()).unwrap();
         fs::write(staging.join(DOWNLOAD_NAME), "dở").unwrap();
         assert_eq!(take_last_run(dir.path()), None);
+        assert!(!staging.exists());
+    }
+
+    #[test]
+    fn files_dropped_by_the_new_version_stay_known_to_the_uninstaller() {
+        let dir = TempDir::new();
+        let staging = prepare_staging(dir.path()).unwrap();
+        fs::create_dir(staging.join("old")).unwrap();
+        fs::write(staging.join(STATE), "ok").unwrap();
+        // cu.txt còn trên đĩa; data của bản cũ đã được thay cả thư mục nên data\\cu.json không còn.
+        let old = "CarSML.exe\r\ncu.txt\r\ndata\\cu.json\r\n";
+        fs::write(staging.join("old").join(FILE_LIST), old).unwrap();
+        let new = "carsml.exe\r\nmoi.txt\r\n";
+        fs::write(dir.path().join(FILE_LIST), new).unwrap();
+        for file in ["CarSML.exe", "cu.txt", "moi.txt", "của người chơi.txt"] {
+            fs::write(dir.path().join(file), "").unwrap();
+        }
+        assert_eq!(take_last_run(dir.path()), Some(LastRun::Updated));
+        let list = fs::read_to_string(dir.path().join(FILE_LIST)).unwrap();
+        assert_eq!(list, format!("{new}cu.txt\r\n"));
         assert!(!staging.exists());
     }
 
