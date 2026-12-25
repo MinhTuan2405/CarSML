@@ -232,8 +232,14 @@ impl Traffic {
             });
         // Không chui vào sau lưng người chơi đang đứng.
         safe &= front.is_none_or(|f| f.slot.who != Who::Player || f.slot.v > 1.0 || f.gap > 60.0);
-        let mut cost = 0.0;
-        if let Some((slot, distance)) = self.behind(i, beside.path, u) {
+        let mut cost: f64 = 0.0;
+        // Xe gần nhất phía sau có thể đang sang làn khác: khi nó đi khỏi thì tới lượt xe sau nó, có khi là người chơi đang chạy nhanh.
+        let nearest = self.behind(i, beside.path, u, false);
+        let staying = self.behind(i, beside.path, u, true);
+        let both = nearest
+            .into_iter()
+            .chain(staying.filter(|s| nearest.is_none_or(|n| n.0.who != s.0.who)));
+        for (slot, distance) in both {
             let gap = distance - half - slot.half;
             let (style, now, dt) = match slot.who {
                 Who::Car(k) => (self.cars[k].style, self.cars[k].a, self.cars[k].dt),
@@ -241,7 +247,13 @@ impl Traffic {
             };
             let want = slot.v.max(3.0);
             let then = follow::follow(&style, slot.v, want, gap, car.v, 0.0);
-            cost = (now - then).max(0.0);
+            cost = cost.max(now - then);
+            // Người chơi không biết xe này đã chờ lâu, nên không bắt họ phanh hơn mức thường.
+            let limit = if slot.who == Who::Player {
+                SAFE_BRAKE
+            } else {
+                limit
+            };
             safe &= gap > 0.8 * style.gap
                 && then > -limit
                 && slot.v <= follow::safe(&calm(style), gap, car.v, dt);
@@ -255,8 +267,14 @@ impl Traffic {
         })
     }
 
-    /// Xe gần nhất phía sau chỗ `u` của `path`, kể cả ở các đường dẫn vào nó.
-    pub(super) fn behind(&self, i: usize, path: PathId, u: f64) -> Option<(Slot, f64)> {
+    /// Xe gần nhất phía sau chỗ `u` của `path`, kể cả ở các đường dẫn vào nó. `staying` thì không kể xe đang rời làn ấy.
+    pub(super) fn behind(
+        &self,
+        i: usize,
+        path: PathId,
+        u: f64,
+        staying: bool,
+    ) -> Option<(Slot, f64)> {
         const FAR: f64 = 180.0;
         let mut open = vec![(path, 0.0)];
         let mut best: Option<(Slot, f64)> = None;
@@ -273,8 +291,10 @@ impl Traffic {
                         }
                         Who::Player => true,
                     };
+                let leaving = matches!(s.who, Who::Car(k) if self.cars[k].path != p);
                 s.who != Who::Car(i)
                     && !self.slot_is_bike(s)
+                    && !(staying && leaving)
                     && leads_here
                     && (p != path || s.u <= u)
             });
@@ -485,5 +505,57 @@ impl Traffic {
             front.slot.slowing,
         );
         Some(car.v + a.max(-1.0) * car.dt)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::road::{LaneId, Network};
+    use crate::traffic::spec::Spec;
+    use crate::traffic::{Body, Player};
+    use std::sync::Arc;
+
+    fn read(path: &str) -> String {
+        let root = env!("CARGO_MANIFEST_DIR");
+        std::fs::read_to_string(format!("{root}/../../data/{path}")).unwrap()
+    }
+
+    /// Lỗi V04-04: xe đứng ở cuối làn nhập chỉ xét chiếc gần nhất phía sau. Chiếc ấy đang sang làn trong, và ngay sau nó người chơi chạy 75 km/h: xe
+    /// tách ra đúng lúc người chơi tới.
+    #[test]
+    fn sees_the_player_behind_a_car_that_is_leaving_the_lane() {
+        let net = Arc::new(Network::from_json(&read("roads/ha_noi_hai_phong_01.json")).unwrap());
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        let mut t = Traffic::new(net, spec, 1);
+        let segment = t.net.segment_index("ct_1").unwrap();
+        let lane = |lane| LaneId { segment, lane };
+        t.place("postvan", lane(3), 308.0, 0.0).unwrap();
+        t.place("suv", lane(2), 298.0, 2.4).unwrap();
+        let (van, leaving) = (0, 1);
+        let middle = t.cars[leaving].path;
+        t.fill_slots();
+        t.begin_change(leaving, 0, true);
+        assert_ne!(t.cars[leaving].path, middle, "xe này phải đang rời làn");
+        let curve = t.map.paths[middle].curve.clone();
+        let mut safe = |player: Option<(f64, f64)>| {
+            t.player = player.map(|(u, v)| Player {
+                body: Body {
+                    at: curve.point(u),
+                    heading: curve.heading(u),
+                    half_length: 2.48,
+                    half_width: 0.94,
+                },
+                velocity: direction(curve.heading(u)) * v,
+            });
+            t.fill_slots();
+            t.look(van, 0, true).unwrap().safe
+        };
+        assert!(safe(None), "không có ai phía sau thì được sang");
+        assert!(
+            !safe(Some((251.0, 20.8))),
+            "người chơi tới nơi trong ba giây"
+        );
+        assert!(safe(Some((120.0, 8.0))), "người chơi còn xa và chậm");
     }
 }

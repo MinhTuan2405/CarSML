@@ -42,6 +42,6 @@ shares = { sedan = 33, hatchback = 25, suv = 19, minivan = 8, pickup = 4, postva
 
 [[levels]]
 id = "un_tac"
-cars = { trung_tam = 34, dan_cu = 28, ven_do = 20, ngoai_thanh = 13, dong_trong = 6, duong_dan = 12, cao_toc = 11 }
-bikes = { trung_tam = 75, dan_cu = 62, ven_do = 45, ngoai_thanh = 24, dong_trong = 0 }
+cars = { trung_tam = 30, dan_cu = 24, ven_do = 18, ngoai_thanh = 13, dong_trong = 6, duong_dan = 12, cao_toc = 11 }
+bikes = { trung_tam = 66, dan_cu = 54, ven_do = 40, ngoai_thanh = 24, dong_trong = 0 }
 shares = { sedan = 34, hatchback = 26, suv = 19, minivan = 8, pickup = 4, postvan = 2, citybus = 7, xe_so = 50, xe_ga = 50 }

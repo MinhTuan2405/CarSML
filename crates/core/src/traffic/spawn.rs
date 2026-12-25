@@ -6,7 +6,7 @@ use super::map::{PathId, PathKind, Trail};
 use super::player::Player;
 use super::sim::{Car, TICK, Traffic, Who};
 use crate::road::LaneId;
-use crate::road::curve::{direction, right_of};
+use crate::road::curve::{direction, flat_distance, right_of};
 use crate::signals::Light;
 use crate::vehicle::Vec3;
 
@@ -16,6 +16,9 @@ const SPAWN_PERIOD: f64 = 0.4;
 const BIKE_PERIOD: f64 = 0.25;
 /// Đi xa tới chừng này giây thì ít người đi: chọn đích theo hàm mũ giảm.
 const TRIP: f64 = 300.0;
+/// Đích phải đi lâu hơn hẳn đường chim bay là đích ở sau lưng, chỉ tới được bằng cách vòng quanh khu phố `[ước]`: quá `.0` giây cộng quãng chim bay chia
+/// cho `.1` m/s. Hầu như không ai đi như vậy nên trọng số chỉ còn `.2`, đủ để xe không còn đích nào khác vẫn đi được.
+const ROUND_THE_BLOCK: (f64, f64, f64) = (30.0, 7.0, 0.01);
 /// Thiếu xe nhiều (vừa tăng mức mật độ) thì thả nhanh gấp chừng này lần.
 const HURRY: f64 = 4.0;
 /// Lúc xếp xe quanh người chơi: khoảng trống phía trước và phía sau trên cùng đường, m.
@@ -129,31 +132,45 @@ impl Traffic {
         from: Option<usize>,
     ) -> Option<usize> {
         let map = self.map.clone();
+        let time = |exit: usize| {
+            let times = lanes.iter().map(|&l| map.whole(kind, exit, l));
+            times.fold(f64::INFINITY, f64::min)
+        };
+        let from_here = lanes.first().map(|&l| map.paths[l].curve.point(0.0))?;
+        let open: Vec<(f64, bool)> = (0..map.gates.len())
+            .map(|e| {
+                let t = time(e);
+                let leads = map.gates[e].leaves && Some(e) != from && t.is_finite();
+                let weight = if leads {
+                    self.pull(e, t, from_here)
+                } else {
+                    0.0
+                };
+                (weight, self.avoided(e, t))
+            })
+            .collect();
         // Đầu cụt đang bị người chơi nhìn thì tránh, trừ khi chỉ còn những chỗ ấy.
-        let hidden = |e: usize| {
-            !self.flow.watched[e]
-                && map.gates[e].leaves
-                && lanes.iter().any(|&l| map.whole(kind, e, l).is_finite())
-        };
-        let choice = (0..map.gates.len()).any(|e| Some(e) != from && hidden(e));
-        let watched = self.flow.watched.clone();
-        let weight = |(exit, gate): (usize, &super::map::Gate)| {
-            if !gate.leaves || Some(exit) == from || (choice && watched[exit]) {
-                return 0.0;
-            }
-            let time = lanes
-                .iter()
-                .map(|&l| map.whole(kind, exit, l))
-                .fold(f64::INFINITY, f64::min);
-            gate.flow * (-time / TRIP).exp()
-        };
-        self.random.pick(map.gates.iter().enumerate().map(weight))
+        let choice = open.iter().any(|(w, seen)| *w > 0.0 && !seen);
+        let weights = open
+            .iter()
+            .map(|&(w, seen)| if choice && seen { 0.0 } else { w });
+        self.random.pick(weights)
+    }
+
+    /// Đầu cụt `exit` hút xe mạnh tới đâu, khi đứng ở `here` và còn `time` giây mới tới.
+    fn pull(&self, exit: usize, time: f64, here: Vec3) -> f64 {
+        let gate = &self.map.gates[exit];
+        let straight = flat_distance(here, self.net.nodes[gate.node].at);
+        let (extra, speed, share) = ROUND_THE_BLOCK;
+        let around = time > extra + straight / speed;
+        gate.flow * (-time / TRIP).exp() * if around { share } else { 1.0 }
     }
 
     /// Đích cũ không còn tới được từ làn đang đi: chọn đích khác, để xe không đứng chờ mãi.
     pub(super) fn choose_other_exit(&mut self, i: usize) {
         let (kind, path) = (self.cars[i].kind, self.cars[i].path);
         let map = self.map.clone();
+        let here = map.paths[path].curve.point(map.paths[path].length());
         // Xe máy hỏi khi đã ở sát vạch, không còn chỗ sang làn khác: phải đi được từ chính làn này.
         let bike = self.is_bike(i);
         let reachable = |exit: usize| {
@@ -161,15 +178,17 @@ impl Traffic {
                 && map.after(kind, exit, path).is_finite()
                 && (!bike || map.next(kind, exit, path).is_some())
         };
-        let weights = (0..map.gates.len()).map(|e| {
-            let time = map.after(kind, e, path);
-            if reachable(e) {
-                map.gates[e].flow * (-time / TRIP).exp()
-            } else {
-                0.0
-            }
-        });
-        if let Some(exit) = self.random.pick(weights) {
+        let weights: Vec<f64> = (0..map.gates.len())
+            .map(|e| {
+                let time = map.after(kind, e, path);
+                if reachable(e) {
+                    self.pull(e, time, here)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        if let Some(exit) = self.random.pick(weights.into_iter()) {
             self.cars[i].exit = exit;
         }
     }
@@ -178,16 +197,17 @@ impl Traffic {
     pub(super) fn choose_hidden_exit(&mut self, i: usize) {
         let (kind, path) = (self.cars[i].kind, self.cars[i].path);
         let map = self.map.clone();
-        let watched = self.flow.watched.clone();
-        let weights = (0..map.gates.len()).map(|e| {
-            let open = map.gates[e].leaves && !watched[e] && map.next(kind, e, path).is_some();
-            if open {
-                map.gates[e].flow * (-map.after(kind, e, path) / TRIP).exp()
-            } else {
-                0.0
-            }
-        });
-        if let Some(exit) = self.random.pick(weights) {
+        let here = map.paths[path].curve.point(map.paths[path].length());
+        let weights: Vec<f64> = (0..map.gates.len())
+            .map(|e| {
+                let time = map.after(kind, e, path);
+                let open = map.gates[e].leaves
+                    && !self.avoided(e, time)
+                    && map.next(kind, e, path).is_some();
+                if open { self.pull(e, time, here) } else { 0.0 }
+            })
+            .collect();
+        if let Some(exit) = self.random.pick(weights.into_iter()) {
             self.cars[i].exit = exit;
         }
     }

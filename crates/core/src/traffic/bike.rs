@@ -1394,14 +1394,16 @@ impl Traffic {
             };
             (&self.map.paths[next], car.u + along - here.length())
         };
-        if !matches!(path.kind, PathKind::Link(_)) || u <= 0.0 || u > path.length() {
+        let half = self.half(i);
+        // Mũi xe đã ra tới làn bên kia thì thân vẫn còn chéo.
+        let over = u > path.length() + 2.0 * half;
+        if !matches!(path.kind, PathKind::Link(_)) || u <= 0.0 || over {
             return 0.0;
         }
-        let half = self.half(i);
         let wheelbase = self.spec.vehicles[car.kind].wheelbase;
         let along = (0..=4).map(|k| {
             path.curve
-                .curvature((u - half * 0.5 * f64::from(k)).max(0.0))
+                .curvature((u - half * 0.5 * f64::from(k)).clamp(0.0, path.length()))
         });
         let most = along.fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
         most * (half * (half + wheelbase)).min(u * u) / 2.0

@@ -28,6 +28,9 @@ const TRIES: usize = 6;
 const BEFORE_LINE: f64 = 15.0;
 /// Tới gần cuối đường chừng này, m, thì bắt đầu xem người chơi có đang nhìn đầu cụt không.
 const NEAR_END: f64 = 70.0;
+/// Đầu cụt đang bị nhìn mà còn cách dưới chừng này giây chạy thoáng thì mới tránh `[ước]`: khoảng hai ngã tư. Xa hơn thì lúc xe tới nơi người chơi thường
+/// đã đi khỏi. Tránh cả những chỗ xa thì mọi xe trong phố dồn về vài đầu cụt khuất còn lại, qua một đường vòng nhỏ, và đi mãi không ra.
+const CHANGE_OF_EXIT: f64 = 40.0;
 /// Xe chờ ở cuối đường đứng cách chỗ rời mạng chừng này, m.
 const SHORT_OF_END: f64 = 0.6;
 
@@ -218,10 +221,16 @@ impl Traffic {
             // Còn đủ đường để chậm lại và báo rẽ theo hướng mới.
             let end = path.stop.map_or(path.length(), |s| s.1);
             let settled = end - car.u > super::map::preview(car.v) + 40.0;
-            if free && settled && self.flow.watched[car.exit] {
+            let seen = self.avoided(car.exit, map.after(car.kind, car.exit, car.path));
+            if free && settled && seen {
                 self.choose_hidden_exit(i);
             }
         }
+    }
+
+    /// Có nên tránh đầu cụt này không, khi còn `time` giây nữa mới tới.
+    pub(super) fn avoided(&self, exit: usize, time: f64) -> bool {
+        self.flow.watched[exit] && time < CHANGE_OF_EXIT
     }
 
     /// Người chơi còn nhìn thấy đầu cụt mà xe `i` sắp ra: còn bao xa thì phải dừng.
