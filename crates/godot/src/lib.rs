@@ -3,6 +3,7 @@
 mod car_lights;
 mod car_sim;
 mod gpu;
+mod law;
 mod roads;
 mod traffic;
 mod traffic_lamps;
