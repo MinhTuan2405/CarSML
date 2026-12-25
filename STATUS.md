@@ -42,8 +42,11 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Đổi mức đồ họa 20 lần khi đang chạy | Cuối `--drive-test stream_rebuild` | PASS: số node, object, bộ nhớ không tăng; biển, đèn, vạch, gương, đồng hồ có ở mọi mức |
 | Hình ba mức đồ họa ở ngã tư phố và cao tốc | `tools/shoot.sh quality`, đã mở ảnh xem | Đạt. Mức Thấp: chữ nhỏ trên GPS hơi nhòe, không thấy núi ở xa |
 | Mạng thử không hiện ở màn hình chọn tuyến khi mở game bình thường | `--menu-test routes` | PASS |
-| Model người và xe máy (V04-03a): 6 người đi bộ, 2 người lái, 2 xe; đủ node, clip, vật liệu, tam giác trong ngân sách; cổ chân trôi dưới 12 mm lúc đặt chân, đế giày sát đất; tay người lái ở tay cầm khi lái hết hai bên | `--people test` (trong `scripts/test.sh`), Godot headless. Chưa dựng model thì bỏ qua phần file | PASS. Chưa có hành vi: chưa ai đi trên phố trong game |
-@@STATUS_ROW@@
+| Model người và xe máy (V04-03a): 6 người đi bộ, 2 người lái, 2 xe; đủ node, clip, vật liệu, tam giác trong ngân sách; cổ chân trôi dưới 12 mm lúc đặt chân, đế giày sát đất; tay người lái ở tay cầm khi lái hết hai bên | `--people test` (trong `scripts/test.sh`), Godot headless. Chưa dựng model thì bỏ qua phần file | PASS |
+| Người đi bộ trong lõi (V04-03): 30 phút trên tuyến đang chơi ở mật độ game (90 ô tô, 130 xe máy, 150 người): không ai chạm xe, xuống đường ngoài chỗ qua, bước xuống lúc xe có đèn xanh, đi xuyên vật, chồng nhau hay kẹt; ca âm cho từng loại lỗi | `cargo test -p carsml-core --test traffic_long --test traffic_walkers` | PASS |
+| Như trên với 25 seed mỗi mức, 425 lượt, 125 lượt có người tới 250 người | `scripts/test-deep.sh traffic 52000` (2026-12-25, 8 luồng, 22 phút) | **Còn 3 lượt hỏng**, đều ở 130 ô tô, 210 xe máy, 250 người (trên mức game): 52004, 52013 xe đè nhau trong nút, 52018 nút khóa cứng. Không lỗi nào của người đi bộ. Ba lượt này, và 43018 của dải trước, chạy trên bản có thêm V04-09 (chưa vào main) thì sạch |
+| Người đi bộ trong game: hình lệch lõi 0 mm, chân trụ trượt trung bình 0,13 m/s, người ở gần có thân va chạm; tài xế máy lái hết tuyến không chạm ai; đèn vừa xanh mà còn người trên vạch thì xe xuống 0,3 m/s, tài xế không nhìn người thì chạm và lõi ghi đúng một sự kiện | `--drive-test hnhp_traffic`, `hnhp_queue`; vật trên vỉa hè khớp cảnh: `hnhp_scene` | PASS |
+| Hình người đi bộ: qua vạch trước mũi xe đang chờ đèn đỏ, đi hai chiều trên vỉa hè, đứng chờ ở bờ, ngã tư từ trên cao, cận cảnh | `TRAFFIC_VIEWS=nguoi_qua_duong,nguoi_via_he,nguoi_cho_goc_pho,nguoi_nga_tu_tren_cao,nguoi_can_canh tools/shoot.sh traffic`, đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
 | Hình người và xe máy trên phố mẫu | `tools/shoot.sh people`, 24 ảnh (có cận mặt đủ 8 người), đã mở xem và đặt cạnh `concept-01.png` | Đạt; nhìn sát thì tóc còn là khối cứng |
 | Bộ test gọn, bám yêu cầu (V04-08): mỗi bài ghi yêu cầu nó bảo vệ, ba tầng, bảng thời gian ở cuối | `scripts/test.sh` đo xen kẽ ba lượt với bản trước; số giữa. Lỗi cấy: báo cáo của ticket | PASS: `test.sh` từ 1.985 xuống 1.505 giây CPU, 209 xuống 157 giây thật; `cargo test` từ 485 xuống 110 giây CPU; `--quick` 17 giây. Lỗi cấy nào cũng có bài đỏ |
 | Bảng quy định giao thông (V05-01): 117 dòng ở `data/laws/vietnam/`, mỗi dòng có văn bản, điều khoản, hiệu lực, câu trích, URL nguồn chính thức; 46 mã biển so lại với bản màu của QCVN 41:2024 | Script dựng bảng cắt từng câu trích từ toàn văn đã tải và dừng nếu câu không có trong văn bản; mức tiền đọc từ câu đầu của khoản, điểm trừ từ khoản 16 Điều 6; `uv run tools/signs/draw_atlas.py --check` | 113 dòng đã đối chiếu, 4 chưa (lý do ghi ở từng dòng). Biển: 32 mã đã đối chiếu, 14 chưa. Nghị định 238/2026/NĐ-CP có thật, hiệu lực 15/08/2026, không đổi mức tiền hay điểm trừ của ô tô trong bảng |
@@ -308,7 +311,14 @@ Có xe máy (V04-02: 90 ô tô và 130 xe máy, trước là 90 ô tô), cùng l
 nhiều hơn một phần vì tài xế máy ở trong phố lâu hơn (khoảng 475 giây so với 333 tới 390). Các đợt khung trên 33 ms nằm ở chỗ khác nhau mỗi lần, và mọi phần của khung cùng chậm, nên coi là do máy bận; chưa đo được loạt
 nào lúc máy rảnh suốt. Lệnh vẽ nhiều nhất 2026 lên 2130; phần giao thông ở luồng chính 0,24 lên khoảng 0,7 ms.
 
-@@FPS@@
+Có người đi bộ (V04-03: 90 ô tô, 130 xe máy, 150 người), 2026-12-25, mức Cao, `--small-window`, **card RTX 3090** (các bảng trên đo ở RTX 3060, không so thẳng được). Ba cặp đo xen kẽ trong cùng một loạt; "không người" là cùng bản, tắt người:
+
+| Lệnh | Có người: trung bình (1% thấp) | Không người: trung bình (1% thấp) | Tải CPU |
+|---|---|---|---|
+| `--at pho` | 112,7 (78,0) / 119,3 (73,7) / 116,5 (84,1) | 124,5 (91,7) / 121,8 (86,6) / 132,5 (98,9) | 2-4 |
+| `--whole-route` | 128,9 (78,4) / 101,6 (49,3) / 112,5 (57,8) | 137,9 (84,5) / 125,4 (62,5) / 132,9 (82,9) | 1-4; lượt 2 có người 7-9, lượt 3 có người 9 rồi 2 |
+
+**Mức Cao vẫn trên 60 FPS trung bình ở mọi lượt.** Người lấy khoảng 0,6 ms mỗi khung ở phố. Khung trên 33 ms: 0 / 4 / 2 khi có người, 0 / 1 / 0 khi không. Chưa đo lại trên RTX 3060.
 
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
@@ -404,7 +414,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
   100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
 - **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
   cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
-  cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt.
+  cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt. Có thêm người đi bộ (V04-03) thì dải 52000 gặp
+  3 trên 25 lượt ở 130 ô tô, 210 xe máy, 250 người, 0 trên 25 khi không có người; ở mật độ game cả 25 seed từ 52000 vẫn đạt. V04-09 đã sửa ở nhánh riêng, chưa vào main.
 - Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
