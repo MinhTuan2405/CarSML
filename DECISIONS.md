@@ -673,6 +673,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Đi cạnh nhau hay không là tính từ bề rộng thật cộng khe hở** (0,25 m với ô tô, 0,3 m với xe máy khác `[ước]`), không có cờ "làn này rộng". Test dùng chính tuyến đang chơi với làn sửa còn 2,9 m làm ca ngược.
 - **Đi sau ô tô đang chậm lại thì xe máy lệch sẵn sang khe bên cạnh.** Trước đó xe tới cùng lúc với ô tô đang phanh thì dừng ngay sau đuôi, tới lúc muốn lách thì không còn đủ đường.
 - **Làn ngoài sắp hết thì xe máy vẫn đi làn ngoài** rồi theo mép đường mà nhập vào; tính như ô tô (phải đổi làn) thì trên đại lộ chỉ 65% xe máy đi thẳng ở làn ngoài, nay 85%.
+- **Ô tô xi nhan rẽ phải thì xe máy còn ở hẳn sau đuôi nó và phanh êm kịp phải ở lại phía sau**; xe máy đã ở ngang hoặc không kịp phanh thì ô tô nhường. Cả hai bên hỏi cùng một hàm (`held_off`) nên không
+  bao giờ cùng chờ nhau.
 - **Hai loại mép đường**: mép mềm là phần xe máy tự chọn đi (trong nút thì ở lại làn mình), mép cứng là bó vỉa. Chỉ mép cứng mới bắt xe đứng lại; dùng chung một mép thì hai xe cạnh nhau trong nút chờ nhau mãi.
   Cách bó vỉa ít nhất 0,15 m, cách hộ lan 0,35 m.
 - **Gỡ kẹt bằng đổi lượt**: xe máy vượt lên trước mặt xe được cấp quyền vào nút sớm hơn, rồi dừng nhường xe hướng khác có lượt ở giữa, là ba bên chờ vòng tròn. Khi tất cả đã đứng yên thì xe đầu hàng và xe
@@ -680,6 +682,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Ô tô bật xi nhan 3,0 giây rồi mới sang làn, xe máy 1,5 giây** `[ước]`. Xe máy dời ngang chậm, từ sát lề còn hơn hai giây nữa bánh mới tới vạch. Lõi chưa có kiểu tránh gấp nào sang làn sớm hơn mức này
   nên chưa có sự kiện cho việc đó; V04-05 thêm tình huống gấp thì phải kèm sự kiện.
 - **Điểm mù chỉ được ghi lại** (`Event::BlindSpot`, tín hiệu `blind_spot` của `traffic.gd`), chưa ai dùng: cho V04-05 và v0.5.
-- **Hình có hai bản**. Bản xa nướng xe và người thành một lưới đứng yên, dùng chung cho cả đàn, cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
+- **Hình có hai bản**. Bản xa nướng xe, người và đèn thành **một mặt lưới, một vật liệu** (`bike_far.gdshader`), màu sơn, màu áo, đèn sáng là tham số riêng từng xe: bản đầu để mỗi phần một mặt lưới và đèn riêng
+  thì phố mất hơn 20 FPS. Bản này đứng yên, dùng chung cho cả đàn, cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
   kho chung và mỗi khung hình ráp thêm nhiều nhất một. Kiểu xe, người, màu áo lấy từ seed của chuyến và số của xe.
-- **Đèn trước xe máy luôn bật, cả ban ngày**; đèn đuôi, xi nhan dùng lại `car_lamps.gd`.
+- **Đèn trước xe máy luôn bật, cả ban ngày**; đèn của bản gần và quầng sáng dùng lại `car_lamps.gd`.
+- **`traffic.gd` giữ sẵn hình và hình va chạm của từng xe trong thân xe (`Shell`)** thay vì hỏi cây node ở mỗi khung hình: phần đặt 220 xe giảm từ 0,8 xuống khoảng 0,3 ms.

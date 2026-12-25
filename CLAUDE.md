@@ -108,7 +108,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `player/gps.gd`, `player/gps_face.gd` | Màn hình GPS giữa táp-lô: bản đồ; các dải chữ. `content()` là điều đang nói, `press()` nhận phím `gps_*` |
 | `traffic/traffic.gd` | Xe do máy lái: chạy `CarSmlTraffic`, vẽ và đặt thân va chạm. `cars()` là id -> thân xe, `core.car(id)` là trạng thái; `restart()` rải lại xe quanh người chơi; `amount = 0` rồi `restart()` là đường trống; `bikes` là số xe máy, `is_bike(id)`, tín hiệu `blind_spot` |
 | `traffic/car_model.gd` | Hình một xe do máy lái, bánh quay khi ở gần |
-| `traffic/bike_model.gd`, `traffic/bike_rig.gd` | Hình một xe máy có một hoặc hai người: bản xa nướng thành một lưới (cũng là bóng đổ và hình trong gương); bản gần có xương, bánh quay, ghi đông lái, nghiêng khi vào cua |
+| `traffic/bike_model.gd`, `traffic/bike_rig.gd` | Hình một xe máy có một hoặc hai người: bản xa nướng thành một mặt lưới gồm cả đèn, vẽ bằng `bike_far.gdshader` (cũng là bóng đổ và hình trong gương); bản gần có xương, bánh quay, ghi đông lái, nghiêng khi vào cua |
 | `traffic/car_lamps.gd` | Đèn của xe do máy lái: gộp các mặt `Lamp_*` của model thành một lưới, đèn nào sáng là tham số riêng từng xe (`lit`); `car_lamps.gdshader` kính đèn, `car_halo.gdshader` quầng sáng ban đêm. Ngưỡng đèn phanh, nhịp nháy ở `crates/godot/src/traffic_lamps.rs` |
 | `traffic/car_beams.gd` | Vệt sáng trên mặt đường lúc trời tối, chỉ cho vài xe gần nhất (`MOST`) |
 | `ui/hud.gd` | Chữ trên màn hình; tốc độ và số đang gài khi ở camera sau xe |
