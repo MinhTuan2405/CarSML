@@ -827,6 +827,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   chỗ rộng. Ưu tiên theo từng người thì đám đông lẫn lộn kẹt mãi. Hai người lách qua nhau gần nhất 0,28 m giữa hai tâm `[ước]`: nghiêng vai chứ không xuyên nhau.
 - **Người đã bị chặn thì được bước sát người khác, miễn là tới ô kế trước khi chạm.** Lúc đi thường, ai cũng chậm lại khi có người trong 0,34 m phía trước, kể cả đứng chéo. Áp luật đó cho người đang gỡ mình ra khỏi
   đám đông thì ô trống tìm được cũng không bước tới được: bốn người vừa lên bờ từng khóa nhau hơn 240 giây (tầng sâu, seed 43022). Khoảng cách tối thiểu giữa hai người vẫn giữ nguyên.
+- **Người qua đường mà xe đứng chắn sát trước mặt thì lùi vài bước rồi vòng qua xe; xe chắn hết vạch thì sau 8 giây `[ước]` quay về bờ cũ.** Trước đó họ đứng đợi xe đi, còn xe thì đứng nhường họ: một lượt thử hai bên
+  đợi nhau hơn 300 giây. Áp cho cả xe do máy lái lẫn xe người chơi.
 - **Pha cho người đi bộ suy từ đèn của xe**: bước xuống khi mọi làn cắt vạch đều không xanh và còn đủ giờ qua hết, hay qua tới dải phân cách đủ rộng. Chưa có đèn cho người đi bộ; muốn có thì cần model đèn và một ticket riêng.
 - **Người và xe rẽ thay phiên nhau theo chu kỳ đèn.** Hai bên được đi cùng một lúc, và phố ngang chỉ xanh 18 giây, nên người qua đại lộ không ngớt thì xe rẽ không bao giờ đi được (tầng sâu, seed 43003: hơn 240
   giây). Xe đã đứng cộng lại quá 8 giây `[ước]` vì người thì một chu kỳ người ở lại trên vỉa hè trong lúc xe ấy xanh, chu kỳ sau người đi. Đã cân nhắc "ai chờ lâu hơn đi trước": dòng người đều thì lúc nào cũng có
@@ -839,3 +841,6 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Xe máy không rẽ cắt qua đầu người chơi đang đi cạnh**: lỗi có từ V04-02, lộ ra khi có người đi bộ làm dòng xe chậm lại. Nó giữ hay trả lượt vào nút như ô tô nhường xe máy bên phải (`is_hooked`).
 - **Tài xế máy của test nhìn cả người** (`dev/traffic_sense.gd`). Trên tuyến này vạch nào cũng có đèn, nên gặp người trước mũi xe lúc xanh là chuyện may rủi; ca "đèn vừa xanh mà còn người trên vạch" được dựng riêng ở
   `hnhp_queue`, kèm ca âm là tài xế không nhìn.
+- **Bài lái giữa dòng xe thì tài xế máy phải nhận `traffic`.** `hnhp_guide` và quãng vào phố của `hnhp_trip` từng chỉ nhìn đèn: mỗi lượt húc 26 đến 35 lần, kẹt giữa hàng chờ. Mặt đường tải bằng luồng phụ nên tốc độ xe
+  người chơi có thể lệch cỡ 10⁻¹⁰ m/s giữa hai lượt cùng seed; các cú húc khuếch đại nó thành lệch 100 giây. Lõi giao thông vẫn tất định theo seed và theo chỗ của người chơi. Không ép Godot tất định từng bit: tài xế
+  không húc ai thì mười lượt liền cùng một thời gian.

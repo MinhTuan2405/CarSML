@@ -1,7 +1,7 @@
 //! Qua đường: lúc nào được bước xuống, xe phải thấy gì, và làm gì khi có xe tới quá gần.
 
 use super::spawn::Avoid;
-use super::ways::{ALONG, ASIDE, CrossLane, Crossing, RADIUS, Way, Ways};
+use super::ways::{ALONG, ASIDE, Cell, CrossLane, Crossing, RADIUS, Way, Ways};
 use super::{Doing, Go, People, TOUCH, Walker, around};
 use crate::road::curve::{direction, flat_distance, heading_of, right_of, wrap};
 use crate::signals::Light;
@@ -27,6 +27,11 @@ const ASK_AT_LIGHTS: f64 = 1.5;
 /// Chờ mãi không qua được thì đi đường khác, giây [ước]: giữa đoạn, và ở vạch (hơn một chu kỳ đèn).
 const GIVE_UP: f64 = 40.0;
 const GIVE_UP_AT_ZEBRA: f64 = 150.0;
+/// Giữa đường mà xe đứng chắn trước mặt: sau chừng này giây thì lùi mà vòng, tìm lối cách nhiều nhất chừng ấy hàng; chừng này giây vẫn không có lối
+/// thì quay về bờ cũ. [ước]
+const BACK_OUT: f64 = 0.5;
+const BACK_ROWS: i32 = 12;
+const GIVE_UP_ON_THE_ROAD: f64 = 8.0;
 /// Xe đang phanh hơn mức này (m/s²) mới dừng kịp thì người chưa vào phần đường nó sẽ quét qua sẽ không vào.
 const TOO_HARD: f64 = 3.5;
 /// Vạch đi bộ rộng nhất, m; dùng để tính xe qua hết vạch mất bao lâu.
@@ -270,7 +275,46 @@ impl Traffic {
         w.next = self.choose(way, people, w, left as usize, None, side, &walls);
         if w.next.is_none() {
             w.blocked += TICK;
+            if w.blocked > BACK_OUT {
+                w.next = self.back_out(way, people, w, left as usize, side, &walls);
+            }
+            // Xe nhường mình mà mình đợi xe thì hai bên đợi nhau mãi.
+            if w.next.is_none() && w.blocked > GIVE_UP_ON_THE_ROAD {
+                w.blocked = 0.0;
+                self.head_for(ways, w, from);
+            }
         }
+    }
+
+    /// Xe dừng sát trước mặt thì từ ô đang đứng không bước chéo qua đầu hay đuôi nó được nữa: lùi một hàng, nếu lùi vài hàng thì có lối vòng.
+    fn back_out(
+        &self,
+        way: &Way,
+        people: &People,
+        w: &Walker,
+        left: usize,
+        habit: f64,
+        walls: &[Body],
+    ) -> Option<Cell> {
+        let mut from = w.clone();
+        let mut first = None;
+        for n in 1..=BACK_ROWS {
+            from.cell.0 = way.step(w.cell.0, -w.dir * n)?;
+            from.at = way.point(from.cell);
+            let blocked = |b: &Body| b.distance(from.at) < RADIUS + TOUCH;
+            if !way.is_free(from.cell) || walls.iter().any(blocked) {
+                return None;
+            }
+            let first = *first.get_or_insert(from.cell);
+            let rows = left + n as usize;
+            if self
+                .choose(way, people, &from, rows, None, habit, walls)
+                .is_some()
+            {
+                return Some(first);
+            }
+        }
+        None
     }
 
     /// Thân các xe, kể cả người chơi, quanh một chỗ mà `counts(thân, tốc độ)` cho qua.
@@ -471,13 +515,18 @@ impl Traffic {
     /// Bị chạm giữa đường thì quay về bờ gần hơn, tới đó mới tính đi đâu tiếp; đang trên vỉa hè thì lùi vào phía nhà.
     pub(super) fn turn_to_nearer_side(&self, ways: &Ways, w: &mut Walker) {
         w.habit = 1.0;
-        let Some(go) = &mut w.go else { return };
+        let Some(go) = w.go else { return };
         let c = &ways.crossings[go.crossing];
         let x = c.x_of(&ways.ways[c.way], w.at);
-        let last = c.stages.len() - 1;
-        let to_left = x - c.stages[0].0 < c.stages[last].1 - x;
-        let (side, until) = if to_left { (0, 0) } else { (1, last) };
-        go.until = Some(until);
+        let to_left = x - c.stages[0].0 < c.stages[c.stages.len() - 1].1 - x;
+        self.head_for(ways, w, usize::from(!to_left));
+    }
+
+    /// Đang giữa đường: đi về bờ `side`, tới đó mới tính đi đâu tiếp.
+    fn head_for(&self, ways: &Ways, w: &mut Walker, side: usize) {
+        let Some(go) = &mut w.go else { return };
+        let c = &ways.crossings[go.crossing];
+        go.until = Some(if side == 0 { 0 } else { c.stages.len() - 1 });
         w.legs = vec![(go.crossing, 1 - side)];
         let (way, row) = c.landings[side];
         w.goal = (

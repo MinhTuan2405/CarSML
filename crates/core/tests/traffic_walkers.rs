@@ -538,6 +538,43 @@ fn people_step_aside_for_each_other_and_for_posts() {
     );
 }
 
+/// Xe người chơi rẽ vào `dai_lo_3` rồi dừng ngay trước mặt một người đang qua, và đứng đó nhường: người ấy lùi một bước mà vòng qua đầu xe; xe chắn
+/// hết vạch thì quay về bờ cũ. Không ai đứng mãi giữa đường. Chỗ xe và người lấy từ một lượt `drive-hnhp_guide`: họ đợi nhau hơn 300 giây.
+#[test]
+fn someone_cut_off_by_a_standing_player_does_not_wait_forever() {
+    for (forward, gets_across) in [(0.0, true), (1.6, false)] {
+        let mut t = empty(HNHP);
+        let red = when(&t.net, "dai_lo_2", Turn::Straight, Light::Red, 15.0);
+        t.clear(1, red);
+        let c = zebra(&t, "dai_lo_3", "nga_tu_3");
+        let id = person(
+            &mut t,
+            MAN,
+            ("dai_lo_3", -1, c.s),
+            0.5,
+            ("dai_lo_3", 1, c.s + 40.0),
+        );
+        let heading = 0.9868_f64.atan2(0.1619);
+        let (mut me, mut off_the_road) = (None, None);
+        let mut crowd = Crowd::new();
+        let start = t.time();
+        for i in 1..=(60.0 / TICK) as usize {
+            t.step(start + i as f64 * TICK, me);
+            crowd.look(&t, me);
+            let w = t.walker(id).unwrap();
+            if me.is_none() && w.is_crossing() && w.at.z > 264.9 {
+                let at = Vec3::new(941.777, 0.0, 266.756) + direction(heading) * forward;
+                me = Some(player(at, heading, 0.0));
+            } else if me.is_some() && !w.is_crossing() {
+                off_the_road = Some(x_of(&t, id) > 0.0);
+                break;
+            }
+        }
+        assert_eq!(off_the_road, Some(gets_across), "xe tiến {forward} m");
+        crowd.finish();
+    }
+}
+
 /// Bốn người vừa sang đường lên bờ ở chỗ hẹp cạnh cột (`dai_lo_2`, bờ của vạch ở `nga_tu_2`), đứng sát nhau, người muốn đi lên kẻ muốn đi xuống: ai
 /// cũng gỡ ra được. Chỗ đứng lấy đúng từ lượt sâu 43022, nơi họ đứng sững hơn 240 giây dù quanh đó trống.
 #[test]
