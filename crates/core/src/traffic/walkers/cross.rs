@@ -1,7 +1,7 @@
 //! Qua đường: lúc nào được bước xuống, xe phải thấy gì, và làm gì khi có xe tới quá gần.
 
 use super::spawn::Avoid;
-use super::ways::{ALONG, ASIDE, CrossLane, Crossing, RADIUS, Way, Ways};
+use super::ways::{ALONG, ASIDE, Cell, CrossLane, Crossing, RADIUS, Way, Ways};
 use super::{Doing, Go, People, TOUCH, Walker, around};
 use crate::road::curve::{direction, flat_distance, heading_of, right_of, wrap};
 use crate::signals::Light;
@@ -27,6 +27,11 @@ const ASK_AT_LIGHTS: f64 = 1.5;
 /// Chờ mãi không qua được thì đi đường khác, giây [ước]: giữa đoạn, và ở vạch (hơn một chu kỳ đèn).
 const GIVE_UP: f64 = 40.0;
 const GIVE_UP_AT_ZEBRA: f64 = 150.0;
+/// Giữa đường mà xe đứng chắn trước mặt: sau chừng này giây thì lùi mà vòng, tìm lối cách nhiều nhất chừng ấy hàng; chừng này giây vẫn không có lối
+/// thì quay về bờ cũ. [ước]
+const BACK_OUT: f64 = 0.5;
+const BACK_ROWS: i32 = 12;
+const GIVE_UP_ON_THE_ROAD: f64 = 8.0;
 /// Xe đang phanh hơn mức này (m/s²) mới dừng kịp thì người chưa vào phần đường nó sẽ quét qua sẽ không vào.
 const TOO_HARD: f64 = 3.5;
 /// Vạch đi bộ rộng nhất, m; dùng để tính xe qua hết vạch mất bao lâu.
@@ -78,8 +83,9 @@ impl Traffic {
         let way = &ways.ways[c.way];
         let dir = dir_from(from);
         if w.doing != Doing::Wait {
-            (w.doing, w.waited, w.blocked) = (Doing::Wait, 0.0, 0.0);
+            (w.doing, w.blocked) = (Doing::Wait, 0.0);
         }
+        // Chỉ về 0 khi sang tới nơi hay đổi đường: trả lượt mãi (`step_back_from_kerb`) thì vẫn phải tới lúc đi đường khác.
         w.waited += TICK;
         let across = (way.rows[way.rows.len() - 1].at - way.rows[0].at) * f64::from(dir);
         let turn = wrap(heading_of(across) - w.heading);
@@ -101,7 +107,7 @@ impl Traffic {
                 crossing,
                 until: Some(until),
             });
-            (on.doing, on.asks, on.waited, on.blocked) = (Doing::Cross, false, 0.0, 0.0);
+            (on.doing, on.asks, on.blocked) = (Doing::Cross, false, 0.0);
             self.decide_on_the_road(ways, people, &mut on);
             // Có xe đứng chắn hết vạch thì ở lại trên vỉa hè.
             if on.next.is_some() {
@@ -171,7 +177,7 @@ impl Traffic {
         match ways.join(way, w.at) {
             Some(cell) if on_kerb => {
                 (w.way, w.cell, w.next, w.go) = (way, cell, Some(cell), None);
-                (w.doing, w.waited, w.hurry) = (Doing::Wait, 0.0, false);
+                (w.doing, w.hurry) = (Doing::Wait, false);
                 true
             }
             _ => false,
@@ -270,7 +276,46 @@ impl Traffic {
         w.next = self.choose(way, people, w, left as usize, None, side, &walls);
         if w.next.is_none() {
             w.blocked += TICK;
+            if w.blocked > BACK_OUT {
+                w.next = self.back_out(way, people, w, left as usize, side, &walls);
+            }
+            // Xe nhường mình mà mình đợi xe thì hai bên đợi nhau mãi.
+            if w.next.is_none() && w.blocked > GIVE_UP_ON_THE_ROAD {
+                w.blocked = 0.0;
+                self.head_for(ways, w, from);
+            }
         }
+    }
+
+    /// Xe dừng sát trước mặt thì từ ô đang đứng không bước chéo qua đầu hay đuôi nó được nữa: lùi một hàng, nếu lùi vài hàng thì có lối vòng.
+    fn back_out(
+        &self,
+        way: &Way,
+        people: &People,
+        w: &Walker,
+        left: usize,
+        habit: f64,
+        walls: &[Body],
+    ) -> Option<Cell> {
+        let mut from = w.clone();
+        let mut first = None;
+        for n in 1..=BACK_ROWS {
+            from.cell.0 = way.step(w.cell.0, -w.dir * n)?;
+            from.at = way.point(from.cell);
+            let blocked = |b: &Body| b.distance(from.at) < RADIUS + TOUCH;
+            if !way.is_free(from.cell) || walls.iter().any(blocked) {
+                return None;
+            }
+            let first = *first.get_or_insert(from.cell);
+            let rows = left + n as usize;
+            if self
+                .choose(way, people, &from, rows, None, habit, walls)
+                .is_some()
+            {
+                return Some(first);
+            }
+        }
+        None
     }
 
     /// Thân các xe, kể cả người chơi, quanh một chỗ mà `counts(thân, tốc độ)` cho qua.
@@ -471,13 +516,18 @@ impl Traffic {
     /// Bị chạm giữa đường thì quay về bờ gần hơn, tới đó mới tính đi đâu tiếp; đang trên vỉa hè thì lùi vào phía nhà.
     pub(super) fn turn_to_nearer_side(&self, ways: &Ways, w: &mut Walker) {
         w.habit = 1.0;
-        let Some(go) = &mut w.go else { return };
+        let Some(go) = w.go else { return };
         let c = &ways.crossings[go.crossing];
         let x = c.x_of(&ways.ways[c.way], w.at);
-        let last = c.stages.len() - 1;
-        let to_left = x - c.stages[0].0 < c.stages[last].1 - x;
-        let (side, until) = if to_left { (0, 0) } else { (1, last) };
-        go.until = Some(until);
+        let to_left = x - c.stages[0].0 < c.stages[c.stages.len() - 1].1 - x;
+        self.head_for(ways, w, usize::from(!to_left));
+    }
+
+    /// Đang giữa đường: đi về bờ `side`, tới đó mới tính đi đâu tiếp.
+    fn head_for(&self, ways: &Ways, w: &mut Walker, side: usize) {
+        let Some(go) = &mut w.go else { return };
+        let c = &ways.crossings[go.crossing];
+        go.until = Some(if side == 0 { 0 } else { c.stages.len() - 1 });
         w.legs = vec![(go.crossing, 1 - side)];
         let (way, row) = c.landings[side];
         w.goal = (
@@ -798,5 +848,31 @@ mod tests {
             assert!(!(released && green && on_road), "bước xuống lúc xe xanh");
         }
         assert!(released);
+    }
+
+    /// Lỗi seed 61023: người đi chậm mỗi lần được bước xuống lại bị chắn ở mép bờ rồi phải trả lượt, và mỗi lần trả lượt thì đồng hồ chờ về 0, nên đứng
+    /// hơn 240 giây mà không bao giờ tới lúc đi đường khác.
+    #[test]
+    fn someone_turned_back_at_the_kerb_every_time_goes_another_way() {
+        let (mut t, crossing) = empty("pho_1", "nga_tu_1");
+        someone_at(&mut t, crossing);
+        let mut turns = 0;
+        let mut held = None;
+        for i in 1..=(1.6 * GIVE_UP_AT_ZEBRA / TICK) as usize {
+            t.step(i as f64 * TICK, None);
+            let w = &mut t.people.list[0];
+            if w.legs.first().is_none_or(|l| l.0 != crossing) {
+                assert!(turns >= 2, "mới trả lượt {turns} lần");
+                return;
+            }
+            // Mỗi lần được bước thì có người chắn ngay trước mặt.
+            if w.go.is_some() {
+                let (at, cell) = *held.get_or_insert((w.at, w.cell));
+                (w.at, w.cell, w.next, w.v) = (at, cell, Some(cell), 0.0);
+            } else if held.take().is_some() {
+                turns += 1;
+            }
+        }
+        panic!("vẫn chờ ở đó sau {turns} lần trả lượt");
     }
 }

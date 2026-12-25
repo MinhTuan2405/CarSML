@@ -29,7 +29,7 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 |---|---|---|---|---|---|---|
 | `smoke-linux` | 2 | 1 | 1 | yêu cầu | V01-01 "một hàm Rust chạy được trong Godot trên Linux"; mỗi hàm của cầu nối một dòng kiểm | Giữ; chạy cả ở tầng nhanh |
 | `drive-hnhp_traffic` | 118 | 119 | 93 | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm xe nào; V04-03: phố có người trên vỉa hè và qua đường, không chạm ai; không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03 | Giữ, dài vì phải đi hết tuyến. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
-| `drive-hnhp_guide` | 64 | 68 | 63 | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive`. Bớt ít: 62 xuống 55 giây CPU khi chạy riêng |
+| `drive-hnhp_guide` | 64 | 68 | 63 | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive`. Bớt ít: 62 xuống 55 giây CPU khi chạy riêng. Tài xế nhìn xe và người (V04-03), nên cùng seed thì cùng thời gian |
 | `drive-hnhp_drive` | 48 | 48 | 45 | yêu cầu | V03-03 "lái được từ bãi đỗ đến lối ra": đúng làn, dừng đèn đỏ, không vấp, không rời đường | Giữ, dài vì phải đi hết tuyến |
 | `drive-hnhp_queue` | 69 | 79 | 47 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên; V04-03: hình người đúng chỗ, chân không trượt, người ở gần có thân va chạm, tài xế máy chờ người còn trên vạch lúc đèn sang xanh, tài xế không nhìn (ca âm) thì chạm và game ghi sự kiện | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
 | `drive-hnhp_trip` | 40 | 70 | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
@@ -162,6 +162,7 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::junction::tests::three_vehicles_waiting_in_a_circle_change_turns` | 0,1 | chắn lỗi cũ | V04-02: ô tô, xe máy và xe hướng khác chờ nhau thành vòng trong nút thì đổi lượt (V04-08 thêm: lỗi cấy cho thấy chưa bài bắt buộc nào giữ) |
 | `traffic::walkers::cross::tests::people_and_a_turning_car_take_turns` | 0,6 | chắn lỗi cũ | V04-03, seed 43003: phố ngang chỉ xanh 18 giây, đúng lúc đó ai cũng qua đại lộ, xe rẽ đứng quá 240 giây; nay thay phiên từng chu kỳ |
 | `traffic::walkers::cross::tests::someone_held_up_at_the_kerb_asks_the_lights_again` | 0,5 | chắn lỗi cũ | V04-03, seed 43004: bị đám đông chắn ở mép bờ, tới lúc trống lối thì bước ra khi xe đang xanh |
+| `traffic::walkers::cross::tests::someone_turned_back_at_the_kerb_every_time_goes_another_way` | <1 | chắn lỗi cũ | "Không kẹt": người bị chắn ở mép bờ mỗi lần được bước xuống từng đứng quá 240 giây, vì đồng hồ chờ về 0 mỗi lần trả lượt (seed sâu 61023) |
 | `traffic::sim::tests::a_car_does_not_keep_an_older_grant_than_the_one_ahead` | 0,5 | chắn lỗi cũ | V04-01: chờ vòng tròn ở nút giao, DECISIONS "Ô tô, xe tải, xe buýt tự chạy" |
 | `traffic::sim::tests::a_long_vehicle_swings_out_no_more_than_expected` | 0,1 | chắn lỗi cũ | V04-01: xe buýt vượt xe dừng giữa lúc đổi làn quẹt đuôi |
 | `traffic::spawn::tests::random_numbers_follow_the_weights_and_the_seed` | <0,1 | yêu cầu | Mục 25: tỉ lệ loại xe; tất định theo seed |
@@ -560,6 +561,7 @@ V04-03 "người sang đường tránh xe, không đi xuyên vật"; mục 25, 2
 | `a_touch_is_recorded_and_the_person_goes_back_to_the_kerb` | <1 | yêu cầu | Mục 27: chạm người thì ghi đúng một sự kiện, người đứng lại rồi về bờ, không kết luận lỗi |
 | `a_crowded_corner_does_not_spill_onto_the_road` | 2 | chắn lỗi cũ | Góc phố quá đông: người vừa qua tới bờ lách qua lách lại, chân từng thò xuống lòng đường lúc xe xanh |
 | `a_knot_on_the_kerb_comes_undone` | <1 | chắn lỗi cũ | "Không kẹt": bốn người lên bờ sát nhau ở chỗ hẹp cạnh cột từng khóa nhau hơn 240 giây (seed sâu 43022) |
+| `someone_cut_off_by_a_standing_player_does_not_wait_forever` | <1 | chắn lỗi cũ | "Không kẹt": xe người chơi dừng sát trước mặt người đang qua đường mà nhường, hai bên từng đợi nhau hơn 300 giây; người phải vòng qua đầu xe, hay quay về bờ khi xe chắn hết vạch |
 | `cars_ignore_someone_standing_on_the_sidewalk` | <1 | yêu cầu | Xe không phanh vì người đứng trên vỉa hè |
 | `cars_stop_for_someone_waiting_where_no_lights_are` | <1 | yêu cầu | Vạch không đèn: xe nhường người chờ |
 | `nobody_appears_or_vanishes_near_the_player` | <1 | yêu cầu | Không ai hiện ra, biến mất trong 60 m quanh người chơi |
