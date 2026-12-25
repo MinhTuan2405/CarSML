@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V04-09.
 
 ## Đã kiểm chứng
 
@@ -22,6 +22,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Như trên với 25 seed khác, 150 lượt | `many_more_seeds`, nay là `scripts/test-deep.sh traffic 700` | PASS ở năm khoảng seed đã thử; đứng lâu nhất 99 giây, là hàng chờ đèn đỏ |
 | Xe máy đi chung với ô tô (V04-02): 30 phút mô phỏng trên ba mạng, ba seed, hai mật độ (tuyến đang chơi 80 ô tô và 130 xe máy, 130 và 210); hộp thân xe có hướng của ô tô, xe máy, người chơi đứng yên | `cargo test -p carsml-core --test traffic_long --test traffic`; bộ kiểm có ca âm cho hộp hẹp và cho xi nhan | PASS: không chồng nhau, không vượt đỏ, không kẹt, không xe máy nào lên đường dẫn hay cao tốc |
 | Như trên với 28 seed khác, 308 lượt mỗi dải (nửa ít nửa đông, có và không có xe máy) | `many_more_seeds`, nay là `scripts/test-deep.sh traffic 9100`, rồi `12000` | PASS cả 616 lượt; đứng lâu nhất 122 giây, phanh gấp nhất 9,5 m/s²; ô tô sang làn 485.045 lần, xi nhan trước ít nhất 3,0 giây; xe máy 143.541 lần, ít nhất 1,6 giây. Dải 9100 từng bắt được một làn đứng 60 giây (seed 9113), đã sửa, ca nhỏ ở `traffic_bikes.rs` |
+| Ba lỗi hiếm ở mật độ cao (V04-09): xe buýt rẽ trái đè lên xe máy rẽ phải; nút không đèn khóa cứng; mũi xe buýt văng vào xe máy đi ngang hàng ở khúc cong | `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`, `one thu_chi_duong 90 130 20006`, `... 20016`, `one thu_nut_giao 80 120 30000`; ba ca nhỏ trong `junction.rs`, một trong `traffic_bikes.rs`, đỏ với mã cũ; `scripts/test-deep.sh traffic 31000` | PASS: bốn lượt chạy lại đều sạch; dải 31000 sạch cả 300 lượt 30 phút, đứng lâu nhất 125 giây, phanh gấp nhất 9,5 m/s². Ca thứ ba do dải 30000 tìm ra (1 trên 300) |
 | Từng thói quen của xe máy: vượt ô tô bò ở làn rộng, không vượt ở làn hẹp; đi song song; luồn lên vạch ở lề và giữa hai hàng xe, đứng lại khi khe hẹp; dồn ở vạch rồi đi trước ô tô; ô tô rẽ phải nhường xe máy bên phải, còn xe máy ở sau đuôi ô tô đang xi nhan phải thì không len vào; rẽ trái từ lề; không chui vào khe hẹp bên phải người chơi; ghi điểm mù một lần; người chơi quệt đuôi xe máy đang lướt qua thì được báo là va chạm | `cargo test -p carsml-core --test traffic_bikes` | PASS |
 | Trong game: xe máy có trên phố, đại lộ, ngoại thành, không có trên đường dẫn và cao tốc; đứng ở vạch khi đèn đỏ tại ba ngã tư; hình nằm đúng chỗ lõi nói; tài xế máy đi hết tuyến không chạm ai | `--drive-test hnhp_traffic`, `hnhp_queue` | PASS: hình lệch lõi nhiều nhất 4 cm; 25 lần xe máy ở điểm mù quá một giây được báo |
 | Hình xe máy: chờ đèn đỏ với xe máy hai bên và phía trước, gương trái, sát lề phố, hàng chờ từ trên cao, chở hai người | `tools/shoot.sh traffic` (`TRAFFIC_VIEWS=xe_may_den_do,...`), đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
@@ -363,9 +364,6 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
-- **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
-  cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
-  cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt.
 - Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.

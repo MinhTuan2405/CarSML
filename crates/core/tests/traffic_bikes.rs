@@ -144,6 +144,46 @@ fn keeps_station_beside_a_moving_car_without_either_braking() {
 }
 
 /// Hai hàng ô tô chờ đèn đỏ, một xe máy tới sau cùng.
+/// V04-09, seed 30000: xe máy lách ở vạch giữa hai làn, dọc hàng xe đang bò; xe buýt chạy ngang hông nó tới khúc cong trái thì mũi văng sang.
+#[test]
+fn a_long_bus_does_not_swing_into_a_bike_beside_it() {
+    let net = network("thu_nut_giao");
+    let map = shared_map(&net);
+    let mut beside = 0;
+    for n in 0..12 {
+        let mut t = Traffic::with_map(net.clone(), map.clone(), spec(), 1);
+        let queue = |t: &mut Traffic, model: &str, s: f64| {
+            let id = put(t, model, ("pho_tay", 2, s), 2.5, "dau_nam");
+            t.car_mut(id).unwrap().limit = 2.5;
+        };
+        // Từ trái qua phải theo chiều chạy: đuôi hàng là ô tô, rồi xe máy sát lề, rồi lại ô tô.
+        queue(&mut t, "sedan", 75.0);
+        for k in 0..10 {
+            queue(&mut t, "xe_so", 82.0 + 4.5 * f64::from(k));
+        }
+        for k in 0..5 {
+            queue(&mut t, "sedan", 132.0 + 9.0 * f64::from(k));
+        }
+        let bus = put(&mut t, "citybus", ("pho_tay", 1, 85.0), 9.5, "dau_nam");
+        let at = 84.0 + 0.5 * f64::from(n);
+        let bike = put(&mut t, "xe_ga", ("pho_tay", 2, at), 8.5, "dau_nam");
+        t.shift_bike(bike, -1.57);
+        let mut audit = Audit::default();
+        for i in 1..=120 {
+            t.step(f64::from(i) * TICK, None);
+            audit.look(&mut t);
+            let (along, aside) = offset(&t, bus, bike);
+            beside += u32::from(along.abs() < 5.0 && aside < 2.2);
+        }
+        println!(
+            "ca {n}: phanh {:.1}, {} lỗi",
+            audit.hardest_brake, audit.count
+        );
+        audit.finish();
+    }
+    assert!(beside > 100, "chỉ {beside} nhịp đi sát hông");
+}
+
 #[test]
 fn filters_up_to_the_line_between_standing_cars_but_not_through_a_tight_gap() {
     let gap = |net: Arc<Network>, lane: i32, exit: &str| {

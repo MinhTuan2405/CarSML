@@ -326,12 +326,14 @@ impl Traffic {
         if !self.clear_of_bikes(i, look.path, look.u, width) {
             return;
         }
+        let wide = (width.min(0.0) - w - 0.2, width.max(0.0) + w + 0.2);
         let slot = Slot {
             u: look.u,
             half,
             lo: -1.6,
             hi: 1.6,
-            wide: (width.min(0.0) - w - 0.2, width.max(0.0) + w + 0.2),
+            wide,
+            soon: wide,
             v: car.v,
             slowing: 0.0,
             who: Who::Car(i),

@@ -531,7 +531,9 @@ impl Traffic {
         out
     }
 
-    fn thing(&self, i: usize, slot: &Slot, along: f64, (lo, hi): (f64, f64)) -> Thing {
+    /// `shift`: tim đường của xe `i` lệch bao nhiêu so với tim đường mà `slot` ghi theo.
+    fn thing(&self, i: usize, slot: &Slot, along: f64, shift: f64) -> Thing {
+        let (lo, hi) = (slot.soon.0 - shift, slot.soon.1 - shift);
         let (left, right, first) = match slot.who {
             Who::Car(k) => self.sweeps(i, k),
             Who::Player => (false, false, false),
@@ -541,7 +543,7 @@ impl Traffic {
             to: along + slot.half,
             lo: if left { f64::NEG_INFINITY } else { lo },
             hi: if right { f64::INFINITY } else { hi },
-            body: (lo, hi),
+            body: (slot.wide.0 - shift, slot.wide.1 - shift),
             v: slot.v,
             slowing: slot.slowing,
             who: slot.who,
@@ -571,7 +573,7 @@ impl Traffic {
         let (a, b) = within(here, from, to);
         for slot in &here[a..b] {
             if slot.who != Who::Car(i) {
-                out.push(self.thing(i, slot, base + slot.u, slot.wide));
+                out.push(self.thing(i, slot, base + slot.u, 0.0));
             }
         }
         for near in self.map.paths[path].near.iter().flatten() {
@@ -601,8 +603,7 @@ impl Traffic {
                     continue;
                 }
                 if let Some((u, shift)) = back_here.across(slot.u, step) {
-                    let wide = (slot.wide.0 - shift, slot.wide.1 - shift);
-                    out.push(self.thing(i, slot, base + u, wide));
+                    out.push(self.thing(i, slot, base + u, shift));
                 }
             }
         }
@@ -648,7 +649,12 @@ impl Traffic {
                 let body = self.body(&self.cars[k]);
                 let (u, x) = path.curve.project(body.at, 0.0, path.length());
                 let (deep, wide) = body.extents(path.curve.heading(u));
-                let thing = self.thing(i, slot, base + u, (x - wide, x + wide));
+                let beside = Slot {
+                    wide: (x - wide, x + wide),
+                    soon: (x - wide, x + wide),
+                    ..*slot
+                };
+                let thing = self.thing(i, &beside, base + u, 0.0);
                 out.push(Thing {
                     from: base + u - deep,
                     to: base + u + deep,
@@ -1082,6 +1088,7 @@ impl Traffic {
             lo: band.0,
             hi: band.1,
             wide: band,
+            soon: band,
             v: car.v,
             slowing: (-car.a).max(0.0),
             who: Who::Car(i),
@@ -1100,6 +1107,7 @@ impl Traffic {
                         lo: there.0,
                         hi: there.1,
                         wide: there,
+                        soon: there,
                         ..slot
                     },
                 ));
@@ -1353,6 +1361,7 @@ impl Traffic {
         let (plain, band) = (self.band(i), self.cutting_band(i));
         let room = super::sim::SIDE_ROOM - SLACK;
         let things = self.view(i, car.path, car.u, 8.0, self.reach(car.v));
+        let soon = self.swing_soon(i);
         let found = things.iter().filter(|t| t.bike).filter_map(|t| {
             let Who::Car(k) = t.who else { return None };
             let at = (t.from + t.to) / 2.0;
@@ -1360,7 +1369,10 @@ impl Traffic {
             let band = (band.0 - swing.max(0.0), band.1 - swing.min(0.0));
             // Xe máy được đi trước mà còn ở sau thì chỉ chờ khi nó có đường để vượt lên.
             let let_by = t.first && !t.touches(plain, room);
-            let counts = (t.ahead() || let_by) && t.meets(band, room);
+            // Sắp văng mũi sang xe máy đang ở ngang bên: chậm lại từ trước, chưa phải phanh gấp.
+            let near = t.from < half;
+            let later = (band.0 - soon.max(0.0), band.1 - soon.min(0.0));
+            let counts = (t.ahead() || let_by) && t.meets(if near { later } else { band }, room);
             counts.then(|| (t.from - half, t.v, t.slowing, k, t.touches(band, room)))
         });
         found.collect()

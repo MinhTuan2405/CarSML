@@ -708,3 +708,12 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   nhường xe nên chạy khác hẳn.
 - **Không đổi mức tối ưu của lõi trong bản dev**: `opt-level` 3 chỉ bớt khoảng 14% CPU của bài giao thông, trong khi mỗi lần sửa lõi phải dịch lâu hơn.
 - **`docs/tests.md` là bảng kiểm kê sống**: `test.sh` so nó với danh sách bài có thật, lệch thì FAIL. Thời gian trong bảng là số lúc làm ticket, không cập nhật từng lần.
+
+## 2026-12-25: Hai lỗi hiếm của nút giao ở mật độ cao (V04-09)
+
+- **Xe đã qua vạch vẫn trả lại quyền được**, khi nó đứng yên 3 giây `[ước]`, còn trên làn vào, chưa nằm trên phần đường của hướng nào khác, và thứ giữ nó lại là một xe chưa có quyền hoặc chỗ hẹp phải nép vào.
+  Trước đó qua vạch là giữ quyền mãi: mọi hướng chờ nó, còn thứ nó chờ lại chờ các hướng ấy. Đã cân nhắc mở rộng luật đổi lượt (`untangle`) rồi bỏ: ở seed 20016 xe chắn chưa có quyền nên không có lượt để đổi.
+- **Bảng "hai đường rẽ chạm nhau ở đâu" tính xe máy nằm trong dải làn của nó.** Xe máy có thể còn kẹt ngoài dải ấy trong nút (chưa nép vào được vì bên cạnh có xe). Khi đó chỗ phải dừng tính lại từ chỗ hai thân xe đang đứng
+  thật (`first_touch`). Không nới dải trong bảng: nới thì mọi xe phải dừng xa hơn ở mọi lượt, trong khi ca này hiếm.
+- **Mỗi chỗ chiếm (`Slot`) mang thêm phần mũi xe sắp văng ra trong 3 giây tới `[ước]`** (`soon`). Lỗi thứ ba, có từ trước, dải seed 30000 mới tìm ra (`thu_nut_giao 80 120 30000`): xe buýt và xe máy đi ngang hàng, tới khúc cong
+  thì mũi xe buýt quét vào chỗ xe máy mà cả hai chỉ thấy khi đã chạm. Nay hai xe tách nhau dần từ trước khúc cong, bằng phanh nhẹ.

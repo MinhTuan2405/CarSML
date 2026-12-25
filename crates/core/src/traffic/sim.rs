@@ -50,6 +50,8 @@ pub(super) struct Slot {
     pub hi: f64,
     /// Như `lo`, `hi` nhưng đúng phần thân xe sẽ quét, kể cả lúc nằm chéo; xe máy lách theo số này.
     pub wide: (f64, f64),
+    /// Như `wide`, kể cả phần mũi xe sắp văng ra ở khúc cong trong vài giây tới.
+    pub soon: (f64, f64),
     pub v: f64,
     /// Đang phanh bao nhiêu, m/s².
     pub slowing: f64,
@@ -373,12 +375,14 @@ impl Traffic {
         let deep = half_width * turn.cos().abs()
             + half * turn.sin().abs()
             + path.curve.curvature(car.u).abs() * half * half / 2.0;
+        let soon = self.swing_soon(i);
         let slot = Slot {
             u: car.u,
             half,
             lo: -half_width,
             hi: half_width,
             wide: (-deep, deep),
+            soon: (-deep - soon.max(0.0), deep - soon.min(0.0)),
             v: car.v,
             slowing: (-car.a).max(0.0),
             who: Who::Car(i),
@@ -392,17 +396,20 @@ impl Traffic {
             let wide = half_width * turn.cos().abs() + half * turn.sin().abs();
             // Dải thân xe còn quét từ giờ tới lúc sang xong, nhìn từ làn cũ và từ làn mới.
             let swept = |x: f64, end: f64| (x.min(end) - wide, x.max(end) + wide);
+            let (old, new) = (swept(x, -change.width), swept(change.offset(), 0.0));
             self.slots[change.from].push(Slot {
                 u,
                 lo: x - wide,
                 hi: x + wide,
-                wide: swept(x, -change.width),
+                wide: old,
+                soon: old,
                 ..slot
             });
             self.slots[car.path].push(Slot {
                 lo: slot.lo.min(-1.6),
                 hi: slot.hi.max(1.6),
-                wide: swept(change.offset(), 0.0),
+                wide: new,
+                soon: new,
                 ..slot
             });
         } else {
@@ -558,6 +565,30 @@ impl Traffic {
         let along = (0..=4).map(|k| path.curve.curvature(u - half * 0.5 * f64::from(k)));
         let most = along.fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
         most * half * (half + wheelbase) / 2.0
+    }
+
+    /// Như `swing`, cho khúc cong mà xe `i` tới trong vài giây nữa, lớn dần khi tới gần: xe máy đi ngang hông kịp tụt lại hay dạt ra trước khi
+    /// mũi xe dài văng sang.
+    pub(super) fn swing_soon(&self, i: usize) -> f64 {
+        /// Nhìn trước chừng này giây `[ước]`: đủ để tụt lại một thân xe buýt mà chỉ phanh êm.
+        const SOON: f64 = 3.0;
+        const STEPS: i32 = 6;
+        let car = &self.cars[i];
+        let (length, half) = (self.map.paths[car.path].length(), self.half(i));
+        let mut most: f64 = 0.0;
+        for k in 0..=STEPS {
+            let part = f64::from(k) / f64::from(STEPS);
+            let u = car.u + half + part * SOON * car.v;
+            if u > length {
+                break;
+            }
+            // Tới nửa quãng thì coi như đã ở đó.
+            let swing = self.swing(i, car.path, u) * (2.0 * (1.0 - part)).min(1.0);
+            if swing.abs() > most.abs() {
+                most = swing;
+            }
+        }
+        most
     }
 
     pub(super) fn junction_of(&self, link: PathId) -> usize {

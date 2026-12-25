@@ -152,6 +152,9 @@ Test trong `crates/core/src`, cạnh mã mà nó kiểm. Cả nhóm tốn dướ
 | `traffic::follow::tests::stops_exactly_where_asked_with_gentle_braking` | <0,1 | yêu cầu | V04-01: dừng trước vạch, phanh êm |
 | `traffic::follow::tests::travel_time_matches_a_simulation` | <0,1 | yêu cầu | V04-01: thời gian dự tính dùng để nhường |
 | `traffic::junction::tests::three_vehicles_waiting_in_a_circle_change_turns` | 0,1 | chắn lỗi cũ | V04-02: ô tô, xe máy và xe hướng khác chờ nhau thành vòng trong nút thì đổi lượt (V04-08 thêm: lỗi cấy cho thấy chưa bài bắt buộc nào giữ) |
+| `traffic::junction::tests::a_holder_blocked_before_the_junction_gives_its_turn_back` | <0,1 | chắn lỗi cũ | V04-09, seed 20016: xe buýt qua vạch, giữ quyền mà bị xe máy chưa có quyền chắn, nút đứng mãi |
+| `traffic::junction::tests::a_holder_that_must_move_over_first_gives_its_turn_back` | <0,1 | chắn lỗi cũ | V04-09, seed 20006: xe máy qua vạch, giữ lượt sớm nhất mà không còn chỗ để nép vào, nút đứng mãi |
+| `traffic::junction::tests::a_turning_bus_stops_clear_of_a_bike_outside_its_lane` | <0,1 | chắn lỗi cũ | V04-09, seed 20000: xe buýt rẽ trái đè lên xe máy còn kẹt ngoài dải làn trong nút |
 | `traffic::sim::tests::a_car_does_not_keep_an_older_grant_than_the_one_ahead` | 0,5 | chắn lỗi cũ | V04-01: chờ vòng tròn ở nút giao, DECISIONS "Ô tô, xe tải, xe buýt tự chạy" |
 | `traffic::sim::tests::a_long_vehicle_swings_out_no_more_than_expected` | 0,1 | chắn lỗi cũ | V04-01: xe buýt vượt xe dừng giữa lúc đổi làn quẹt đuôi |
 | `traffic::spawn::tests::random_numbers_follow_the_weights_and_the_seed` | <0,1 | yêu cầu | Mục 25: tỉ lệ loại xe; tất định theo seed |
@@ -461,6 +464,7 @@ V04-02 "xe máy đi chung với ô tô không xuyên nhau". Cả file: 3,7 giây
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
 | `a_car_that_waited_long_keeps_its_turn_behind_a_car_driving_away` | 0,3 | chắn lỗi cũ | Seed 9113: hai xe đầu làn tranh lượt mỗi nhịp, cả làn đứng mãi (commit 7c8fa6a) |
+| `a_long_bus_does_not_swing_into_a_bike_beside_it` | 0,2 | chắn lỗi cũ | V04-09, seed 30000: xe buýt đi ngang hàng với xe máy, tới khúc cong thì mũi xe văng vào xe máy |
 | `a_car_turning_right_lets_the_motorbike_beside_it_go_first` | 0,3 | yêu cầu | Ô tô rẽ phải nhường xe máy bên cạnh |
 | `bunches_up_at_the_red_light_then_leaves_before_the_cars` | 0,3 | yêu cầu | Xe máy dồn lên vạch, đi trước |
 | `does_not_slip_in_on_the_right_of_a_car_about_to_turn_right` | 0,6 | yêu cầu | Không chui vào bên phải xe sắp rẽ phải |

@@ -1,7 +1,8 @@
 //! Cấp quyền vào nút giao. Mỗi nhịp, xe đầu hàng của từng làn xin vào; người chờ lâu nhất được xét trước, rồi tới id nhỏ hơn.
 
+use super::body::Body;
 use super::follow::travel_time;
-use super::map::{Junction, Map, Meeting, PathId};
+use super::map::{Junction, Map, Meeting, PathId, PathKind, own_room};
 use super::sim::{Car, TICK, Traffic, Who, Why};
 use crate::road::curve::wrap;
 use crate::signals::Light;
@@ -14,6 +15,12 @@ const SOFT: f64 = 2.0;
 const AFTER: f64 = 0.6;
 /// Người chơi phải phanh gấp hơn mức này (m/s²) mới dừng kịp trước đèn đỏ thì coi như sẽ vượt.
 const CANNOT_STOP: f64 = 5.0;
+/// Có quyền, đã qua vạch mà đứng quá chừng này giây vì một xe chưa có quyền hay vì chỗ hẹp thì trả quyền.
+const HOPELESS: f64 = 3.0;
+/// Thân xe máy thò khỏi dải làn của nó quá chừng này, m, thì bảng chỗ chạm nhau (`Meeting`), vốn tính theo dải ấy, không còn đúng.
+const ASTRAY: f64 = 0.15;
+/// Khe hở khi tính lại chỗ chạm nhau với xe ấy, m.
+const ASTRAY_ROOM: f64 = 0.4;
 
 /// Quyền đi qua một nút theo một đường rẽ. Quyền cấp sau (`order` lớn hơn) nhường quyền cấp trước.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -270,8 +277,11 @@ impl Traffic {
             return true;
         }
         let distance = map.paths[from].stop.unwrap().1 - car.u - self.half(i);
-        if distance < 0.0 || car.blind {
+        if car.blind {
             return true;
+        }
+        if distance < 0.0 {
+            return !self.is_hopeless(i);
         }
         let idle = car.still.min(self.time - grant.since);
         // Xe ngay trước đang chạy ra thì sắp tới lượt mình, chưa phải là để phí quyền.
@@ -298,6 +308,41 @@ impl Traffic {
                 !stops && v * (until - self.time - 0.2) > 1.3 * distance
             }
         }
+    }
+
+    /// Xe đã qua vạch nhưng còn trên làn vào, chưa nằm trên đường của ai, mà không đi được: phía trước là một xe chưa có quyền, hoặc phải nép
+    /// vào mới lọt mà không còn chỗ. Giữ quyền thì các hướng khác chờ nó, trong khi thứ nó chờ lại chờ các hướng ấy: cả nút đứng mãi.
+    fn is_hopeless(&self, i: usize) -> bool {
+        let car = &self.cars[i];
+        let Some(grant) = car.grant else { return false };
+        if car.still.min(self.time - grant.since) < HOPELESS {
+            return false;
+        }
+        let waits_in_vain = match car.why {
+            Why::Merge => true,
+            Why::Behind(id) => self
+                .car(id)
+                .is_some_and(|c| c.grant.is_none() && c.v < 0.05),
+            _ => false,
+        };
+        let junction = &self.map.junctions[grant.junction];
+        let position = grant.position(&self.map, car);
+        let segment = |link: PathId| match self.map.paths[self.map.paths[link].previous[0]].kind {
+            PathKind::Lane(lane) => Some(lane.segment),
+            PathKind::Link(_) => None,
+        };
+        // Xe từ làn bên cùng đoạn thì thấy nhau trên làn rồi, không cần quyền để tránh nhau.
+        let mut others = junction.links.iter();
+        waits_in_vain
+            && others.all(|&other| {
+                segment(other) == segment(grant.link)
+                    || [false, true].into_iter().all(|bike| {
+                        match junction.meeting_of((grant.link, self.is_bike(i)), (other, bike)) {
+                            Some(Meeting::Cross { mine, .. }) => position < mine.0 - 0.3,
+                            _ => true,
+                        }
+                    })
+            })
     }
 
     fn comers(&self, map: &Map, junction: &Junction) -> Vec<Comer> {
@@ -607,9 +652,80 @@ impl Traffic {
                     return None;
                 };
                 let waits = g.position(&self.map, other) <= theirs.1 && position <= mine.1;
-                waits.then_some(mine.0 - 0.6 - position)
+                if !waits {
+                    return None;
+                }
+                let enter = if self.is_astray(i) || self.is_astray(k) {
+                    self.first_touch(i, k, mine.0)
+                } else {
+                    mine.0
+                };
+                Some(enter - 0.6 - position)
             })
             .min_by(f64::total_cmp)
+    }
+
+    /// Xe máy ở trong nút mà thân còn thò ra ngoài dải làn của nó, vì chưa nép vào được.
+    fn is_astray(&self, i: usize) -> bool {
+        let car = &self.cars[i];
+        let path = &self.map.paths[car.path];
+        let (Some(ride), PathKind::Link(_)) = (&car.ride, path.kind) else {
+            return false;
+        };
+        let (lo, hi) = own_room(path, car.u, [0.0; 2]);
+        let w = self.half_width(i);
+        ride.x - w < lo - ASTRAY || ride.x + w > hi + ASTRAY
+    }
+
+    /// Vị trí đầu tiên trên đường rẽ của xe `i`, không quá `before`, mà thân nó có thể chạm xe `k`: tính theo chỗ hai xe đang đứng thật.
+    fn first_touch(&self, i: usize, k: usize, before: f64) -> f64 {
+        let theirs = self.bodies_ahead(k, f64::INFINITY);
+        let ours = self.bodies_ahead(i, before);
+        let touch = ours.iter().find(|(_, body)| {
+            let body = body.grown(ASTRAY_ROOM);
+            theirs.iter().any(|(_, other)| body.overlaps(other))
+        });
+        touch.map_or(before, |t| t.0)
+    }
+
+    /// Thân xe `i` ở từng nửa mét từ chỗ đang đứng tới hết đường rẽ, không quá `to`: (vị trí tâm xe, thân). Xe máy thì coi như giữ nguyên chỗ
+    /// lệch ngang tới khi mép đường buộc nó vào.
+    fn bodies_ahead(&self, i: usize, to: f64) -> Vec<(f64, Body)> {
+        const STEP: f64 = 0.5;
+        let car = &self.cars[i];
+        let Some(grant) = car.grant else {
+            return Vec::new();
+        };
+        let link = &self.map.paths[grant.link];
+        let from = &self.map.paths[link.previous[0]];
+        let start = grant.position(&self.map, car);
+        if !start.is_finite() {
+            return Vec::new();
+        }
+        let w = self.half_width(i);
+        let mut trail = car.trail;
+        let mut out = vec![(start, self.body(car))];
+        let mut at = start + STEP;
+        while at <= to.min(link.length()) {
+            let (path, u) = if at < 0.0 {
+                (from, from.length() + at)
+            } else {
+                (link, at)
+            };
+            let x = car.ride.map_or(0.0, |ride| {
+                let (lo, hi) = path.hard_room(u);
+                ride.x.max(lo + w).min(hi - w)
+            });
+            trail.pull(path.curve.at(u, x));
+            let body = Body {
+                at: trail.at,
+                heading: trail.heading,
+                ..out[0].1
+            };
+            out.push((at, body));
+            at += STEP;
+        }
+        out
     }
 
     fn visitor(&self, map: &Map, junction: &Junction) -> Option<Visitor> {
@@ -698,7 +814,7 @@ impl Traffic {
 mod tests {
     use super::*;
     use crate::road::Network;
-    use crate::traffic::map::PathKind;
+    use crate::traffic::map::Trail;
     use crate::traffic::spec::Spec;
     use std::sync::Arc;
 
@@ -762,5 +878,183 @@ mod tests {
             let orders = [car, other, bike].map(|i| t.cars[i].grant.unwrap().order);
             assert_eq!(orders, if moving { [1, 2, 3] } else { [3, 2, 1] });
         }
+    }
+
+    /// Một xe đặt sẵn trên đường rẽ `link`, tâm cách đầu đường rẽ `position` mét (âm là còn trên làn vào).
+    struct Placed {
+        model: &'static str,
+        link: PathId,
+        position: f64,
+        /// Lệch ngang, chỉ cho xe máy.
+        x: f64,
+        v: f64,
+        /// Lượt vào nút; không có là chưa được cấp quyền.
+        order: Option<u64>,
+    }
+
+    fn traffic_on(road: &str) -> Traffic {
+        let net = Arc::new(Network::from_json(&read(road)).unwrap());
+        let spec = Spec::from_toml(&read("traffic/vehicles.toml")).unwrap();
+        Traffic::new(net, spec, 1)
+    }
+
+    /// Đường rẽ từ làn `from` (mã đoạn, làn) sang đoạn `to`.
+    fn link_between(t: &Traffic, from: (&str, i32), to: &str) -> PathId {
+        let is = |p: &crate::traffic::map::Path| match p.kind {
+            PathKind::Link(l) => {
+                let l = &t.net.links[l];
+                let id = |s: usize| t.net.segments[s].id.as_str();
+                (id(l.from.segment), l.from.lane) == from && id(l.to.segment) == to
+            }
+            PathKind::Lane(_) => false,
+        };
+        t.map
+            .paths
+            .iter()
+            .position(is)
+            .expect("không có đường rẽ này")
+    }
+
+    fn arrange(t: &mut Traffic, cars: &[Placed]) {
+        let map = t.map.clone();
+        for c in cars {
+            let from = map.paths[c.link].previous[0];
+            let PathKind::Lane(lane) = map.paths[from].kind else {
+                unreachable!()
+            };
+            t.place(c.model, lane, 40.0, c.v).unwrap();
+            let i = t.cars.len() - 1;
+            let kind = t.cars[i].kind;
+            let exit = (0..map.gates.len())
+                .find(|&e| map.next(kind, e, from) == Some(c.link))
+                .expect("đường rẽ này không dẫn tới đâu");
+            let (path, u) = if c.position < 0.0 {
+                (from, map.paths[from].length() + c.position)
+            } else {
+                (c.link, c.position)
+            };
+            let curve = &map.paths[path].curve;
+            let wheelbase = t.spec.vehicles[kind].wheelbase;
+            let trail = Trail::new(curve.at(u, c.x), curve.heading(u), wheelbase);
+            let car = &mut t.cars[i];
+            (car.path, car.u, car.exit, car.trail) = (path, u, exit, trail);
+            if let Some(ride) = &mut car.ride {
+                (ride.x, ride.target, ride.wish) = (c.x, c.x, c.x);
+            }
+            car.grant = c.order.map(|order| Grant {
+                junction: map
+                    .junctions
+                    .iter()
+                    .position(|j| j.links.contains(&c.link))
+                    .unwrap(),
+                link: c.link,
+                order,
+                since: 0.0,
+                waited: 0.0,
+            });
+        }
+        t.next_grant = 100;
+        t.fill_slots();
+    }
+
+    fn put(model: &'static str, link: PathId, position: f64, x: f64, order: Option<u64>) -> Placed {
+        Placed {
+            model,
+            link,
+            position,
+            x,
+            v: 0.0,
+            order,
+        }
+    }
+
+    /// Chạy `seconds` giây; trả tên các xe còn quanh nút, và báo ngay khi có hai xe chồng nhau.
+    fn run_until_clear(t: &mut Traffic, seconds: f64) -> Vec<String> {
+        for tick in 1..=(seconds / TICK) as usize {
+            t.step(tick as f64 * TICK, None);
+            for (n, a) in t.cars.iter().enumerate() {
+                for b in &t.cars[n + 1..] {
+                    assert!(
+                        !t.body(a).overlaps(&t.body(b)),
+                        "giây {:.2}: xe {} chồng lên xe {}",
+                        t.time,
+                        a.id,
+                        b.id
+                    );
+                }
+            }
+        }
+        let left = t.cars.iter().filter(|c| c.still > 5.0);
+        left.map(|c| format!("xe {} đứng {:.0} s vì {:?}", c.id, c.still, c.why))
+            .collect()
+    }
+
+    /// Lỗi V04-09, seed 20016: xe buýt đã qua vạch, có quyền mà bị một xe máy cưỡi vạch ở làn bên chắn; xe máy ấy chưa có quyền, và chờ xe có quyền
+    /// ở hướng khác, xe ấy lại chờ xe buýt.
+    #[test]
+    fn a_holder_blocked_before_the_junction_gives_its_turn_back() {
+        let mut t = traffic_on("roads/thu_chi_duong.json");
+        let outer = link_between(&t, ("pho_cut", -2), "pho_ngang");
+        let inner = link_between(&t, ("pho_cut", -1), "pho_ngang");
+        let across = link_between(&t, ("loi_ra_2", 1), "pho_cut");
+        arrange(
+            &mut t,
+            &[
+                put("citybus", outer, -7.4, 0.0, Some(1)),
+                put("sedan", across, 9.0, 0.0, Some(2)),
+                put("xe_ga", inner, -7.0, 1.63, None),
+            ],
+        );
+        let stuck = run_until_clear(&mut t, 60.0);
+        assert!(stuck.is_empty(), "{stuck:?}");
+    }
+
+    /// Lỗi V04-09, seed 20006: xe máy đã qua vạch, giữ lượt sớm nhất, mà phải nép vào mới lọt góc bó vỉa; chỗ để nép lại nằm sau các xe có lượt
+    /// muộn hơn, chúng chờ xe hướng khác, xe ấy chờ chính xe máy này.
+    #[test]
+    fn a_holder_that_must_move_over_first_gives_its_turn_back() {
+        let mut t = traffic_on("roads/thu_chi_duong.json");
+        let left = link_between(&t, ("pho_cut", -2), "pho_ngang");
+        let across = link_between(&t, ("loi_ra_2", 1), "pho_cut");
+        let mut cars = vec![
+            put("xe_so", left, -3.6, 1.51, Some(1)),
+            put("sedan", across, 10.9, 0.0, Some(2)),
+        ];
+        let line = [
+            (12.4, 0.4),
+            (9.7, 0.1),
+            (12.4, -1.01),
+            (9.6, -1.01),
+            (6.7, -1.0),
+            (7.0, 0.4),
+        ];
+        for (n, (position, x)) in line.into_iter().enumerate() {
+            cars.push(put("xe_ga", left, position, x, Some(3 + n as u64)));
+        }
+        arrange(&mut t, &cars);
+        let stuck = run_until_clear(&mut t, 60.0);
+        assert!(stuck.is_empty(), "{stuck:?}");
+    }
+
+    /// Lỗi V04-09, seed 20000: xe máy rẽ phải bị kẹt lại phía ngoài dải làn của nó trong nút; xe buýt rẽ trái vào cùng phố tính theo dải làn nên
+    /// dừng quá gần, và hai thân xe chạm nhau.
+    #[test]
+    fn a_turning_bus_stops_clear_of_a_bike_outside_its_lane() {
+        let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+        let right = link_between(&t, ("dai_lo_1", -2), "pho_2");
+        let left = link_between(&t, ("dai_lo_tay", 1), "pho_2");
+        arrange(
+            &mut t,
+            &[
+                put("xe_ga", right, 6.9, -1.62, Some(1)),
+                Placed {
+                    v: 4.0,
+                    ..put("citybus", left, 9.5, 0.0, Some(2))
+                },
+            ],
+        );
+        // Xe máy đang chờ xe trước nó: đứng yên một lúc rồi mới đi.
+        t.cars[0].hit_until = 4.0;
+        run_until_clear(&mut t, 12.0);
     }
 }
