@@ -30,7 +30,7 @@ var _effects := {
 	"look_left": _look_works.bind(1.0), "look_right": _look_works.bind(-1.0), "look_back": _look_works.bind(0.0),
 	"clutch": _clutch_works, "shift_up": _shift_works.bind(1), "shift_down": _shift_works.bind(-1), "engine_start": _engine_start_works,
 	"change_camera": _camera_works, "pause": _asks_works.bind("pause_pressed"), "restart": _restart_works, "key_guide": _guide_works,
-	"perf_overlay": _perf_overlay_works, "adjust_seat": _asks_works.bind("seat_pressed"),
+	"toggle_hud": _hud_works, "perf_overlay": _perf_overlay_works, "adjust_seat": _asks_works.bind("seat_pressed"),
 	"headlamps": _switch_works.bind("headlamps", "position"), "high_beam": _switch_works.bind("high", true), "hazard": _switch_works.bind("hazard", true),
 	"turn_left": _switch_works.bind("turn", "left"), "turn_right": _switch_works.bind("turn", "right"),
 	"wiper": _switch_works.bind("wiper_mode", "intermittent"), "wipe_once": _wipe_once_works,
@@ -222,6 +222,13 @@ func _perf_overlay_works(code: Key) -> bool:
 	var opened: bool = _main.perf_overlay.info.visible
 	await tap(code)
 	return opened and not _main.perf_overlay.info.visible
+
+
+func _hud_works(code: Key) -> bool:
+	await tap(code)
+	var hidden: bool = not _main.hud.body.visible and not Settings.value("hud")
+	await tap(code)
+	return hidden and _main.hud.body.visible and Settings.value("hud")
 
 
 ## Số sàn không hỗ trợ côn: giữ phím là cắt côn, nhả là bám lại.

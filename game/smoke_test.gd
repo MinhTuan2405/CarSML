@@ -9,6 +9,7 @@ const GPU_CLASS := "CarSmlGpu"
 const ROADS_CLASS := "CarSmlRoads"
 const TRIP_CLASS := "CarSmlTrip"
 const TRAFFIC_CLASS := "CarSmlTraffic"
+const LESSON_CLASS := "CarSmlLesson"
 ## Mặt gần của bức tường chắn ngang đường, m.
 const WALL_Z := -150.0
 
@@ -17,7 +18,7 @@ var _failures := 0
 
 func run() -> int:
 	print("[SMOKE] godot=%s os=%s" % [Engine.get_version_info().string, OS.get_name()])
-	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS) and ClassDB.class_exists(TRAFFIC_CLASS), true)
+	_check("extension_loaded", ClassDB.class_exists(CORE_CLASS) and ClassDB.class_exists(CAR_CLASS) and ClassDB.class_exists(GPU_CLASS) and ClassDB.class_exists(ROADS_CLASS) and ClassDB.class_exists(TRIP_CLASS) and ClassDB.class_exists(TRAFFIC_CLASS) and ClassDB.class_exists(LESSON_CLASS), true)
 	if _failures == 0:
 		var core: Object = ClassDB.instantiate(CORE_CLASS)
 		_check("core_version", core.call("version"), ProjectSettings.get_setting("application/config/version"))
@@ -29,6 +30,7 @@ func run() -> int:
 		_check_lights()
 		_check_roads()
 		_check_traffic()
+		_check_lessons()
 		_check_car()
 	print("[SMOKE] RESULT %s" % ("PASS" if _failures == 0 else "FAIL"))
 	return 0 if _failures == 0 else 1
@@ -91,6 +93,21 @@ func _check_roads() -> void:
 	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
 	_check_signs(roads)
 	_check_route(roads)
+	_check_law()
+
+
+## Bộ đọc luật qua cầu nối.
+func _check_law() -> void:
+	var law: Object = ClassDB.instantiate("CarSmlLaw")
+	_check("law_before_load", law.call("find", "qua_toc_do", "o_to_con", "2026-01-01").error, "no_table")
+	_check("law_load", law.call("load"), PackedStringArray())
+	_check("law_dates", [law.call("is_date", law.call("checked_on")), law.call("is_date", "2026-02-30"), law.call("shift", "2028-01-31", 1, 1), law.call("shift", "x", 0, 1)], [true, false, "2028-03-01", ""])
+	var days: PackedStringArray = law.call("days_of_change")
+	_check("law_days_of_change", days.size() >= 2, true)
+	_check("law_behaviours", "qua_toc_do" in law.call("behaviours", "o_to_con"), true)
+	var found: Dictionary = law.call("find", "qua_toc_do", "o_to_con", days[-1])
+	_check("law_find", [found.error, found.rules[0].has_all(["description", "source", "quote", "url", "verified", "penalty"]), found.rules[0].penalty.fine_min > 0], ["", true, true])
+	_check("law_find_no_answer", [law.call("find", "qua_toc_do", "o_to_con", "2020-01-01").error, law.call("find", "bay", "o_to_con", days[-1]).error], ["no_data", "unknown"])
 
 
 ## Biển và đèn tín hiệu qua cầu nối.
@@ -152,12 +169,17 @@ func _check_traffic() -> void:
 	traffic.call("populate")
 	_check("traffic_populates", [traffic.call("wanted_cars"), traffic.call("wanted_bikes"), traffic.call("count")], [90, 130, 220])
 	_check("traffic_reach", [traffic.call("reach_of", Vector3.ZERO, 500), traffic.call("reach_of", Vector3.ZERO, 0) < traffic.call("reach_of", Vector3.ZERO, 100)], [INF, true])
+	var people: Dictionary = traffic.call("people", Vector3.ZERO, INF, 1.0)
+	_check("traffic_populates_people", [traffic.call("wanted_people"), people.ids.size(), traffic.call("walker_kinds").size()], [150, 150, 6])
 	traffic.call("no_player")
 	for i in 40:
 		traffic.call("step", i * float(traffic.call("tick")))
 	var near: Dictionary = traffic.call("near", Vector3.ZERO, INF, 0.5)
 	var passages: Array = traffic.call("passages")
 	_check("traffic_passages", passages.is_empty() or passages[0].has_all(["id", "entered", "bike", "at", "half", "hidden"]), true)
+	people = traffic.call("people", Vector3.ZERO, INF, 0.5)
+	_check("people_walk", [people.at.size() == people.ids.size() and people.doings.size() == people.ids.size(), Array(people.speeds).max() > 0.5], [true, true])
+	_check("people_nearby", traffic.call("people", people.at[0].origin, 1.0, 0.5).ids.has(people.ids[0]), true)
 	_check("traffic_moves", [near.ids.size() == traffic.call("count"), near.at.size() == near.ids.size() and near.bends.size() == near.ids.size(), Array(near.speeds).max() > 5.0], [true, true, true])
 	var lit: Dictionary = traffic.call("car", near.ids[0])
 	_check("traffic_lamps", [near.lamps.size() == near.ids.size(), Array(near.lamps).max() > 0, lit.has_all(["brake_lamp", "left_lamp", "right_lamp"])], [true, true, true])
@@ -167,6 +189,9 @@ func _check_traffic() -> void:
 	var id: int = traffic.call("place", "sedan", "ct_2", 1, 100.0, 20.0)
 	traffic.call("direct", id, 15.0, "ct_dong")
 	var car: Dictionary = traffic.call("car", id)
+	var walker: int = traffic.call("place_walker", "nguoi_ba", "pho_1", 1, 60.0, 2.0)
+	_check("traffic_places_a_person", [traffic.call("walker", walker).get("model"), traffic.call("walker", walker).get("crossing"), traffic.call("send_walker", walker, "pho_1", 1, 100.0), traffic.call("place_walker", "khong_co", "pho_1", 1, 0.0, 0.0), traffic.call("walker", 9999)], ["nguoi_ba", false, true, -1, {}])
+	traffic.call("set_people", 0)
 	_check("traffic_places_a_car", [car.segment, car.lane, car.model, traffic.call("place", "sedan", "khong_co", 1, 0.0, 0.0), traffic.call("events")], ["ct_2", 1, "sedan", -1, []])
 
 
@@ -214,6 +239,8 @@ func _check_car() -> void:
 	_check("car_bounces_off_wall", slow.bounce_kmh < -3.0, true)
 	_check("car_reverses", slow.reverse_kmh < -5.0, true)
 	_check("car_burns_fuel", slow.fuel_used_l > 0.0, true)
+	var wheel: Dictionary = car.call("get_state")
+	_check("car_steering_wheel_numbers", [snappedf(rad_to_deg(wheel.steering_wheel_max), 0.1), is_finite(wheel.steering_torque)], [542.5, true])
 	_check("car_same_at_30_and_120_fps", slow.end.distance_to(fast.end) < 1e-4 and absf(slow.reverse_kmh - fast.reverse_kmh) < 1e-4, true)
 
 	_check_suspension(car)
@@ -325,6 +352,31 @@ func _check_trip(car: Object) -> void:
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
+
+
+func _check_lessons() -> void:
+	var lesson: Object = ClassDB.instantiate(LESSON_CLASS)
+	var roads: Object = ClassDB.instantiate(ROADS_CLASS)
+	_check("lesson_list", lesson.call("list").map(func(l: Dictionary) -> Array: return [l.id, l.has("error"), l.get("road")])[0], ["do_vao_chuong", false, "san_tap"])
+	roads.call("load_file", "thu_nut_giao")
+	_check("yard_only_where_declared", roads.call("yard"), {})
+	_check("lesson_needs_a_yard", lesson.call("open", roads, "do_vao_chuong", "sedan_d") != "", true)
+	_check("yard_loads", roads.call("load_file", "san_tap"), [] as Array[Dictionary])
+	var yard: Dictionary = roads.call("yard")
+	_check("yard_has_everything", [yard.stalls.size() > 0, yard.cones.size() > 0, yard.cars.size(), yard.fences.size() > 0, yard.buildings.size(), yard.houses.size()], [true, true, 4, true, 1, 1])
+	_check("lesson_bad_id", lesson.call("open", roads, "../x", "sedan_d") != "", true)
+	_check("lesson_opens", [lesson.call("open", roads, "do_vao_chuong", "sedan_d"), lesson.call("target"), lesson.call("step").index], ["", "chuong_dich", 0])
+	var setup: Dictionary = lesson.call("setup")
+	_check("lesson_setup", [setup.manual, setup.engine_running, setup.aids.auto_clutch, setup.spawn.origin, setup.restart == setup.spawn], [false, true, false, Vector3(-16.5, 0, 36), true])
+	var car: Object = ClassDB.instantiate(CAR_CLASS)
+	car.call("load_vehicle", "sedan_d")
+	car.call("reset", setup.spawn)
+	_check("lesson_running", [lesson.call("advance", car, 0.0, 0.1), snappedf(lesson.call("seconds"), 0.01), lesson.call("fault")], ["running", 0.1, {}])
+	# Đặt giữa hai chuồng: đè đúng hàng cọc.
+	car.call("reset", Transform3D(yard.stalls[2].transform.basis, yard.stalls[2].transform.origin + Vector3(0.6, 0, 0.7)))
+	_check("lesson_failed", [lesson.call("advance", car, 0.0, 0.1), lesson.call("fault").kind, lesson.call("fault").object, lesson.call("cones_hit").size() > 0], ["failed", "touch_cone", "cọc góc chuồng", true])
+	lesson.call("restart")
+	_check("lesson_restarts", [lesson.call("seconds"), lesson.call("cones_hit").size()], [0.0, 0])
 
 
 ## Đạp hết ga vào tường, dừng lại, rồi lùi ra. Trả các số đo dọc đường.

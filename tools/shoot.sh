@@ -19,6 +19,7 @@
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 #   route       : tuyến đang chơi: sơ đồ, rồi từng chỗ một ảnh từ ghế lái và một ảnh từ trên cao. ROUTE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh,
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
+#   lessons     : sân tập từ trên cao, nhìn chéo, từ đỉnh dốc; mỗi bài đang tập từ ghế lái và từ sau xe; lượt quệt đổ cọc
 #   people      : người đi bộ và xe máy có người lái trên phố mẫu, bản gần cạnh bản xa. PEOPLE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
 #   density     : cùng một góc ghế lái ở bốn mức mật độ giao thông (Thưa, Bình thường, Đông, Ùn tắc), ngã tư phố và cao tốc; ghep_* đặt bốn mức cạnh nhau
@@ -26,6 +27,8 @@
 #                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh);
 #                 đèn của các xe đó: den_phanh (đang phanh, đứng chờ, đã đi), xi_nhan (sáng, tắt), dem_pho, dem_cao_toc, dem_guong, den_can_canh (từng loại xe);
 #                 xe máy: xe_may_den_do (ghế lái và ba gương), xe_may_guong_trai, xe_may_sat_le, xe_may_tren_cao, xe_may_cho_hai (đang chạy, đang đứng)
+#   hud         : HUD lúc lái từ ghế lái và từ sau xe, ở 1920x1080, 1280x720, 960x540: thẻ phím đang hiện, đã mờ (ngày), hai cảnh báo (đêm); thẻ của
+#                 số sàn và tay cầm; HUD tắt mà câu báo còn; bảng phím
 # Thiếu ảnh nào trong danh sách của chế độ, quá giờ, game thoát lỗi hay có dòng ERROR trong log thì thoát khác 0 và in rõ lý do.
 # Thêm hay đổi tên ảnh trong game/dev/*_shots.gd thì sửa danh sách ở đây; ảnh lạ cũng bị báo lỗi. Quá giờ đổi bằng SHOOT_SECONDS.
 source "$(dirname "$0")/../scripts/lib.sh"
@@ -35,7 +38,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | density | people | traffic) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | density | people | traffic | lessons | hud) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -84,23 +87,30 @@ case $mode in
   density) want=({nga_tu,cao_toc}_{thua,binh_thuong,dong,un_tac} ghep_{nga_tu,cao_toc}) ;;
   traffic)
     want=()
-    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh,den_phanh,xi_nhan,dem_pho,dem_cao_toc,dem_guong,den_can_canh,xe_may_den_do,xe_may_guong_trai,xe_may_sat_le,xe_may_tren_cao,xe_may_cho_hai}"); do
+    for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh,den_phanh,xi_nhan,dem_pho,dem_cao_toc,dem_guong,den_can_canh,xe_may_den_do,xe_may_guong_trai,xe_may_sat_le,xe_may_tren_cao,xe_may_cho_hai,nguoi_qua_duong,nguoi_via_he,nguoi_cho_goc_pho,nguoi_nga_tu_tren_cao,nguoi_can_canh}"); do
       case $v in
         cho_den_do) want+=(cho_den_do cho_den_do_Glass{L,C,R}) ;;
         den_phanh) want+=(den_phanh_{dang_phanh,da_di} den_phanh_dung_cho{,_GlassL,_GlassC,_GlassR}) ;;
         xi_nhan) want+=(xi_nhan_{sang,tat}) ;;
         dem_guong) want+=(dem_guong{,_GlassL,_GlassC,_GlassR}) ;;
         den_can_canh) want+=(den_{dau,duoi}_{sedan,hatchback,suv,minivan,pickup,postvan,citybus,xe_so,xe_ga}) ;;
-        xe_may_den_do|xe_may_guong_trai) want+=("$v"{,_GlassL,_GlassC,_GlassR}) ;;
+        nguoi_via_he) want+=(nguoi_via_he{,_ngang_tam_nguoi}) ;;
+        nguoi_cho_goc_pho) want+=(nguoi_cho_goc_pho{,_can_canh}) ;;
+        nguoi_can_canh) want+=(nguoi_can_canh_{1,2}) ;;
+        xe_may_den_do|xe_may_guong_trai|nguoi_qua_duong) want+=("$v"{,_GlassL,_GlassC,_GlassR}) ;;
         xe_may_cho_hai) want+=(xe_may_cho_hai_{chay,dung}) ;;
         can_canh) want+=(can_canh_{sedan,citybus,pickup}) ;;
         *) want+=("$v") ;;
       esac
     done ;;
+  hud) want=({ghe,sau}_{1920,1280,960}_{ngay_the_phim,ngay_da_mo,dem_hai_canh_bao} ghe_the_{so_san,tay_cam} ghe_tat_hud_con_cau_bao huong_dan_phim) ;;
+  lessons) want=(san_{tren_cao,nhin_cheo,tu_doc} nha_dieu_hanh {do_vao_chuong,do_song_song,con_so_san,de_pa_doc,quay_dau}_{ghe,sau} coc_do) ;;
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}
       lai_{nhap_lan_30,loi_ra_gan_60,bai_do_20,gieng_da_can_canh,nhap_lan_can_canh,bai_do_can_canh}
+      lai_{vao,het}_dan_cu_{40,can_canh} lai_{toi_thieu,loi_ra_day}_can_canh ba_muc_{vao_dan_cu_xa_40,toi_thieu_60,loi_ra_day_80}
+      dem_vao_dan_cu_xa_40 dem_pha_{het_dan_cu_40,toi_thieu_60,loi_ra_day_80}
       den_{xanh,vang,do,do_50m,mui_ten,nga_ba} dem_{toc_do_30,toc_do_80,chi_huong_30,long_mon_80,pha_long_mon_80,den_do})
     [[ -z ${SIGNS_VIEWS:-} ]] || IFS=, read -ra want <<<"$SIGNS_VIEWS" ;;
   people)

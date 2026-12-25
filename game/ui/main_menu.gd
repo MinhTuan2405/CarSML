@@ -7,12 +7,14 @@ const Look := preload("res://ui/menu_theme.gd")
 const MenuButton_ := preload("res://ui/menu_button.gd")
 const Logo := preload("res://ui/logo.gd")
 const Texts := preload("res://ui/texts.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const UpdateCard := preload("res://ui/update_card.gd")
 
 const WIDTH := 500
 
 var update_card: UpdateCard
 var _start: MenuButton_
+var _learn: MenuButton_
 ## Chỉ hiện khi có chuyến đang lưu.
 var _continue: MenuButton_
 var _trip_line := Look.label("", 20, Look.MUTED)
@@ -38,7 +40,7 @@ func _init(updater: Node) -> void:
 	add_child(side)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 18)
+	column.add_theme_constant_override("separation", 12)
 	side.add_child(column)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
@@ -46,19 +48,22 @@ func _init(updater: Node) -> void:
 	head.add_child(Look.label(Texts.t("game"), 52))
 	column.add_child(head)
 	column.add_child(Look.label(Texts.t("tagline"), 22, Look.MUTED))
-	_space(column, 60)
-	for item: String in ["continue", "start", "settings", "keys", "quit"]:
+	_space(column, 30)
+	for item: String in ["continue", "start", "learn", "laws", "settings", "keys", "quit"]:
 		var button := MenuButton_.new(item, Texts.t(item), item in ["continue", "start"])
 		button.pressed.connect(chosen.emit.bind(item))
 		column.add_child(button)
 		if item == "start":
 			_start = button
+		elif item == "learn":
+			_learn = button
 		elif item == "continue":
 			_continue = button
 			column.add_child(_trip_line)
 	for l: Label in [_trip_line, _notice]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.visible = false
+	_tell_damage(false)
 	_continue.visible = false
 	column.add_child(_notice)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -90,15 +95,31 @@ func set_world_ready(error: String) -> void:
 	focus_first()
 
 
+## Một câu báo lỗi dưới các nút.
+func show_problem(text: String) -> void:
+	_status.text = text
+	_status.visible = text != ""
+
+
 ## `trip` là chuyến đang lưu (`saved` của system/trip_save.gd), rỗng là không có. `broken`: có file lưu mà không đọc được.
 func set_trip(trip: Dictionary, broken: bool) -> void:
 	_continue.visible = not trip.is_empty()
 	_trip_line.visible = _continue.visible
 	_trip_line.text = trip_text(trip) if _continue.visible else ""
 	_start.theme_type_variation = "" if _continue.visible else "PrimaryButton"
-	_notice.text = Texts.t("trip_broken") if broken else ""
-	_notice.visible = broken
+	_tell_damage(broken)
 	_refresh()
+
+
+## File nào của người chơi bị hỏng và game đã làm gì (V09-03).
+func _tell_damage(trip_broken: bool) -> void:
+	var lines := PlayerFile.told()
+	if trip_broken:
+		lines.append(Texts.t("trip_broken"))
+	if not lines.is_empty():
+		lines.append(Texts.t("damaged_kept"))
+	_notice.text = "\n".join(lines)
+	_notice.visible = not lines.is_empty()
 
 
 ## Một dòng tả chuyến đang lưu: tuyến, quãng đường đã đi, lúc lưu theo giờ của máy.
@@ -112,7 +133,8 @@ func _refresh() -> void:
 	_start.disabled = not _ready_to_drive or update_card.busy()
 	_start.text = Texts.t(("new_trip" if _continue.visible else "start") if _ready_to_drive or _status.visible else "loading")
 	_continue.disabled = _start.disabled
-	for b: Button in [_start, _continue]:
+	_learn.disabled = _start.disabled
+	for b: Button in [_start, _continue, _learn]:
 		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
 
 

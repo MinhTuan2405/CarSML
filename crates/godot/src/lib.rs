@@ -3,9 +3,12 @@
 mod car_lights;
 mod car_sim;
 mod gpu;
+mod law;
+mod lessons;
 mod roads;
 mod traffic;
 mod traffic_lamps;
+mod traffic_people;
 mod trip;
 mod updater;
 

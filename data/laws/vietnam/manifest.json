@@ -1,0 +1,57 @@
+{
+ "format": "carsml-laws",
+ "version": 1,
+ "country": "VN",
+ "checked_on": "2026-12-25",
+ "scope": "Xe ô tô con của người chơi; hành vi ở mục 30 của đặc tả mà V05-03 sẽ phát hiện",
+ "files": [
+  {
+   "file": "sources.json",
+   "about": "Văn bản đã tải: URL, ngày tải, SHA-256, hiệu lực, quan hệ sửa đổi, các lần tìm văn bản sửa đổi"
+  },
+  {
+   "file": "penalties.json",
+   "about": "Mức phạt và điểm trừ đối với người điều khiển xe ô tô (Điều 6 Nghị định 168/2024/NĐ-CP, đã tính các sửa đổi của Nghị định 238/2026/NĐ-CP). Mỗi dòng một mức phạt với khoảng hiệu lực riêng.",
+   "rules": 54,
+   "da_doi_chieu": 54,
+   "chua_doi_chieu": 0
+  },
+  {
+   "file": "traffic_rules.json",
+   "about": "Quy tắc giao thông trong Luật Trật tự, an toàn giao thông đường bộ 36/2024/QH15 mà các mức phạt dựa vào. Không có tiền phạt ở đây.",
+   "rules": 27,
+   "da_doi_chieu": 25,
+   "chua_doi_chieu": 2
+  },
+  {
+   "file": "speed_limits.json",
+   "about": "Tốc độ tối đa, tối thiểu theo Thông tư 38/2024/TT-BGTVT cho ô tô con (ô tô chở người đến 28 chỗ).",
+   "rules": 11,
+   "da_doi_chieu": 11,
+   "chua_doi_chieu": 0
+  },
+  {
+   "file": "following_distance.json",
+   "about": "Khoảng cách an toàn giữa hai xe theo Điều 11 Thông tư 38/2024/TT-BGTVT.",
+   "rules": 7,
+   "da_doi_chieu": 7,
+   "chua_doi_chieu": 0
+  },
+  {
+   "file": "application_rules.json",
+   "about": "Nguyên tắc áp dụng: nghị định nào theo ngày nào, nhiều hành vi một lần, trừ điểm và phục hồi điểm giấy phép lái xe.",
+   "rules": 18,
+   "da_doi_chieu": 16,
+   "chua_doi_chieu": 2
+  },
+  {
+   "file": "game_numbers.json",
+   "about": "Số đang dùng trong game so với luật",
+   "rows": 13
+  }
+ ],
+ "statuses": {
+  "da_doi_chieu": "Đã đọc đúng điều khoản đó trong toàn văn ở nguồn chính thức; có url và quote",
+  "chua_doi_chieu": "Chưa đọc hoặc chưa tìm thấy; lý do ở unverified. Không được dùng để áp mức phạt chính thức trong game"
+ }
+}

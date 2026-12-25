@@ -11,11 +11,10 @@ signal changed(key: String)
 
 const SafeMode := preload("res://system/safe_mode.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 
-const VERSION := 1
 const FILE := "user://settings.json"
 const SAVE_DELAY := 0.5
-const MAX_FILE_BYTES := 65536
 
 const SCHEMA := {
 	"graphics": {"default": "high", "options": ["low", "medium", "high"]},
@@ -38,6 +37,10 @@ const SCHEMA := {
 	"pad_dead_zone": {"default": 0.12, "min": 0.0, "max": 0.4},
 	"pad_steer_curve": {"default": 1.7, "min": 1.0, "max": 3.0},
 	"pad_rumble": {"default": true},
+	# V05-02: ngày áp dụng luật, "YYYY-MM-DD"; rỗng là theo ngày của máy. Đổi ở ui/law_lookup.gd, đọc bằng `law_day()`.
+	"law_date": {"default": "", "date": true},
+	# HUD lúc lái (V04-11); đổi bằng phím `toggle_hud`.
+	"hud": {"default": true},
 }
 
 ## Mức đồ họa. "high" là đúng cấu hình trong project.godot và world/environment.gd, cũng là mức mà benchmark đo.
@@ -95,12 +98,14 @@ func _ready() -> void:
 
 
 ## Đọc file, xét tham số dòng lệnh, áp mọi cài đặt. `--reset-settings` đưa về mặc định, `--windowed` ép chạy cửa sổ lần này,
-## `--safe-mode` giữ cứng các cài đặt trong SafeMode.SETTINGS.
+## `--no-audio` tắt tiếng lần này, `--safe-mode` giữ cứng các cài đặt trong SafeMode.SETTINGS.
 func start(args: PackedStringArray) -> void:
 	_started = true
 	_session = {}
 	if args.has("--windowed"):
 		_session.fullscreen = false
+	if args.has("--no-audio"):
+		_session.volume_master = 0.0
 	_locked = []
 	if args.has(SafeMode.FLAG):
 		_session.merge(SafeMode.SETTINGS, true)
@@ -179,6 +184,12 @@ func fps_limit() -> int:
 	return int(value("fps_limit"))
 
 
+## Ngày mà luật trong game đang áp dụng.
+func law_day() -> String:
+	var picked: String = value("law_date")
+	return picked if picked != "" else Time.get_date_string_from_system()
+
+
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not _started or key == null or not key.pressed or key.echo:
@@ -193,7 +204,6 @@ func _notification(what: int) -> void:
 		save()
 
 
-## Ghi file tạm rồi đổi tên, để tắt máy giữa chừng không làm hỏng file đang có.
 func save() -> void:
 	if not _unsaved or not _started:
 		return
@@ -201,50 +211,24 @@ func save() -> void:
 		_unsaved = false
 
 
-## Ghi `values` vào file cùng khuôn mà `_read` đọc; player/seat.gd cũng dùng. Trả false nếu không ghi được.
+## Ghi `values` vào file cùng khuôn mà `_read` đọc; phím, vô lăng, ghế cũng dùng. Trả false nếu không ghi được.
 static func write_values(path: String, values: Dictionary) -> bool:
-	var text := JSON.stringify({"version": VERSION, "values": values}, "  ")
-	var temp := path + ".tmp"
-	var file := FileAccess.open(temp, FileAccess.WRITE)
-	if file == null or not file.store_string(text + "\n"):
-		push_warning("Không lưu được cài đặt: %s" % error_string(FileAccess.get_open_error()))
-		return false
-	file.flush()
-	file.close()
-	var error := DirAccess.rename_absolute(temp, path)
-	if error != OK:
-		push_warning("Không lưu được cài đặt: %s" % error_string(error))
-	return error == OK
+	return PlayerFile.write(path, values)
 
 
 ## Khóa nào thiếu hoặc sai kiểu thì lấy mặc định, các khóa khác vẫn giữ. Khóa lạ (của bản mới hơn) bỏ qua.
 func _load() -> Dictionary:
 	var out := defaults()
-	# Máy tắt đúng lúc đổi tên thì chỉ còn file tạm.
-	for path: String in [FILE, FILE + ".tmp"]:
-		var saved := _read(path)
-		if saved.is_empty():
-			continue
-		for key: String in SCHEMA:
-			if saved.has(key) and _valid(key, saved[key]):
-				out[key] = saved[key]
-		return out
+	var saved := _read(FILE)
+	for key: String in SCHEMA:
+		if saved.has(key) and _valid(key, saved[key]):
+			out[key] = saved[key]
 	return out
 
 
+## File hỏng, bản dự phòng, câu báo cho người chơi: xem system/player_file.gd.
 static func _read(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null or file.get_length() > MAX_FILE_BYTES:
-		push_warning("Bỏ qua file cài đặt không đọc được: %s" % path)
-		return {}
-	var json := JSON.new()
-	var bytes := file.get_buffer(file.get_length())
-	if json.parse(bytes.get_string_from_utf8()) == OK and json.data is Dictionary and json.data.get("values") is Dictionary:
-		return json.data.values
-	push_warning("File cài đặt hỏng, dùng mặc định: %s" % path)
-	return {}
+	return PlayerFile.read(path)
 
 
 static func _valid(key: String, v: Variant) -> bool:
@@ -253,6 +237,8 @@ static func _valid(key: String, v: Variant) -> bool:
 	var rule: Dictionary = SCHEMA[key]
 	if typeof(v) != typeof(rule.default):
 		return false
+	if rule.has("date"):
+		return v == "" or ClassDB.instantiate("CarSmlLaw").call("is_date", v)
 	if rule.has("options"):
 		return v in rule.options
 	if rule.has("min"):

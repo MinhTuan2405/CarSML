@@ -12,9 +12,11 @@
 //!
 //! Xe máy (`bike.rs`) đi chung làn với ô tô, vị trí ngang là số liên tục; cách giữ cho chúng không chạm ai ghi ở đầu file đó.
 //!
-//! Thêm vật cản khác (người đi bộ V04-03, tình huống V04-05): mọi thứ trên đường là một `Slot` có bề ngang riêng (`lo`, `hi`, `wide`), và
+//! Người đi bộ ở `walkers/`: đi trên vỉa hè, qua đường, và xe nhường họ thế nào ghi ở đầu `walkers/mod.rs`.
+//!
+//! Thêm vật cản khác (tình huống V04-05): mọi thứ trên đường là một `Slot` có bề ngang riêng (`lo`, `hi`, `wide`), và
 //! xe chỉ bám thứ nằm chắn ngang phần đường của nó. Vật không phải xe thì thêm một giá trị vào `Who` và đặt `Slot` như `player.rs` đang
-//! làm cho người chơi: ô tô (`ahead_where`) và xe máy (`view`) đều đọc từ đó.
+//! làm cho người chơi, `walkers/cross.rs` làm cho người qua đường: ô tô (`ahead_where`) và xe máy (`view`) đều đọc từ đó.
 
 mod bike;
 pub mod body;
@@ -30,6 +32,7 @@ mod sight;
 mod sim;
 mod spawn;
 mod spec;
+pub mod walkers;
 
 pub use bike::Ride;
 pub use body::Body;
@@ -40,3 +43,4 @@ pub use player::Player;
 pub use sight::{Hidden, Sight};
 pub use sim::{Car, Event, TICK, Traffic, Why};
 pub use spec::{BikeKind, DriverKind, Spec, VehicleKind};
+pub use walkers::{Doing, Walker, WalkerKind};

@@ -39,6 +39,14 @@ impl Body {
             .all(|&on| gap.dot(on).abs() < extent(&a, self, on) + extent(&b, other, on))
     }
 
+    /// Từ một điểm trên mặt bằng tới thân xe, 0 là ở trong.
+    pub fn distance(&self, point: Vec3) -> f64 {
+        let to = point - self.at;
+        let beyond = |axis: Vec3, half: f64| (to.dot(axis).abs() - half).max(0.0);
+        beyond(direction(self.heading), self.half_length)
+            .hypot(beyond(right_of(self.heading), self.half_width))
+    }
+
     /// Nửa bề dọc và nửa bề ngang mà thân xe chiếm khi nhìn theo hướng `heading`.
     pub fn extents(&self, heading: f64) -> (f64, f64) {
         let (sin, cos) = (self.heading - heading).sin_cos();

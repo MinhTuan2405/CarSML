@@ -488,7 +488,7 @@ impl Traffic {
             let gap = -half - t.to;
             let (style, dt) = match t.who {
                 Who::Car(k) => (self.cars[k].style, self.cars[k].dt),
-                Who::Player => (super::lanes::PLAYER_STYLE, TICK),
+                Who::Player | Who::Walker { .. } => (super::lanes::PLAYER_STYLE, TICK),
             };
             gap > 3.0 + 0.35 * t.v
                 && follow::follow(&style, t.v, t.v.max(3.0), gap, car.v, 0.0) > -1.0

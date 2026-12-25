@@ -8,6 +8,7 @@ const Click := preload("res://dev/click.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Gamepad := preload("res://input/gamepad.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
+const Profiles := preload("res://input/wheel_profiles.gd")
 const SCREEN := Shell.ControlsMenu
 
 var t: Node
@@ -34,6 +35,7 @@ func run() -> void:
 	await _check_pad_settings()
 	await _check_drives_with_new_key()
 	await _check_pad_in_menus()
+	await _check_wheel_in_menus()
 	_check_files()
 
 
@@ -209,7 +211,7 @@ func _check_drives_with_new_key() -> void:
 	t._check("old_key_does_nothing", [car.state.selector, absf(car.state.speed_kmh) < 0.1], ["P", true])
 	await _hold(KEY_I, 180)
 	t._check("new_key_drives", [car.state.selector, car.state.speed_kmh > 10.0], ["D", true])
-	t._check("hud_shows_new_key", shell.world.hud._keys.text.begins_with("I S: ga, phanh"), true)
+	t._check("hud_shows_new_key", shell.world.hud.keys.text().begins_with("I S: Ga, phanh"), true)
 	shell.world.key_guide.open()
 	var shown := []
 	for l: Label in shell.world.key_guide.find_children("*", "Label", true, false):
@@ -264,16 +266,60 @@ func _check_pad_in_menus() -> void:
 	t._check("unplug_pauses_and_explains", [shell.state == Shell.State.PAUSED, note != null and note.text.begins_with("Tay cầm đã bị rút"), Gamepad.in_use], [true, true, false])
 
 
+## V06-04: màn hình cân chỉnh mở và đóng từ Điều khiển; trục và nút số của vô lăng đã cân chỉnh không bấm hộ menu, không gán được; rút thì
+## dừng và báo.
+func _check_wheel_in_menus() -> void:
+	if shell.state != Shell.State.PAUSED:
+		shell.pause()
+	shell.act("controls")
+	await t._frames(2)
+	Click.on(_screen().find_child("wheel", true, false))
+	await t._frames(2)
+	t._check("wheel_screen_opens", shell.screens[-1] is Shell.WheelMenu, true)
+	Click.on(shell.screens[-1].find_child("back", true, false))
+	await t._frames(2)
+	t._check("wheel_screen_goes_back", shell.screens[-1] is SCREEN, true)
+	Profiles.fake[0] = ["Vô lăng giả", "03000000aa"]
+	Input.joy_connection_changed.emit(0, true)
+	Profiles.give(0, "steer", {"axis": JOY_AXIS_LEFT_X, "left": -1.0, "right": 1.0})
+	Profiles.give_gear(0, "1", JOY_BUTTON_A)
+	_screen().focus_first()
+	var focus: Control = shell.get_viewport().gui_get_focus_owner()
+	await _push(JOY_AXIS_LEFT_X, 0.9)
+	await _pad(JOY_BUTTON_A)
+	t._check("wheel_does_not_walk_the_menu", [shell.get_viewport().gui_get_focus_owner() == focus, _screen().listening.is_empty()], [true, true])
+	var before := Bindings.codes("hazard", true)
+	Click.on(_cell("hazard", true))
+	await t._frames(1)
+	await _push(JOY_AXIS_LEFT_X, -0.9)
+	await _pad(JOY_BUTTON_A)
+	t._check("wheel_axis_and_gear_cannot_be_bound", [_screen().listening.is_empty(), Bindings.codes("hazard", true)], [false, before])
+	await _pad(40 as JoyButton)
+	t._check("high_wheel_button_can_be_bound", [Bindings.codes("hazard", true), _cell("hazard", true).text], [["b40"], "Nút 41"])
+	Bindings.reset("hazard")
+	await _push(JOY_AXIS_LEFT_X, 0.0)
+	shell.act("back")
+	shell.act("resume")
+	await t._frames(3)
+	Profiles.fake.clear()
+	Input.joy_connection_changed.emit(0, false)
+	await t._frames(3)
+	var note: Label = shell.screens[-1].find_child("note", true, false) if not shell.screens.is_empty() else null
+	t._check("unplugged_wheel_pauses_and_explains", [shell.state == Shell.State.PAUSED, note.text if note else ""], [true, "Vô lăng giả đã bị rút. Cắm lại, hoặc lái tiếp bằng bàn phím."])
+
+
 ## File hỏng bỏ cả file, dòng hỏng bỏ từng dòng, trùng phím thì về mặc định.
 func _check_files() -> void:
 	Bindings.load_file()
 	t._check("saved_and_read_again", Bindings.codes("throttle", false), [KEY_I, KEY_UP])
+	# Không có bản dự phòng; có thì xem damaged_test.gd.
+	DirAccess.remove_absolute("user://controls.backup.json")
 	for text: String in ["", "{", "[]", "null", "{\"values\": 5}", "\u0001"]:
 		t._write_settings(text, Bindings.FILE)
 		Bindings.load_file()
 		t._check("broken_controls_%s" % text.c_escape(), _changed(), [])
 	t._write_settings(JSON.stringify({"version": 1, "values": {
-		"horn": {"keys": [KEY_J], "pad": ["b99"]}, "bay_len": {"keys": [KEY_M]}, "pause": {"keys": [KEY_M]}, "flash": 5,
+		"horn": {"keys": [KEY_J], "pad": ["b128"]}, "bay_len": {"keys": [KEY_M]}, "pause": {"keys": [KEY_M]}, "flash": 5,
 		"wiper": {"keys": ["M"]}, "hazard": {"keys": [KEY_F11]}, "wipe_once": {"keys": [1.5]}, "clutch": {"keys": [KEY_W]},
 		"brake": {"keys": [KEY_M, KEY_M]}, "turn_left": {"pad": ["a2x"]}, "handbrake": {"pad": ["a3-"]},
 	}}), Bindings.FILE)

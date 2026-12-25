@@ -2,7 +2,8 @@
 //! bao lâu nó nghĩ lại một lần. Giữa hai lần nghĩ, xe giữ nguyên gia tốc đã chọn, và tốc độ an toàn (`follow::safe`) đã tính cho cả quãng ấy,
 //! nên xe trước có phanh chết thì vẫn kịp dừng. Vị trí của mọi xe vẫn dời ở mọi nhịp: đổi vùng không làm xe nhảy chỗ hay đổi tốc độ.
 
-use super::sim::{TICK, Traffic};
+use super::map::PathId;
+use super::sim::{TICK, Traffic, Who};
 use crate::road::curve::flat_distance;
 
 /// Xe này được tính kỹ tới đâu.
@@ -114,15 +115,37 @@ impl Traffic {
     pub(super) fn plan(&mut self, i: usize) -> bool {
         let tick = self.tick;
         let car = &self.cars[i];
-        if car.hold.left > 0 {
+        // Người bước xuống đường không đợi tới lần nghĩ sau của xe (V04-03).
+        let walker = car.detail != Detail::Near && self.walker_ahead(i);
+        if car.hold.left > 0 && !walker {
             return false;
         }
-        let every = car.detail.ticks().min(self.finest(i));
+        let finest = if walker { 1 } else { self.finest(i) };
+        let every = car.detail.ticks().min(finest);
         let car = &mut self.cars[i];
         // Chia đều các xe ra các nhịp.
         let ticks = every - (tick + u64::from(car.id)) % every;
         car.dt = ticks as f64 * TICK;
         true
+    }
+
+    /// Trong quãng phanh êm trước mũi xe có người qua đường mà xe phải nhường.
+    fn walker_ahead(&self, i: usize) -> bool {
+        if self.walkers().is_empty() {
+            return false;
+        }
+        let car = &self.cars[i];
+        let reach = car.v * car.v / (2.0 * car.style.brake) + 2.0 * car.v + 5.0;
+        let on = |path: PathId, base: f64| {
+            self.slots[path].iter().any(|s| {
+                let gap = base + s.u - s.half - self.half(i);
+                matches!(s.who, Who::Walker { .. }) && gap < reach && self.heeds(i, s.who, gap)
+            })
+        };
+        let left = self.map.paths[car.path].length() - car.u;
+        on(car.path, -car.u)
+            || (left < reach + self.half(i)
+                && self.next_path(i, car.path).is_some_and(|p| on(p, left)))
     }
 
     /// Chỗ cần chính xác thì xe ở vùng nào cũng nghĩ dày: trong nút, và quãng phanh cuối trước chỗ phải dừng hẳn (vạch, cuối làn). Nghĩ thưa ở đó

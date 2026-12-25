@@ -31,6 +31,10 @@ pub struct Network {
     pub routes: Vec<RouteInfo>,
     /// Có xe do máy lái theo mức mật độ (`data/traffic/density.toml`).
     pub density: bool,
+    /// Số người đi bộ muốn giữ ở từng khu.
+    pub people: Vec<(Zone, usize)>,
+    /// Vật của sân tập, chỉ mạng có khóa `yard` mới có.
+    pub yard: Option<super::yard::Yard>,
     pub(super) grid: Grid,
     /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
     pub(super) around: Vec<Around>,

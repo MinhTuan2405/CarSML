@@ -30,6 +30,8 @@ pub struct File {
     pub routes: Vec<Route>,
     /// Xe do máy lái trên cả mạng; không ghi là mạng này không tự có xe.
     pub traffic: Option<Traffic>,
+    /// Vật của sân tập: ô đỗ, vạch, cọc tiêu, xe đỗ, hàng rào.
+    pub yard: Option<super::yard::YardData>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -37,6 +39,9 @@ pub struct File {
 pub struct Traffic {
     /// Có xe do máy lái theo mức mật độ mà người chơi chọn (`data/traffic/density.toml`).
     pub density: bool,
+    /// Số người đi bộ giữ ở từng khu (`zone` của đoạn); khu không ghi thì không có ai.
+    #[serde(default)]
+    pub people: BTreeMap<Zone, usize>,
 }
 
 fn default_field_level() -> f64 {
@@ -379,7 +384,7 @@ fn default_slot_offset() -> f64 {
 }
 
 /// Cảnh hai bên một đoạn đường.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Zone {
     /// Phố trung tâm, nhiều cửa hàng.

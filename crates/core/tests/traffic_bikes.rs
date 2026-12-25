@@ -444,6 +444,47 @@ fn does_not_drift_into_a_player_beside_it() {
     audit.finish();
 }
 
+/// Xe máy đi cạnh bên phải người chơi, tới ngã tư thì rẽ trái còn người chơi đi thẳng: nó đợi người chơi qua rồi mới cắt ngang (gặp ở V04-03 khi lái hết
+/// tuyến).
+#[test]
+fn does_not_turn_left_across_a_player_riding_beside_it() {
+    let mut t = on(network(HNHP));
+    let green = when(&t.net, "pho_1", Turn::Straight, Light::Green, 12.0);
+    t.clear(1, green);
+    let net = t.net.clone();
+    let seg = &net.segments[net.segment_index("pho_1").unwrap()];
+    let (line, end) = (seg.length() - 45.0, seg.length());
+    let bike = put(&mut t, "xe_ga", ("pho_1", 1, line), 6.0, "n1_bac");
+    // Người chơi chạy thẳng 6 m/s, hơn xe máy một mét, qua hết nút.
+    let straight = |s: f64| {
+        let at = seg
+            .curve
+            .at(s.min(end), seg.lane_center(end - 1.0, 1) - 0.3);
+        let heading = seg.curve.heading(end);
+        player(at + direction(heading) * (s - end).max(0.0), heading, 6.0)
+    };
+    let (mut audit, mut nearest, mut turned) = (Audit::default(), f64::INFINITY, None);
+    for i in 1..=600 {
+        let time = f64::from(i) * TICK;
+        let me = (time < 20.0).then(|| straight(line + 1.0 + 6.0 * time));
+        t.step(green + time, me);
+        assert!(
+            !t.events().iter().any(|e| matches!(e, Event::Hit { .. })),
+            "chạm lúc {time:.1} s"
+        );
+        audit.look(&mut t);
+        if let (Some(me), Some(c)) = (me, t.car(bike)) {
+            nearest = nearest.min(flat_distance(me.body.at, t.body(c).at));
+        }
+        if in_junction(&t, bike) && turned.is_none() {
+            turned = Some(time);
+        }
+    }
+    println!("xe máy vào nút lúc {turned:?} s, gần người chơi nhất {nearest:.2} m");
+    assert!(turned.is_some() && nearest < 3.0);
+    audit.finish();
+}
+
 /// Người chơi chạy sát lề: bên phải họ không còn chỗ cho một xe máy.
 #[test]
 fn slows_behind_a_player_hugging_the_kerb() {

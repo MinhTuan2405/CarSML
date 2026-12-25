@@ -500,6 +500,7 @@ impl Traffic {
         }
         self.populate_bikes();
         self.set_starting_speeds();
+        self.populate_people();
     }
 
     /// Xếp xe đều trên các làn của từng khu, đúng số của mức mật độ; khu nào không còn chỗ thì thôi.
@@ -577,7 +578,7 @@ impl Traffic {
         let clear = self.slots[path].iter().all(|s| {
             let gap = (s.u - u).abs() - s.half - half;
             match s.who {
-                Who::Car(_) => gap > room,
+                Who::Car(_) | Who::Walker { .. } => gap > room,
                 Who::Player if u > s.u => gap > AHEAD_OF_PLAYER.max(room),
                 Who::Player => gap > BEHIND_PLAYER.max(room),
             }

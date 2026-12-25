@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Đóng gói bản phát hành vào dist/: ZIP cho Windows, SHA256SUMS, RELEASE_NOTES.md. Không đưa gì lên mạng.
+# Đóng gói bản phát hành vào dist/: ZIP và bộ cài cho Windows, SHA256SUMS, RELEASE_NOTES.md. Không đưa gì lên mạng.
 # Dùng: scripts/package.sh [--fps-file <file chứa số đo FPS> | --fps "<số đo>"]   (không cho thì ghi "chưa đo")
 # Phần FPS phải có dòng "Cách đo: ..." nói số đo bằng cách nào, vì cùng một bản game mà hai cách đo ra số khác hẳn nhau.
-# Quy ước của gói: DECISIONS.md, mục "Tự cập nhật". Thử gói: scripts/test-package.sh.
+# Quy ước của gói: DECISIONS.md, mục "Tự cập nhật". Thử gói: scripts/test-package.sh, nó gọi cả scripts/test-installer.sh.
 source "$(dirname "$0")/lib.sh"
+source "$ROOT/scripts/package/stage.sh"
 
 fps="chưa đo"
 while (($#)); do
@@ -41,33 +42,18 @@ step "Đóng gói v$version"
 dist=$ROOT/dist
 name=CarSML-v$version-win64.zip
 stage=$ROOT/.scratch/package
+setup=CarSML-v$version-Setup.exe
 rm -rf "${stage:?}"
-mkdir -p "$stage/CarSML" "$dist"
-rm -f "${dist:?}"/CarSML-v*-win64.zip "${dist:?}/SHA256SUMS" "${dist:?}/RELEASE_NOTES.md"
-
-# Chỉ chép những file kể tên ở đây: file thừa trong build/windows/ (log, override.cfg...) không lọt vào gói.
-cp "$WINDOWS_OUT"/{CarSML.exe,CarSML.pck,carsml_godot.dll,CarSML-an-toan.bat} CREDITS.md "$stage/CarSML/"
-odd=$(find "$WINDOWS_OUT/data" ! -type d ! \( -type f \( -name '*.json' -o -name '*.toml' -o -name README.md \) \))
-[[ -z $odd ]] || die "data/ có file lạ, sửa data/ hoặc thêm loại file vào package.sh: $odd"
-cp -r "$WINDOWS_OUT/data" "$stage/CarSML/data"
-
-python3 -I scripts/package/licenses.py "$ROOT" "$stage/CarSML/LICENSES-THIRD-PARTY.txt" || die "Không ghi được file giấy phép"
-
-# Bảng phím lấy từ Input Map và tên phím của màn hình F1.
-log=$LOG_DIR/package-keys.log
-timeout 300 "$GODOT" --headless --path game --script "$ROOT/scripts/package/keys.gd" >"$log" 2>&1 \
-  || { tail -20 "$log"; die "Không lấy được bảng phím, xem $log"; }
-keys=$(sed -n 's/^@@//p' "$log")
-grep -q 'F1' <<<"$keys" || die "Bảng phím rỗng hoặc thiếu F1, xem $log"
-
-readme=$(<scripts/package/README-VI.tmpl.txt)
-readme=${readme//@VERSION@/"$version"}
-readme=${readme//@KEYS@/"$keys"}
-# BOM và CRLF để Notepad đọc đúng tiếng Việt.
-{ printf '\xEF\xBB\xBF'; printf '%s\n' "$readme" | sed 's/$/\r/'; } >"$stage/CarSML/README-VI.txt"
-
-(cd "$stage" && zip -q -X -9 -r "$dist/$name" CarSML)
-(cd "$dist" && sha256sum "$name" >SHA256SUMS)
+mkdir -p "$stage" "$dist"
+rm -f "${dist:?}"/CarSML-v*-win64.zip "${dist:?}"/CarSML-v*-Setup.exe "${dist:?}/SHA256SUMS" "${dist:?}/RELEASE_NOTES.md"
+stage_package "$WINDOWS_OUT" "$version" "$stage/CarSML"
+"$ROOT/scripts/setup-windows-target.sh"
+make_zip "$stage/CarSML" "$dist/$name" &
+zip=$!
+make_setup "$stage/CarSML" "$version" "$dist/$setup"
+wait "$zip" || die "Không nén được ZIP"
+# Bộ tự cập nhật của mọi bản đã phát hành tìm dòng theo tên ZIP nên thêm dòng khác không sao (scripts/test-update.sh --released).
+(cd "$dist" && sha256sum "$name" "$setup" >SHA256SUMS)
 
 commit=$(git rev-parse --short HEAD)
 [[ -z $(git status --porcelain) ]] || commit="$commit (còn thay đổi chưa commit)"
@@ -76,6 +62,11 @@ notes=${notes//@VERSION@/"$version"}
 notes=${notes//@COMMIT@/"$commit"}
 notes=${notes//@DATE@/"$(date +%F)"}
 notes=${notes//@FPS@/"$fps"}
+# Phần bộ cài nằm ở file riêng, chèn ngay trước cảnh báo SmartScreen của mẫu ghi chú.
+installer=$(<scripts/package/release-notes-installer.md)
+installer=${installer//@SETUP@/"$setup"}
+notes=${notes/"**Cảnh báo SmartScreen:**"/"$installer"$'\n\n'"**Cảnh báo SmartScreen:**"}
+[[ $notes == *"$setup"* ]] || die "scripts/release-notes.tmpl.md không còn chỗ chèn phần bộ cài"
 printf '%s\n' "$notes" >"$dist/RELEASE_NOTES.md"
 
 rm -rf "${stage:?}"

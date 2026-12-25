@@ -10,7 +10,7 @@
   ],
   "name": "Hà Nội - Hải Phòng, chặng 1",
   "field_level": -0.4,
-  "traffic": {"density": true},
+  "traffic": {"density": true, "people": {"trung_tam": 70, "dan_cu": 55, "ven_do": 25}},
   "sections": {
     "pho_hai_lan": {
       "class": "street",
@@ -161,7 +161,8 @@
       "id": "duong_ngoai", "name": "Đường Giếng Đá", "from": "het_dai_lo", "to": "nga_ba_cao_toc", "section": "duong_ngoai_thanh", "zone": "ngoai_thanh",
       "points": [{"at": [1390, 260], "radius": 260, "spiral": 40}, {"at": [1610, 200], "radius": 260, "spiral": 40}],
       "slots": [
-        {"id": "toc_do_ngoai", "kind": "sign", "s": 55, "side": "right", "signs": [{"code": "P.127", "value": 60}]},
+        {"id": "toc_do_ngoai", "kind": "sign", "s": 55, "side": "right", "size": "thong_thuong", "signs": [{"code": "P.127", "value": 60}, {"code": "R.421"}]},
+        {"id": "vao_khu_dan_cu", "kind": "sign", "s": 30, "side": "left", "size": "thong_thuong", "signs": [{"code": "P.127", "value": 60}, {"code": "R.420"}]},
         {"id": "huong_cao_toc_1", "kind": "sign", "s": 440, "side": "right", "size": "duong_doi", "signs": [{"code": "I.414c", "groups": [{"arrow": "up", "lines": ["ĐƯỜNG GIẾNG ĐÁ"]}, {"arrow": "left", "lines": ["CAO TỐC", "HẢI PHÒNG"]}]}]},
         {"id": "huong_cao_toc_2", "kind": "sign", "s": 600, "side": "right", "size": "duong_doi", "signs": [{"code": "I.414c", "groups": [{"arrow": "up", "lines": ["ĐƯỜNG GIẾNG ĐÁ"]}, {"arrow": "left", "lines": ["CAO TỐC", "HẢI PHÒNG"]}]}]}
       ]
@@ -182,12 +183,13 @@
     },
     {
       "id": "ct_0", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "ct_tay", "to": "nhap", "section": "cao_toc",
-      "points": [{"at": [1550, -150], "radius": 1500, "spiral": 80}]
+      "points": [{"at": [1550, -150], "radius": 1500, "spiral": 80}],
+      "slots": [{"id": "toc_do_ct_0", "kind": "sign", "s": 100, "side": "right", "signs": [{"code": "P.127", "value": 100}, {"code": "R.306", "value": 60}]}]
     },
     {
       "id": "ct_1", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "nhap", "to": "het_lan_nhap", "section": "cao_toc_lan_phu",
       "slots": [
-        {"id": "toc_do_ct_1", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "P.127", "value": 100}]},
+        {"id": "toc_do_ct_1", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "P.127", "value": 100}, {"code": "R.306", "value": 60}]},
         {"id": "het_lan_tang_toc", "kind": "sign", "s": 200, "side": "right", "signs": [{"code": "W.203c"}]}
       ]
     },
@@ -204,12 +206,18 @@
     },
     {
       "id": "ct_3", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "mo_lan_ra", "to": "tach", "section": "cao_toc_lan_phu",
-      "slots": [{"id": "loi_ra_gan", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "IE.464a", "text": ["PHỐ HÀNG MÂY TRE"]}]}]
+      "slots": [
+        {"id": "loi_ra_gan", "kind": "sign", "s": 60, "side": "right", "signs": [{"code": "IE.464a", "text": ["PHỐ HÀNG MÂY TRE"]}]},
+        {"id": "loi_ra_day", "kind": "sign", "s": 250, "side": "right", "signs": [{"code": "IE.474"}]}
+      ]
     },
     {
       "id": "ct_4", "name": "Cao tốc Hà Nội - Hải Phòng", "from": "tach", "to": "ct_dong", "section": "cao_toc",
       "points": [{"at": [6160, 30.16], "radius": 1500, "spiral": 80}],
-      "slots": [{"id": "loi_ra_mui", "kind": "sign", "s": 95, "side": "right", "offset": 1.2, "mount": "gore", "signs": [{"code": "IE.474"}]}]
+      "slots": [
+        {"id": "toc_do_ct_4", "kind": "sign", "s": 200, "side": "right", "signs": [{"code": "P.127", "value": 100}, {"code": "R.306", "value": 60}]},
+        {"id": "toc_do_ct_4_nguoc", "kind": "sign", "s": 1170, "side": "left", "signs": [{"code": "P.127", "value": 100}, {"code": "R.306", "value": 60}]}
+      ]
     },
     {
       "id": "cau_vuot", "name": "Cầu vượt dân sinh", "from": "cv_bac", "to": "cv_nam", "section": "cau_vuot", "zone": "ngoai_thanh",
@@ -228,7 +236,8 @@
         {"id": "cua_loi_ra", "kind": "sign", "s": 130, "side": "right", "signs": [{"code": "W.201b"}]},
         {"id": "het_cao_toc", "kind": "sign", "s": 235, "side": "right", "signs": [{"code": "IE.453c"}]},
         {"id": "bao_den", "kind": "sign", "s": 290, "side": "right", "signs": [{"code": "W.209"}]},
-        {"id": "huong_nga_ba_cuoi", "kind": "sign", "s": 370, "side": "right", "size": "duong_doi", "signs": [{"code": "I.414c", "groups": [{"arrow": "left", "lines": ["BÃI ĐỖ XE"]}, {"arrow": "right", "lines": ["PHỐ HÀNG MÂY TRE"]}]}]}
+        {"id": "huong_nga_ba_cuoi", "kind": "sign", "s": 370, "side": "right", "size": "duong_doi", "signs": [{"code": "I.414c", "groups": [{"arrow": "left", "lines": ["BÃI ĐỖ XE"]}, {"arrow": "right", "lines": ["PHỐ HÀNG MÂY TRE"]}]}]},
+        {"id": "vao_khu_dan_cu_xa", "kind": "sign", "s": 420, "side": "right", "signs": [{"code": "R.420"}]}
       ]
     },
     {"id": "pho_xa_tay", "name": "Phố Hàng Mây Tre", "from": "nx_tay", "to": "nga_ba_cuoi", "section": "pho_hai_lan", "zone": "ven_do"},
@@ -260,7 +269,7 @@
         "road_types": ["Đường đô thị", "Đường ngoại thành", "Đường dẫn cao tốc", "Cao tốc"],
         "directions": ["Hà Nội - Hải Phòng"],
         "weather": ["Trời nắng"],
-        "traffic_note": "Có ô tô, xe tải nhỏ, xe buýt trên mọi loại đường; xe máy ở phố, đại lộ, ngoại thành, không lên cao tốc. Xe dừng đèn đỏ và nhường đường. Số xe là ước lượng. Chưa có người đi bộ.",
+        "traffic_note": "Có ô tô, xe tải nhỏ, xe buýt trên mọi loại đường; xe máy ở phố, đại lộ, ngoại thành, không lên cao tốc. Xe dừng đèn đỏ và nhường đường. Người đi bộ trên vỉa hè, qua đường ở vạch và ở phố nhỏ. Số xe, số người là ước lượng.",
         "map_version": "0.3.0",
         "data_source": "Hình học do dự án tự dựng theo đặc trưng hành lang Hà Nội - Hải Phòng, không lấy từ bản đồ nào.",
         "validation_status": "Đã qua bộ kiểm dữ liệu của game. Chưa đối chiếu với đường thật; giới hạn tốc độ là số [ước]."

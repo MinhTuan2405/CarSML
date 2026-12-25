@@ -12,6 +12,7 @@ use super::player::Player;
 use super::sight::{Houses, Sight};
 use super::spawn::Random;
 use super::spec::Spec;
+use super::walkers::People;
 use crate::road::curve::{right_of, wrap};
 use crate::road::data::Class;
 use crate::road::{Network, Turn};
@@ -27,6 +28,8 @@ pub(super) const SIDE_ROOM: f64 = 0.25;
 const STUCK_AFTER: f64 = 60.0;
 /// Từ lúc bị chặn mà nhích được chừng này, m, thì đếm lại từ đầu.
 const CREEP: f64 = 2.0;
+/// Nhanh hơn mức này, m/s, là đã đi hẳn, không còn nhích trong hàng [ước].
+const UNDER_WAY: f64 = 3.0;
 /// Trộn vào seed để dãy ngẫu nhiên của xe máy khác dãy của ô tô.
 const BIKES: u64 = 0x6d6f_746f;
 /// Bị đâm thì đứng lại chừng này giây rồi mới đi tiếp.
@@ -42,6 +45,12 @@ pub(super) enum Who {
     /// Số thứ tự trong `Traffic::cars`.
     Car(usize),
     Player,
+    /// Người đang qua đường, chắn ngang cả làn ở chỗ qua đường (`walkers/cross.rs`): `asks` là còn đứng trên vỉa hè xin nhường, `soon` là số nhịp
+    /// nữa thì họ tới làn này.
+    Walker {
+        asks: bool,
+        soon: u32,
+    },
 }
 
 /// Một chỗ bị chiếm trên một đường: dọc từ `u - half` tới `u + half`, ngang từ `lo` tới `hi` so với tim đường.
@@ -68,6 +77,8 @@ pub enum Why {
     /// Sau xe có id này.
     Behind(u32),
     Player,
+    /// Có người qua đường.
+    Walker,
     /// Vừa bị người chơi đâm.
     Hit,
     Light,
@@ -91,6 +102,15 @@ pub enum Event {
     Hit { id: u32, speed: f64 },
     /// Xe máy này đã ở trong điểm mù của người chơi hơn một giây. `side`: -1 bên trái, 1 bên phải. Chỉ ghi lại, không ai làm gì theo.
     BlindSpot { id: u32, side: i32 },
+    /// Xe người chơi chạm vào người đi bộ này ở `at`, lúc xe chạy `speed` m/s. `on_crosswalk`: người đang qua đường trên vạch. `light`: đèn mà xe chạy
+    /// ra vạch ấy đang thấy, không có là chỗ không đèn. Chỉ ghi lại, không kết luận lỗi của ai (mục 27).
+    Struck {
+        walker: u32,
+        at: Vec3,
+        speed: f64,
+        on_crosswalk: bool,
+        light: Option<Light>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -135,6 +155,8 @@ pub struct Car {
     pub(super) blocked: f64,
     /// Đã nhích được bao xa từ lúc bị chặn, m.
     crept: f64,
+    /// Đã đứng tất cả bao lâu vì người qua đường, tính cho tới khi chạy hẳn đi: nhích lên một chỗ trong hàng thì chưa tính là đi.
+    pub(super) kept: f64,
     /// Chỉ xe máy mới có: chỗ đứng ngang trong làn.
     pub ride: Option<Ride>,
     /// Thân xe đang quay bao nhiêu trên mỗi mét, rad/m, dương là sang phải: cho góc lái và độ nghiêng lúc vẽ.
@@ -156,7 +178,7 @@ pub struct Traffic {
     pub(super) tick: u64,
     pub(super) player: Option<Player>,
     /// Vận tốc người chơi ở nhịp trước: tới lúc thấy chạm thì cú va đã hãm xe họ lại rồi.
-    player_was: Option<Vec3>,
+    pub(super) player_was: Option<Vec3>,
     pub(super) random: Random,
     pub(super) next_id: u32,
     pub(super) target: usize,
@@ -174,7 +196,8 @@ pub struct Traffic {
     pub(super) closed: Vec<bool>,
     /// Các xe đang giữ quyền ở từng nút.
     pub(super) holders: Vec<Vec<usize>>,
-    events: Vec<Event>,
+    pub(super) events: Vec<Event>,
+    pub(super) people: People,
     /// Số xe đã đi vào từng đường rẽ.
     crossed: Vec<u32>,
     /// Số xe đã vào mạng và đã rời mạng ở đầu cụt, từ lúc `clear`.
@@ -231,6 +254,7 @@ impl Traffic {
             lights: vec![(Light::Green, f64::NEG_INFINITY); paths],
             helps: Vec::new(),
             events: Vec::new(),
+            people: People::default(),
             crossed: vec![0; paths],
             entered: 0,
             left: 0,
@@ -261,6 +285,7 @@ impl Traffic {
         self.player_was = None;
         (self.entered, self.left) = (0, 0);
         self.dirty = true;
+        self.clear_people(seed, time);
     }
 
     /// Đặt đồng hồ đèn; đèn được tính lại từ giây này.
@@ -380,6 +405,7 @@ impl Traffic {
         let last = self.next_id;
         self.spawn();
         self.dirty = self.next_id != last;
+        self.walk();
         self.tick += 1;
     }
 
@@ -401,6 +427,7 @@ impl Traffic {
             slots.sort_by(|a, b| a.u.total_cmp(&b.u));
         }
         self.place_player();
+        self.place_walkers();
     }
 
     fn replace_player(&mut self) {
@@ -559,6 +586,7 @@ impl Traffic {
                 let distance = base + slot.u;
                 if distance <= 0.0
                     || slot.who == Who::Car(i)
+                    || !self.heeds(i, slot.who, distance - slot.half - half)
                     || self.slot_is_bike(slot)
                     || !counts(path, slot)
                 {
@@ -570,7 +598,7 @@ impl Traffic {
                     && slot.hi + SIDE_ROOM > lo - swing.max(0.0)
                 {
                     take(&mut best, slot, distance);
-                    if slot.who != Who::Player {
+                    if matches!(slot.who, Who::Car(_)) {
                         break;
                     }
                 }
@@ -682,9 +710,13 @@ impl Traffic {
         let reason = |who: Who| match who {
             Who::Car(k) => Why::Behind(self.cars[k].id),
             Who::Player => Why::Player,
+            Who::Walker { .. } => Why::Walker,
         };
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
+        }
+        if let Some(room) = self.someone_before(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Walker);
         }
         let x = car.change.map_or(0.0, |c| c.offset());
         let lateral = if car.change.is_some() {
@@ -697,7 +729,7 @@ impl Traffic {
         // Xe trước đang sang làn khác: nhìn cả xe trước nó, kẻo tới lúc nó đi khỏi mới thấy.
         let leaves = |path: PathId, slot: &Slot| match slot.who {
             Who::Car(k) => self.cars[k].change.is_some_and(|c| c.from == path),
-            Who::Player => false,
+            Who::Player | Who::Walker { .. } => false,
         };
         if fronts[0].is_some_and(|f| leaves(car.path, &f.slot)) {
             let stays = |path: PathId, slot: &Slot| !leaves(path, slot);
@@ -712,6 +744,7 @@ impl Traffic {
             let front = self.slots[change.from]
                 .iter()
                 .filter(|s| s.u > u && s.who != Who::Car(i))
+                .filter(|s| self.heeds(i, s.who, s.u - s.half - u - half))
                 .filter(|s| s.lo - SIDE_ROOM < x + wide && s.hi + SIDE_ROOM > x - wide)
                 .map(|s| Ahead {
                     gap: s.u - s.half - u - half,
@@ -765,7 +798,7 @@ impl Traffic {
         {
             let room = line - 0.45 * car.style.gap - car.u - half;
             let reason = match car.why {
-                w @ (Why::Yield | Why::Room(_) | Why::Closed) => w,
+                w @ (Why::Yield | Why::Room(_) | Why::Closed | Why::Walker) => w,
                 _ => Why::Light,
             };
             limit(follow::stop_within(v, room, style.brake, dt), reason);
@@ -892,6 +925,9 @@ impl Traffic {
             car.still = 0.0;
             car.blocked = 0.0;
         }
+        if v > UNDER_WAY {
+            car.kept = 0.0;
+        }
         // Hàng dài nhích từng chút dưới mức trên vẫn là đang đi.
         car.crept = if car.blocked > 0.0 {
             car.crept + step
@@ -923,6 +959,10 @@ impl Traffic {
             let car = &self.cars[i];
             if car.v < 0.05 {
                 let why = self.root(car);
+                if why == Why::Walker {
+                    self.cars[i].kept += TICK;
+                }
+                let car = &self.cars[i];
                 // Xe đầu hàng đang chạy thì cả hàng sắp đi, chưa phải bị chặn.
                 if !matches!(why, Why::Light | Why::Free | Why::Seen) {
                     let (id, before) = (car.id, car.blocked);
@@ -1001,6 +1041,7 @@ impl Traffic {
             was: None,
             blocked: 0.0,
             crept: 0.0,
+            kept: 0.0,
             ride: None,
             bend: 0.0,
             detail: Detail::Near,

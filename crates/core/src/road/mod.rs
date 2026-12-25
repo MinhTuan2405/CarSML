@@ -17,6 +17,7 @@ mod place;
 mod route;
 mod shape;
 mod signs;
+pub mod yard;
 
 pub use build::Problem;
 pub use check::{smallest_radius, steepest_grade};

@@ -30,6 +30,13 @@ func wait_for(done: Callable, limit: float) -> bool:
 	return done.call()
 
 
+## Như `wait_for`, tính là một điều kiện của bài; ghi cả thời gian đã mất lẫn hạn, để thấy bài còn cách hạn bao xa.
+func check_within(what: String, done: Callable, limit: float) -> void:
+	var from := Engine.get_process_frames()
+	check(what, await wait_for(done, limit), true)
+	print("[DRIVE] %s: %.0f s, hạn %.0f s" % [what, (Engine.get_process_frames() - from) / 60.0, limit])
+
+
 ## Gửi phím qua hệ thống input của Godot, như bàn phím thật.
 func key(code: Key, pressed: bool) -> void:
 	var e := InputEventKey.new()

@@ -36,9 +36,9 @@ func _reopen(what: String) -> void:
 
 func _in_town() -> void:
 	_trips.begin()
-	_main.car.driver = RoutePilot.new(_main.path, -1.0, _main.signals)
+	_main.car.driver = RoutePilot.new(_main.path, -1.0, _main.signals, _main.traffic)
 	var target: float = _main.path.starts[_main.path.segments.find("pho_2")] + 60.0
-	check("drives_into_town", await wait_for(func() -> bool: return _main.place.x > target, 180.0), true)
+	await check_within("drives_into_town", func() -> bool: return _main.place.x > target, 180.0)
 	_main.car.driver = Steady.new()
 	await frames(5)
 	_trips.save()
@@ -57,10 +57,12 @@ func _in_town() -> void:
 	check("remaining_distance_kept", absf((_main.path.finish - _main.place.x) - (_main.path.finish - place.x)) < 0.1, true)
 	await seconds(1)
 	_compare("one_second_later", _picture(), later)
+	# Có xe đang chờ đèn ở phía trước nên tài xế phải nhìn xe, không thì húc vào đuôi hàng. Xe rẽ phải chờ người qua đường
+	# (V04-03) nên hàng có thể mất ba lượt xanh mới tới mình.
 	var pilot := RoutePilot.new(_main.path, _main.place.x, _main.signals, _main.traffic)
 	_main.car.driver = pilot
 	target = _main.path.starts[_main.path.segments.find("dai_lo_1")] + 30.0
-	check("drives_on_past_the_next_light", await wait_for(func() -> bool: return _main.place.x > target, 150.0), true)
+	await check_within("drives_on_past_the_next_light", func() -> bool: return _main.place.x > target, 300.0)
 
 
 ## Chưa ra tới đường: chuyến ngắn hơn mức tối thiểu thì không lưu, nhích vài mét trong bãi thì lưu và mở lại vẫn ở trong bãi.
@@ -71,7 +73,7 @@ func _in_the_stall() -> void:
 	check("nothing_to_save_in_the_stall", _files(), [])
 	var pilot := RoutePilot.new(_main.path, -1.0, _main.signals)
 	_main.car.driver = pilot
-	check("leaves_the_stall", await wait_for(func() -> bool: return _trips.distance > 5.5, 20.0), true)
+	await check_within("leaves_the_stall", func() -> bool: return _trips.distance > 5.5, 20.0)
 	_trips.save()
 	var place := _here()
 	await _reopen("parking")

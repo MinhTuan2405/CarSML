@@ -4,6 +4,7 @@
 use crate::car_sim::{data_dir, from_godot, to_godot};
 use crate::roads::CarSmlRoads;
 use crate::traffic_lamps::{BRAKE, Doing, LEFT, RIGHT, TrafficLamps};
+use crate::traffic_people::People;
 use carsml_core::road::LaneId;
 use carsml_core::road::curve::{flat_distance, heading_of, wrap};
 use carsml_core::traffic::map::PathKind;
@@ -23,13 +24,15 @@ struct Pose {
 /// Gọi `open` trước. Rồi `start`, `populate`, và mỗi `tick()` giây mô phỏng một lần `step`.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-struct CarSmlTraffic {
-    traffic: Option<Traffic>,
+pub(crate) struct CarSmlTraffic {
+    pub(crate) traffic: Option<Traffic>,
     density: Option<Density>,
     player: Option<Player>,
     /// Chỗ các xe ở nhịp trước, xếp theo id, để vẽ chỗ ở giữa hai nhịp.
     before: Vec<Pose>,
     lamps: TrafficLamps,
+    /// Người đi bộ, các hàm ở `traffic_people.rs`.
+    pub(crate) people: People,
 }
 
 #[godot_api]
@@ -38,6 +41,7 @@ impl CarSmlTraffic {
     /// định. Trả nội dung lỗi, rỗng là được.
     #[func]
     fn open(&mut self, roads: Gd<CarSmlRoads>) -> GString {
+        let road = roads.bind().road().to_string();
         let Some(net) = roads.bind().network() else {
             return "chưa có mạng đường".into();
         };
@@ -45,19 +49,19 @@ impl CarSmlTraffic {
             let path = data_dir().join("traffic").join(name);
             std::fs::read_to_string(&path).map_err(|e| format!("không đọc được {path:?}: {e}"))
         };
-        let data = || {
+        let by_density = net.density;
+        let open = || {
             let spec = Spec::from_toml(&read("vehicles.toml")?)?;
             let density = Density::from_toml(&read("density.toml")?, &spec)?;
-            Ok::<_, String>((spec, density))
+            let mut traffic = Traffic::new(net, spec, 0);
+            if by_density && let Some(level) = density.find(&density.default) {
+                traffic.set_density(level);
+            }
+            Ok::<_, String>((People::open(&road, &traffic)?, density, traffic))
         };
-        match data() {
-            Ok((spec, density)) => {
-                let by_density = net.density;
-                let mut traffic = Traffic::new(net, spec, 0);
-                if by_density && let Some(level) = density.find(&density.default) {
-                    traffic.set_density(level);
-                }
-                self.traffic = Some(traffic);
+        match open() {
+            Ok((people, density, traffic)) => {
+                (self.people, self.traffic) = (people, Some(traffic));
                 self.density = Some(density);
                 GString::new()
             }
@@ -224,11 +228,12 @@ impl CarSmlTraffic {
         }
     }
 
-    /// Xếp xe khắp mạng cho tới đủ số muốn giữ, chừa chỗ quanh người chơi.
+    /// Xếp xe và người khắp mạng cho tới đủ số muốn giữ, chừa chỗ quanh người chơi.
     #[func]
     fn populate(&mut self) {
-        if let Some(t) = &mut self.traffic {
-            t.populate(self.player);
+        let player = self.player;
+        if let Some(t) = self.with_sidewalks() {
+            t.populate(player);
         }
         self.remember();
         self.advance_lamps(0.0);
@@ -412,7 +417,9 @@ impl CarSmlTraffic {
     }
 
     /// Việc đã xảy ra từ lần hỏi trước: `{"kind": "hit", "id", "speed"}` `{"kind": "stuck", "id", "why", "seconds"}`, hoặc
-    /// `{"kind": "blind_spot", "id", "side"}` (xe máy nằm trong điểm mù của người chơi quá một giây; `side` -1 là bên trái).
+    /// `{"kind": "blind_spot", "id", "side"}` (xe máy nằm trong điểm mù của người chơi quá một giây; `side` -1 là bên trái),
+    /// `{"kind": "struck", "id", "at", "speed", "on_crosswalk", "light"}` (xe người chơi chạm người đi bộ `id`, lúc chạy `speed` m/s; `light` là đèn
+    /// của xe ở vạch đó: `green`, `yellow`, `red`, rỗng là chỗ không đèn).
     #[func]
     fn events(&mut self) -> Array<VarDictionary> {
         let events = self.traffic.as_mut().map_or(Vec::new(), Traffic::events);
@@ -423,6 +430,19 @@ impl CarSmlTraffic {
             }
             Event::BlindSpot { id, side } => {
                 vdict! { "kind" => "blind_spot", "id" => id, "side" => side }
+            }
+            Event::Struck {
+                walker,
+                at,
+                speed,
+                on_crosswalk,
+                light,
+            } => {
+                let light = light.map_or(String::new(), |l| format!("{l:?}").to_lowercase());
+                vdict! {
+                    "kind" => "struck", "id" => walker, "at" => to_godot(at), "speed" => speed,
+                    "on_crosswalk" => on_crosswalk, "light" => light.as_str(),
+                }
             }
         };
         events.into_iter().map(tell).collect()
@@ -441,8 +461,9 @@ impl CarSmlTraffic {
             .advance(dt, t.cars().iter().map(|c| (c.id, doing(c))));
     }
 
-    fn remember(&mut self) {
+    pub(crate) fn remember(&mut self) {
         if let Some(t) = &self.traffic {
+            self.people.remember(t);
             self.before.clear();
             self.before.extend(t.cars().iter().map(|c| pose(t, c)));
         }

@@ -53,7 +53,7 @@ const STAGGER: f64 = 12.0;
 /// Bắt đầu dời về bên sẽ rẽ khi còn cách vạch chừng này, m; còn phải sang làn khác thì dời ngay từ đầu đoạn.
 const PREPARE: f64 = 60.0;
 /// Đường rẽ đổi hướng hơn mức này (rad) là rẽ, xe dài cắt góc.
-const TURNING: f64 = 0.6;
+pub(super) const TURNING: f64 = 0.6;
 /// Xe sau phải phanh hơn mức này (m/s²) thì không chen vào trước nó.
 const CUT_IN: f64 = 1.8;
 /// Vùng điểm mù của người chơi: dọc xe tính từ tâm (sau, trước) và ngang (gần, xa), m [ước].
@@ -534,7 +534,7 @@ impl Traffic {
         let (lo, hi) = (slot.soon.0 - shift, slot.soon.1 - shift);
         let (left, right, first) = match slot.who {
             Who::Car(k) => self.sweeps(i, k),
-            Who::Player => (false, false, false),
+            Who::Player | Who::Walker { .. } => (false, false, false),
         };
         Thing {
             from: along - slot.half,
@@ -570,7 +570,8 @@ impl Traffic {
         let here = &self.slots[path];
         let (a, b) = within(here, from, to);
         for slot in &here[a..b] {
-            if slot.who != Who::Car(i) {
+            let gap = base + slot.u - slot.half - self.half(i);
+            if slot.who != Who::Car(i) && self.heeds(i, slot.who, gap) {
                 out.push(self.thing(i, slot, base + slot.u, 0.0));
             }
         }
@@ -595,7 +596,12 @@ impl Traffic {
             for slot in &there[a..b] {
                 // Người chơi chỉ được ghi vào làn mà thân họ lấn tới (`place_player`): ở giữa làn bên thì phải lấy từ đó.
                 let twice = || here.iter().any(|s| s.who == Who::Player);
-                if slot.who == Who::Car(i) || (slot.who == Who::Player && twice()) {
+                let skip = match slot.who {
+                    Who::Car(k) => k == i,
+                    Who::Player => twice(),
+                    Who::Walker { .. } => true,
+                };
+                if skip {
                     continue;
                 }
                 // Xe đã có chỗ ở chính làn này thì không tính hai lần.
@@ -894,7 +900,7 @@ impl Traffic {
     pub(super) fn lets_in(&self, t: &Thing, gap: f64, v: f64) -> bool {
         let (style, dt) = match t.who {
             Who::Car(k) => (self.cars[k].style, self.cars[k].dt),
-            Who::Player => (super::lanes::PLAYER_STYLE, TICK),
+            Who::Player | Who::Walker { .. } => (super::lanes::PLAYER_STYLE, TICK),
         };
         fits_behind(&style, t.v, gap, v, dt)
     }
@@ -1134,6 +1140,9 @@ impl Traffic {
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
         }
+        if let Some(room) = self.someone_before(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Walker);
+        }
         let now = {
             let turn = wrap(car.trail.heading - path.curve.heading(car.u));
             let wide = w * turn.cos().abs() + half * turn.sin().abs();
@@ -1145,6 +1154,7 @@ impl Traffic {
             let reason = match t.who {
                 Who::Car(k) => Why::Behind(self.cars[k].id),
                 Who::Player => Why::Player,
+                Who::Walker { .. } => Why::Walker,
             };
             let room = self.side_room(i, t.bike) - SLACK;
             let gap = t.from - half;
@@ -1194,7 +1204,7 @@ impl Traffic {
             && car.grant.is_none_or(|g| g.junction != junction)
         {
             let reason = match car.why {
-                w @ (Why::Yield | Why::Room(_) | Why::Closed) => w,
+                w @ (Why::Yield | Why::Room(_) | Why::Closed | Why::Walker) => w,
                 _ => Why::Light,
             };
             // Còn phải sang làn khác thì đợi ở chỗ còn đủ đường để lách sang.

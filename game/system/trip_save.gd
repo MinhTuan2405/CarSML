@@ -8,6 +8,7 @@ enum State { IDLE, DRIVING, ARRIVED }
 
 const GearboxSetup := preload("res://player/gearbox_setup.gd")
 const Texts := preload("res://ui/texts.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const FOLDER := "user://saves"
 const PERIOD := 30.0
 const MIN_DISTANCE := 5.0
@@ -63,6 +64,11 @@ func _take(seen: Dictionary) -> void:
 	for problem: String in saved.problems:
 		print("[TRIP] Bỏ qua ", problem)
 	broken = not saved.has("route") and not saved.problems.is_empty()
+	if saved.has("route") and not saved.problems.is_empty():
+		PlayerFile.note("trip.json", true)
+	elif broken:
+		# Menu có câu riêng cho trường hợp mất cả hai bản.
+		PlayerFile.damaged.erase("trip.json")
 	if not saved.has("route"):
 		saved = {}
 

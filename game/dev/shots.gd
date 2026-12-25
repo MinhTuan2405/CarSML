@@ -16,6 +16,8 @@ extends Node
 ##   town            ngã tư đô thị mẫu; nằm ở town_shots.gd
 ##   route           tuyến đang chơi, từ bãi đỗ tới đích; nằm ở route_shots.gd, chạy cùng --fixed-fps 60
 ##   density         cùng một góc ở bốn mức mật độ giao thông; nằm ở density_shots.gd, chạy cùng --fixed-fps 60
+##   lessons         sân tập và năm bài đang tập; nằm ở lessons_shots.gd, chạy cùng --fixed-fps 60
+##   hud             HUD lúc lái ở ba cỡ cửa sổ, ngày và đêm; nằm ở hud_shots.gd, chạy cùng --fixed-fps 60
 ##   quality         cùng một góc ở ba mức đồ họa; nằm ở quality_shots.gd, chạy cùng --fixed-fps 60
 ##   shifter         cần số ở từng số, số sàn và tự động; nằm ở shifter_shots.gd, chạy cùng --fixed-fps 60
 
@@ -79,7 +81,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = args[args.find("--shot") + 1]
 	_mode = args[-1] if args[-1] in ["close", "drive", "gauges"] else ""
-	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "signs", "town", "gps", "route", "quality", "density", "traffic"]:
+	if args[-1] in ["camera", "body", "manual", "chase", "shifter", "roads", "signs", "town", "gps", "route", "quality", "density", "traffic", "lessons", "hud"]:
 		set_process(false)
 		add_child(load("res://dev/%s_shots.gd" % args[-1]).new(_dir))
 		return

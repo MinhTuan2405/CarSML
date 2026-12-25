@@ -14,16 +14,23 @@ const SettingsMenu := preload("res://ui/settings_menu.gd")
 const KeyGuide := preload("res://ui/key_guide.gd")
 const ControlsMenu := preload("res://ui/controls_menu.gd")
 const Bindings := preload("res://input/bindings.gd")
+const WheelMenu := preload("res://ui/wheel_menu.gd")
+const WheelProfiles := preload("res://input/wheel_profiles.gd")
 const Texts := preload("res://ui/texts.gd")
 const SeatMenu := preload("res://ui/seat_menu.gd")
 const Seat := preload("res://player/seat.gd")
 const FrameLimit := preload("res://system/frame_limit.gd")
 const Relaunch := preload("res://system/relaunch.gd")
 const Updater := preload("res://update/updater.gd")
+const PlayerFile := preload("res://system/player_file.gd")
 const TripSave := preload("res://system/trip_save.gd")
 const ConfirmBox := preload("res://ui/confirm_box.gd")
 const RouteMenu := preload("res://ui/route_menu.gd")
+const LawMenu := preload("res://ui/law_menu.gd")
 const LoadingCover := preload("res://ui/loading_cover.gd")
+const LessonsMenu := preload("res://ui/lessons_menu.gd")
+const LessonResult := preload("res://ui/lesson_result.gd")
+const LessonRun := preload("res://lessons/lesson_run.gd")
 const Layers := preload("res://world/layers.gd")
 
 ## Máy ảnh của nền menu, so với gốc xe. Nhìn lệch sang trái xe để xe nằm ở phần màn hình không bị cột nút che.
@@ -54,6 +61,9 @@ var seat := Seat.new()
 ## Chuyến đang chạy: tự lưu, và nạp lại khi bấm "Tiếp tục chuyến đi".
 var trips := TripSave.new()
 
+## Bài tập đang mở, null khi không ở sân tập. Bài tập không phải một chuyến nên không đụng tới chuyến đang lưu.
+var lesson: LessonRun
+
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
 var _drive_camera: Camera3D
@@ -75,6 +85,7 @@ func _ready() -> void:
 		esc.physical_keycode = KEY_ESCAPE
 		InputMap.action_add_event("pause", esc)
 	Bindings.start(Relaunch.launch_args())
+	WheelProfiles.start(Relaunch.launch_args())
 	# Godot có sẵn D-pad và cần trái để đi giữa các nút, chỉ thiếu A để chọn và B để quay lại.
 	for pair: Array in [["ui_accept", "b0"], ["ui_cancel", "b1"]]:
 		if not InputMap.action_has_event(pair[0], Bindings.event_of(pair[1])):
@@ -157,6 +168,7 @@ func open_route(road := "", route := "", way := PackedStringArray()) -> void:
 		world.mirrors.seat = seat
 		world.keyboard.seat_pressed.connect(_open_seat)
 		world.keyboard.pad.lost.connect(func() -> void: pause(Texts.t("pad_lost")))
+		world.keyboard.wheel.lost.connect(func(title: String) -> void: pause(Texts.t("wheel_lost") % title))
 		_backdrop.fov = BACKDROP_FOV
 		_backdrop.near = 0.1
 		_backdrop.cull_mask = Layers.MAIN_CAMERA
@@ -207,16 +219,38 @@ func act(action: String) -> void:
 		"restart":
 			world.restart()
 			_resume()
+		"laws":
+			var menu := LawMenu.new()
+			menu.chosen.connect(act)
+			_open(menu)
 		"settings":
 			_open_settings()
 		"controls":
 			var menu := ControlsMenu.new()
 			menu.chosen.connect(act)
 			_open(menu)
+		"wheel":
+			var menu := WheelMenu.new()
+			menu.chosen.connect(act)
+			_open(menu)
 		"seat":
 			_open_seat()
 		"keys":
 			_open_keys()
+		"learn":
+			var menu := LessonsMenu.new()
+			menu.chosen.connect(act)
+			_open(menu)
+		"lesson":
+			_start_lesson(screens[-1].picked)
+		"lesson_again":
+			world.restart()
+			_resume()
+		"lesson_next":
+			_start_lesson(LessonRun.after(lesson.id))
+		"lesson_list":
+			_to_main_menu()
+			act("learn")
 		"main_menu":
 			_to_main_menu()
 		"back":
@@ -253,6 +287,47 @@ func _continue_trip() -> void:
 	get_tree().paused = state != State.DRIVING
 
 
+## Mở bài tập `info` (một mục của `LessonRun.all()`) ở sân của nó. Đang ở đúng sân thì vào ngay, không dựng lại cảnh.
+func _start_lesson(info: Dictionary) -> void:
+	_leave_lesson()
+	await open_route(info.road, info.route)
+	if world.error != "":
+		_show_world_error()
+		return
+	lesson = LessonRun.new(world, info.id)
+	world.add_child(lesson)
+	var problem := lesson.begin()
+	if problem != "":
+		push_error(problem)
+		_to_main_menu()
+		main_menu.show_problem(Texts.t("lesson_failed_open") % problem)
+		return
+	lesson.finished.connect(_on_lesson_finished)
+	# Sang bài kế thì camera lái đang dùng vẫn còn nguyên, không phải lấy lại từ nền menu.
+	if state == State.MENU:
+		_drive()
+	else:
+		_resume()
+
+
+func _on_lesson_finished() -> void:
+	if state == State.PAUSED:
+		return
+	state = State.PAUSED
+	get_tree().paused = true
+	_rest(true)
+	var result := LessonResult.new(lesson)
+	result.chosen.connect(act)
+	_open(result)
+
+
+func _leave_lesson() -> void:
+	if lesson:
+		lesson.leave()
+		lesson.free()
+		lesson = null
+
+
 func _show_world_error() -> void:
 	while screens.size() > 1:
 		_close(screens.pop_back())
@@ -273,6 +348,7 @@ func pause(note := "") -> void:
 
 
 func _drive() -> void:
+	PlayerFile.damaged.clear()
 	if is_instance_valid(_drive_camera):
 		_drive_camera.make_current()
 	world.car.set_seen_from_inside(_was_inside)
@@ -293,7 +369,12 @@ func _to_main_menu() -> void:
 	get_tree().paused = true
 	_rest(true)
 	world.hud.visible = false
-	trips.leave()
+	_leave_lesson()
+	if trips.state == TripSave.State.IDLE:
+		# Vừa học lái, không có chuyến nào đang chạy. Chuyến đang lưu ở mạng khác sân tập: đọc theo cảnh thì nó bị coi là hỏng.
+		trips.peek()
+	else:
+		trips.leave()
 	world.restart()
 	main_menu.set_trip(trips.saved, trips.broken)
 	_show_backdrop()
@@ -368,7 +449,8 @@ func _back() -> void:
 		_close(screens.pop_back())
 		_focus_top()
 	elif state == State.PAUSED:
-		_resume()
+		# Bài đã có kết quả thì không lái tiếp được nữa, chỉ tập lại.
+		act("lesson_again" if lesson and lesson.result != "" else "resume")
 
 
 func _open_settings() -> void:

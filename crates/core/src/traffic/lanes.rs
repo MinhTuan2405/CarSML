@@ -243,7 +243,7 @@ impl Traffic {
             let gap = distance - half - slot.half;
             let (style, now, dt) = match slot.who {
                 Who::Car(k) => (self.cars[k].style, self.cars[k].a, self.cars[k].dt),
-                Who::Player => (PLAYER_STYLE, 0.0, TICK),
+                Who::Player | Who::Walker { .. } => (PLAYER_STYLE, 0.0, TICK),
             };
             let want = slot.v.max(3.0);
             let then = follow::follow(&style, slot.v, want, gap, car.v, 0.0);
@@ -290,9 +290,11 @@ impl Traffic {
                                 })
                         }
                         Who::Player => true,
+                        Who::Walker { .. } => false,
                     };
                 let leaving = matches!(s.who, Who::Car(k) if self.cars[k].path != p);
                 s.who != Who::Car(i)
+                    && !matches!(s.who, Who::Walker { .. })
                     && !self.slot_is_bike(s)
                     && !(staying && leaving)
                     && leads_here
