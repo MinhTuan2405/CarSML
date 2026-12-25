@@ -49,8 +49,18 @@ void fragment() {
 	} else {
 		ROUGHNESS = 0.12;
 		if (part == 6) {
-			ALBEDO = vec3(0.81, 0.84, 0.85);
-			EMISSION = WARM * 9.0 * lit.x;
+			// UV là chỗ trên mặt đèn, dài 1 là mép: tim đèn sáng chói, choá bạc quanh nó sáng vừa, ngoài cùng là viền.
+			float from_middle = length(UV);
+			float rim = smoothstep(0.80, 0.90, from_middle);
+			ALBEDO = mix(vec3(0.42, 0.44, 0.46), vec3(0.16), rim);
+			EMISSION = WARM * lit.x * (9.0 * (1.0 - smoothstep(0.22, 0.55, from_middle)) + 0.22 * (1.0 - rim));
+		} else if (part == 10) {
+			// Vỏ và cần gương chiếu hậu: xám vừa, để không thành mảng đen khi nhìn trong gương của người chơi.
+			ALBEDO = vec3(0.20, 0.21, 0.22);
+			ROUGHNESS = 0.4;
+		} else if (part == 11) {
+			// Mặt kính của gương: màu trời.
+			ALBEDO = vec3(0.52, 0.60, 0.68);
 		} else if (part == 7) {
 			ALBEDO = vec3(0.19, 0.005, 0.004);
 			EMISSION = RED * (lit.y > 1.5 ? 4.5 : 0.9 * lit.y);

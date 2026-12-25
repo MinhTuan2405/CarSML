@@ -259,13 +259,16 @@ func _bikes_at_red() -> void:
 	await _save("xe_may_den_do", true)
 
 
-## Xe máy đi song song bên trái người chơi, thấy trong gương trái.
+## Xe máy đi song song bên trái người chơi, thấy trong gương trái. Xe nào cũng được: chụp kèm góc khác thì dòng xe khác đi.
 func _bike_in_mirror() -> void:
-	var ids := _stage_at_red()
+	_stage_at_red()
 	var beside := func(id: int) -> bool:
+		if not _main.traffic.is_bike(id):
+			return false
 		var to: Vector3 = _main.car.global_transform.affine_inverse() * _main.traffic.cars()[id].position
 		return to.x > -2.6 and to.x < -1.0 and to.z > 3.0 and to.z < 6.5
-	print("@@xe máy bên trái: ", await wait_for(func() -> bool: return ids.any(beside), PATIENCE))
+	if not await wait_for(func() -> bool: return _main.traffic.cars().keys().any(beside), PATIENCE):
+		push_error("Không có xe máy nào tới bên trái người chơi")
 	await _save("xe_may_guong_trai", true)
 
 

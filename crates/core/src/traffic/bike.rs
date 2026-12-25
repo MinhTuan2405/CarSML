@@ -391,12 +391,17 @@ impl Traffic {
             return false;
         }
         // Ô tô đứng đầu hàng đã chờ lâu mà xe máy cứ len lên trước thì tới lượt ô tô, miễn là nó không bị chắn ngay trước mũi.
+        // Đang đứng sau xe khác thì chưa phải đầu hàng: xe ấy lại chờ xe máy này thì ba bên chờ vòng tròn. Xe trước đang chạy đi thì không tính:
+        // ô tô vừa được quyền là nối theo xe ấy, coi đó là đứng sau thì nó mất quyền ngay, nhịp sau lại được, và cả làn đứng mãi.
+        let stands_behind = |car: usize| match self.cars[car].why {
+            Why::Behind(id) => self.car(id).is_some_and(|front| front.v < 0.5),
+            _ => false,
+        };
         let had_enough = |car: usize, bike: usize| {
             !self.is_bike(car)
                 && self.is_bike(bike)
                 && self.cars[car].held_up > IMPATIENT
-                // Đang đứng sau xe khác thì chưa phải đầu hàng: xe ấy lại chờ xe máy này thì ba bên chờ vòng tròn.
-                && !matches!(self.cars[car].why, Why::Behind(_))
+                && !stands_behind(car)
                 && !self.bike_in_front(car)
                 && self
                     .approach(car)

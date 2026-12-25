@@ -273,6 +273,51 @@ fn a_car_turning_right_lets_the_motorbike_beside_it_go_first() {
 }
 
 /// Ô tô xi nhan rẽ phải đứng chờ đèn đỏ: xe máy tới sau ở lại sau đuôi nó. Ô tô đi thẳng thì xe máy len lên cạnh.
+/// Ô tô đi thẳng và xe máy rẽ trái từ sát lề cùng đứng ở vạch, vướng đường nhau, dòng xe ngược chiều kéo dài. Ô tô chờ đã lâu nên được đi
+/// trước; được quyền là nó nối theo chiếc xe đang chạy đi ở xa phía trước, và không được vì thế mà mất lượt.
+#[test]
+fn a_car_that_waited_long_keeps_its_turn_behind_a_car_driving_away() {
+    let net = network(HNHP);
+    let mut t = on(net.clone());
+    let start = when(&net, "pho_1", Turn::Straight, Light::Green, 24.0);
+    let car = put(&mut t, "sedan", ("pho_1", 1, 153.2), 0.0, "nc_dong");
+    let bike = put(&mut t, "xe_ga", ("pho_1", 1, 155.0), 0.0, "n1_bac");
+    t.close("nga_tu_1", true);
+    let mut audit = Audit::default();
+    steps(&mut t, start, 10.0, &mut audit);
+    println!(
+        "sau 10 s: ô tô {:?}, xe máy {:?}",
+        to_line(&t, car),
+        to_line(&t, bike)
+    );
+    for n in 0..8 {
+        put(
+            &mut t,
+            "sedan",
+            ("pho_2", -1, 380.0 - 14.0 * f64::from(n)),
+            8.0,
+            "dau_pho",
+        );
+    }
+    let ahead = put(&mut t, "sedan", ("pho_2", 1, 20.0), 3.0, "nc_dong");
+    t.car_mut(ahead).unwrap().limit = 3.0;
+    t.close("nga_tu_1", false);
+    let mut entered = None;
+    for i in 1..=200 {
+        t.step(start + 10.0 + f64::from(i) * TICK, None);
+        audit.look(&mut t);
+        if entered.is_none() && in_junction(&t, car) {
+            entered = Some(f64::from(i) * TICK);
+        }
+    }
+    println!(
+        "ô tô vào nút sau {entered:?} s, xe máy còn cách vạch {:?}",
+        to_line(&t, bike)
+    );
+    assert!(entered.is_some_and(|s| s < 5.0));
+    audit.finish();
+}
+
 #[test]
 fn does_not_slip_in_on_the_right_of_a_car_about_to_turn_right() {
     let ends = |exit: &str| {

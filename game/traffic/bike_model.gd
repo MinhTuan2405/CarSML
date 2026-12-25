@@ -41,7 +41,11 @@ const REST := 0.3
 const PAINTS: Array[Color] = [Color("9d1519"), Color("1d2733"), Color("d6d7d6"), Color("28517d"), Color("4b4f52"), Color("1f3d2e")]
 const SHIRTS: Array[Color] = [Color("4a6f9e"), Color("9c4438"), Color("d8d4c8"), Color("3d4a3f"), Color("6b6f78"), Color("c79a3a"), Color("2b2f3a")]
 ## Mã phần trong UV2.x của bản xa, trùng `bike_far.gdshader`: người và áo của người ngồi sau thì cộng 2.
-const PARTS := {"Parts": 0, "Paint": 1, "Person": 2, "Mask": 2, "Shirt": 3, "Lamp_Low": 6, "Lamp_Tail": 7, "Lamp_Turn_L": 8, "Lamp_Turn_R": 9}
+const PARTS := {"Parts": 0, "Paint": 1, "Person": 2, "Mask": 2, "Shirt": 3, "Lamp_Low": 6, "Lamp_Tail": 7, "Lamp_Turn_L": 8, "Lamp_Turn_R": 9, "MirrorShell": 10, "MirrorGlass": 11}
+## Bản rút gọn của model vẽ mỗi gương chiếu hậu là một hộp đen dẹt không có cần. Phần `Parts` cao hơn mức này (m) là hai hộp đó, và được
+## thay bằng gương dựng ở `_add_mirror`.
+const MIRRORS_ABOVE := 1.15
+const MIRROR_SIDES := 10
 
 ## Lưới bản xa và vật liệu theo kiểu, và các bản gần đang rảnh theo kiểu.
 static var _meshes := {}
@@ -243,7 +247,7 @@ static func _far_mesh(model: String, driver: String, passenger: String, rest: bo
 	paint.shader = FAR_SHADER
 	var bike := Rig.instance(model)
 	for part: MeshInstance3D in bike.find_children("Far*", "MeshInstance3D", true, false):
-		_append(made, part.mesh, part.mesh, 0)
+		_append(made, part.mesh, part.mesh, 0, part.name == &"Far")
 		for i in part.mesh.get_surface_count():
 			var material: StandardMaterial3D = part.mesh.surface_get_material(i)
 			if material.resource_name == "Parts":
@@ -310,26 +314,118 @@ static func _baked(skin: MeshInstance3D) -> ArrayMesh:
 	return out
 
 
-## Thêm mọi mặt lưới của `from` vào `made`; tên vật liệu cho biết là phần nào.
-static func _append(made: Dictionary, from: Mesh, materials: Mesh, shift: int) -> void:
+## Thêm mọi mặt lưới của `from` vào `made`; tên vật liệu cho biết là phần nào. `mirrors`: đây là thân xe, thay hai gương.
+static func _append(made: Dictionary, from: Mesh, materials: Mesh, shift: int, mirrors := false) -> void:
 	for i in from.get_surface_count():
 		var arrays := from.surface_get_arrays(i)
 		var name := materials.surface_get_material(i).resource_name
 		var code: int = PARTS[name] + (shift if name in ["Person", "Mask", "Shirt"] else 0)
-		var first: int = made.points.size()
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var codes := PackedVector2Array()
-		codes.resize(points.size())
-		codes.fill(Vector2(code, 0))
 		var uvs := PackedVector2Array()
 		if arrays[Mesh.ARRAY_TEX_UV] != null:
 			uvs = arrays[Mesh.ARRAY_TEX_UV]
 		uvs.resize(points.size())
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX].duplicate()
-		for n in index.size():
-			index[n] += first
-		made.points.append_array(points)
-		made.normals.append_array(arrays[Mesh.ARRAY_NORMAL])
-		made.uvs.append_array(uvs)
-		made.codes.append_array(codes)
-		made.index.append_array(index)
+		if name == "Lamp_Low":
+			uvs = _across(points)
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if mirrors and name == "Parts":
+			index = _swap_mirrors(made, points, index)
+		_add(made, points, arrays[Mesh.ARRAY_NORMAL], uvs, code, index)
+
+
+static func _add(made: Dictionary, points: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, code: int, index: PackedInt32Array) -> void:
+	var first: int = made.points.size()
+	var codes := PackedVector2Array()
+	codes.resize(points.size())
+	codes.fill(Vector2(code, 0))
+	var moved := PackedInt32Array()
+	for n in index:
+		moved.append(first + n)
+	made.points.append_array(points)
+	made.normals.append_array(normals)
+	made.uvs.append_array(uvs)
+	made.codes.append_array(codes)
+	made.index.append_array(moved)
+
+
+## Chỗ của từng đỉnh trên mặt đèn nhìn từ trước: (0, 0) là giữa, dài 1 là mép, để shader vẽ tim đèn và choá.
+static func _across(points: PackedVector3Array) -> PackedVector2Array:
+	var box := AABB(points[0], Vector3.ZERO)
+	for p in points:
+		box = box.expand(p)
+	var out := PackedVector2Array()
+	for p in points:
+		var from := (p - box.get_center()) / (box.size / 2)
+		out.append(Vector2(from.x, from.y))
+	return out
+
+
+## Trả danh sách tam giác đã bỏ hai hộp gương, và dựng gương mới vào `made` đúng chỗ của chúng.
+static func _swap_mirrors(made: Dictionary, points: PackedVector3Array, index: PackedInt32Array) -> PackedInt32Array:
+	var kept := PackedInt32Array()
+	var boxes := {}
+	for n in range(0, index.size(), 3):
+		var corners := [points[index[n]], points[index[n + 1]], points[index[n + 2]]]
+		if corners.any(func(p: Vector3) -> bool: return p.y < MIRRORS_ABOVE):
+			kept.append_array(index.slice(n, n + 3))
+			continue
+		for p: Vector3 in corners:
+			var side := signf(p.x)
+			boxes[side] = (boxes[side] as AABB).expand(p) if boxes.has(side) else AABB(p, Vector3.ZERO)
+	if boxes.size() != 2:
+		push_warning("Bản xa của xe máy không có hai gương ở chỗ mong đợi, xem MIRRORS_ABOVE")
+	for side: float in boxes:
+		_add_mirror(made, boxes[side].get_center(), side)
+	return kept
+
+
+## Một gương như bản gần (`_steer` trong tools/people/bikes.py): vỏ bầu dục, mặt kính nhìn về phía người lái, cần nối xuống ghi đông.
+static func _add_mirror(made: Dictionary, at: Vector3, side: float) -> void:
+	# Hướng của lưng vỏ, tức là phía trước xe.
+	var ahead := Vector3(side * 0.20, -0.06, 1.0).normalized()
+	var across := Vector3.UP.cross(ahead).normalized()
+	var up := ahead.cross(across)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var index := PackedInt32Array()
+	# Lưng vỏ khum: mép, vành giữa, rồi đỉnh.
+	for ring: Array in [[0.054, 0.0, 0.25], [0.040, 0.021, 0.8]]:
+		for n in MIRROR_SIDES:
+			var out := across * cos(TAU * n / MIRROR_SIDES) * 1.35 + up * sin(TAU * n / MIRROR_SIDES)
+			points.append(at + out * ring[0] + ahead * ring[1])
+			normals.append((out.normalized() * (1.0 - ring[2]) + ahead * ring[2]).normalized())
+	points.append(at + ahead * 0.030)
+	normals.append(ahead)
+	for n in MIRROR_SIDES:
+		var next := (n + 1) % MIRROR_SIDES
+		index.append_array([n, n + MIRROR_SIDES, next, next, n + MIRROR_SIDES, next + MIRROR_SIDES, n + MIRROR_SIDES, 2 * MIRROR_SIDES, next + MIRROR_SIDES])
+	# Cần: ống ba cạnh qua bốn điểm, tính từ tâm gương.
+	var stem: Array[Vector3] = [Vector3(-side * 0.087, -0.195, -0.065), Vector3(-side * 0.077, -0.115, -0.040), Vector3(-side * 0.037, -0.035, -0.005), Vector3.ZERO]
+	var first := points.size()
+	for p in stem:
+		for n in 3:
+			var out := Vector3(cos(TAU * n / 3), 0, sin(TAU * n / 3))
+			points.append(at + p + out * 0.007)
+			normals.append(out)
+	for ring in stem.size() - 1:
+		for n in 3:
+			var a := first + ring * 3 + n
+			var b := first + ring * 3 + (n + 1) % 3
+			index.append_array([a, b, a + 3, b, b + 3, a + 3])
+	_add(made, points, normals, _blank(points), PARTS.MirrorShell, index)
+	# Mặt kính, quay ngược lại phía người lái.
+	points = [at - ahead * 0.002]
+	index.clear()
+	for n in MIRROR_SIDES:
+		points.append(at - ahead * 0.002 + (across * cos(TAU * n / MIRROR_SIDES) * 1.35 + up * sin(TAU * n / MIRROR_SIDES)) * 0.054)
+		index.append_array([0, 1 + n, 1 + (n + 1) % MIRROR_SIDES])
+	normals = PackedVector3Array()
+	normals.resize(points.size())
+	normals.fill(-ahead)
+	_add(made, points, normals, _blank(points), PARTS.MirrorGlass, index)
+
+
+static func _blank(points: PackedVector3Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(points.size())
+	return out

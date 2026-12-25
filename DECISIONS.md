@@ -679,12 +679,15 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   Cách bó vỉa ít nhất 0,15 m, cách hộ lan 0,35 m.
 - **Gỡ kẹt bằng đổi lượt**: xe máy vượt lên trước mặt xe được cấp quyền vào nút sớm hơn, rồi dừng nhường xe hướng khác có lượt ở giữa, là ba bên chờ vòng tròn. Khi tất cả đã đứng yên thì xe đầu hàng và xe
   kẹt sau nó (qua bao nhiêu xe cũng được) đổi lượt cho nhau, miễn là không ai đang đứng trên đường nó sẽ quét.
+- **Ô tô chờ quá 8 giây thì được đi trước xe máy cùng làn, trừ khi nó đang đứng sau một xe cũng đang đứng.** Bản đầu trừ cả khi xe trước đang chạy đi: ô tô vừa được quyền là nối theo xe ấy nên mất
+  quyền ngay, nhịp sau lại được. Hai xe đầu làn đổi vai mỗi nhịp, luật giữ chỗ cho người chờ lâu cũng đổi hướng theo, dòng ngược chiều lọt qua mãi và cả làn đứng hơn 60 giây.
 - **Ô tô bật xi nhan 3,0 giây rồi mới sang làn, xe máy 1,5 giây** `[ước]`. Xe máy dời ngang chậm, từ sát lề còn hơn hai giây nữa bánh mới tới vạch. Lõi chưa có kiểu tránh gấp nào sang làn sớm hơn mức này
   nên chưa có sự kiện cho việc đó; V04-05 thêm tình huống gấp thì phải kèm sự kiện.
 - **Điểm mù chỉ được ghi lại** (`Event::BlindSpot`, tín hiệu `blind_spot` của `traffic.gd`), chưa ai dùng: cho V04-05 và v0.5.
 - **Va chạm với người chơi xét cả chỗ của xe ở nhịp trước**, vì cảnh vẽ (và thân va chạm) còn đang ở đó: xe máy đi 0,5 m mỗi nhịp mà chỉ dài 1,9 m nên húc trúng đuôi nó từng không được báo.
 - **Hình có hai bản**. Bản xa nướng xe, người và đèn thành **một mặt lưới, một vật liệu** (`bike_far.gdshader`), màu sơn, màu áo, đèn sáng là tham số riêng từng xe: bản đầu để mỗi phần một mặt lưới và đèn riêng
-  thì phố mất hơn 20 FPS. Bản này đứng yên, dùng chung cho cả đàn, cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
+  thì phố mất hơn 20 FPS. Bản này đứng yên, dùng chung cho cả đàn. Gương chiếu hậu của nó dựng lại lúc nướng
+  (bản rút gọn của model chỉ có hai hộp đen không cần, nhìn trong gương của người chơi như ô che trước ngực), đèn trước có tim sáng, choá, viền. Nó cũng là vật đổ bóng và là hình trong gương; bản gần (dưới 25 m) có xương, bánh quay, ghi đông lái, mượn từ một
   kho chung và mỗi khung hình ráp thêm nhiều nhất một. Kiểu xe, người, màu áo lấy từ seed của chuyến và số của xe.
 - **Đèn trước xe máy luôn bật, cả ban ngày**; đèn của bản gần và quầng sáng dùng lại `car_lamps.gd`.
 - **`traffic.gd` giữ sẵn hình và hình va chạm của từng xe trong thân xe (`Shell`)** thay vì hỏi cây node ở mỗi khung hình: phần đặt 220 xe giảm từ 0,8 xuống khoảng 0,3 ms.
