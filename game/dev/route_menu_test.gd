@@ -39,7 +39,12 @@ func _lists_every_route() -> void:
 				continue
 			expected.append([road, route.id, route.name])
 	_check("every_route_is_listed", menu.cards.map(func(c: Dictionary) -> Array: return [c.road, c.id, c.name]), expected)
-	_check("players_do_not_see_test_roads", RouteMenu.roads(false), ["ha_noi_hai_phong_01"] as Array[String])
+	# So các thẻ hiện ra chứ không so tên file: sân tập (san_tap) có trong thư mục nhưng tuyến của nó là `internal`, vào từ "Học lái".
+	var seen := []
+	for road in RouteMenu.roads(false):
+		for card in RouteMenu.cards_of(road):
+			seen.append([card.road, card.get("id", "lỗi")])
+	_check("players_do_not_see_test_roads", seen, [["ha_noi_hai_phong_01", "ha_noi_hai_phong_01"]])
 	_check("current_route_is_selected", menu.picked(), {"road": default_road, "route": _shell.world.path.data.id, "segments": PackedStringArray()})
 	_check("begin_has_focus", _button("begin").has_focus(), true)
 	_check("bad_file_is_told", RouteMenu.cards_of("khong_co_file_nay"), [{"road": "khong_co_file_nay", "error": true}] as Array[Dictionary])

@@ -13,6 +13,7 @@ const WIDTH := 500
 
 var update_card: UpdateCard
 var _start: MenuButton_
+var _learn: MenuButton_
 ## Chỉ hiện khi có chuyến đang lưu.
 var _continue: MenuButton_
 var _trip_line := Look.label("", 20, Look.MUTED)
@@ -47,12 +48,14 @@ func _init(updater: Node) -> void:
 	column.add_child(head)
 	column.add_child(Look.label(Texts.t("tagline"), 22, Look.MUTED))
 	_space(column, 60)
-	for item: String in ["continue", "start", "laws", "settings", "keys", "quit"]:
+	for item: String in ["continue", "start", "learn", "laws", "settings", "keys", "quit"]:
 		var button := MenuButton_.new(item, Texts.t(item), item in ["continue", "start"])
 		button.pressed.connect(chosen.emit.bind(item))
 		column.add_child(button)
 		if item == "start":
 			_start = button
+		elif item == "learn":
+			_learn = button
 		elif item == "continue":
 			_continue = button
 			column.add_child(_trip_line)
@@ -90,6 +93,12 @@ func set_world_ready(error: String) -> void:
 	focus_first()
 
 
+## Một câu báo lỗi dưới các nút.
+func show_problem(text: String) -> void:
+	_status.text = text
+	_status.visible = text != ""
+
+
 ## `trip` là chuyến đang lưu (`saved` của system/trip_save.gd), rỗng là không có. `broken`: có file lưu mà không đọc được.
 func set_trip(trip: Dictionary, broken: bool) -> void:
 	_continue.visible = not trip.is_empty()
@@ -112,7 +121,8 @@ func _refresh() -> void:
 	_start.disabled = not _ready_to_drive or update_card.busy()
 	_start.text = Texts.t(("new_trip" if _continue.visible else "start") if _ready_to_drive or _status.visible else "loading")
 	_continue.disabled = _start.disabled
-	for b: Button in [_start, _continue]:
+	_learn.disabled = _start.disabled
+	for b: Button in [_start, _continue, _learn]:
 		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
 
 

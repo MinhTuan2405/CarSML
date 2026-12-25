@@ -1,0 +1,30 @@
+{
+  "format": "carsml-lesson",
+  "version": 1,
+  "id": "quay_dau",
+  "order": 5,
+  "title": "Quay đầu trong đường hẹp",
+  "description": "Đường cụt rộng 9 m. Đi vào, quay đầu bằng cách tiến và lùi, rồi chạy ra.",
+  "objective": "Quay đầu xe rồi ra khỏi đường hẹp, đổi tiến lùi không quá 4 lần, không đè vạch, chạm cọc.",
+  "road": "san_tap",
+  "route": "san_tap",
+  "vehicle": {"gearbox": "auto"},
+  "spawn": {"at": [-20.2, 2], "heading_deg": 0},
+  "initial": {"engine": "running"},
+  "course": [{"gate": "vao_hep"}, {"gate": "ra_hep"}],
+  "success": [{"type": "course"}],
+  "failure": [
+    {"type": "touch_cone"},
+    {"type": "touch_line", "lines": ["hep_trai", "hep_phai", "hep_cuoi"]},
+    {"type": "direction_changes", "most": 4},
+    {"type": "wrong_order"},
+    {"type": "outside", "area": [-31, -54, 31, 54]},
+    {"type": "time", "seconds": 180}
+  ],
+  "steps": [
+    {"text": "Giữ phanh ({brake}), vào D ({gear_d}) rồi nhả phanh, chạy chậm vào đường hẹp, đi sát vạch bên phải.", "until": [{"type": "near", "at": [-20.2, -20], "radius": 5}]},
+    {"text": "Đánh hết lái trái ({steer_left}), tiến chậm tới gần vạch trái rồi dừng trước vạch.", "until": [{"type": "still", "seconds": 0.3}]},
+    {"text": "Vào số lùi ({gear_r}), đánh hết lái phải ({steer_right}), lùi tới gần vạch phải rồi dừng.", "until": [{"type": "gear", "is": "reverse"}, {"type": "still", "seconds": 0.3}]},
+    {"text": "Vào D ({gear_d}), đánh hết lái trái ({steer_left}) cho xe quay hẳn lại, rồi chạy ra."}
+  ]
+}

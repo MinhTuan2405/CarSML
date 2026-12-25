@@ -2,6 +2,7 @@
 
 pub mod gpu;
 pub mod law;
+pub mod lesson;
 pub mod lights;
 pub mod road;
 pub mod save;

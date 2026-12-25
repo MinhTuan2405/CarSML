@@ -19,6 +19,7 @@
 #   town        : ngã tư đô thị mẫu và một đoạn phố cong, kèm số lệnh vẽ. TOWN_VIEWS=ten1,ten2 để chỉ chụp vài góc
 #   route       : tuyến đang chơi: sơ đồ, rồi từng chỗ một ảnh từ ghế lái và một ảnh từ trên cao. ROUTE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh,
 #                 ROUTE_CAMERA="s,x,y>s,x,y;..." chụp thêm từ chỗ tùy ý (ảnh tu_do_0, tu_do_1...)
+#   lessons     : sân tập từ trên cao, nhìn chéo, từ đỉnh dốc; mỗi bài đang tập từ ghế lái và từ sau xe; lượt quệt đổ cọc
 #   people      : người đi bộ và xe máy có người lái trên phố mẫu, bản gần cạnh bản xa. PEOPLE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
 #   traffic     : xe do máy lái: chờ đèn đỏ sau hai xe (kèm ba gương), xe ngược chiều, xe đổi làn và nhập làn trên cao tốc, ngã tư từ trên cao,
@@ -34,7 +35,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic | lessons) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -95,6 +96,7 @@ case $mode in
         *) want+=("$v") ;;
       esac
     done ;;
+  lessons) want=(san_{tren_cao,nhin_cheo,tu_doc} nha_dieu_hanh {do_vao_chuong,do_song_song,con_so_san,de_pa_doc,quay_dau}_{ghe,sau} coc_do) ;;
   signs)
     want=(bang_{cam,hieu_lenh,nguy_hiem,chi_dan,cao_toc,phu}
       lai_{toc_do_80,toc_do_30,cua_30,hep_30,cam_re_30,chi_huong_80,chi_huong_30,cao_toc_80,cao_toc_30,long_mon_80,long_mon_30,loi_ra_30,mui_tach_30}

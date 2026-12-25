@@ -10,6 +10,7 @@ extends Node
 ##   trip, trip_back  chuyến đang lưu: tiếp tục, hỏi lại, đóng cửa sổ, thoát giữa đường; tiến trình sau mở lại đúng chỗ, file hỏng
 ##   routes        màn hình chọn tuyến: chọn, đổi đường, bản đồ, bắt đầu; tiếp tục chuyến ở mạng khác và chuyến đã tính lại đường
 ##   law           màn hình Luật và biển báo: đổi ngày, tra luật, tìm biển, mọi nút (dev/law_menu_test.gd)
+##   lessons       màn hình Học lái: danh sách, vào bài, kết quả, tập lại, bài kế; chuyến đang lưu còn nguyên
 ##   offer         thẻ báo bản mới trong menu chính: Cập nhật, Hủy
 ##   quit          nút Thoát phải kết thúc tiến trình
 ##   layout        mọi phần của menu nằm trong màn hình ở nhiều cỡ cửa sổ
@@ -24,6 +25,7 @@ const RebindTest := preload("res://dev/rebind_test.gd")
 const TripMenuTest := preload("res://dev/trip_menu_test.gd")
 const RouteMenuTest := preload("res://dev/route_menu_test.gd")
 const LawMenuTest := preload("res://dev/law_menu_test.gd")
+const LessonMenuTest := preload("res://dev/lesson_menu_test.gd")
 const Bindings := preload("res://input/bindings.gd")
 const Hud := preload("res://ui/hud.gd")
 const PerfOverlay := preload("res://ui/perf_overlay.gd")
@@ -634,6 +636,12 @@ func _test_law() -> void:
 	await LawMenuTest.new(self, _shell).run()
 
 
+func _test_lessons() -> void:
+	Settings.start(PackedStringArray(["--reset-settings"]))
+	await _open_shell()
+	await LessonMenuTest.new(self, _shell).run()
+
+
 func _test_trip() -> void:
 	Settings.start(PackedStringArray(["--reset-settings"]))
 	await _open_shell()
@@ -717,6 +725,7 @@ func _test_layout() -> void:
 		screens.signs = Shell.LawMenu.new()
 		screens.signs.show_tab("sign_tab")
 		screens.seat = Shell.SeatMenu.new(_shell.seat, _shell.world)
+		screens.lessons = Shell.LessonsMenu.new()
 		screens.settings.find_child("gpu", true, false).text = Shell.SettingsMenu.gpu_text(LONG_CARD)
 		for screen: String in screens:
 			window.add_child(screens[screen])
