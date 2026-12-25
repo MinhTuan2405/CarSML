@@ -18,10 +18,12 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
 | `cargo test -p carsml-core --test trace -- --ignored --nocapture --test-threads=1` | In bảng diễn biến từng giây khi tăng tốc, phanh, bò, chạy hết tốc độ; dùng khi chỉnh thông số xe |
 | `scripts/build-windows.sh` | Build DLL rồi xuất `build/windows/CarSML.exe`. Thiếu `game/models/` thì FAIL, trừ khi thêm `--allow-missing-models` |
-| `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, `SHA256SUMS`, `RELEASE_NOTES.md`. File FPS phải có dòng `Cách đo:`. Không đưa lên mạng |
-| `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, rồi cho bản 0.0.1 tự cập nhật lên đúng ZIP đó; kèm ca âm |
+| `scripts/package.sh [--fps-file <file>]` | Đóng gói bản phát hành vào `dist/`: ZIP, bộ cài `Setup.exe`, `SHA256SUMS`, `RELEASE_NOTES.md`. File FPS phải có dòng `Cách đo:`. Không đưa lên mạng |
+| `scripts/test-package.sh` | Giải nén ZIP trong `dist/`, kiểm file, checksum, version, chạy smoke test và lái hết tuyến bằng Wine, thử bộ cài, rồi cho bản 0.0.1 (cả bản cài bằng bộ cài) tự cập nhật lên đúng ZIP đó; kèm ca âm |
+| `scripts/test-installer.sh [thư mục dist]` | Cài, cài đè, gỡ bằng Wine; file riêng của người chơi phải còn. `CASES="real wipe traps refusals"` chọn ca. Khoảng nửa phút |
 | `scripts/test-windows.sh` | Mở `CarSML.exe` bằng Wine trong container, chạy smoke test và lái hết tuyến |
 | `scripts/test-update.sh` | Dựng thêm một bản version cao hơn, cho bản hiện tại tự cập nhật lên bản đó bằng Wine với máy chủ giả, kèm các ca lỗi |
+| `scripts/test-update.sh --released <ZIP>...` | Cho bản đã phát hành (ZIP tải từ GitHub) tự cập nhật lên bản mới. Chạy tay khi đổi khuôn `SHA256SUMS`, ZIP hay danh sách file |
 | `scripts/test-update-live.sh [version]` | Cập nhật THẬT qua HTTPS từ GitHub Release: bản 0.0.1 tự lên bản mới nhất, so file với ZIP tải về. Cần mạng, không nằm trong `build-all.sh`: **chạy tay sau mỗi lần phát hành** |
 | `scripts/shoot-menus.sh [thư mục]` | Chụp mọi màn hình menu ở ba cỡ cửa sổ và cabin ở ba mức đồ họa (cần GPU). Thiếu ảnh thì FAIL |
 | `scripts/benchmark.sh [số lần] [--low-beam\|--high-beam] [--small-window] [--town\|--town-drive] [--at pho\|duong_dan\|cao_toc] [--quality low\|medium\|high] [--whole-route] [--opening] [--night]` | Đo FPS trong cabin ở 1080p, ba gương bật, xe đang chạy (cần GPU), trên cao tốc mẫu; `--at` đo trên tuyến đang chơi; `--whole-route` lái hết tuyến, ghi khung hình dài kèm lý trình và bộ nhớ; `--opening` đo lúc mở cảnh, thêm `--models-ready` nếu coi như menu đã đọc model. Mốc 60 FPS tính bằng `3 --small-window` (vẽ đủ 1080p, bỏ khâu chép hình của Xvfb). Báo số thì ghi cách đo |
@@ -59,6 +61,8 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 - `crates/core/src/save`: chuyến đi đang lưu: định dạng có version và checksum (`format.rs`), ghi an toàn và bản dự phòng (`store.rs`). Trạng thái xe lấy ra, đặt lại ở
   `vehicle/sim/snapshot.rs`; thêm trường vào `VehicleSim` thì trình biên dịch bắt khai ở đó. Đổi hình dạng file lưu thì tăng `VERSION` và thêm một bước vào `MIGRATIONS`.
 - `crates/core/src/update`: tự cập nhật: đọc bản phát hành, so version, checksum, giải nén an toàn, `apply.cmd` thay file.
+- `installer/carsml.nsi`: bộ cài và bộ gỡ (NSIS, dựng trong Docker bằng `make_setup` của `scripts/package/stage.sh`). Bộ gỡ chỉ xóa file có tên trong `CarSML-files.txt` của gói:
+  **không thêm lệnh xóa đệ quy nào chạm thư mục cài**. Hình vẽ bằng `uv run installer/draw_art.py`.
 - `crates/godot`: cầu nối GDExtension, chỉ chuyển dữ liệu. Lớp gọi được từ GDScript: `CarSmlCore`, `CarSim` (xe; cách dùng ở `car_sim.rs`),
   `CarLights` (đèn; `car_lights.rs`), `CarSmlTrip` (file lưu chuyến đi; `trip.rs`), `CarSmlUpdater` (cập nhật; `updater.rs`), `CarSmlGpu` (danh sách card của Windows; `gpu.rs`), `CarSmlRoads` (mạng đường; `roads.rs`), `CarSmlTraffic` (xe do máy lái; `traffic.rs`).
 - `data/vehicles/*.toml`: thông số xe, mỗi số ghi `[hãng]` hoặc `[ước]`; `sedan_d_mt.toml` là bản số sàn, chỉ khác `[transmission]`. `data/roads/*.json`: mạng đường và tuyến đi,
@@ -119,6 +123,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `ui/perf_overlay.gd` | Lớp F3 (card, driver, vsync, FPS); tự nghe phím của mình để dùng được cả khi tạm dừng |
 | `system/startup.gd` | Việc làm lúc mở game bình thường, `boot.gd` gọi sau `Settings.start` và trước `Shell`: ghi log card, rồi các file dưới |
 | `system/trip_save.gd` | Chuyến đang chạy: tự lưu 30 giây một lần, lưu khi rời cảnh lái hay đóng cửa sổ, nạp lại. `ui/shell.gd` tạo và điều khiển (`trips`) |
+| `system/player_file.gd` | Đọc, ghi file JSON của người chơi (cài đặt, phím, vô lăng, ghế): bản dự phòng, để riêng file hỏng, câu báo cho menu. File mới trong `user://` thì đi qua đây |
 | `system/gpu_info.gd` | `read()` trả tên, loại card, driver, vsync cho lớp F3 và menu cài đặt |
 | `system/gpu_switch.gd`, `system/relaunch.gd` | Chạy nhầm card tích hợp thì mở lại game trên card rời; có đường lùi và chống lặp |
 | `system/frame_limit.gd` | Giới hạn FPS theo màn hình, giảm khi mất focus. Nơi duy nhất gán `Engine.max_fps`; nơi khác gọi `FrameLimit.ask()` |
@@ -141,6 +146,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `dev/road_view.gd`, `dev/net_test.gd`, `dev/net_pilot.gd` | Xem mạng đường; test lái qua nút giao, dò mối nối (`net_*`); tài xế đi theo tuyến trên mạng. `dev/net_trip_test.gd`: lưu chuyến và giao thông trên mạng. `dev/guide_test.gd` (`guide_*`): đi đúng, rẽ sai, lỡ lối ra, ngõ cụt theo GPS, trên `thu_chi_duong` |
 | `dev/stream_test.gd`, `dev/route_bench.gd`, `dev/quality_shots.gd` | Test tải theo đoạn (`stream_*`: 230 km/h, mọi làn, dựng lại, lưu chuyến, đổi mức, thoát giữa chừng); đo cả tuyến và lúc mở cảnh; ảnh ba mức |
 | `dev/people_kit.gd`, `dev/people_test.gd`, `dev/people_shots.gd` | Ghép mẫu người và xe máy từ `game/models`; kiểm bảng `data/people/models.json` với file; chụp ảnh (`--people test`, `--people <thư mục>`) |
+| `dev/damaged_test.gd` | File của người chơi hỏng đủ kiểu (`menu-damaged`). Thêm loại file thì thêm vào `_good` |
 | `dev/pole_test.gd` | Test đâm xe vào từng loại cột, cây ven đường (`poles`, `poles_ct`). Thêm loại cột mới thì thêm vào `KINDS` |
 | `dev/wheel_test.gd` | Vô lăng, bàn đạp, cần chữ H giả lập: `wheel` lái hết tuyến mẫu bằng số sàn, `wheel_parts` cân chỉnh và từng phần |
 | `dev/signs_test.gd`, `dev/signs_shots.gd` | Test biển và đèn (đủ tấm, đúng hướng, không khuất); chụp biển và đèn |
