@@ -718,6 +718,10 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Vỉa hè có nhiều khúc chỉ lọt một người** (cây, dãy xe máy đỗ). Chặn hẳn những khúc đó thì vỉa hè vỡ thành hơn 100 mảnh, nên giữ lại và coi mỗi khúc là một cái cổng: mỗi chiều được ưu tiên 20 giây, chiều kia lùi ra
   chỗ rộng. Ưu tiên theo từng người thì đám đông lẫn lộn kẹt mãi. Hai người lách qua nhau gần nhất 0,28 m giữa hai tâm `[ước]`: nghiêng vai chứ không xuyên nhau.
 - **Pha cho người đi bộ suy từ đèn của xe**: bước xuống khi mọi làn cắt vạch đều không xanh và còn đủ giờ qua hết, hay qua tới dải phân cách đủ rộng. Chưa có đèn cho người đi bộ; muốn có thì cần model đèn và một ticket riêng.
+- **Người và xe rẽ thay phiên nhau theo chu kỳ đèn.** Hai bên được đi cùng một lúc, và phố ngang chỉ xanh 18 giây, nên người qua đại lộ không ngớt thì xe rẽ không bao giờ đi được (tầng sâu, seed 43003: hơn 240
+  giây). Xe đã đứng cộng lại quá 8 giây `[ước]` vì người thì một chu kỳ người ở lại trên vỉa hè trong lúc xe ấy xanh, chu kỳ sau người đi. Đã cân nhắc "ai chờ lâu hơn đi trước": dòng người đều thì lúc nào cũng có
+  người chờ lâu, xe lại đứng mãi.
+- **Quyền bước xuống được hỏi lại mỗi nhịp khi còn trên bờ**, vì đám đông có thể chắn người ta tới khi đèn đã đổi.
 - **Xe thấy người bằng một chỗ bị chiếm ngang cả làn** ở chỗ qua đường, đúng cách V04-02 đã chừa sẵn, cộng một lần nhìn cuối (`someone_before`) cho người đứng ngay trước thân xe. Người đứng trên vỉa hè không chiếm chỗ, nên xe
   không phanh vô cớ.
 - **Chạm người chỉ ghi sự kiện** (`Event::Struck`, tín hiệu `struck` của `traffic.gd`): ai, ở đâu, tốc độ xe, có trên vạch không, đèn đang màu gì. Không kết luận lỗi, không có hiệu ứng thương tích (mục 27); v0.5 dùng sự
