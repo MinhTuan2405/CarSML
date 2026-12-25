@@ -150,6 +150,12 @@ static func title(sign: Dictionary) -> String:
 	return sign.name if sign.code == NO_CODE else "%s  %s" % [sign.code, sign.name]
 
 
+## "dimensions: bề rộng..." thành "Kích thước: bề rộng...".
+static func open_point(point: String) -> String:
+	var field := "field_" + point.get_slice(":", 0)
+	return Texts.t(field) + point.substr(point.find(":")) if Texts.TABLES[Texts.language].has(field) else point
+
+
 func _build_search() -> void:
 	search.name = "search"
 	search.placeholder_text = Texts.t("sign_search")
@@ -226,4 +232,4 @@ func show_sign() -> void:
 		pane.add_field("status", Texts.t("law_status"), Texts.t("sign_verified"))
 	else:
 		pane.add_field("status", Texts.t("law_status"), Texts.t("sign_open"), Look.RED)
-		pane.add_field("open_points", Texts.t("sign_open_points"), "\n".join(PackedStringArray(s.unverified)), Look.RED)
+		pane.add_field("open_points", Texts.t("sign_open_points"), "\n".join(PackedStringArray(s.unverified.map(open_point))), Look.RED)

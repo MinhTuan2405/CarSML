@@ -109,7 +109,7 @@ func _screens() -> void:
 func _law_states(tag: String) -> void:
 	_shell.act("laws")
 	var menu: Control = _shell.screens[-1]
-	menu.lookup.behaviour = "di_vao_duong_cam"
+	menu.lookup.pick("di_vao_duong_cam")
 	for day: String in ["2026-08-14", "2026-08-15", "2024-12-31"]:
 		Settings.set_value("law_date", day)
 		menu.lookup.show_day()
@@ -120,8 +120,7 @@ func _law_states(tag: String) -> void:
 	menu.lookup.pane.scroll_vertical = 100000
 	menu.lookup.pane.grab_focus()
 	await _save("luat_sua_doi" + tag)
-	menu.lookup.behaviour = "ap_dung"
-	menu.lookup.show_day()
+	menu.lookup.pick("ap_dung")
 	await _save("luat_ap_dung" + tag)
 	Settings.set_value("law_date", "")
 	menu.show_tab("sign_tab")

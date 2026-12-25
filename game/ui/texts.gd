@@ -258,7 +258,7 @@ const TABLES := {
 		"law_first_quote": "Câu gốc",
 		"law_amendment": "Câu sửa đổi",
 		"law_amended_by": "Sửa đổi bởi",
-		"law_two_quotes": "Hai câu trên trích từ hai văn bản, chưa có bản hợp nhất chính thức. Câu sửa đổi thay phần tương ứng của câu gốc.",
+		"law_two_quotes": "Hai câu trên trích từ hai văn bản, chưa có bản hợp nhất chính thức nên trò chơi không tự ghép. Hãy đọc cả hai.",
 		"law_note": "Ghi chú",
 		"law_reading": "Cách trò chơi hiểu",
 		"law_status": "Đối chiếu",
@@ -335,6 +335,9 @@ const TABLES := {
 		"sign_figure": "Hình gốc",
 		"sign_verified": "Đã đối chiếu với quy chuẩn",
 		"sign_open": "Còn điểm chưa đối chiếu được",
+		"field_symbol": "Hình trên biển",
+		"field_dimensions": "Kích thước",
+		"field_placement": "Chỗ đặt",
 		"sign_open_points": "Điểm chưa rõ",
 	},
 }

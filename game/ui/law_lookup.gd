@@ -19,6 +19,8 @@ var _law: RefCounted = ClassDB.instantiate("CarSmlLaw")
 var _day := Look.label("", 28, Look.AMBER)
 var _which := Look.label("", 20, Look.MUTED)
 var _today: Button
+## Mã hành vi -> nút của nó.
+var _rows := {}
 var _change_back: Button
 var _change_on: Button
 
@@ -146,9 +148,8 @@ func _build_list() -> Control:
 		button.toggle_mode = true
 		button.button_group = group
 		button.button_pressed = code == behaviour
-		button.pressed.connect(func() -> void:
-			behaviour = code
-			show_day())
+		button.pressed.connect(pick.bind(code))
+		_rows[code] = button
 		list.add_child(button)
 	return scroll
 
@@ -160,6 +161,12 @@ func _title(code: String) -> String:
 		return Texts.t(key)
 	var found: Dictionary = _law.call("find", code, VEHICLE, _law.call("checked_on"))
 	return found.rules[0].description if not found.rules.is_empty() else code
+
+
+func pick(code: String) -> void:
+	behaviour = code
+	_rows[code].button_pressed = true
+	show_day()
 
 
 ## Vẽ lại theo ngày và hành vi đang chọn.

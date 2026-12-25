@@ -52,6 +52,7 @@ func _law_follows_the_day() -> void:
 		if amended == "" and _law.call("find", code, CAR, AFTER).rules.any(func(r: Dictionary) -> bool: return r.has("amendment")):
 			amended = code
 	await _press("law_" + amended)
+	_check("one_row_is_selected", _menu().lookup._rows.values().filter(func(b: Button) -> bool: return b.button_pressed), [_find("law_" + amended)])
 	# Tới ngày cần xem bằng chính các nút, từ ngày đổi luật.
 	_pick_day("2026-08-16")
 	await _press("day_back")
@@ -91,8 +92,7 @@ func _unverified_has_no_fine() -> void:
 		if rules.is_empty():
 			continue
 		told += 1
-		_menu().lookup.behaviour = code
-		_menu().lookup.show_day()
+		_menu().lookup.pick(code)
 		var words: String = _menu().lookup.pane.words()
 		_check("unverified_is_marked_%s" % code, [rules.all(func(r: Dictionary) -> bool: return not r.has("penalty") and r.unverified in words), words.count("Chưa đối chiếu với văn bản gốc")], [true, rules.size()])
 	_check("some_rows_are_unverified", told > 0, true)
@@ -135,9 +135,10 @@ func _finds_signs() -> void:
 		var picture: Control = signs.pane.column.get_child(1)
 		if s.name not in words or s.legal_reference.article not in words or not picture._box.has_area():
 			bad.append(code)
-		elif (s.validation_status == "da_doi_chieu") == (_find("open_points") != null) or not s.unverified.all(func(u: String) -> bool: return u in words):
+		elif (s.validation_status == "da_doi_chieu") == (_find("open_points") != null) or not s.unverified.all(func(u: String) -> bool: return SignLibrary.open_point(u) in words):
 			bad.append(code)
 	_check("every_sign_is_complete", bad, [])
+	_check("open_points_are_in_vietnamese", SignLibrary.open_point("dimensions: x"), "Kích thước: x")
 
 
 ## Gõ vào ô tìm bằng phím, như người chơi.
