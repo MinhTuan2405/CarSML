@@ -184,7 +184,11 @@ fn park_anywhere(road: &str, cars: usize, bikes: usize, minutes: usize, skip: us
 fn of_the_game(road: &str) -> (usize, usize, usize) {
     let net = network(road);
     let people = net.people.iter().map(|p| p.1).sum();
-    (net.cars.expect("mạng không khai số ô tô"), net.bikes, people)
+    (
+        net.cars.expect("mạng không khai số ô tô"),
+        net.bikes,
+        people,
+    )
 }
 
 const HNHP: &str = "ha_noi_hai_phong_01";
@@ -349,8 +353,7 @@ fn deep() {
                     let Some(&((road, crowd), seed)) = jobs.get(n) else {
                         break;
                     };
-                    if std::panic::catch_unwind(|| half_an_hour(road, seed, *crowd)).is_err()
-                    {
+                    if std::panic::catch_unwind(|| half_an_hour(road, seed, *crowd)).is_err() {
                         let (cars, bikes, people) = crowd;
                         let run = format!("{road} {cars} {bikes} {people} {seed}");
                         failed.lock().unwrap().push(run);

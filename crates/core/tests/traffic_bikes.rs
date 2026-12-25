@@ -396,7 +396,9 @@ fn does_not_turn_left_across_a_player_riding_beside_it() {
     let bike = put(&mut t, "xe_ga", ("pho_1", 1, line), 6.0, "n1_bac");
     // Người chơi chạy thẳng 6 m/s, hơn xe máy một mét, qua hết nút.
     let straight = |s: f64| {
-        let at = seg.curve.at(s.min(end), seg.lane_center(end - 1.0, 1) - 0.3);
+        let at = seg
+            .curve
+            .at(s.min(end), seg.lane_center(end - 1.0, 1) - 0.3);
         let heading = seg.curve.heading(end);
         player(at + direction(heading) * (s - end).max(0.0), heading, 6.0)
     };
@@ -405,7 +407,10 @@ fn does_not_turn_left_across_a_player_riding_beside_it() {
         let time = f64::from(i) * TICK;
         let me = (time < 20.0).then(|| straight(line + 1.0 + 6.0 * time));
         t.step(green + time, me);
-        assert!(!t.events().iter().any(|e| matches!(e, Event::Hit { .. })), "chạm lúc {time:.1} s");
+        assert!(
+            !t.events().iter().any(|e| matches!(e, Event::Hit { .. })),
+            "chạm lúc {time:.1} s"
+        );
         audit.look(&mut t);
         if let (Some(me), Some(c)) = (me, t.car(bike)) {
             nearest = nearest.min(flat_distance(me.body.at, t.body(c).at));

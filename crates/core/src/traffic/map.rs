@@ -272,7 +272,10 @@ impl Map {
     /// Mọi chỗ mà thân xe lớn nhất quét qua khi rẽ ở nút này.
     pub(super) fn swept(&self, junction: usize) -> Vec<Body> {
         let links = self.junctions[junction].links.iter();
-        links.flat_map(|&l| sweep(&self.paths, l, self.largest)).map(|s| s.1).collect()
+        links
+            .flat_map(|&l| sweep(&self.paths, l, self.largest))
+            .map(|s| s.1)
+            .collect()
     }
 
     pub fn new(net: &Network, spec: &Spec) -> Self {

@@ -3,9 +3,9 @@
 use super::cross::usable;
 use super::ways::{ALONG, Cell, RADIUS, Way, WayKind, Ways};
 use super::{Doing, People, Walker, around};
-use crate::road::{LEFT, Network, RIGHT};
 use crate::road::curve::{flat_distance, heading_of};
 use crate::road::data::Zone;
+use crate::road::{LEFT, Network, RIGHT};
 use crate::traffic::sim::Traffic;
 use crate::traffic::spawn::Random;
 use crate::vehicle::Vec3;
@@ -70,7 +70,12 @@ fn route(
     let landing = |k: usize, far: usize| ways.crossings[k / 2].landings[(k % 2) ^ far];
     let price = |k: usize| {
         let c = &ways.crossings[k / 2];
-        c.width() + if c.zebra.is_some() { ZEBRA_COST } else { INFORMAL_COST }
+        c.width()
+            + if c.zebra.is_some() {
+                ZEBRA_COST
+            } else {
+                INFORMAL_COST
+            }
     };
     // Nút `k`: vừa qua chỗ `k / 2` từ bờ `k % 2`.
     let mut best: Vec<(f64, Option<usize>)> = (0..n)
@@ -121,7 +126,14 @@ fn pick(random: &mut Random, count: usize) -> usize {
 
 impl Traffic {
     /// Chọn nơi đến và đường đi mới từ chỗ đang đứng trên vỉa hè. Trả false khi không tìm được.
-    fn choose_trip(&self, ways: &Ways, people: &People, w: &mut Walker, random: &mut Random, avoid: Avoid) -> bool {
+    fn choose_trip(
+        &self,
+        ways: &Ways,
+        people: &People,
+        w: &mut Walker,
+        random: &mut Random,
+        avoid: Avoid,
+    ) -> bool {
         if people.doors.is_empty() {
             return false;
         }
@@ -136,7 +148,9 @@ impl Traffic {
             let Some((legs, length)) = route(ways, &open, (w.way, w.cell.0), (way, row)) else {
                 continue;
             };
-            let first = legs.first().map_or(row, |l| ways.crossings[l.0].landings[l.1].1);
+            let first = legs
+                .first()
+                .map_or(row, |l| ways.crossings[l.0].landings[l.1].1);
             let toward = ways.ways[w.way].rows_between(w.cell.0, first).signum();
             if length < TRIP.0 || length > TRIP.1 || (avoid == Avoid::Ahead && toward != w.dir) {
                 continue;
@@ -155,7 +169,13 @@ impl Traffic {
         Random::new((u64::from(w.id) << 32) ^ self.tick)
     }
 
-    pub(super) fn choose_other_way(&self, ways: &Ways, people: &People, w: &mut Walker, avoid: Avoid) {
+    pub(super) fn choose_other_way(
+        &self,
+        ways: &Ways,
+        people: &People,
+        w: &mut Walker,
+        avoid: Avoid,
+    ) {
         let mut random = self.whim(w);
         w.doing = Doing::Walk;
         if self.choose_trip(ways, people, w, &mut random, avoid) {
@@ -179,7 +199,8 @@ impl Traffic {
     }
 
     fn player_is_near(&self, at: Vec3) -> bool {
-        self.player.is_some_and(|p| flat_distance(p.body.at, at) < NEAR_VIEW)
+        self.player
+            .is_some_and(|p| flat_distance(p.body.at, at) < NEAR_VIEW)
     }
 
     /// Đã tới nơi: vào nhà, hoặc đi tiếp nơi khác khi người chơi đang ở gần.
@@ -348,7 +369,11 @@ impl Traffic {
 }
 
 /// Ô trống trên vỉa hè gần chỗ này nhất.
-fn sidewalk_cell(ways: &Ways, (segment, side, s): (usize, i32, f64), aside: f64) -> Option<(usize, Cell)> {
+fn sidewalk_cell(
+    ways: &Ways,
+    (segment, side, s): (usize, i32, f64),
+    aside: f64,
+) -> Option<(usize, Cell)> {
     let side = if side > 0 { RIGHT } else { LEFT };
     let mut best: Option<(usize, usize, f64)> = None;
     for (w, way) in ways.ways.iter().enumerate() {

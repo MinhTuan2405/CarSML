@@ -84,7 +84,9 @@ impl Traffic {
             let now = flat_distance(o.at, at);
             now < APART && now < flat_distance(o.at, w.at)
         };
-        let blocker = around(people, w.id, at, APART).find(|o| pushes(o)).map(|o| o.id);
+        let blocker = around(people, w.id, at, APART)
+            .find(|o| pushes(o))
+            .map(|o| o.id);
         let car_ahead = self.is_run_over(w, at);
         let stopped = blocker.is_some() || car_ahead || w.v < 0.05;
         if blocker.is_some() || car_ahead {
@@ -190,7 +192,11 @@ impl Traffic {
                         && flat_distance(at, o) >= APART
                 });
                 let score = step.dot(right) + 0.6 * step.dot(ahead) - 0.3 * long;
-                if long > 0.05 && free && best.is_none_or(|b| score > b.0) && ways.is_clear(w.at, at) {
+                if long > 0.05
+                    && free
+                    && best.is_none_or(|b| score > b.0)
+                    && ways.is_clear(w.at, at)
+                {
                     best = Some((score, cell));
                 }
             }
@@ -257,9 +263,19 @@ impl Traffic {
         }
         let habit = way.aside(0) + w.habit * (way.bins - 1) as f64 * super::ways::ASIDE;
         // Xe người chơi đỗ trên vỉa hè thì đi vòng.
-        let parked = self.player.filter(|p| p.velocity.length() < 0.3 && flat_distance(p.body.at, w.at) < 12.0);
+        let parked = self
+            .player
+            .filter(|p| p.velocity.length() < 0.3 && flat_distance(p.body.at, w.at) < 12.0);
         let walls: Vec<Body> = parked.iter().map(|p| p.body).collect();
-        w.next = self.choose(way, people, w, rows.unsigned_abs() as usize, goal.1, habit, &walls);
+        w.next = self.choose(
+            way,
+            people,
+            w,
+            rows.unsigned_abs() as usize,
+            goal.1,
+            habit,
+            &walls,
+        );
         if w.next.is_none() {
             w.blocked += TICK;
             if w.blocked > TURN_BACK {
@@ -309,7 +325,11 @@ impl Traffic {
         let others: Vec<(Vec3, Vec3)> = around(people, w.id, w.at, AWARE)
             .map(|o| (o.at, o.velocity()))
             .collect();
-        let look = if others.is_empty() && walls.is_empty() { NEAR } else { FAR };
+        let look = if others.is_empty() && walls.is_empty() {
+            NEAR
+        } else {
+            FAR
+        };
         let look = look.min(rows);
         const NONE: f32 = f32::INFINITY;
         let mut cost = vec![NONE; way.bins];
@@ -332,16 +352,27 @@ impl Traffic {
                 }
                 let mut best = (NONE, w.cell.1);
                 for by in -MOST_ASIDE..=MOST_ASIDE {
-                    let Some(&before) = usize::try_from(b as i32 + by).ok().and_then(|f| cost.get(f))
+                    let Some(&before) = usize::try_from(b as i32 + by)
+                        .ok()
+                        .and_then(|f| cost.get(f))
                     else {
                         continue;
                     };
-                    if before == NONE || !way.can_step((from_row, (b as i32 + by) as usize), w.dir, -by) {
+                    if before == NONE
+                        || !way.can_step((from_row, (b as i32 + by) as usize), w.dir, -by)
+                    {
                         continue;
                     }
                     let c = before + SLANT_COST[by.unsigned_abs() as usize];
                     if c < best.0 {
-                        best = (c, if n == 1 { b } else { first[(b as i32 + by) as usize] });
+                        best = (
+                            c,
+                            if n == 1 {
+                                b
+                            } else {
+                                first[(b as i32 + by) as usize]
+                            },
+                        );
                     }
                 }
                 if best.0 == NONE {

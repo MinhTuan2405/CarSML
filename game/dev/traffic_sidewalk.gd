@@ -59,7 +59,8 @@ static func collect(main: Node3D, every := 1) -> Array:
 	for strip: Node3D in main.scenery.strips:
 		areas.append(_area(strip))
 	for body: StaticBody3D in main.find_children("*", "StaticBody3D", true, false):
-		if body.collision_layer & Layers.SOLID == 0 or body.name in ["Ground", "Barriers"]:
+		# Xe và người đang đi (thân của họ cũng là StaticBody3D) không phải đồ trên vỉa hè.
+		if body.collision_layer & Layers.SOLID == 0 or body.name in ["Ground", "Barriers"] or main.traffic.is_ancestor_of(body):
 			continue
 		for id: int in body.get_shape_owners():
 			var at: Transform3D = body.global_transform * body.shape_owner_get_transform(id)

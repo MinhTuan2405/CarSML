@@ -144,7 +144,8 @@ impl Way {
             let r = &self.rows[r];
             flat_distance(r.at + r.out * (at - r.at).dot(r.out), at)
         };
-        near.min_by(|&a, &b| away(a).total_cmp(&away(b))).unwrap_or(row)
+        near.min_by(|&a, &b| away(a).total_cmp(&away(b)))
+            .unwrap_or(row)
     }
 
     /// Hàng cách `row` chừng `by` hàng; hết dải thì không có.
@@ -230,7 +231,10 @@ impl Way {
         const KEEP: f64 = RADIUS + CLEAR + 0.08;
         for row in 0..self.rows.len() {
             let at = self.rows[row].at;
-            for (_, bodies) in swept.iter().filter(|(node, _)| flat_distance(*node, at) < 60.0) {
+            for (_, bodies) in swept
+                .iter()
+                .filter(|(node, _)| flat_distance(*node, at) < 60.0)
+            {
                 for body in bodies.iter().filter(|b| flat_distance(b.at, at) < REACH) {
                     // Xe tới từ phía lòng đường, nên ô sát đường không vướng thì các ô trong cũng không.
                     let hit = |&bin: &usize| body.distance(self.point((row, bin))) < KEEP;
@@ -250,7 +254,12 @@ impl Way {
                 posts.around(middle, half + 0.6)
             })
             .collect();
-        let gap = |row: usize, at: Vec3| beside[row].iter().map(|p| p.distance(at)).fold(0.5, f64::min);
+        let gap = |row: usize, at: Vec3| {
+            beside[row]
+                .iter()
+                .map(|p| p.distance(at))
+                .fold(0.5, f64::min)
+        };
         let mut gaps = vec![0.0; self.free.len()];
         for row in 0..self.rows.len() {
             for bin in 0..self.bins {
@@ -273,7 +282,9 @@ impl Way {
         }
         self.keep_off_the_curves(swept);
         for row in 0..self.rows.len() {
-            let Some(next) = self.step(row, 1) else { continue };
+            let Some(next) = self.step(row, 1) else {
+                continue;
+            };
             for bin in 0..self.bins {
                 if !self.is_free((row, bin)) {
                     continue;
@@ -287,9 +298,16 @@ impl Way {
                     }
                     let along = self.point((next, to as usize)) - from;
                     // Giữa hai điểm đều cách vật hơn nửa bước thì không thể có vật nào.
-                    let ends = f64::min(gaps[row * self.bins + bin], gaps[next * self.bins + to as usize]);
+                    let ends = f64::min(
+                        gaps[row * self.bins + bin],
+                        gaps[next * self.bins + to as usize],
+                    );
                     let open_road = ends > THICK + along.length() / 2.0;
-                    if open_road || [0.25, 0.5, 0.75].iter().all(|&part| gap(row, from + along * part) > THICK) {
+                    if open_road
+                        || [0.25, 0.5, 0.75]
+                            .iter()
+                            .all(|&part| gap(row, from + along * part) > THICK)
+                    {
                         open |= 1 << (by + MOST_ASIDE);
                     }
                 }
@@ -305,11 +323,17 @@ impl Way {
             return false;
         }
         // Ô kế có thể đã bị bỏ sau khi tính `steps`, vì là góc cụt.
-        let bit = |cell: Cell, by: i32| self.steps[cell.0 * self.bins + cell.1] >> (by + MOST_ASIDE) & 1 == 1;
+        let bit = |cell: Cell, by: i32| {
+            self.steps[cell.0 * self.bins + cell.1] >> (by + MOST_ASIDE) & 1 == 1
+        };
         if way > 0 {
-            bit((row, bin), by) && self.step(row, 1).is_some_and(|r| self.is_free((r, to as usize)))
+            bit((row, bin), by)
+                && self
+                    .step(row, 1)
+                    .is_some_and(|r| self.is_free((r, to as usize)))
         } else {
-            self.step(row, -1).is_some_and(|r| self.is_free((r, to as usize)) && bit((r, to as usize), -by))
+            self.step(row, -1)
+                .is_some_and(|r| self.is_free((r, to as usize)) && bit((r, to as usize), -by))
         }
     }
 
@@ -322,7 +346,13 @@ impl Way {
             free: self.free[cells.clone()].to_vec(),
             tight: self.tight[cells].to_vec(),
             steps,
-            ..Self::new(self.kind, self.rows[from..to].to_vec(), self.first, self.bins, false)
+            ..Self::new(
+                self.kind,
+                self.rows[from..to].to_vec(),
+                self.first,
+                self.bins,
+                false,
+            )
         }
     }
 
@@ -385,7 +415,8 @@ impl Way {
                         continue;
                     }
                     let beside = |by: i32| {
-                        usize::try_from(bin as i32 + by).is_ok_and(|b| b < self.bins && self.is_free((row, b)))
+                        usize::try_from(bin as i32 + by)
+                            .is_ok_and(|b| b < self.bins && self.is_free((row, b)))
                     };
                     let tight = !beside(-1) || !beside(1);
                     let onward = after.as_ref().map_or(0.0, |after| {
@@ -415,10 +446,18 @@ impl Way {
         }
         let cells = (0..n).flat_map(|r| (0..self.bins).map(move |b| (r, b)));
         self.room = cells
-            .map(|c| if self.is_free(c) { self.measure(c) as f32 } else { 0.0 })
+            .map(|c| {
+                if self.is_free(c) {
+                    self.measure(c) as f32
+                } else {
+                    0.0
+                }
+            })
             .collect();
         let rows = self.room.chunks(self.bins);
-        self.widest = rows.map(|r| r.iter().copied().fold(0.0, f32::max)).collect();
+        self.widest = rows
+            .map(|r| r.iter().copied().fold(0.0, f32::max))
+            .collect();
         self.find_necks();
     }
 }
@@ -501,7 +540,10 @@ impl Posts {
     fn gap(&self, at: Vec3) -> f64 {
         let cell = |v: f64| (v / Self::CELL).floor() as i32;
         let near = self.cells.get(&(cell(at.x), cell(at.z)));
-        near.into_iter().flatten().map(|p| p.distance(at)).fold(0.5, f64::min)
+        near.into_iter()
+            .flatten()
+            .map(|p| p.distance(at))
+            .fold(0.5, f64::min)
     }
 
     /// Các vật mà điểm nào trong vòng `radius` quanh đây cũng chỉ cần xét tới. Hỏi một lần cho cả hàng, khỏi tra bảng ở từng ô.
@@ -509,7 +551,10 @@ impl Posts {
         let cell = |v: f64| (v / Self::CELL).floor() as i32;
         let mut out: Vec<Post> = Vec::new();
         for x in cell(at.x - radius)..=cell(at.x + radius) {
-            for post in (cell(at.z - radius)..=cell(at.z + radius)).filter_map(|z| self.cells.get(&(x, z))).flatten() {
+            for post in (cell(at.z - radius)..=cell(at.z + radius))
+                .filter_map(|z| self.cells.get(&(x, z)))
+                .flatten()
+            {
                 let near = post.distance(at) < radius + 0.5;
                 if near && !out.iter().any(|p| p.body.at == post.body.at) {
                     out.push(*post);
@@ -604,7 +649,13 @@ fn corner_rows(net: &Network, edge: &Edge, from: (Half, usize), to: (Half, usize
         let seg = &net.segments[segment];
         let s = seg.from_end(end, seg.ends[end].cut);
         let at = seg.side_at(s, side);
-        (segment, side, s, at.walk - at.edge, lift_of(net, (segment, side)))
+        (
+            segment,
+            side,
+            s,
+            at.walk - at.edge,
+            lift_of(net, (segment, side)),
+        )
     };
     let (a, b) = (place(from), place(to));
     let n = (long / ALONG).round().max(1.0) as usize;
@@ -612,7 +663,9 @@ fn corner_rows(net: &Network, edge: &Edge, from: (Half, usize), to: (Half, usize
         .map(|i| {
             let part = (i as f64 + 0.5) / n as f64;
             let at = part * long;
-            let k = marks.partition_point(|m| *m <= at).clamp(1, marks.len() - 1);
+            let k = marks
+                .partition_point(|m| *m <= at)
+                .clamp(1, marks.len() - 1);
             let f = (at - marks[k - 1]) / (marks[k] - marks[k - 1]).max(1e-9);
             let mix = |x: Vec3, y: Vec3| x + (y - x) * f;
             let near = if part < 0.5 { a } else { b };
@@ -633,7 +686,9 @@ fn corner_rows(net: &Network, edge: &Edge, from: (Half, usize), to: (Half, usize
 /// Mọi dải vỉa hè liền nhau.
 fn sidewalks(net: &Network, map: &Map, posts: &Posts) -> Vec<Way> {
     let nodes = map.junctions.iter().enumerate();
-    let swept: Vec<_> = nodes.map(|(j, junction)| (junction.at, map.swept(j))).collect();
+    let swept: Vec<_> = nodes
+        .map(|(j, junction)| (junction.at, map.swept(j)))
+        .collect();
     let joints = joints(net);
     let halves: Vec<Half> = (0..net.segments.len())
         .flat_map(|s| [(s, RIGHT), (s, LEFT)])
@@ -733,11 +788,21 @@ impl Ways {
                 if let Some((a, b)) = seg.ends[end].crosswalk {
                     let node = [seg.from, seg.to][end];
                     let s = seg.from_end(end, (a + b) / 2.0);
-                    out.add_crossing(net, map, &posts, segment, s, (b - a) / 2.0, Some((node, end)));
+                    out.add_crossing(
+                        net,
+                        map,
+                        &posts,
+                        segment,
+                        s,
+                        (b - a) / 2.0,
+                        Some((node, end)),
+                    );
                 }
             }
             let parked = net.parkings.iter().any(|p| p.segment == segment);
-            let narrow = [LEFT, RIGHT].iter().all(|&side| seg.sides[side].lanes() == 1);
+            let narrow = [LEFT, RIGHT]
+                .iter()
+                .all(|&side| seg.sides[side].lanes() == 1);
             if parked || !narrow || seg.median.is_some() {
                 continue;
             }
@@ -747,7 +812,8 @@ impl Ways {
                 let middle = from + (to - from) * (f64::from(i) + 0.5) / f64::from(count);
                 // Dịch tới chỗ hai bờ đều không vướng cây, xe đỗ.
                 for by in [0.0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5.0, -5.0, 7.0, -7.0] {
-                    if out.add_crossing(net, map, &posts, segment, middle + by, INFORMAL_HALF, None) {
+                    if out.add_crossing(net, map, &posts, segment, middle + by, INFORMAL_HALF, None)
+                    {
                         break;
                     }
                 }
@@ -845,12 +911,23 @@ impl Ways {
         for (side, sign) in [(LEFT, -1), (RIGHT, 1)] {
             let count = seg.sides[side].lanes() as i32;
             for lane in 1..=count {
-                let Some(path) = map.lane(LaneId { segment, lane: lane * sign }) else {
+                let Some(path) = map.lane(LaneId {
+                    segment,
+                    lane: lane * sign,
+                }) else {
                     continue;
                 };
                 let at = &sides[side];
-                let inner = if lane == 1 { at.median } else { at.bound(lane as usize - 1) };
-                let outer = if lane == count { at.edge } else { at.bound(lane as usize) };
+                let inner = if lane == 1 {
+                    at.median
+                } else {
+                    at.bound(lane as usize - 1)
+                };
+                let outer = if lane == count {
+                    at.edge
+                } else {
+                    at.bound(lane as usize)
+                };
                 let ends = [inner * f64::from(sign), outer * f64::from(sign)];
                 let u = map.paths[path].at_station(s);
                 lanes.push(CrossLane {
@@ -895,12 +972,19 @@ fn guards(net: &Network, map: &Map, lanes: &[CrossLane], node: usize) -> Vec<Pat
     let mut out = Vec::new();
     for lane in lanes {
         let path = &map.paths[lane.path];
-        if path.stop.is_some_and(|(j, _)| map.junctions[j].node == node) {
+        if path
+            .stop
+            .is_some_and(|(j, _)| map.junctions[j].node == node)
+        {
             out.extend(path.next.iter().copied());
         }
         let straight = |&&p: &&PathId| map.paths[p].turn == Turn::Straight;
         let arriving = path.previous.iter().filter(straight).copied();
-        let here = |p: &PathId| map.junctions.iter().any(|j| j.node == node && j.links.contains(p));
+        let here = |p: &PathId| {
+            map.junctions
+                .iter()
+                .any(|j| j.node == node && j.links.contains(p))
+        };
         out.extend(arriving.filter(here));
     }
     out.sort_unstable();
@@ -921,7 +1005,11 @@ fn window(net: &Network, map: &Map, guards: &[PathId], node: usize) -> f64 {
     while time < plan.cycle() + 1.0 {
         let states = guards.iter().map(|&g| junction.light(net, map, g, time));
         let left = states.fold(f64::INFINITY, |left, (light, until)| {
-            if light == Light::Red { left.min(until) } else { 0.0 }
+            if light == Light::Red {
+                left.min(until)
+            } else {
+                0.0
+            }
         });
         best = best.max(left);
         time += 0.5;

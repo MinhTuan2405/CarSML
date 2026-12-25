@@ -110,12 +110,20 @@ impl Traffic {
                 return;
             }
         }
-        let ask = if c.guards.is_empty() { ASK } else { ASK_AT_LIGHTS };
+        let ask = if c.guards.is_empty() {
+            ASK
+        } else {
+            ASK_AT_LIGHTS
+        };
         w.asks = c.zebra.is_some()
             && w.waited > ask
             && self.lights_let(c, 0.0)
             && !self.lets_a_car_go(c);
-        let patience = if c.zebra.is_some() { GIVE_UP_AT_ZEBRA } else { GIVE_UP };
+        let patience = if c.zebra.is_some() {
+            GIVE_UP_AT_ZEBRA
+        } else {
+            GIVE_UP
+        };
         if w.waited > patience {
             (w.waited, w.asks) = (0.0, false);
             self.choose_other_way(ways, people, w, Avoid::Crossing(crossing));
@@ -130,7 +138,11 @@ impl Traffic {
         let c = &ways.crossings[go.crossing];
         let x = c.x_of(&ways.ways[c.way], w.at);
         let last = c.stages.len() - 1;
-        let on_kerb = if from == 0 { x < c.stages[0].0 } else { x > c.stages[last].1 };
+        let on_kerb = if from == 0 {
+            x < c.stages[0].0
+        } else {
+            x > c.stages[last].1
+        };
         let way = c.landings[from].0;
         match ways.join(way, w.at) {
             Some(cell) if on_kerb => {
@@ -169,7 +181,8 @@ impl Traffic {
                 }
                 let p = landing.point((r, b));
                 let taken = around(people, w.id, p, 2.0 * RADIUS + 0.1).any(|o| o.v < 0.3);
-                let score = (aside - wish).abs() + 1.5 * landing.aside(b) + if taken { 10.0 } else { 0.0 };
+                let score =
+                    (aside - wish).abs() + 1.5 * landing.aside(b) + if taken { 10.0 } else { 0.0 };
                 if score < best.1 {
                     best = ((r, b), score);
                 }
@@ -205,7 +218,10 @@ impl Traffic {
         }
         let soon = way.rows[w.cell.0].s + f64::from(dir) * 2.0 * ALONG;
         let entering = c.stages.iter().position(|s| soon > s.0 && soon < s.1);
-        let beyond = |stage: usize| go.until.is_none_or(|u| if dir > 0 { stage > u } else { stage < u });
+        let beyond = |stage: usize| {
+            go.until
+                .is_none_or(|u| if dir > 0 { stage > u } else { stage < u })
+        };
         if let Some(stage) = entering.filter(|&s| beyond(s)) {
             go.until = self.may_cross(ways, people, w, go.crossing, dir, Some(stage));
             w.go = Some(go);
@@ -214,7 +230,11 @@ impl Traffic {
                     (w.doing, w.waited) = (Doing::Refuge, 0.0);
                 }
                 w.waited += TICK;
-                let ask = if c.guards.is_empty() { ASK } else { ASK_AT_LIGHTS };
+                let ask = if c.guards.is_empty() {
+                    ASK
+                } else {
+                    ASK_AT_LIGHTS
+                };
                 w.asks = w.waited > ask && self.lights_let(c, 0.0);
                 w.next = None;
                 return;
@@ -236,11 +256,17 @@ impl Traffic {
 
     /// Thân các xe, kể cả người chơi, quanh một chỗ mà `counts(thân, tốc độ)` cho qua.
     fn near_bodies(&self, at: Vec3, reach: f64, counts: &dyn Fn(&Body, f64) -> bool) -> Vec<Body> {
-        let cars = self.cars.iter().filter(|c| flat_distance(c.trail.at, at) < reach);
+        let cars = self
+            .cars
+            .iter()
+            .filter(|c| flat_distance(c.trail.at, at) < reach);
         let cars = cars.map(|c| (self.body(c), c.v));
         let player = self.player.map(|p| (p.body, p.velocity.length()));
         let player = player.filter(|p| flat_distance(p.0.at, at) < reach);
-        cars.chain(player).filter(|(b, v)| counts(b, *v)).map(|b| b.0).collect()
+        cars.chain(player)
+            .filter(|(b, v)| counts(b, *v))
+            .map(|b| b.0)
+            .collect()
     }
 
     /// Bước vào chỗ này thì một xe đang tới sẽ không dừng kịp, hoặc đâm vào xe đang đứng. Người đã ở trong phần đường đó thì cứ đi cho qua. Trên vỉa hè
@@ -259,19 +285,33 @@ impl Traffic {
             then < RADIUS + room && then < swept.distance(w.at)
         };
         let near = |p: Vec3| flat_distance(p, w.at) < 60.0 && (p.y - w.at.y).abs() < 3.0;
-        self.player.is_some_and(|p| near(p.body.at) && hits(p.body, p.velocity.length()))
-            || (w.go.is_some() && self.cars.iter().any(|c| near(c.trail.at) && hits(self.body(c), c.v)))
+        self.player
+            .is_some_and(|p| near(p.body.at) && hits(p.body, p.velocity.length()))
+            || (w.go.is_some()
+                && self
+                    .cars
+                    .iter()
+                    .any(|c| near(c.trail.at) && hits(self.body(c), c.v)))
     }
 
     /// Có xe đang chạy tới mà mình đi thong thả thì chưa qua hết.
-    fn someone_comes(&self, ways: &Ways, people: &People, c: &Crossing, w: &Walker, dir: i32) -> bool {
+    fn someone_comes(
+        &self,
+        ways: &Ways,
+        people: &People,
+        c: &Crossing,
+        w: &Walker,
+        dir: i32,
+    ) -> bool {
         let way = &ways.ways[c.way];
         let kind = &people.kinds[w.kind];
         let x = c.x_of(way, w.at);
         let last = if dir > 0 { c.stages.len() - 1 } else { 0 };
         let time = until_far_side(c, x, dir, last) / (kind.slow * w.pace);
         let lanes = c.lanes.iter().filter(|l| !passed(l, x, dir));
-        let cars = lanes.flat_map(|l| self.oncoming(l)).any(|(d, v)| v > 1.0 && d < v * (time + 1.0));
+        let cars = lanes
+            .flat_map(|l| self.oncoming(l))
+            .any(|(d, v)| v > 1.0 && d < v * (time + 1.0));
         cars || self.player.is_some_and(|p| {
             let v = p.velocity.length();
             let area = c.area(way);
@@ -345,7 +385,8 @@ impl Traffic {
         }
         // Chỗ qua giữa đoạn hẹp: đợi người đi ngược lên bờ đã.
         let against = |o: &Walker| {
-            o.go.is_some_and(|g| g.crossing == crossing) && o.legs.first().is_some_and(|l| dir_from(l.1) != dir)
+            o.go.is_some_and(|g| g.crossing == crossing)
+                && o.legs.first().is_some_and(|l| dir_from(l.1) != dir)
         };
         if c.zebra.is_none() && from.is_none() && people.list.iter().any(against) {
             return None;
@@ -381,7 +422,8 @@ impl Traffic {
     /// nữa.
     fn lane_lets(&self, c: &Crossing, lane: &CrossLane, clear: f64) -> bool {
         self.oncoming(lane).into_iter().all(|(away, v)| {
-            let stops = away > 0.2 && v * REACTION + v * v / (2.0 * GENTLE) + 0.7 * v.min(1.0) < away;
+            let stops =
+                away > 0.2 && v * REACTION + v * v / (2.0 * GENTLE) + 0.7 * v.min(1.0) < away;
             let later = c.zebra.is_some() || v < 0.5 || away / v > clear + GAP;
             stops && later
         })
@@ -419,7 +461,10 @@ impl Traffic {
         go.until = Some(until);
         w.legs = vec![(go.crossing, 1 - side)];
         let (way, row) = c.landings[side];
-        w.goal = (way, super::spawn::door_cell(&ways.ways[way], row).unwrap_or((row, 0)));
+        w.goal = (
+            way,
+            super::spawn::door_cell(&ways.ways[way], row).unwrap_or((row, 0)),
+        );
     }
 
     /// Xe phải thấy người: mỗi làn mà người đang qua chưa đi khỏi có một chỗ bị chiếm ngang cả làn. Người chờ lâu ở vạch cũng đặt một chỗ, xe nào
@@ -439,7 +484,13 @@ impl Traffic {
             let x = c.x_of(&ways.ways[c.way], w.at);
             let until = w.go.and_then(|g| g.until);
             for lane in &c.lanes {
-                let allowed = until.is_some_and(|u| if dir > 0 { lane.stage <= u } else { lane.stage >= u });
+                let allowed = until.is_some_and(|u| {
+                    if dir > 0 {
+                        lane.stage <= u
+                    } else {
+                        lane.stage >= u
+                    }
+                });
                 // Đang đứng ngay trong làn, dù chiều nào, thì làn đó luôn bị chắn.
                 let inside = w.go.is_some() && x > lane.lo - PAST && x < lane.hi + PAST;
                 if !inside && (passed(lane, x, dir) || !(allowed || w.asks)) {
@@ -458,21 +509,32 @@ impl Traffic {
                         soon: if inside || !allowed {
                             0
                         } else {
-                            let away = if dir > 0 { lane.lo - PAST - x } else { x - lane.hi - PAST };
+                            let away = if dir > 0 {
+                                lane.lo - PAST - x
+                            } else {
+                                x - lane.hi - PAST
+                            };
                             let speed = crossing_speed(&self.people, w, c).max(w.v);
                             (away.max(0.0) / speed / TICK) as u32
                         },
                     },
                 };
                 let slots = &mut self.slots[lane.path];
-                let same = |s: &&mut Slot| (s.u - slot.u).abs() < 0.01 && matches!(s.who, Who::Walker { .. });
+                let same = |s: &&mut Slot| {
+                    (s.u - slot.u).abs() < 0.01 && matches!(s.who, Who::Walker { .. })
+                };
                 if let Some(there) = slots.iter_mut().find(same) {
-                    if let (Who::Walker { asks: a, soon: m }, Who::Walker { asks: b, soon: n }) = (there.who, slot.who) {
+                    if let (Who::Walker { asks: a, soon: m }, Who::Walker { asks: b, soon: n }) =
+                        (there.who, slot.who)
+                    {
                         // Người đã bước xuống được tính trước người còn xin; cùng loại thì ai tới sớm hơn.
                         there.who = match (a, b) {
                             (true, false) => slot.who,
                             (false, true) => there.who,
-                            _ => Who::Walker { asks: a, soon: m.min(n) },
+                            _ => Who::Walker {
+                                asks: a,
+                                soon: m.min(n),
+                            },
                         };
                     }
                     continue;
@@ -496,7 +558,11 @@ impl Traffic {
         }
         // Đang đứng hay bò thì tính như đi 4 m/s sau một giây lấy đà.
         let through = gap + LONGEST_ZEBRA + 2.0 * self.half(car);
-        let time = if v < 4.0 { 1.0 + through / 4.0 } else { through / v };
+        let time = if v < 4.0 {
+            1.0 + through / 4.0
+        } else {
+            through / v
+        };
         time + GAP > f64::from(soon) * TICK
     }
 
@@ -509,13 +575,19 @@ impl Traffic {
         let (half, wide) = (self.half(i), self.half_width(i) + RADIUS + 0.15);
         let ahead = direction(car.trail.heading);
         let reach = half + SHORT + 1.0 + car.v * car.v / 6.0;
-        let gaps = self.people.list.iter().filter(|w| w.go.is_some()).filter_map(|w| {
-            let to = w.at - car.trail.at;
-            let along = to.dot(ahead);
-            let aside = to.dot(right_of(car.trail.heading)) - car.bend * along * along / 2.0;
-            let before = along > half - 0.2 && along < reach && aside.abs() < wide && to.y.abs() < 2.0;
-            before.then_some((along - half - RADIUS - SHORT).max(0.0))
-        });
+        let gaps = self
+            .people
+            .list
+            .iter()
+            .filter(|w| w.go.is_some())
+            .filter_map(|w| {
+                let to = w.at - car.trail.at;
+                let along = to.dot(ahead);
+                let aside = to.dot(right_of(car.trail.heading)) - car.bend * along * along / 2.0;
+                let before =
+                    along > half - 0.2 && along < reach && aside.abs() < wide && to.y.abs() < 2.0;
+                before.then_some((along - half - RADIUS - SHORT).max(0.0))
+            });
         gaps.min_by(f64::total_cmp)
     }
 
@@ -528,7 +600,9 @@ impl Traffic {
         (0..self.cars.len()).filter(long).any(|k| {
             let path = self.cars[k].path;
             let next = self.next_path(k, path);
-            c.lanes.iter().any(|l| l.path == path || next.is_some_and(|n| self.leads(n, l.path)))
+            c.lanes
+                .iter()
+                .any(|l| l.path == path || next.is_some_and(|n| self.leads(n, l.path)))
         })
     }
 }
@@ -545,7 +619,12 @@ fn passed(lane: &CrossLane, x: f64, dir: i32) -> bool {
 /// Qua chỗ có đèn thì ai cũng đi nhanh hơn thường ngày.
 pub(super) fn crossing_speed(people: &People, w: &Walker, c: &Crossing) -> f64 {
     let kind = &people.kinds[w.kind];
-    w.pace * if c.guards.is_empty() { kind.slow } else { kind.fast }
+    w.pace
+        * if c.guards.is_empty() {
+            kind.slow
+        } else {
+            kind.fast
+        }
 }
 
 /// Người kiểu này có lúc nào qua được chỗ này không.

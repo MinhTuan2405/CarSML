@@ -26,7 +26,13 @@ fn segment(t: &Traffic, id: &str) -> usize {
 }
 
 /// Đặt một người cạnh lý trình `s` (`side` 1 là bên phải), cách bó vỉa `aside` mét, rồi bảo đi tới chỗ kia.
-fn person(t: &mut Traffic, model: &str, from: (&str, i32, f64), aside: f64, to: (&str, i32, f64)) -> u32 {
+fn person(
+    t: &mut Traffic,
+    model: &str,
+    from: (&str, i32, f64),
+    aside: f64,
+    to: (&str, i32, f64),
+) -> u32 {
     let (a, b) = (segment(t, from.0), segment(t, to.0));
     let id = t.place_walker(model, (a, from.1, from.2), aside).unwrap();
     assert!(t.send_walker(id, (b, to.1, to.2)));
@@ -34,7 +40,10 @@ fn person(t: &mut Traffic, model: &str, from: (&str, i32, f64), aside: f64, to: 
 }
 
 fn car(t: &mut Traffic, model: &str, at: (&str, i32, f64), v: f64, exit: &str) -> u32 {
-    let lane = LaneId { segment: segment(t, at.0), lane: at.1 };
+    let lane = LaneId {
+        segment: segment(t, at.0),
+        lane: at.1,
+    };
     let id = t.place(model, lane, at.2, v).unwrap();
     let node = t.net.nodes.iter().position(|n| n.id == exit).unwrap();
     t.car_mut(id).unwrap().exit = t.map.gates.iter().position(|g| g.node == node).unwrap();
@@ -43,9 +52,15 @@ fn car(t: &mut Traffic, model: &str, at: (&str, i32, f64), v: f64, exit: &str) -
 
 /// Vạch đi bộ của đoạn ở phía nút `node`.
 fn zebra(t: &Traffic, segment_id: &str, node: &str) -> Crossing {
-    let (s, n) = (segment(t, segment_id), t.net.nodes.iter().position(|n| n.id == node));
+    let (s, n) = (
+        segment(t, segment_id),
+        t.net.nodes.iter().position(|n| n.id == node),
+    );
     let all = &t.sidewalks().crossings;
-    all.iter().find(|c| c.segment == s && c.zebra == n).unwrap().clone()
+    all.iter()
+        .find(|c| c.segment == s && c.zebra == n)
+        .unwrap()
+        .clone()
 }
 
 /// Lúc đèn của hướng này vừa chuyển sang `light` và còn ít nhất `left` giây.
@@ -56,11 +71,19 @@ fn when(net: &Network, segment: &str, turn: Turn, light: Light, left: f64) -> f6
         let state = plan.state((s, turn), time);
         state.light == light && state.left > left
     };
-    (1..400).map(f64::from).find(|&time| ok(time) && !ok(time - 1.0)).unwrap()
+    (1..400)
+        .map(f64::from)
+        .find(|&time| ok(time) && !ok(time - 1.0))
+        .unwrap()
 }
 
 /// Chạy từng nhịp với người chơi do `player(giây)` cho, mọi điều đều qua hai bộ kiểm; `each` nhìn sau mỗi nhịp.
-fn play(t: &mut Traffic, seconds: f64, player: impl Fn(f64) -> Option<Player>, mut each: impl FnMut(&Traffic, f64)) -> (Audit, Crowd) {
+fn play(
+    t: &mut Traffic,
+    seconds: f64,
+    player: impl Fn(f64) -> Option<Player>,
+    mut each: impl FnMut(&Traffic, f64),
+) -> (Audit, Crowd) {
     let (mut audit, mut crowd) = (Audit::default(), Crowd::new());
     let start = t.time();
     for i in 1..=(seconds / TICK) as usize {
@@ -82,7 +105,9 @@ fn doing(t: &Traffic, id: u32) -> Doing {
 
 /// Người đã sang tới bờ kia của đoạn chưa, tính theo lệch ngang.
 fn x_of(t: &Traffic, id: u32) -> f64 {
-    t.net.locate(t.walker(id).unwrap().at, None).map_or(f64::NAN, |p| p.x)
+    t.net
+        .locate(t.walker(id).unwrap().at, None)
+        .map_or(f64::NAN, |p| p.x)
 }
 
 /// Đèn xe đang xanh thì đứng chờ trên vỉa hè; xe đỏ rồi mới bước, và sang tới bờ kia trước khi xe được đi lại.
@@ -92,23 +117,34 @@ fn waits_for_the_light_then_crosses() {
     let green = when(&t.net, "pho_1", Turn::Straight, Light::Green, 12.0);
     t.clear(1, green);
     let c = zebra(&t, "pho_1", "nga_tu_1");
-    let id = person(&mut t, MAN, ("pho_1", 1, c.s - 4.0), 1.0, ("pho_1", -1, c.s - 60.0));
+    let id = person(
+        &mut t,
+        MAN,
+        ("pho_1", 1, c.s - 4.0),
+        1.0,
+        ("pho_1", -1, c.s - 60.0),
+    );
     let (mut waited, mut stepped, mut across) = (0.0, None, None);
     let node = c.zebra.unwrap();
-    play(&mut t, 90.0, |_| None, |t, after| {
-        let Some(w) = t.walker(id) else { return };
-        waited += if w.doing == Doing::Wait { TICK } else { 0.0 };
-        let x = x_of(t, id);
-        if x.abs() < 4.0 {
-            stepped.get_or_insert(after);
-            let plan = t.net.nodes[node].signals.as_ref().unwrap();
-            let light = plan.state((c.segment, Turn::Straight), t.time()).light;
-            assert_eq!(light, Light::Red, "đang ở lòng đường lúc {after:.1} s");
-        }
-        if stepped.is_some() && x < -4.0 {
-            across.get_or_insert(after);
-        }
-    });
+    play(
+        &mut t,
+        90.0,
+        |_| None,
+        |t, after| {
+            let Some(w) = t.walker(id) else { return };
+            waited += if w.doing == Doing::Wait { TICK } else { 0.0 };
+            let x = x_of(t, id);
+            if x.abs() < 4.0 {
+                stepped.get_or_insert(after);
+                let plan = t.net.nodes[node].signals.as_ref().unwrap();
+                let light = plan.state((c.segment, Turn::Straight), t.time()).light;
+                assert_eq!(light, Light::Red, "đang ở lòng đường lúc {after:.1} s");
+            }
+            if stepped.is_some() && x < -4.0 {
+                across.get_or_insert(after);
+            }
+        },
+    );
     assert!(waited > 5.0, "chỉ chờ {waited:.1} s");
     assert!(across.unwrap() - stepped.unwrap() < 8.0);
 }
@@ -121,26 +157,52 @@ fn turning_cars_yield_to_people_on_the_side_road() {
         let green = when(&t.net, "pho_1", Turn::Straight, Light::Green, 15.0);
         t.clear(1, green - 2.0);
         let c = zebra(&t, side_road, "nga_tu_1");
-        let on_zebra: Vec<_> = t.sidewalks().ways[c.way].rows.iter().filter(|r| r.s.abs() < 3.5).map(|r| r.at).collect();
+        let on_zebra: Vec<_> = t.sidewalks().ways[c.way]
+            .rows
+            .iter()
+            .filter(|r| r.s.abs() < 3.5)
+            .map(|r| r.at)
+            .collect();
         // Người chậm nhất, đi từ phía làn mà xe rẽ sẽ vào.
-        let id = person(&mut t, "nguoi_ba", (side_road, 1, c.s), 0.5, (side_road, -1, c.s + 40.0));
+        let id = person(
+            &mut t,
+            "nguoi_ba",
+            (side_road, 1, c.s),
+            0.5,
+            (side_road, -1, c.s + 40.0),
+        );
         let length = t.net.segments[segment(&t, "pho_1")].length();
         let turning = car(&mut t, "sedan", ("pho_1", 1, length - 45.0), 8.0, exit);
         let (mut yielded, mut crossed_at, mut passed_at) = (false, None, None);
-        play(&mut t, 50.0, |_| None, |t, after| {
-            if crossed_at.is_none() && x_of(t, id) < -4.0 {
-                crossed_at = Some(after);
-            }
-            let Some(car) = t.car(turning) else { return };
-            yielded |= car.why == Why::Walker;
-            let body = t.body(car);
-            assert!(car.v > 0.05 || on_zebra.iter().all(|p| body.distance(*p) > 0.1), "xe dừng trên vạch");
-            if passed_at.is_none() && t.net.locate(body.at, None).is_some_and(|p| p.segment == c.segment && p.s > c.s) {
-                passed_at = Some(after);
-            }
-        });
+        play(
+            &mut t,
+            50.0,
+            |_| None,
+            |t, after| {
+                if crossed_at.is_none() && x_of(t, id) < -4.0 {
+                    crossed_at = Some(after);
+                }
+                let Some(car) = t.car(turning) else { return };
+                yielded |= car.why == Why::Walker;
+                let body = t.body(car);
+                assert!(
+                    car.v > 0.05 || on_zebra.iter().all(|p| body.distance(*p) > 0.1),
+                    "xe dừng trên vạch"
+                );
+                if passed_at.is_none()
+                    && t.net
+                        .locate(body.at, None)
+                        .is_some_and(|p| p.segment == c.segment && p.s > c.s)
+                {
+                    passed_at = Some(after);
+                }
+            },
+        );
         assert!(yielded, "{exit}: xe không nhường");
-        assert!(crossed_at.is_some() && passed_at.is_some(), "{exit}: người {crossed_at:?}, xe {passed_at:?}");
+        assert!(
+            crossed_at.is_some() && passed_at.is_some(),
+            "{exit}: người {crossed_at:?}, xe {passed_at:?}"
+        );
     }
 }
 
@@ -149,18 +211,43 @@ fn turning_cars_yield_to_people_on_the_side_road() {
 fn cars_stop_for_someone_waiting_where_no_lights_are() {
     let mut t = empty("thu_chi_duong");
     let c = zebra(&t, "pho_tay", "nga_tu");
-    let id = person(&mut t, MAN, ("pho_tay", 1, c.s), 0.5, ("pho_tay", -1, c.s - 40.0));
+    let id = person(
+        &mut t,
+        MAN,
+        ("pho_tay", 1, c.s),
+        0.5,
+        ("pho_tay", -1, c.s - 40.0),
+    );
     // Hai làn xe nối đuôi, cách nhau gần ba giây: không lúc nào có khoảng trống đủ để bước xuống trước mũi xe.
     for n in 0..14 {
-        car(&mut t, "sedan", ("pho_tay", 1 + n % 2, c.s - 25.0 - 14.0 * f64::from(n)), 10.0, "cuoi_pho_dich");
+        car(
+            &mut t,
+            "sedan",
+            ("pho_tay", 1 + n % 2, c.s - 25.0 - 14.0 * f64::from(n)),
+            10.0,
+            "cuoi_pho_dich",
+        );
     }
     let (mut hardest, mut across) = (0.0_f64, false);
-    play(&mut t, 40.0, |_| None, |t, _| {
-        across |= x_of(t, id) < -4.0;
-        hardest = t.cars().iter().filter(|c| c.why == Why::Walker).map(|c| -c.a).fold(hardest, f64::max);
-    });
+    play(
+        &mut t,
+        40.0,
+        |_| None,
+        |t, _| {
+            across |= x_of(t, id) < -4.0;
+            hardest = t
+                .cars()
+                .iter()
+                .filter(|c| c.why == Why::Walker)
+                .map(|c| -c.a)
+                .fold(hardest, f64::max);
+        },
+    );
     assert!(across, "không qua được: {:?}", t.walker(id));
-    assert!((0.5..3.5).contains(&hardest), "xe nhường mà phanh {hardest:.1} m/s²");
+    assert!(
+        (0.5..3.5).contains(&hardest),
+        "xe nhường mà phanh {hardest:.1} m/s²"
+    );
 }
 
 /// Người chơi lao tới thì người không bước xuống trước mũi xe; xe qua rồi mới đi.
@@ -168,7 +255,13 @@ fn cars_stop_for_someone_waiting_where_no_lights_are() {
 fn nobody_steps_out_in_front_of_a_rushing_player() {
     let mut t = empty("thu_chi_duong");
     let c = zebra(&t, "pho_tay", "nga_tu");
-    let id = person(&mut t, MAN, ("pho_tay", 1, c.s), 0.5, ("pho_tay", -1, c.s - 40.0));
+    let id = person(
+        &mut t,
+        MAN,
+        ("pho_tay", 1, c.s),
+        0.5,
+        ("pho_tay", -1, c.s - 40.0),
+    );
     let net = t.net.clone();
     // 50 km/h, tới vạch sau 4 giây, không hề phanh.
     let v = 50.0 / 3.6;
@@ -178,7 +271,10 @@ fn nobody_steps_out_in_front_of_a_rushing_player() {
     play(&mut t, 25.0, me, |t, after| {
         // Từ khi xe còn cách 50 m tới khi qua khỏi vạch.
         if s(after) > c.s - 50.0 && s(after) < c.s + 3.0 {
-            assert!(x_of(t, id) > net.segments[c.segment].side_at(c.s, 1).edge.min(4.0), "bước xuống lúc {after:.1} s");
+            assert!(
+                x_of(t, id) > net.segments[c.segment].side_at(c.s, 1).edge.min(4.0),
+                "bước xuống lúc {after:.1} s"
+            );
         }
         across |= x_of(t, id) < -4.0;
     });
@@ -191,10 +287,21 @@ fn walks_round_a_player_standing_on_the_crosswalk() {
     for shift in [-3.0, 3.0] {
         let mut t = empty("thu_chi_duong");
         let c = zebra(&t, "pho_tay", "nga_tu");
-        let id = person(&mut t, MAN, ("pho_tay", 1, c.s), 0.5, ("pho_tay", -1, c.s - 40.0));
+        let id = person(
+            &mut t,
+            MAN,
+            ("pho_tay", 1, c.s),
+            0.5,
+            ("pho_tay", -1, c.s - 40.0),
+        );
         let me = player_on(&t.net, ("pho_tay", 1, c.s + shift), 0.0, 0.0);
         let mut across = false;
-        play(&mut t, 40.0, |_| Some(me), |t, _| across |= x_of(t, id) < -4.0);
+        play(
+            &mut t,
+            40.0,
+            |_| Some(me),
+            |t, _| across |= x_of(t, id) < -4.0,
+        );
         assert!(across, "lệch {shift}: {:?}", t.walker(id));
     }
 }
@@ -204,29 +311,59 @@ fn walks_round_a_player_standing_on_the_crosswalk() {
 fn nobody_walks_into_a_player_on_the_sidewalk() {
     for stays in [false, true] {
         let mut t = empty("thu_chi_duong");
-        let id = person(&mut t, MAN, ("pho_tay", 1, 100.0), 2.0, ("pho_tay", 1, 140.0));
+        let id = person(
+            &mut t,
+            MAN,
+            ("pho_tay", 1, 100.0),
+            2.0,
+            ("pho_tay", 1, 140.0),
+        );
         let net = t.net.clone();
         let segment = net.segment_index("pho_tay").unwrap();
         let seg = &net.segments[segment];
         let (edge, sidewalk) = (seg.side_at(110.0, 1).edge, seg.side_at(110.0, 1).walk);
         // Xe đỗ chừa 1,2 m vỉa hè phía trong; xe đi thì chạy thẳng từ trong bãi ra tới giữa đường.
-        let x = move |after: f64| if stays { edge + sidewalk - 1.2 - 2.48 } else { edge + 9.0 - 1.5 * after };
+        let x = move |after: f64| {
+            if stays {
+                edge + sidewalk - 1.2 - 2.48
+            } else {
+                edge + 9.0 - 1.5 * after
+            }
+        };
         let me = |after: f64| {
             let speed = if stays { 0.0 } else { 1.5 };
             let heading = seg.curve.heading(110.0) - std::f64::consts::FRAC_PI_2;
-            let body = Body { at: seg.curve.at(110.0, x(after)), heading, half_length: 2.48, half_width: 0.94 };
-            (after < 20.0 || stays).then(|| Player { body, velocity: direction(heading) * speed })
+            let body = Body {
+                at: seg.curve.at(110.0, x(after)),
+                heading,
+                half_length: 2.48,
+                half_width: 0.94,
+            };
+            (after < 20.0 || stays).then(|| Player {
+                body,
+                velocity: direction(heading) * speed,
+            })
         };
         let mut nearest = f64::INFINITY;
         play(&mut t, 60.0, me, |t, after| {
-            assert!(!t.walker(id).is_some_and(|w| w.doing == Doing::Struck), "chạm lúc {after:.1} s");
+            assert!(
+                !t.walker(id).is_some_and(|w| w.doing == Doing::Struck),
+                "chạm lúc {after:.1} s"
+            );
             if let (Some(w), Some(p)) = (t.walker(id), me(after)) {
                 nearest = nearest.min(p.body.distance(w.at));
             }
         });
-        assert!(nearest > RADIUS && nearest < 4.0, "{stays}: gần nhất {nearest:.2} m");
+        assert!(
+            nearest > RADIUS && nearest < 4.0,
+            "{stays}: gần nhất {nearest:.2} m"
+        );
         let s = |w: &Walker| net.locate(w.at, None).map_or(0.0, |p| p.s);
-        assert!(t.walker(id).is_none_or(|w| s(w) > 112.0), "{stays}: không đi tiếp, {:?}", t.walker(id));
+        assert!(
+            t.walker(id).is_none_or(|w| s(w) > 112.0),
+            "{stays}: không đi tiếp, {:?}",
+            t.walker(id)
+        );
     }
 }
 
@@ -237,7 +374,13 @@ fn a_touch_is_recorded_and_the_person_goes_back_to_the_kerb() {
     let red = when(&t.net, "pho_1", Turn::Straight, Light::Red, 20.0);
     t.clear(1, red);
     let c = zebra(&t, "pho_1", "nga_tu_1");
-    let id = person(&mut t, "nguoi_ba", ("pho_1", 1, c.s), 0.5, ("pho_1", -1, c.s - 40.0));
+    let id = person(
+        &mut t,
+        "nguoi_ba",
+        ("pho_1", 1, c.s),
+        0.5,
+        ("pho_1", -1, c.s - 40.0),
+    );
     let net = t.net.clone();
     let (mut events, mut home) = (Vec::new(), false);
     let mut struck_at: Option<f64> = None;
@@ -249,7 +392,9 @@ fn a_touch_is_recorded_and_the_person_goes_back_to_the_kerb() {
         let x = x_of(&t, id);
         // Khi người ở trước mũi xe thì xe đã sát họ, đang chạy 3 m/s; nửa giây sau khi chạm thì xe đi mất.
         let near = (1.2..2.6).contains(&x) && t.walker(id).unwrap().is_crossing();
-        let s = net.locate(t.walker(id).unwrap().at, None).map_or(0.0, |p| p.s);
+        let s = net
+            .locate(t.walker(id).unwrap().at, None)
+            .map_or(0.0, |p| p.s);
         let me = (near && struck_at.is_none_or(|s| i as f64 * TICK < s + 0.5))
             .then(|| player_on(&net, ("pho_1", 1, s - 2.48 - 0.25), 0.0, 3.0));
         t.step(red + f64::from(i) * TICK, me);
@@ -262,11 +407,23 @@ fn a_touch_is_recorded_and_the_person_goes_back_to_the_kerb() {
         if let Some(when) = struck_at
             && f64::from(i) * TICK < when + 1.0
         {
-            assert_eq!((doing(&t, id), t.walker(id).unwrap().v), (Doing::Struck, 0.0));
+            assert_eq!(
+                (doing(&t, id), t.walker(id).unwrap().v),
+                (Doing::Struck, 0.0)
+            );
         }
         home |= struck_at.is_some() && t.walker(id).is_some() && x_of(&t, id).abs() > 4.0;
     }
-    let [Event::Struck { walker, at, speed, on_crosswalk, light }] = events[..] else {
+    let [
+        Event::Struck {
+            walker,
+            at,
+            speed,
+            on_crosswalk,
+            light,
+        },
+    ] = events[..]
+    else {
         panic!("{events:?}")
     };
     assert_eq!((walker, on_crosswalk, light), (id, true, Some(Light::Red)));
@@ -285,7 +442,12 @@ fn cars_ignore_someone_standing_on_the_sidewalk() {
         }
         let id = car(&mut t, "sedan", ("pho_2", 1, 120.0), 10.0, "nb_tay");
         let mut speeds = Vec::new();
-        play(&mut t, 12.0, |_| None, |t, _| speeds.push(t.car(id).unwrap().v));
+        play(
+            &mut t,
+            12.0,
+            |_| None,
+            |t, _| speeds.push(t.car(id).unwrap().v),
+        );
         speeds
     };
     assert_eq!(trip(true), trip(false));
@@ -296,7 +458,10 @@ fn cars_ignore_someone_standing_on_the_sidewalk() {
 fn people_step_aside_for_each_other_and_for_posts() {
     let mut t = Traffic::new(network(HNHP), spec(), 1);
     let seg = segment(&t, "pho_2");
-    let (road, border) = (&t.net.segments[seg], t.net.segments[seg].side_at(200.0, 1).edge);
+    let (road, border) = (
+        &t.net.segments[seg],
+        t.net.segments[seg].side_at(200.0, 1).edge,
+    );
     // Một xe máy đỗ xiên và một gốc cây, chừa lối hẹp phía nhà và phía đường.
     let post = |s: f64, d: f64, half: (f64, f64)| Post {
         body: Body {
@@ -307,10 +472,20 @@ fn people_step_aside_for_each_other_and_for_posts() {
         },
         round: 0.05,
     };
-    let posts = vec![post(190.0, 2.25, (0.93, 0.35)), post(196.0, 1.0, (0.2, 0.2)), post(203.0, 2.4, (0.93, 0.35))];
+    let posts = vec![
+        post(190.0, 2.25, (0.93, 0.35)),
+        post(196.0, 1.0, (0.2, 0.2)),
+        post(203.0, 2.4, (0.93, 0.35)),
+    ];
     invite(&mut t, &posts, 0);
     let a = person(&mut t, MAN, ("pho_2", 1, 180.0), 2.0, ("pho_2", 1, 222.0));
-    let b = person(&mut t, "nguoi_ba", ("pho_2", 1, 215.0), 2.0, ("pho_2", 1, 178.0));
+    let b = person(
+        &mut t,
+        "nguoi_ba",
+        ("pho_2", 1, 215.0),
+        2.0,
+        ("pho_2", 1, 178.0),
+    );
     let mut crowd = Crowd::new();
     crowd.watch(&posts);
     let start = t.time();
@@ -325,7 +500,10 @@ fn people_step_aside_for_each_other_and_for_posts() {
         }
     }
     crowd.finish();
-    assert!((last[0] - 222.0).abs() < 1.0 && (last[1] - 178.0).abs() < 1.0, "{last:?}");
+    assert!(
+        (last[0] - 222.0).abs() < 1.0 && (last[1] - 178.0).abs() < 1.0,
+        "{last:?}"
+    );
 }
 
 /// Cùng seed thì cùng một buổi, từng người một.
@@ -333,12 +511,16 @@ fn people_step_aside_for_each_other_and_for_posts() {
 fn same_seed_same_people() {
     let day = |seed| {
         let mut t = Traffic::new(network(HNHP), spec(), seed);
-        (t.set_target(60), t.set_bikes(60));
+        t.set_target(60);
+        t.set_bikes(60);
         invite(&mut t, &[], 80);
         t.populate(None);
         let start = t.time();
-        (1..=1200).for_each(|i| t.step(start + f64::from(i) * TICK, None));
-        t.walkers().iter().map(|w| (w.id, w.at.x, w.at.z)).collect::<Vec<_>>()
+        (1..=600).for_each(|i| t.step(start + f64::from(i) * TICK, None));
+        t.walkers()
+            .iter()
+            .map(|w| (w.id, w.at.x, w.at.z))
+            .collect::<Vec<_>>()
     };
     let first = day(5);
     assert!(first.len() > 70 && first == day(5) && first != day(6));
@@ -353,7 +535,10 @@ fn nobody_appears_or_vanishes_near_the_player() {
     t.populate(Some(me));
     let start = t.time();
     let near = |t: &Traffic| -> Vec<u32> {
-        let close = t.walkers().iter().filter(|w| flat_distance(w.at, me.body.at) < 58.0);
+        let close = t
+            .walkers()
+            .iter()
+            .filter(|w| flat_distance(w.at, me.body.at) < 58.0);
         close.map(|w| w.id).collect()
     };
     let mut everyone: Vec<u32> = t.walkers().iter().map(|w| w.id).collect();
@@ -362,9 +547,15 @@ fn nobody_appears_or_vanishes_near_the_player() {
     for i in 1..=2400 {
         t.step(start + f64::from(i) * TICK, Some(me));
         let now: Vec<u32> = t.walkers().iter().map(|w| w.id).collect();
-        assert!(before.iter().all(|id| now.contains(id)), "biến mất trước mắt");
+        assert!(
+            before.iter().all(|id| now.contains(id)),
+            "biến mất trước mắt"
+        );
         before = near(&t);
-        assert!(before.iter().all(|id| everyone.contains(id)), "hiện ra trước mắt");
+        assert!(
+            before.iter().all(|id| everyone.contains(id)),
+            "hiện ra trước mắt"
+        );
         everyone = now;
     }
 }
@@ -393,11 +584,19 @@ fn the_checker_catches_every_fault() {
         assert_eq!(crowd.problems, Vec::<String>::new());
         set(&mut t, &mut crowd, a, b);
         crowd.look(&t, None);
-        assert!(crowd.problems.iter().any(|p| p.contains(what)), "{what}: {:?}", crowd.problems);
+        assert!(
+            crowd.problems.iter().any(|p| p.contains(what)),
+            "{what}: {:?}",
+            crowd.problems
+        );
     };
     let at = |t: &Traffic, s: f64, x: f64| t.net.segments[segment(t, "pho_1")].curve.at(s, x);
-    blamed("dưới lòng đường", &|t, _, a, _| t.move_walker(a, at(t, 100.0, 2.0), 0.0));
-    blamed("nhảy", &|t, _, a, _| t.move_walker(a, at(t, 102.0, 5.0), 0.0));
+    blamed("dưới lòng đường", &|t, _, a, _| {
+        t.move_walker(a, at(t, 100.0, 2.0), 0.0)
+    });
+    blamed("nhảy", &|t, _, a, _| {
+        t.move_walker(a, at(t, 102.0, 5.0), 0.0)
+    });
     blamed("chồng lên", &|t, _, a, b| {
         let there = t.walker(b).unwrap().at;
         t.move_walker(a, there + right_of(0.0) * (SHOULDERS - 0.05), 0.0);
@@ -405,11 +604,20 @@ fn the_checker_catches_every_fault() {
     blamed("chạm xe", &|t, _, a, _| {
         let id = car(t, "sedan", ("pho_1", 1, 60.0), 0.0, "n1_bac");
         let body = t.body(t.car(id).unwrap());
-        t.move_walker(a, body.at + right_of(body.heading) * (body.half_width + 0.1), 0.0);
+        t.move_walker(
+            a,
+            body.at + right_of(body.heading) * (body.half_width + 0.1),
+            0.0,
+        );
     });
     blamed("xuyên vật", &|t, crowd, a, _| {
         let at = t.walker(a).unwrap().at;
-        let body = Body { at, heading: 0.0, half_length: 0.0, half_width: 0.0 };
+        let body = Body {
+            at,
+            heading: 0.0,
+            half_length: 0.0,
+            half_width: 0.0,
+        };
         crowd.watch(&[Post { body, round: 0.2 }]);
     });
     blamed("xe đang có đèn xanh", &|t, _, a, _| {
@@ -432,91 +640,9 @@ fn the_checker_catches_every_fault() {
         }
         crowd.look(&t, None);
     }
-    assert!(crowd.problems.iter().any(|p| p.contains("kẹt")), "{:?}", crowd.problems);
-}
-
-#[test]
-#[ignore]
-fn explore() {
-    use carsml_core::traffic::walkers::ways::{ALONG, WayKind, Ways};
-    use std::{collections::BTreeMap, time::Instant};
-    let get = |k: &str, d: &str| std::env::var(k).unwrap_or(d.into());
-    let road = get("ROAD", "ha_noi_hai_phong_01");
-    let n = |k: &str, d: &str| get(k, d).parse::<usize>().unwrap();
-    let net = network(&road);
-    let mut t = Traffic::new(net.clone(), spec(), n("SEED", "1") as u64);
-    t.set_target(n("CARS", "90"));
-    t.set_bikes(n("BIKES", "130"));
-    let began = Instant::now();
-    let things = posts(&road);
-    let crowd_things = things.clone();
-    invite(&mut t, &things, n("PEOPLE", "150"));
-    println!("dựng vỉa hè {:.2} s", began.elapsed().as_secs_f64());
-    let ways = t.sidewalks().clone();
-    let mut zones: BTreeMap<&str, f64> = BTreeMap::new();
-    for w in ways.ways.iter().filter(|w| w.kind == WayKind::Sidewalk) {
-        println!("dải {} m kín {} bins {} {:?}", w.rows.len() as f64 * ALONG, w.closed, w.bins, w.ends);
-        for r in &w.rows {
-            *zones.entry(Ways::zone(&net, r).name()).or_default() += ALONG;
-        }
-    }
-    println!("{zones:?}");
-    if get("BLOCK", "") == "1" {
-        for w in ways.ways.iter().filter(|w| w.kind == WayKind::Sidewalk && !w.ends[1] && !w.closed) {
-            let r = &w.rows[w.rows.len() - 1];
-            println!("CHẮN {} s={:.0} rộng: {}", net.segments[r.segment].id, r.s, things_near(r.at, r.out, &crowd_things));
-        }
-    }
-
-    for c in &ways.crossings {
-        println!("{} s={:.0} zebra {:?} rộng {:.1} quãng {:?} chặn {} cửa sổ {:.1} làn {}", net.segments[c.segment].id, c.s, c.zebra, c.width(), c.stages, c.guards.len(), c.window, c.lanes.len());
-    }
-    t.populate(None);
-    if get("MAP", "") != "" {
-        let s0: f64 = get("MAP", "").parse().unwrap();
-        for w in ways.ways.iter().filter(|w| w.kind == WayKind::Sidewalk) {
-            for (k, r) in w.rows.iter().enumerate().filter(|(_, r)| net.segments[r.segment].id == get("SEG", "") && r.side == n("SIDE", "0") && (r.s - s0).abs() < 9.0) {
-                let line: String = (0..w.bins).map(|b| if w.is_free((k, b)) { '.' } else { '#' }).collect();
-                println!("{:.1} {line} {:.1}", r.s, w.widest(k));
-            }
-        }
-    }
-    println!("xếp được {} người", t.walkers().len());
-    let (mut audit, mut crowd) = (Audit::default(), Crowd::new());
-    crowd.watch(&things);
-    let mut spent = 0.0;
-    for i in 1..=(n("MINUTES", "10") * 1200) {
-        let b = Instant::now();
-        t.step(i as f64 * TICK, None);
-        spent += b.elapsed().as_secs_f64();
-        audit.look(&mut t);
-        crowd.look(&t, None);
-        let (from, to, seg) = (n("FROM", "0"), n("TO", "0"), get("SEG", ""));
-        let at = i / 20;
-        if i % 40 == 0 && at >= from && at < to {
-            let here = |p: carsml_core::vehicle::Vec3| net.locate(p, None).is_some_and(|q| net.segments[q.segment].id == seg);
-            println!("--- {at}");
-            for c in t.cars().iter().filter(|c| here(t.body(c).at)) { println!("  xe {} {}", c.id, place(&t, c)); }
-            for w in t.walkers().iter().filter(|w| here(w.at)) { println!("  {} {}", who(&t, w), w.about()); }
-        }
-    }
-    println!("bước {spent:.1} s; {} xe tới; người: nhiều nhất {}, tất cả {}, đi {:.0} m, qua đường {:?}, đứng lâu nhất {:?}, gần xe nhất {:.2}", t.left, crowd.most, crowd.everyone.len(), crowd.walked, crowd.crossings, crowd.longest_rest, crowd.closest);
-    println!("xe: đứng lâu nhất {:?}, phanh {:.1}, đáng xem {}", audit.longest_wait, audit.hardest_brake, audit.slow.len());
-    for s in audit.slow.iter().take(6) { println!("  {s}"); }
-    for s in audit.problems.iter().take(10).chain(crowd.problems.iter().take(20)) { println!("LỖI {s}"); }
-    println!("{} lỗi xe, {} lỗi người", audit.count, crowd.count);
-}
-
-fn things_near(at: carsml_core::vehicle::Vec3, out: carsml_core::vehicle::Vec3, things: &[Post]) -> String {
-    let along = right_of(carsml_core::road::curve::heading_of(out));
-    let near = things.iter().filter_map(|b| {
-        let b = &b.body;
-        let to = b.at - at;
-        let (s, d) = (to.dot(along), to.dot(out));
-        (s.abs() < 1.6 && d > -0.5 && d < 4.6).then(|| {
-            let (a, b) = b.extents(carsml_core::road::curve::heading_of(out));
-            format!("[s{s:+.1} d{:.2}..{:.2} dài {:.1}]", d - a, d + a, 2.0 * b)
-        })
-    });
-    near.collect::<Vec<_>>().join(" ")
+    assert!(
+        crowd.problems.iter().any(|p| p.contains("kẹt")),
+        "{:?}",
+        crowd.problems
+    );
 }

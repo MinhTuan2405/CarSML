@@ -3,8 +3,8 @@
 
 use crate::car_sim::{data_dir, from_godot, to_godot};
 use crate::roads::CarSmlRoads;
-use crate::traffic_people::People;
 use crate::traffic_lamps::{BRAKE, Doing, LEFT, RIGHT, TrafficLamps};
+use crate::traffic_people::People;
 use carsml_core::road::LaneId;
 use carsml_core::road::curve::{flat_distance, heading_of, wrap};
 use carsml_core::traffic::map::PathKind;
@@ -325,7 +325,13 @@ impl CarSmlTraffic {
             Event::BlindSpot { id, side } => {
                 vdict! { "kind" => "blind_spot", "id" => id, "side" => side }
             }
-            Event::Struck { walker, at, speed, on_crosswalk, light } => {
+            Event::Struck {
+                walker,
+                at,
+                speed,
+                on_crosswalk,
+                light,
+            } => {
                 let light = light.map_or(String::new(), |l| format!("{l:?}").to_lowercase());
                 vdict! {
                     "kind" => "struck", "id" => walker, "at" => to_godot(at), "speed" => speed,

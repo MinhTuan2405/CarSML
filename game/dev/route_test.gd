@@ -6,6 +6,7 @@ extends "res://dev/net_test.gd"
 ##             nào sinh ra hay chạy lấn vào cột, thân cây, nhà, kể cả xe buýt ôm cua.
 ## hnhp_seams  Dò mặt va chạm dọc mọi làn, mọi đường rẽ và cả tuyến.   Lưu chuyến trên tuyến này: route_trip_test.gd.
 
+const Sidewalk := preload("res://dev/traffic_sidewalk.gd")
 const RoutePilot := preload("res://dev/route_pilot.gd")
 const Solids := preload("res://world/solids.gd")
 const Traffic := preload("res://traffic/traffic.gd")
@@ -169,8 +170,29 @@ func _scene() -> void:
 	_check_sight(path, space)
 	_check_light(main)
 	await _check_posts(main)
+	_check_sidewalk_file(main)
 	main.queue_free()
 	await frames(2)
+
+
+## V04-03: người đi bộ tránh cây, cột, xe đỗ theo data/people/sidewalk_*.json, nên file phải đúng với cảnh. Đổi cách bày vỉa hè thì ghi lại file bằng
+## dev/traffic_sidewalk.gd.
+func _check_sidewalk_file(main: Node3D) -> void:
+	var text := FileAccess.get_file_as_string(Sidewalk.path_of(main.road))
+	var known := {}
+	for post: Array in JSON.parse_string(text).posts:
+		known.get_or_add(Vector2i(roundi(post[0]), roundi(post[1])), []).append(post)
+	# Đồ đạc nhỏ thì xét một phần năm số khúc phố; cây, cột, biển thì xét hết.
+	var seen := Sidewalk.collect(main, 5)
+	var strange := seen.filter(func(post: Array) -> bool:
+		for x: int in [-1, 0, 1]:
+			for z: int in [-1, 0, 1]:
+				for old: Array in known.get(Vector2i(roundi(post[0]) + x, roundi(post[1]) + z), []):
+					if absf(old[0] - post[0]) < 0.05 and absf(old[1] - post[1]) < 0.05 and absf(old[3] - post[3]) < 0.05 and absf(old[4] - post[4]) < 0.05:
+						return false
+		return true)
+	print("[DRIVE] vật trên vỉa hè: %d vật trong cảnh, lệch với file %s" % [seen.size(), strange.slice(0, 5)])
+	check("sidewalk_file_matches_the_scene", [seen.size() > 1000, strange.size()], [true, 0])
 
 
 func _check_data(path: RoadPath) -> void:

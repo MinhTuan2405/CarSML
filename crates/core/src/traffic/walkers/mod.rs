@@ -33,6 +33,8 @@ const AFTER_TOUCH: f64 = 1.5;
 const TOUCH: f64 = 0.12;
 /// Tách ra chừng này rồi chạm lại thì mới là lần khác, m.
 const APART_AGAIN: f64 = 0.4;
+/// Tầm của danh sách người quanh mỗi người, m; hỏi xa hơn thì tìm cả danh sách.
+const NEAR_BY: f64 = 8.0;
 
 /// Một kiểu người: model và hai tốc độ đi mà clip của model được làm cho.
 #[derive(Clone, Debug, PartialEq)]
@@ -146,21 +148,11 @@ impl Walker {
 
     /// Chiều muốn đi trên dải, kể cả lúc đang lùi ra.
     fn party(&self) -> i32 {
-        if self.back.is_some() { -self.dir } else { self.dir }
-    }
-
-    /// Vài chữ về ý định, cho người đọc log.
-    pub fn about(&self) -> String {
-        format!(
-            "chiều {} ô {:?} kế {:?} chặn {:.1} còn {} chỗ qua, lùi {:?}, dấu {:.0}",
-            self.dir,
-            self.cell,
-            self.next,
-            self.blocked,
-            self.legs.len(),
-            self.back,
-            self.mark.1
-        )
+        if self.back.is_some() {
+            -self.dir
+        } else {
+            self.dir
+        }
     }
 
     fn velocity(&self) -> Vec3 {
@@ -182,9 +174,31 @@ pub struct People {
     next_id: u32,
     next_spawn: f64,
     events: Vec<Event>,
+    /// Đầu nhịp tính một lần: quanh người thứ i trong `list`, dưới `NEAR_BY` mét có những người nào (theo thứ tự trong `list`).
+    near: Vec<Vec<usize>>,
 }
 
 impl People {
+    fn look_around(&mut self) {
+        let list = &self.list;
+        let mut order: Vec<usize> = (0..list.len()).collect();
+        order.sort_by(|&a, &b| list[a].at.x.total_cmp(&list[b].at.x));
+        self.near.clear();
+        self.near.resize(list.len(), Vec::new());
+        for (n, &i) in order.iter().enumerate() {
+            for &k in &order[n + 1..] {
+                if list[k].at.x - list[i].at.x > NEAR_BY {
+                    break;
+                }
+                if flat_distance(list[i].at, list[k].at) < NEAR_BY {
+                    self.near[i].push(k);
+                    self.near[k].push(i);
+                }
+            }
+        }
+        self.near.iter_mut().for_each(|n| n.sort_unstable());
+    }
+
     fn random(&mut self) -> &mut Random {
         self.random.get_or_insert_with(|| Random::new(PEOPLE))
     }
@@ -233,7 +247,9 @@ impl Traffic {
 
     pub fn walker(&self, id: u32) -> Option<&Walker> {
         let list = &self.people.list;
-        list.binary_search_by_key(&id, |w| w.id).ok().map(|i| &list[i])
+        list.binary_search_by_key(&id, |w| w.id)
+            .ok()
+            .map(|i| &list[i])
     }
 
     pub(super) fn clear_people(&mut self, seed: u64, time: f64) {
@@ -252,6 +268,7 @@ impl Traffic {
         }
         let mut people = std::mem::take(&mut self.people);
         let ways = people.ways.clone();
+        people.look_around();
         for i in 0..people.list.len() {
             let mut w = people.list[i].clone();
             self.feel_player(&ways, &mut w, &mut people.events);
@@ -282,7 +299,10 @@ impl Traffic {
         let touching = self
             .player
             .is_some_and(|p| (p.body.at.y - w.at.y).abs() < 2.0 && p.body.distance(w.at) < reach);
-        if touching && !w.touching && let Some(player) = self.player {
+        if touching
+            && !w.touching
+            && let Some(player) = self.player
+        {
             let crossing = w.go.map(|g| &ways.crossings[g.crossing]);
             let was = self.player_was.unwrap_or(player.velocity);
             events.push(Event::Struck {
@@ -341,8 +361,18 @@ pub fn zones_without_sidewalks(net: &Network, map: &Map) -> Vec<&'static str> {
 }
 
 /// Những người ở gần một chỗ.
-fn around<'a>(people: &'a People, me: u32, at: Vec3, reach: f64) -> impl Iterator<Item = &'a Walker> {
-    people.list.iter().filter(move |o| {
+fn around(people: &People, me: u32, at: Vec3, reach: f64) -> impl Iterator<Item = &Walker> {
+    let mine = people.list.binary_search_by_key(&me, |w| w.id).ok();
+    // Trong một nhịp mỗi người dời chưa tới 0,2 m, nên danh sách đầu nhịp còn đủ khi chỗ hỏi ở gần mình.
+    let known = mine.filter(|&i| flat_distance(people.list[i].at, at) + reach + 0.5 < NEAR_BY);
+    let known = known.and_then(|i| people.near.get(i));
+    let some = known.into_iter().flatten().map(|&k| &people.list[k]);
+    let all = if known.is_none() {
+        &people.list[..]
+    } else {
+        &[]
+    };
+    some.chain(all).filter(move |o| {
         (o.at.x - at.x).abs() < reach
             && (o.at.z - at.z).abs() < reach
             && o.id != me

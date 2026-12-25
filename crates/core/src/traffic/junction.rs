@@ -566,9 +566,7 @@ impl Traffic {
                 .filter(|s| self.in_the_way(map, c, s))
                 .min_by(|a, b| (a.u - a.half).total_cmp(&(b.u - b.half)));
             let zebra = map.paths[to].zebra;
-            let free = first.map_or(80.0, |s| {
-                s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - zebra
-            });
+            let free = first.map_or(80.0, |s| s.u - s.half + s.v.max(0.0).powi(2) / 6.0 - zebra);
             places += (free / length).clamp(0.0, 12.0).floor();
             last = last.or(first);
         }

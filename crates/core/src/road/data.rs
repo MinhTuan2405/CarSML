@@ -385,9 +385,7 @@ fn default_slot_offset() -> f64 {
 }
 
 /// Cảnh hai bên một đoạn đường.
-#[derive(
-    Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Zone {
     /// Phố trung tâm, nhiều cửa hàng.

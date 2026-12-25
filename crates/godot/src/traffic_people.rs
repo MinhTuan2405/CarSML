@@ -53,7 +53,11 @@ impl People {
         let (net, map, road) = (traffic.net.clone(), traffic.map.clone(), road.to_string());
         // Mạng thử không có cảnh phố nên không có file vật cản: vỉa hè trống.
         let name = format!("sidewalk_{road}.json");
-        let posts = if folder.join(&name).exists() { Some(read(&name)?) } else { None };
+        let posts = if folder.join(&name).exists() {
+            Some(read(&name)?)
+        } else {
+            None
+        };
         let build = move || match known {
             Some(ways) => Ok(ways),
             None => build(&net, &map, road, posts.as_deref()),
@@ -164,7 +168,9 @@ impl CarSmlTraffic {
     #[func]
     fn set_people(&mut self, count: i64) {
         self.people.wanted = count;
-        let Some(traffic) = &mut self.traffic else { return };
+        let Some(traffic) = &mut self.traffic else {
+            return;
+        };
         if self.people.coming.is_none() {
             self.people.aim(traffic);
         }
@@ -218,7 +224,14 @@ impl CarSmlTraffic {
 
     /// Đặt một người lên vỉa hè cạnh lý trình `s`; `side` 1 là bên phải theo chiều đoạn, -1 bên trái; cách bó vỉa `aside` mét. Trả id, -1 là không được.
     #[func]
-    fn place_walker(&mut self, model: GString, segment: GString, side: i32, s: f64, aside: f64) -> i64 {
+    fn place_walker(
+        &mut self,
+        model: GString,
+        segment: GString,
+        side: i32,
+        s: f64,
+        aside: f64,
+    ) -> i64 {
         let Some(t) = self.with_sidewalks() else {
             return -1;
         };
@@ -234,7 +247,11 @@ impl CarSmlTraffic {
         let Some(t) = self.with_sidewalks() else {
             return false;
         };
-        let (id, segment) = (u32::try_from(id).ok(), t.net.segment_index(&segment.to_string()));
-        id.zip(segment).is_some_and(|(id, i)| t.send_walker(id, (i, side, s)))
+        let (id, segment) = (
+            u32::try_from(id).ok(),
+            t.net.segment_index(&segment.to_string()),
+        );
+        id.zip(segment)
+            .is_some_and(|(id, i)| t.send_walker(id, (i, side, s)))
     }
 }

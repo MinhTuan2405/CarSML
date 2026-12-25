@@ -12,14 +12,22 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 pub fn kinds() -> Vec<WalkerKind> {
-    let path = format!("{}/../../data/people/models.json", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../../data/people/models.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
     WalkerKind::read(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
 /// Các vật trên vỉa hè của mạng này, nếu có file; mạng thử không có cảnh phố nên vỉa hè trống.
 pub fn posts(road: &str) -> Vec<Post> {
-    let path = format!("{}/../../data/people/sidewalk_{road}.json", env!("CARGO_MANIFEST_DIR"));
-    std::fs::read_to_string(path).map_or(Vec::new(), |t| carsml_core::traffic::walkers::read_posts(&t).unwrap())
+    let path = format!(
+        "{}/../../data/people/sidewalk_{road}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    std::fs::read_to_string(path).map_or(Vec::new(), |t| {
+        carsml_core::traffic::walkers::read_posts(&t).unwrap()
+    })
 }
 
 /// Vỉa hè của một mạng, tính một lần cho cả file test: mất vài giây.
@@ -32,7 +40,17 @@ pub fn shared_ways(road: &str, t: &Traffic) -> Arc<Ways> {
 
 /// Mở vỉa hè cho mạng đang chạy, với các vật `posts` trên đó, và giữ `count` người.
 pub fn invite(t: &mut Traffic, posts: &[Post], count: usize) {
-    let ways = Arc::new(Ways::new(&t.net, &t.map, posts));
+    static BARE: Mutex<BTreeMap<String, Arc<Ways>>> = Mutex::new(BTreeMap::new());
+    let build = || Arc::new(Ways::new(&t.net, &t.map, posts));
+    let ways = if posts.is_empty() {
+        let mut known = BARE.lock().unwrap_or_else(|e| e.into_inner());
+        known
+            .entry(t.net.name.clone())
+            .or_insert_with(build)
+            .clone()
+    } else {
+        build()
+    };
     t.share_sidewalks(kinds(), ways);
     t.set_people(count);
 }
@@ -80,7 +98,8 @@ fn green_across(net: &Network, segment: usize, node: usize, time: f64) -> bool {
         return false;
     };
     net.links.iter().filter(|l| l.node == node).any(|l| {
-        let cuts = l.from.segment == segment || (l.to.segment == segment && l.turn == Turn::Straight);
+        let cuts =
+            l.from.segment == segment || (l.to.segment == segment && l.turn == Turn::Straight);
         cuts && plan.state((l.from.segment, l.turn), time).light == Light::Green
     })
 }
@@ -125,8 +144,12 @@ impl Crowd {
 
     /// Kiểm thêm việc đi xuyên các vật này.
     pub fn watch(&mut self, posts: &[Post]) {
+        // Ghi vào cả các ô kề bên, để lúc kiểm chỉ tra một ô.
         for post in posts {
-            self.posts.entry(square(post.body.at)).or_default().push(*post);
+            let (x, z) = square(post.body.at);
+            for near in (x - 1..=x + 1).flat_map(|x| (z - 1..=z + 1).map(move |z| (x, z))) {
+                self.posts.entry(near).or_default().push(*post);
+            }
         }
     }
 
@@ -172,17 +195,24 @@ impl Crowd {
         let mut order: Vec<&Walker> = t.walkers().iter().collect();
         order.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
         let cars = t.cars().iter().map(|c| (Some(c.id), t.body(c)));
-        let still = player.filter(|p| p.velocity.length() < 0.1).map(|p| (None, p.body));
+        let still = player
+            .filter(|p| p.velocity.length() < 0.1)
+            .map(|p| (None, p.body));
         for (id, body) in cars.chain(still) {
             let from = order.partition_point(|w| w.at.x < body.at.x - 8.0);
-            for w in order[from..].iter().take_while(|w| w.at.x < body.at.x + 8.0) {
+            for w in order[from..]
+                .iter()
+                .take_while(|w| w.at.x < body.at.x + 8.0)
+            {
                 if (w.at.y - body.at.y).abs() > 2.0 {
                     continue;
                 }
                 let gap = body.distance(w.at) - RADIUS;
                 self.closest = self.closest.min(gap);
                 if gap < 0.0 {
-                    let car = id.map_or("người chơi đứng yên".into(), |id| super::place(t, t.car(id).unwrap()));
+                    let car = id.map_or("người chơi đứng yên".into(), |id| {
+                        super::place(t, t.car(id).unwrap())
+                    });
                     self.blame(format!("{time:.2}s: {} chạm xe {id:?} {car}", who(t, w)));
                 }
             }
@@ -194,34 +224,56 @@ impl Crowd {
         // Tra mặt đường tốn nhất bộ kiểm. Người đang đi dọc vỉa hè thì bốn nhịp tra một lần (chưa đầy 0,4 m), người qua đường thì nhịp nào cũng tra.
         let same = self.seen.get(&w.id).filter(|old| {
             let away = flat_distance(w.at, old.at);
-            let skip = (self.looks + u64::from(w.id)) % 4 != 0 && away < 0.15 && !w.is_crossing();
+            let skip = !(self.looks + u64::from(w.id)).is_multiple_of(4)
+                && away < 0.15
+                && !w.is_crossing();
             old.ground == Ground::Off && (skip || away < 1e-6)
         });
         let ground = same.map_or_else(|| ground(net, w.at), |old| old.ground);
         match ground {
             Ground::Junction => self.blame(format!("{time:.2}s: {} ở giữa nút giao", who(t, w))),
             Ground::Road(segment, s, _) => {
-                let informal = net.segments[segment].lanes(1) == 1 && net.segments[segment].lanes(-1) == 1;
+                let informal =
+                    net.segments[segment].lanes(1) == 1 && net.segments[segment].lanes(-1) == 1;
                 if !w.is_crossing() || (zebra(net, segment, s).is_none() && !informal) {
-                    self.blame(format!("{time:.2}s: {} ở dưới lòng đường ngoài chỗ qua", who(t, w)));
+                    self.blame(format!(
+                        "{time:.2}s: {} ở dưới lòng đường ngoài chỗ qua",
+                        who(t, w)
+                    ));
                 }
             }
             Ground::Off => {}
         }
-        let (x, z) = square(w.at);
-        let mut near = (x - 1..=x + 1).flat_map(|x| (z - 1..=z + 1).map(move |z| (x, z)));
-        let hits = |cell| self.posts.get(&cell).is_some_and(|p: &Vec<Post>| p.iter().any(|p| p.distance(w.at) < THIN));
-        if near.any(hits) {
-            self.blame(format!("{time:.2}s: {} đi xuyên vật trên vỉa hè", who(t, w)));
+        let around = self.posts.get(&square(w.at)).map_or(&[][..], |p| p);
+        // Tính khoảng cách tới hộp có hướng thì chậm; vật ở xa hẳn thì loại bằng hai phép trừ.
+        let hits = |p: &Post| {
+            let reach = p.body.half_length + p.body.half_width + p.round + THIN;
+            (p.body.at.x - w.at.x).abs() < reach
+                && (p.body.at.z - w.at.z).abs() < reach
+                && p.distance(w.at) < THIN
+        };
+        if around.iter().any(hits) {
+            self.blame(format!(
+                "{time:.2}s: {} đi xuyên vật trên vỉa hè",
+                who(t, w)
+            ));
         }
         let Some(old) = self.seen.remove(&w.id) else {
-            return Seen { at: w.at, ground, doing: w.doing, rest: (w.at, time) };
+            return Seen {
+                at: w.at,
+                ground,
+                doing: w.doing,
+                rest: (w.at, time),
+            };
         };
         let kind = &t.walker_kinds()[w.kind];
         let moved = flat_distance(w.at, old.at);
         self.walked += moved;
         if moved > kind.fast * 1.1 * TICK + 0.01 {
-            self.blame(format!("{time:.2}s: {} nhảy {moved:.2} m trong một nhịp", who(t, w)));
+            self.blame(format!(
+                "{time:.2}s: {} nhảy {moved:.2} m trong một nhịp",
+                who(t, w)
+            ));
         }
         let left_refuge = old.doing == Doing::Refuge && w.doing == Doing::Cross;
         if let Ground::Road(segment, s, _) = ground
@@ -235,18 +287,33 @@ impl Crowd {
             };
             self.crossings[place] += 1;
             if node.is_some_and(|n| green_across(net, segment, n, t.time())) {
-                self.blame(format!("{time:.2}s: {} bước xuống khi xe đang có đèn xanh", who(t, w)));
+                self.blame(format!(
+                    "{time:.2}s: {} bước xuống khi xe đang có đèn xanh",
+                    who(t, w)
+                ));
             }
         }
-        let rest = if flat_distance(w.at, old.rest.0) > 0.5 { (w.at, time) } else { old.rest };
+        let rest = if flat_distance(w.at, old.rest.0) > 0.5 {
+            (w.at, time)
+        } else {
+            old.rest
+        };
         let still = time - rest.1;
         if still > self.longest_rest.0 {
             self.longest_rest = (still, format!("{time:.0}s {}", who(t, w)));
         }
         if still > STUCK && still - TICK <= STUCK {
-            self.blame(format!("{time:.1}s: {} kẹt một chỗ {still:.0} s", who(t, w)));
+            self.blame(format!(
+                "{time:.1}s: {} kẹt một chỗ {still:.0} s",
+                who(t, w)
+            ));
         }
-        Seen { at: w.at, ground, doing: w.doing, rest }
+        Seen {
+            at: w.at,
+            ground,
+            doing: w.doing,
+            rest,
+        }
     }
 
     pub fn finish(self) {
@@ -263,5 +330,11 @@ pub fn who(t: &Traffic, w: &Walker) -> String {
     let place = t.net.locate(w.at, None).map_or("ngoài đường".into(), |p| {
         format!("{} s={:.1} x={:.1}", t.net.segments[p.segment].id, p.s, p.x)
     });
-    format!("người {} ({}, {:?}, v={:.2}) ở {place}", w.id, t.walker_kinds()[w.kind].model, w.doing, w.v)
+    format!(
+        "người {} ({}, {:?}, v={:.2}) ở {place}",
+        w.id,
+        t.walker_kinds()[w.kind].model,
+        w.doing,
+        w.v
+    )
 }
