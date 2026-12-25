@@ -52,7 +52,7 @@ drive-manual_keys         15  0.9  400  -           60 @ -- --drive-test manual_
 drive-brake               10  0.9  400  -           60 @ -- --drive-test brake
 drive-hill                10  0.9  400  -           60 @ -- --drive-test hill
 drive-lights              15  1.2  400  -           60 @ -- --drive-test lights
-drive-lessons             40  0.9  400  -           60 @ -- --drive-test lessons
+drive-lessons             40  0.9  400  drive_lessons 60 @ -- --drive-test lessons
 drive-shifter             10  0.9  400  -           60 @ -- --drive-test shifter
 drive-signs               35  0.9  400  -           60 @ -- --drive-test signs
 drive-town                10  0.8  400  -           60 @ -- --drive-test town
