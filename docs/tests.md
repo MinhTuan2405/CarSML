@@ -583,7 +583,7 @@ Các bước này nằm ngoài bảng `scripts/tests/godot.txt`, chạy trong co
 | `test-package.sh`: ZIP, checksum, version, model, đường dẫn máy dựng, lái hết tuyến, bộ cài, tự cập nhật, cập nhật rồi gỡ; ca âm | chạy lúc phát hành | yêu cầu | V01-12, V01-14, V02-12, V09-03 | Giữ, ngoài `build-all.sh` vì cần `game/models/` |
 | `test-update-live.sh` | chạy sau phát hành | yêu cầu | V01-14 qua HTTPS thật | Giữ, ngoài `build-all.sh` vì cần mạng và một bản đã phát hành |
 | `test-deep.sh traffic` | 6 phút | hạ tầng | Dò ca hiếm của luật chạy | Tầng sâu, chạy tay |
-| `test-open-leave.sh` | 200 lượt khoảng 3 phút, chạy tay | yêu cầu | V04-10: mở và rời cảnh lái 200 lượt trong lúc luồng phụ đang dựng, không sập, log sạch | Chạy khi sửa `world/stream.gd` hay mã chạy ở luồng phụ |
+| `test-open-leave.sh` | 200 lượt khoảng 9 phút, chạy tay | yêu cầu | V04-10: mở và rời cảnh lái 200 lượt trong lúc luồng phụ đang dựng, không sập, log sạch | Chạy khi sửa `world/stream.gd` hay mã chạy ở luồng phụ |
 | `benchmark.sh`, `shoot-menus.sh`, `tools/shoot.sh`, `record_car_audio.sh` | chạy tay, cần GPU | yêu cầu | Số đo FPS và ảnh mà ticket đòi (V01-03, V01-04, V01-15, V03-01, V03-06, V04-06) | Giữ, chạy tay |
 
 ## Đã gộp, rút hoặc chuyển tầng ở V04-08
