@@ -24,6 +24,9 @@ const TripSave := preload("res://system/trip_save.gd")
 const ConfirmBox := preload("res://ui/confirm_box.gd")
 const RouteMenu := preload("res://ui/route_menu.gd")
 const LoadingCover := preload("res://ui/loading_cover.gd")
+const LessonsMenu := preload("res://ui/lessons_menu.gd")
+const LessonResult := preload("res://ui/lesson_result.gd")
+const LessonRun := preload("res://lessons/lesson_run.gd")
 const Layers := preload("res://world/layers.gd")
 
 ## Máy ảnh của nền menu, so với gốc xe. Nhìn lệch sang trái xe để xe nằm ở phần màn hình không bị cột nút che.
@@ -53,6 +56,9 @@ var seat := Seat.new()
 
 ## Chuyến đang chạy: tự lưu, và nạp lại khi bấm "Tiếp tục chuyến đi".
 var trips := TripSave.new()
+
+## Bài tập đang mở, null khi không ở sân tập. Bài tập không phải một chuyến nên không đụng tới chuyến đang lưu.
+var lesson: LessonRun
 
 var _ui := CanvasLayer.new()
 var _backdrop := Camera3D.new()
@@ -217,6 +223,20 @@ func act(action: String) -> void:
 			_open_seat()
 		"keys":
 			_open_keys()
+		"learn":
+			var menu := LessonsMenu.new()
+			menu.chosen.connect(act)
+			_open(menu)
+		"lesson":
+			_start_lesson(screens[-1].picked)
+		"lesson_again":
+			world.restart()
+			_resume()
+		"lesson_next":
+			_start_lesson(LessonRun.after(lesson.id))
+		"lesson_list":
+			_to_main_menu()
+			act("learn")
 		"main_menu":
 			_to_main_menu()
 		"back":
@@ -251,6 +271,47 @@ func _continue_trip() -> void:
 	world.car.set_process(true)
 	world.seconds = seconds
 	get_tree().paused = state != State.DRIVING
+
+
+## Mở bài tập `info` (một mục của `LessonRun.all()`) ở sân của nó. Đang ở đúng sân thì vào ngay, không dựng lại cảnh.
+func _start_lesson(info: Dictionary) -> void:
+	_leave_lesson()
+	await open_route(info.road, info.route)
+	if world.error != "":
+		_show_world_error()
+		return
+	lesson = LessonRun.new(world, info.id)
+	world.add_child(lesson)
+	var problem := lesson.begin()
+	if problem != "":
+		push_error(problem)
+		_to_main_menu()
+		main_menu.show_problem(Texts.t("lesson_failed_open") % problem)
+		return
+	lesson.finished.connect(_on_lesson_finished)
+	# Sang bài kế thì camera lái đang dùng vẫn còn nguyên, không phải lấy lại từ nền menu.
+	if state == State.MENU:
+		_drive()
+	else:
+		_resume()
+
+
+func _on_lesson_finished() -> void:
+	if state == State.PAUSED:
+		return
+	state = State.PAUSED
+	get_tree().paused = true
+	_rest(true)
+	var result := LessonResult.new(lesson)
+	result.chosen.connect(act)
+	_open(result)
+
+
+func _leave_lesson() -> void:
+	if lesson:
+		lesson.leave()
+		lesson.free()
+		lesson = null
 
 
 func _show_world_error() -> void:
@@ -293,7 +354,12 @@ func _to_main_menu() -> void:
 	get_tree().paused = true
 	_rest(true)
 	world.hud.visible = false
-	trips.leave()
+	_leave_lesson()
+	if trips.state == TripSave.State.IDLE:
+		# Vừa học lái, không có chuyến nào đang chạy. Chuyến đang lưu ở mạng khác sân tập: đọc theo cảnh thì nó bị coi là hỏng.
+		trips.peek()
+	else:
+		trips.leave()
 	world.restart()
 	main_menu.set_trip(trips.saved, trips.broken)
 	_show_backdrop()
@@ -368,7 +434,8 @@ func _back() -> void:
 		_close(screens.pop_back())
 		_focus_top()
 	elif state == State.PAUSED:
-		_resume()
+		# Bài đã có kết quả thì không lái tiếp được nữa, chỉ tập lại.
+		act("lesson_again" if lesson and lesson.result != "" else "resume")
 
 
 func _open_settings() -> void:
