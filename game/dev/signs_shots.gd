@@ -6,20 +6,14 @@ const Main := preload("res://main.tscn")
 const Library := preload("res://world/signs/library.gd")
 const SignKit := preload("res://world/signs/sign_kit.gd")
 const Face := preload("res://world/signs/face.gd")
+const Benchmark := preload("res://dev/benchmark.gd")
+const Quality := preload("res://dev/quality_shots.gd")
 
 const FILE := "thu_nut_giao"
 const PLAYED := "ha_noi_hai_phong_01"
 const NONE := "-"
 ## Biển mẫu cho các mã cần chữ hoặc số.
-const SAMPLES := {
-	"P.127": [{"value": 40}, {"value": 60}, {"value": 80}, {"value": 100}], "DP.134": [{"value": 50}],
-	"I.414c": [{"groups": [{"arrow": "up", "lines": ["BẮC NINH 25 km", "LẠNG SƠN 95 km"]}, {"arrow": "right", "lines": ["HẢI PHÒNG 96 km"]}]}],
-	"I.414d": [{"groups": [{"arrow": "up", "lines": ["LẠNG SƠN 96 km"]}, {"arrow": "left", "lines": ["BẮC NINH 20 km"]}, {"arrow": "right", "lines": ["HẢI DƯƠNG 51 km", "HẢI PHÒNG 96 km"]}]}],
-	"I.449": [{"text": ["AH14"]}], "TEN_PHO": [{"text": ["PHỐ NAM"]}],
-	"IE.452": [{"number": "CT.00", "text": ["CAO TỐC THỬ", "EXPRESSWAY"], "value": 100}],
-	"IE.454": [{"text": ["PHỐ NAM", "PHỐ TÂY", "PHỐ ĐÔNG"], "km": 1}], "IE.464a": [{"text": ["PHỐ NAM"]}], "IE.467b": [{"text": ["400"]}], "IE.464b": [{"text": ["PHỐ NAM", "PHỐ ĐÔNG"]}],
-	"S.501": [{"extra_text": "800 m"}], "S.502": [{"extra_text": "200 m"}], "S.509b": [{"extra_text": "LỐI RA"}],
-}
+const SAMPLES := preload("res://ui/sign_samples.gd").ALL
 const BOARDS := ["cam", "hieu_lenh", "nguy_hiem", "chi_dan", "cao_toc", "phu"]
 ## [tên ảnh, tuyến, chỗ đặt biển, cách biển bao nhiêu mét]
 const SEAT := [
@@ -40,6 +34,15 @@ const LIGHTS := [
 const ON_ROUTE := [
 	["nhap_lan_30", "", "nhap_lan", 30.0], ["loi_ra_gan_60", "", "loi_ra_gan", 60.0], ["bai_do_20", "", "bao_bai_dich", 20.0],
 	["gieng_da_can_canh", "", "huong_cao_toc_2", 3.2], ["nhap_lan_can_canh", "", "nhap_lan", 6.5], ["bai_do_can_canh", "", "bao_bai_dich", 2.0],
+	["vao_dan_cu_40", "", "vao_khu_dan_cu", 40.0], ["het_dan_cu_40", "", "toc_do_ngoai", 40.0],
+	["vao_dan_cu_can_canh", "", "vao_khu_dan_cu_xa", 2.4], ["het_dan_cu_can_canh", "", "toc_do_ngoai", 3.0],
+	["toi_thieu_can_canh", "", "toc_do_ct_1", 3.6], ["loi_ra_day_can_canh", "", "loi_ra_day", 5.0],
+]
+## Biển của V05-06 ở khoảng cách phải đọc được, ghép ba mức đồ họa (Thấp, Vừa, Cao); rồi ban đêm, đèn cốt và đèn pha.
+const LEVELS := [["vao_dan_cu_xa_40", "", "vao_khu_dan_cu_xa", 40.0], ["toi_thieu_60", "", "toc_do_ct_1", 60.0], ["loi_ra_day_80", "", "loi_ra_day", 80.0]]
+const ROUTE_NIGHT := [
+	["dem_vao_dan_cu_xa_40", "", "vao_khu_dan_cu_xa", 40.0], ["dem_pha_het_dan_cu_40", "", "toc_do_ngoai", 40.0],
+	["dem_pha_toi_thieu_60", "", "toc_do_ct_1", 60.0], ["dem_pha_loi_ra_day_80", "", "loi_ra_day", 80.0],
 ]
 const NIGHT := [
 	["dem_toc_do_30", "di_thang", "pho_vong_40", 30.0], ["dem_toc_do_80", "qua_cao_toc", "duong_dan.speed.330", 80.0],
@@ -78,6 +81,13 @@ func _ready() -> void:
 				await _close(t)
 			else:
 				await _seat(t)
+	for t: Array in LEVELS:
+		if _wanted("ba_muc_" + t[0]):
+			await _levels(t)
+	_leave()
+	for t: Array in ROUTE_NIGHT:
+		if _wanted(t[0]):
+			await _seat(t, true)
 	_leave()
 	_file = FILE
 	for t: Array in NIGHT:
@@ -190,10 +200,11 @@ func _close(t: Array) -> void:
 	_main.camera.make_current()
 
 
-func _put(s: float) -> void:
+## `way` -1 là đứng ở làn ngược chiều tuyến, quay đầu lại.
+func _put(s: float, way := 1.0) -> void:
 	var path: RefCounted = _main.path
-	var here: Vector3 = path.at(s, path.drive_x(s))
-	var ahead: Vector3 = path.at(s + 2.0, path.drive_x(s + 2.0))
+	var here: Vector3 = path.at(s, path.drive_x(s) * way)
+	var ahead: Vector3 = path.at(s + 2.0 * way, path.drive_x(s + 2.0 * way) * way)
 	_main.car.driver = null
 	_main.car._sim.call("set_input", 0.0, 1.0, 0.0, 1.0)
 	_main.car.reset(Transform3D(Basis.looking_at((ahead - here) * Vector3(1, 0, 1)), here))
@@ -203,19 +214,35 @@ func _put(s: float) -> void:
 	await seconds(0.6)
 
 
-func _seat(t: Array, night := false) -> void:
+func _seat(t: Array, night := false, keep := true) -> void:
 	_open(t[1], night)
 	var plate: Dictionary = _main.signs.plates.filter(func(p: Dictionary) -> bool: return p.slot == t[2])[0]
 	var s: float = _main.path.locate(plate.transform.origin).x
+	# Biển quay về chiều ngược với tuyến thì nhìn từ làn bên kia.
+	var way := 1.0 if (_main.path.at(s, 0.0) - _main.path.at(s + 2.0, 0.0)).dot(plate.transform.basis.z) > 0.0 else -1.0
 	# Mắt người lái cách biển đúng ngần ấy mét.
-	await _put(s - t[3])
+	await _put(s - t[3] * way, way)
 	var high: bool = t[0].begins_with("dem_pha")
 	if high:
 		_main.car.lights.press("high")
 		await seconds(0.2)
-	await _save(("" if night else "lai_") + t[0])
+	if keep:
+		await _save(("" if night else "lai_") + t[0])
 	if high:
 		_main.car.lights.press("high")
+
+
+## Cùng một chỗ ngồi ở ba mức đồ họa, ghép cạnh nhau.
+func _levels(t: Array) -> void:
+	_open(t[1], false)
+	var together: Array[Image] = []
+	for level: String in Quality.LEVELS:
+		Benchmark.use_level(level)
+		_main.apply_quality(Settings.GRAPHICS[level])
+		await _seat(t, false, false)
+		await RenderingServer.frame_post_draw
+		together.append(get_viewport().get_texture().get_image())
+	Quality._join(together).save_png("%s/ba_muc_%s.png" % [_dir, t[0]])
 
 
 func _light(t: Array, night := false) -> void:

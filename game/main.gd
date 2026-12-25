@@ -126,6 +126,8 @@ func _build() -> String:
 	camera.setup(car, keyboard, traffic)
 	hud.car = car
 	hud.camera = camera
+	hud.net = path.net
+	hud.sky = surroundings
 	var cabin_light := OmniLight3D.new()
 	cabin_light.position = Vector3(0, 1.35, 0.1)
 	cabin_light.omni_range = 2.2
@@ -141,6 +143,10 @@ func _build() -> String:
 	keyboard.hint.connect(hint.show_hint)
 	keyboard.guide_pressed.connect(key_guide.open)
 	keyboard.overlay_pressed.connect(perf_overlay.toggle)
+	keyboard.hud_pressed.connect(func() -> void:
+		var note := hud.toggle()
+		if note != "":
+			hint.show_hint(note))
 	_mirror_sky = surroundings.mirror_environment()
 	mirrors.setup(car, _mirror_sky)
 	apply_quality(Lod.level)

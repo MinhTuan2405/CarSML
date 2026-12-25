@@ -211,7 +211,7 @@ func _check_drives_with_new_key() -> void:
 	t._check("old_key_does_nothing", [car.state.selector, absf(car.state.speed_kmh) < 0.1], ["P", true])
 	await _hold(KEY_I, 180)
 	t._check("new_key_drives", [car.state.selector, car.state.speed_kmh > 10.0], ["D", true])
-	t._check("hud_shows_new_key", shell.world.hud._keys.text.begins_with("I S: ga, phanh"), true)
+	t._check("hud_shows_new_key", shell.world.hud.keys.text().begins_with("I S: Ga, phanh"), true)
 	shell.world.key_guide.open()
 	var shown := []
 	for l: Label in shell.world.key_guide.find_children("*", "Label", true, false):
