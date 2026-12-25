@@ -723,6 +723,34 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Khóa của thiết bị là GUID và tên**, cái thứ hai giống hệt có thêm `#2` và giữ khóa đó tới khi rút.
 - **Không làm giả phản hồi lực.** Godot 4.8 (`--dump-extension-api`) chỉ có `Input.start_joy_vibration`. Lõi đưa ra `steering_torque` tính từ lực ngang hai bánh trước có sẵn và khoảng lệch 0,04 m `[ước]`; chỉ đọc, không vào file lưu.
 
+## 2026-12-25: Đối chiếu văn bản luật (V05-01)
+
+- **Chỉ trích từ toàn văn tải ở nguồn chính thức** (Công báo, Cổng thông tin điện tử Chính phủ); báo và trang tra cứu chỉ dùng để biết số hiệu. Câu trích, mức tiền, điểm trừ do script cắt và đọc từ văn bản đã tải rồi so lại,
+  không gõ tay, vì gõ lại một bảng 54 mức phạt thế nào cũng lệch một số.
+- **File tải về và toàn văn không vào repo**: `data/` được chép ra cạnh exe, và `scripts/package.sh` chỉ nhận `.json`, `.toml`, `README.md` trong `data/`. `sources.json` giữ URL, giờ tải, SHA-256 để tải lại và so.
+  Cũng vì thế script dựng bảng nằm ở `.scratch/V05-01/tools/`, chưa có chỗ trong repo: muốn giữ lâu dài thì chuyển vào `tools/laws/` ở một ticket được sửa `tools/`.
+- **Mỗi mức phạt một dòng có khoảng hiệu lực riêng**. Điểm bị Nghị định 238/2026 thêm cụm từ có hai dòng (đến 14/08/2026 và từ 15/08/2026) dù mức tiền không đổi, để V05-02 chọn theo ngày mà không phải biết lịch sử sửa đổi.
+  Dòng sau giữ câu gốc và thêm câu sửa nguyên văn (`amendment`): không có văn bản hợp nhất chính thức của hai nghị định, và tự ghép câu rồi gọi là trích dẫn là bịa nguồn.
+- **`da_doi_chieu` chỉ khi đã đọc đúng điều khoản đó**. Thứ đã tìm mà không thấy (sai số thiết bị đo tốc độ) cũng là một dòng `chua_doi_chieu`, để người làm V05-03 không tự đặt một số rồi coi là luật.
+- **`evidence` (bằng chứng cần) là điều dự án suy ra** từ cấu thành của điều khoản, ghi rõ như vậy trong README; văn bản không có mục này.
+- **Luật 36/2024 trích từ bản gốc, rồi kiểm rằng câu đó còn nguyên trong Văn bản hợp nhất 55/VBHN-VPQH** (trường `consolidated`): bản gốc có ngày hiệu lực rõ ràng, bản hợp nhất cho biết Luật 118/2025 không đụng tới câu ấy.
+- **Biển báo: chỉ sửa trường đối chiếu**. Tám mã lên `da_doi_chieu` sau khi so màu và hình với bản màu của quy chuẩn. `R.301g`, `R.301h` theo Phụ lục D, vì Phụ lục M của chính quy chuẩn ghi lệch tên hai hình này. `R.122` giữ
+  `chua_doi_chieu` vì Bảng 1 Điều 12 (600 mm) và hình ở Phụ lục M (700 mm) của quy chuẩn không khớp nhau; game theo Bảng 1.
+- **Không sửa số nào trong game ở ticket này**. Chỗ game khác luật ghi ở `data/laws/vietnam/game_numbers.json` và STATUS để mở ticket.
+
+## 2026-12-25: Sân tập và bài cơ bản (V06-01)
+
+- **Bài tập là dữ liệu** (`data/lessons/*.json`), lõi chỉ có các mảnh điều kiện nhỏ. Bài mới ghép từ mảnh đang có thì không phải sửa code; V06-02, V06-03 dùng tiếp `Session` và `Fault`.
+- **Mọi kích thước sân và mức cho phép là `[ước]`**, chọn để xe 4,96 m tập được: quỹ đạo mẫu cách cọc và xe đỗ khoảng 0,2 tới 0,7 m. Không lấy theo sân sát hạch và màn hình danh sách nói rõ điều đó.
+- **Sân là một mạng đường có thêm khóa `yard`**, không phải một cảnh Godot riêng, nên mặt đường, dốc, tải theo đoạn và va chạm dùng lại phần có sẵn. Tuyến của nó đánh dấu `internal` nên không hiện ở màn hình chọn tuyến.
+- **Lõi xét bằng hình chữ nhật của thân xe**, không bằng va chạm của Godot: tất định, test được không cần cảnh, và cọc có thể đổ mà không đẩy xe. Cọc trong cảnh chỉ diễn lại kết quả của lõi; xe đỗ và hàng rào thì xe va vào thật.
+- **"Khởi hành êm" ở bài côn hiện nghĩa là máy không chết lần nào và không đè vạch.** Chưa có mức giật tối đa: chưa có căn cứ để chọn số. Cần thì thêm một `Limit` đo gia tốc.
+- **Đề-pa lên dốc cho tụt 30 cm và chết máy một lần**; bài côn không cho chết máy lần nào.
+- **Bài quyết định hộp số và tắt hỗ trợ côn, số**, vì bật hỗ trợ thì không còn gì để tập. "Tự vào D, R" cũng tắt: giữ phanh lúc đứng yên là xe tự vào R, rồi phím phanh thành phím ga, trái với câu hướng dẫn. Đổi Cài đặt lúc đang tập chỉ có tác dụng khi rời bài.
+- **Học lái không phải một chuyến**: không gọi `trips.begin()`, chuyến đang lưu còn nguyên. GPS và phần theo dõi tuyến đứng yên vì sân không có đích.
+- **Tập lại là `world.restart()`**, cùng đường với phím về điểm đầu, nên không dựng lại cảnh. Esc ở màn kết quả cũng là tập lại, vì lượt đó đã xong.
+- **Khung hướng dẫn lệch trái** để không che gương trong, thứ phải nhìn khi lùi.
+
 ## 2026-12-25: Bộ cài và bộ gỡ, file hỏng (V09-03)
 
 - **NSIS, cài theo tài khoản.** Dựng được trên Ubuntu trong image Docker của dự án, không cần Windows hay sudo. Ghi vào HKCU và mặc định vào `%LOCALAPPDATA%\Programs\CarSML`, nên không hỏi quyền quản trị và bộ

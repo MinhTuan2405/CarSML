@@ -38,6 +38,8 @@ func run() -> void:
 	for kind: String in KINDS:
 		await _round(kind, KINDS[kind])
 
+	await _tallest_menu()
+
 	# Người chơi tự xóa file để về mặc định: bản dự phòng không được chen vào.
 	_clean()
 	_put(PlayerFile.backup_of(Settings.FILE), _good[Settings.FILE])
@@ -78,6 +80,22 @@ func _round(kind: String, backup: bool) -> void:
 	_test.remove_child(shell)
 	shell.free()
 	_test.get_tree().paused = false
+
+
+## Câu báo dài nhất cộng nút Tiếp tục: menu vẫn phải nằm trong màn hình.
+func _tallest_menu() -> void:
+	_clean()
+	Settings.start(PackedStringArray())
+	await _test._open_shell()
+	var menu: Control = _test._shell.main_menu
+	for file: String in ["settings", "controls", "wheels", "seat", "trip"]:
+		PlayerFile.damaged[file + ".json"] = file in ["settings", "seat", "trip"]
+	menu.set_trip({"route": "Cao tốc mẫu", "distance_m": 1260.0, "saved_at": 1800000000}, false)
+	await _test._frames(5)
+	var column: Control = menu._notice.get_parent()
+	_check("longest_notice_fits", column.get_global_rect().end.y <= _test.get_viewport().get_visible_rect().size.y, true)
+	_test.remove_child(_test._shell)
+	_test._shell.free()
 
 
 func _damage(kind: String, path: String) -> PackedByteArray:

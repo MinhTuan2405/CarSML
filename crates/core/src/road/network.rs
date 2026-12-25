@@ -33,6 +33,8 @@ pub struct Network {
     pub cars: Option<usize>,
     /// Số xe máy muốn giữ.
     pub bikes: usize,
+    /// Vật của sân tập, chỉ mạng có khóa `yard` mới có.
+    pub yard: Option<super::yard::Yard>,
     pub(super) grid: Grid,
     /// Khung chữ nhật quanh từng đoạn, để hỏi về một điểm thì bỏ qua ngay các đoạn ở xa.
     pub(super) around: Vec<Around>,

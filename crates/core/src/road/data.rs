@@ -30,6 +30,8 @@ pub struct File {
     pub routes: Vec<Route>,
     /// Xe do máy lái trên cả mạng; không ghi là mạng này không tự có xe.
     pub traffic: Option<Traffic>,
+    /// Vật của sân tập: ô đỗ, vạch, cọc tiêu, xe đỗ, hàng rào.
+    pub yard: Option<super::yard::YardData>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

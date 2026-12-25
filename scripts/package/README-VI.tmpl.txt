@@ -36,7 +36,7 @@ KHI CÓ TRỤC TRẶC
 - Mở trong cửa sổ, không toàn màn hình: chạy CarSML.exe --windowed
 - Tắt tiếng cho lần chạy đó: chạy CarSML.exe --no-audio
   Game treo vì thiết bị âm thanh thì thử CarSML.exe --audio-driver Dummy
-- Menu báo "Không đọc được file ...": file đó bị hỏng, game đã dùng bản dự phòng hoặc mặc định và vẫn chơi được. File
+- Menu báo "File hỏng, ...": file đó bị hỏng, game đã dùng bản dự phòng hoặc mặc định và vẫn chơi được. File
   hỏng còn trong %APPDATA%\CarSML (chuyến đi: thư mục saves), trong tên có chữ "broken"; gửi kèm khi báo lỗi.
 - Không muốn game tự chuyển sang card rời: chạy CarSML.exe --keep-gpu
 - Log để gửi khi báo lỗi: gõ %APPDATA%\CarSML\logs vào thanh địa chỉ của File Explorer. Ở đó có log của năm lần chạy

@@ -3,12 +3,12 @@
  "version": 1,
  "source": {
   "document": "QCVN 41:2024/BGTVT, ban hành kèm Thông tư 51/2024/TT-BGTVT ngày 15/11/2024, hiệu lực 01/01/2025",
-  "published": "Công báo số 1359+1360 đến 1367+1368, ngày 19/12/2024",
+  "published": "Công báo số 1359+1360 đến 1367+1368, ngày 19/12/2024 (hình in xám); bản màu kèm Thông tư trên Cổng thông tin điện tử Chính phủ: https://vanban.chinhphu.vn/?pageid=27160&docid=211908 , file 51-bgtvt-kem.pdf, 403 trang",
   "url": "https://congbao.chinhphu.vn/noi-dung-van-ban-so-51-2024-tt-bgtvt-43387?cbid=53148",
-  "read_on": "2026-12-24"
+  "read_on": "2026-12-25"
  },
  "notes": [
-  "Tên biển, hình dạng, kích thước, chỗ đặt đọc từ bản Công báo. Trường chưa đối chiếu được liệt kê ở unverified của từng biển.",
+  "Tên biển, hình dạng, kích thước, chỗ đặt đọc từ bản Công báo; màu đọc từ bản màu kèm Thông tư (trang ghi \"bản màu trang\" trong figure là trang của file đó). Trường chưa đối chiếu được liệt kê ở unverified của từng biển.",
   "colors_srgb là [ước]: quy chuẩn chỉ gọi tên màu.",
   "unit z: cạnh ô lưới của hình trong phụ lục M; đổi ra mm theo z_mm."
  ],
@@ -96,10 +96,10 @@
    "vehicle_applicability": "Mọi xe cơ giới và thô sơ, trừ xe ưu tiên theo quy định",
    "time_applicability": "Mọi lúc, trừ khi có biển phụ S.508",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.2", "figure": "Phụ lục M, Công báo 1363+1364 trang 45"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.2", "figure": "Phụ lục M, Công báo 1363+1364 trang 45; Hình B.2 và Phụ lục M, bản màu trang 80, 214"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình Công báo in xám, màu suy từ độ xám trùng viền đỏ của P.101"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "P.123a",
@@ -202,10 +202,10 @@
    "vehicle_applicability": "Xe cơ giới, trừ xe ưu tiên theo quy định; xe buýt theo tuyến có hướng dẫn riêng",
    "time_applicability": "Mọi lúc, trừ khi có biển phụ S.508",
    "supplementary": ["S.501", "S.503", "S.508"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.30; Điều 26", "figure": "Phụ lục M, Công báo 1363+1364 trang 63"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.30; Điều 26", "figure": "Phụ lục M, Công báo 1363+1364 trang 63; Hình B.30 và Phụ lục M, bản màu trang 94, 232"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình Công báo in xám, nền suy từ độ xám trùng nền xanh lam của R.301"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "DP.134",
@@ -223,10 +223,10 @@
    "vehicle_applicability": "Xe cơ giới, trừ xe ưu tiên theo quy định",
    "time_applicability": "Mọi lúc, trừ khi có biển phụ S.508",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.34", "figure": "Phụ lục M, Công báo 1363+1364 trang 65"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.34", "figure": "Phụ lục M, Công báo 1363+1364 trang 65; Hình B.34 và Phụ lục M, bản màu trang 95, 234"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình Công báo in xám, viền suy từ độ xám trùng nền xanh lam của R.301"],
+   "unverified": ["symbol: số vạch chéo không đếm được trên hình; hình chỉ ghi dải rộng 1,29z, nét 0,14z, khe 0,14z, game vẽ 5 vạch là suy ra từ ba số đó"],
    "value": {"kind": "speed_kmh", "allowed": [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]}
   },
   {
@@ -245,10 +245,10 @@
    "vehicle_applicability": "Mọi xe cơ giới và thô sơ, trừ xe ưu tiên theo quy định",
    "time_applicability": "Mọi lúc, trừ khi có biển phụ S.508",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.35", "figure": "Phụ lục M, Công báo 1363+1364 trang 66"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục B, mục B.35", "figure": "Phụ lục M, Công báo 1363+1364 trang 66; Hình B.35 và Phụ lục M, bản màu trang 96, 235"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình Công báo in xám, viền suy từ độ xám trùng nền xanh lam của R.301"]
+   "unverified": ["symbol: số vạch chéo không đếm được trên hình; hình chỉ ghi dải rộng 1,29z, nét 0,14z, khe 0,14z, game vẽ 5 vạch là suy ra từ ba số đó"]
   },
   {
    "code": "R.122",
@@ -266,10 +266,10 @@
    "vehicle_applicability": "Mọi xe cơ giới và thô sơ, kể cả xe ưu tiên",
    "time_applicability": "Mọi lúc",
    "supplementary": ["S.506b"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục D, mục D.1; Điều 34", "figure": "Phụ lục M, Công báo 1365+1366 trang 3"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục D, mục D.1; Điều 34", "figure": "Phụ lục M, Công báo 1365+1366 trang 3; Hình D.1 và Phụ lục M, bản màu trang 115, 266"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: nền suy từ độ xám trùng viền đỏ của P.101"]
+   "unverified": ["dimensions: Điều 12 Bảng 1 cho biển bát giác D = 600 mm ở hệ số 1, còn hình ở Phụ lục M vẽ biển rộng 10z với z = 70 mm (700 mm); hai chỗ của quy chuẩn lệch nhau, game theo Bảng 1"]
   },
   {
    "code": "R.301a",
@@ -413,10 +413,10 @@
    "vehicle_applicability": "Mọi xe cơ giới và thô sơ, trừ xe ưu tiên theo quy định",
    "time_applicability": "Mọi lúc, trừ khi có biển phụ S.508",
    "supplementary": ["S.502"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục D, mục D.1a; Điều 34", "figure": "Phụ lục M, Công báo 1365+1366 trang 5"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục D, mục D.1a; Điều 34", "figure": "Phụ lục M, Công báo 1365+1366 trang 5; Hình D.3 bản màu trang 116; Phụ lục M bản màu trang 268 vẽ đúng hình này nhưng ghi nhầm tên là R.301h"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["symbol: phụ lục M ghi tên hình là R.301h, lệch một chữ với phụ lục D; theo phụ lục D"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "R.301h",
@@ -434,10 +434,10 @@
    "vehicle_applicability": "Mọi xe cơ giới và thô sơ, trừ xe ưu tiên theo quy định",
    "time_applicability": "Mọi lúc, trừ khi có biển phụ S.508",
    "supplementary": ["S.502"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục D, mục D.1a; Điều 34", "figure": "Phụ lục M, Công báo 1365+1366 trang 5"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục D, mục D.1a; Điều 34", "figure": "Phụ lục M, Công báo 1365+1366 trang 5; Hình D.3 bản màu trang 116; Phụ lục M bản màu trang 268 vẽ đúng hình này nhưng ghi nhầm tên là R.301i"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["symbol: phụ lục M ghi tên hình là R.301i, lệch một chữ với phụ lục D; theo phụ lục D"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "W.201a",
@@ -560,10 +560,10 @@
    "vehicle_applicability": "Mọi người tham gia giao thông",
    "time_applicability": "Mọi lúc",
    "supplementary": ["S.502"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục C, mục C.9; Điều 30", "figure": "Phụ lục M, Công báo 1363+1364 trang 77"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục C, mục C.9; Điều 30", "figure": "Phụ lục M, Công báo 1363+1364 trang 77; Hình C.11 và Phụ lục M, bản màu trang 102, 246"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình in xám, thứ tự đỏ, vàng, xanh theo Điều 6"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "W.224",
@@ -581,7 +581,7 @@
    "vehicle_applicability": "Mọi người tham gia giao thông",
    "time_applicability": "Mọi lúc",
    "supplementary": ["S.502"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục C, mục C.24; Điều 30", "figure": "Phụ lục M, Công báo 1363+1364 trang 84"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục C, mục C.24; Điều 30", "figure": "Phụ lục M, Công báo 1363+1364 trang 84; Hình C.26 và Phụ lục M, bản màu trang 107, 253"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
    "unverified": ["symbol: dáng người tự vẽ theo tỉ lệ của hình, không trùng từng nét"]
@@ -623,10 +623,10 @@
    "vehicle_applicability": "Mọi xe",
    "time_applicability": "Mọi lúc",
    "supplementary": ["S.506a"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục E, mục E.1; Điều 39", "figure": "Phụ lục M, Công báo 1365+1366 trang 30"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục E, mục E.1; Điều 39", "figure": "Phụ lục M, Công báo 1365+1366 trang 30; Hình E.1 và Phụ lục M, bản màu trang 130, 293"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình in xám, chưa đọc được chữ ghi màu của riêng biển này"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "I.408",
@@ -644,7 +644,7 @@
    "vehicle_applicability": "Mọi xe",
    "time_applicability": "Mọi lúc",
    "supplementary": ["S.502"],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 38.2, 39.4; Phụ lục E, mục E.8", "figure": "Phụ lục M, Công báo 1365+1366 trang 33"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 38.2, 39.4; Phụ lục E, mục E.8", "figure": "Phụ lục M, Công báo 1365+1366 trang 33; Hình E.8 và Phụ lục M, bản màu trang 132, 296"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
    "unverified": [
@@ -712,7 +712,7 @@
    "vehicle_applicability": "Mọi người tham gia giao thông",
    "time_applicability": "Mọi lúc",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục E, mục E.23a", "figure": "Phụ lục M, Công báo 1365+1366 trang 41"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục E, mục E.23a", "figure": "Phụ lục M, Công báo 1365+1366 trang 41; Hình E.23a và Phụ lục M, bản màu trang 137, 304"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
    "unverified": ["symbol: dáng người tự vẽ theo tỉ lệ của hình, không trùng từng nét"]
@@ -733,7 +733,7 @@
    "vehicle_applicability": "Mọi người tham gia giao thông",
    "time_applicability": "Mọi lúc",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục E, mục E.23a", "figure": "Phụ lục M, Công báo 1365+1366 trang 41"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục E, mục E.23a", "figure": "Phụ lục M, Công báo 1365+1366 trang 41; Hình E.23a và Phụ lục M, bản màu trang 137, 304"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
    "unverified": ["symbol: dáng người tự vẽ theo tỉ lệ của hình, không trùng từng nét"]
@@ -820,10 +820,10 @@
    "vehicle_applicability": "Mọi xe được đi trên đường cao tốc",
    "time_applicability": "Mọi lúc",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 47.4.2; Phụ lục P, mục P.4", "figure": "Phụ lục P, Công báo 1365+1366 trang 90"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 47.4.2; Phụ lục P, mục P.4", "figure": "Phụ lục P, Công báo 1365+1366 trang 90; Phụ lục P mục P.4, bản màu trang 351, 353"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: hình in xám, lấy theo nền xanh lá cây của nhóm biển cao tốc"]
+   "validation_status": "da_doi_chieu",
+   "unverified": []
   },
   {
    "code": "IE.454",
@@ -932,10 +932,10 @@
    "vehicle_applicability": "Mọi xe được đi trên đường cao tốc",
    "time_applicability": "Mọi lúc",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Bảng 5 dòng 28; Phụ lục P, mục P.26", "figure": "Phụ lục P, Công báo 1367+1368 trang 46"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Điều 47.25; Bảng 5 dòng 28; Phụ lục P, mục P.26", "figure": "Phụ lục P, Công báo 1367+1368 trang 46; Phụ lục P mục P.26, bản màu trang 403"},
    "version": "QCVN 41:2024/BGTVT",
    "validation_status": "chua_doi_chieu",
-   "unverified": ["placement: chưa đọc điều khoản riêng về chỗ đặt", "dimensions: bề rộng theo chữ"],
+   "unverified": ["placement: Điều 47.25 ghi biển \"được đặt bên lề đường hoặc trên giá kiểu khung tại vị trí trước lối ra đường cao tốc\"; game đặt ở mũi tách của nhánh ra", "dimensions: bề rộng theo chữ"],
    "layout": "exit_here"
   },
   {
@@ -1061,10 +1061,10 @@
    "vehicle_applicability": "Như biển chính",
    "time_applicability": "Như biển chính",
    "supplementary": [],
-   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục F, mục F.11; Điều 41", "figure": "Phụ lục M, Công báo 1365+1366 trang 71"},
+   "legal_reference": {"document": "QCVN 41:2024/BGTVT", "article": "Phụ lục F, mục F.11; Điều 41", "figure": "Phụ lục M, Công báo 1365+1366 trang 71; Hình F.11 và Phụ lục M, bản màu trang 155, 334"},
    "version": "QCVN 41:2024/BGTVT",
-   "validation_status": "chua_doi_chieu",
-   "unverified": ["colors: Điều 41.3.2 cho cả nền trắng chữ đen lẫn nền xanh lam chữ trắng; chọn theo độ xám của hình"],
+   "validation_status": "da_doi_chieu",
+   "unverified": [],
    "layout": "text"
   }
  ]
