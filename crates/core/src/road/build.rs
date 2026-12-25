@@ -204,8 +204,7 @@ fn build(file: &File, problems: &mut Problems) -> Result<Network, Vec<Problem>> 
         links,
         parkings: Vec::new(),
         routes: Vec::new(),
-        cars: file.traffic.as_ref().map(|t| t.cars),
-        bikes: file.traffic.as_ref().map_or(0, |t| t.bikes),
+        density: file.traffic.as_ref().is_some_and(|t| t.density),
         grid: Grid::default(),
         around: Vec::new(),
     };

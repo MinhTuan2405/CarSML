@@ -73,8 +73,8 @@ cột đèn. Lõi báo lỗi khi hai làn cắt nhau cùng xanh, xanh dưới 15
 **Đường ưu tiên**: nút không đèn ghi `"priority": ["đoạn", "đoạn"]` trong `junction`: xe từ các đoạn khác phải nhường. Không ghi thì nhường xe đến từ bên phải. Rẽ trái
 luôn nhường xe đi ngược chiều. Nút có đèn mà ghi khóa này là lỗi.
 
-**Xe do máy lái**: `"traffic": {"cars": 90, "bikes": 130}` ở gốc file là số ô tô và số xe máy giữ trên cả mạng `[ước]`; không ghi `bikes` là không có xe máy. Xe máy
-không lên đường dẫn và cao tốc, nên trong phố chúng đông hơn ô tô nhiều lần; loại xe và cách lái ở `data/traffic/vehicles.toml`. Mạng không ghi thì dùng danh sách
+**Xe do máy lái**: `"traffic": {"density": true}` ở gốc file là mạng có xe theo mức mật độ mà người chơi chọn: số xe trên mỗi km làn theo loại đường và khu, tỉ lệ các
+loại xe ở `data/traffic/density.toml`; kích thước xe và cách lái ở `data/traffic/vehicles.toml`. Xe máy không lên đường dẫn và cao tốc. Mạng không ghi thì dùng danh sách
 `traffic` của tuyến: xếp đúng các xe đó lúc mở cảnh.
 
 ## `segments`: đoạn

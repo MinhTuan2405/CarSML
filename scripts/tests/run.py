@@ -98,7 +98,8 @@ def godot(wanted):
             env["XDG_DATA_HOME"] = str(users / t["user"])
         with open(LOGS / f"{t['name']}.log", "wb") as log:
             child = subprocess.Popen([os.environ["GODOT"], "--headless", *t["args"]], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        running[child.pid] = dict(chain=chain, began=time.time(), late=False)
+        # Giữ `child`: Popen bị bỏ giữa chừng thì lần Popen sau tự thu tiến trình đã xong, và os.wait4 ở dưới báo ChildProcessError.
+        running[child.pid] = dict(chain=chain, began=time.time(), late=False, child=child)
 
     def stop(*_):
         for pid in running:
@@ -124,7 +125,7 @@ def godot(wanted):
             if not done:
                 continue
             del running[pid]
-            rc = 124 if r["late"] else os.waitstatus_to_exitcode(status)
+            rc = r["child"].returncode = 124 if r["late"] else os.waitstatus_to_exitcode(status)
             (LOGS / f"{t['name']}.rc").write_text(f"{rc}\n")
             record("godot", t["name"], wall, used.ru_utime + used.ru_stime, used.ru_maxrss / 2**20)
             if len(r["chain"]) > 1:

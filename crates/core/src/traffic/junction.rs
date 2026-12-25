@@ -80,6 +80,7 @@ impl Traffic {
                 if self.lights[grant.link].0 == Light::Green {
                     self.cars[i].waited = 0.0;
                     self.cars[i].grant = None;
+                    self.cars[i].hold.wake();
                 } else {
                     self.take_back(i);
                 }
@@ -108,6 +109,8 @@ impl Traffic {
     fn take_back(&mut self, i: usize) {
         if let Some(grant) = self.cars[i].grant.take() {
             self.cars[i].waited = grant.waited;
+            // Xe ở vùng xa đang giữ tốc độ cũ: mất quyền thì phải nghĩ lại ngay, kẻo lăn qua vạch.
+            self.cars[i].hold.wake();
         }
     }
 
@@ -501,6 +504,7 @@ impl Traffic {
             };
             self.next_grant += 1;
             car.grant = Some(grant);
+            car.hold.wake();
             car.wish = None;
             car.waited = 0.0;
             granted.push((grant, c.car));

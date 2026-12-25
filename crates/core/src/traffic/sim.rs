@@ -2,11 +2,14 @@
 
 use super::bike::Ride;
 use super::body::Body;
+use super::detail::{Detail, Hold, Zones};
+use super::flow::{Flow, Passage};
 use super::follow::{self, Style};
 use super::junction::Grant;
 use super::lanes::{Change, Wish};
 use super::map::{self, Map, Meeting, PathId, PathKind, Trail};
 use super::player::Player;
+use super::sight::{Houses, Sight};
 use super::spawn::Random;
 use super::spec::Spec;
 use crate::road::curve::{right_of, wrap};
@@ -76,6 +79,8 @@ pub enum Why {
     Closed,
     /// Cuối làn, chờ chỗ để nhập sang làn bên.
     Merge,
+    /// Cuối mạng, chờ tới lúc người chơi không nhìn thấy mới đi khỏi.
+    Seen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -134,6 +139,11 @@ pub struct Car {
     pub ride: Option<Ride>,
     /// Thân xe đang quay bao nhiêu trên mỗi mét, rad/m, dương là sang phải: cho góc lái và độ nghiêng lúc vẽ.
     pub bend: f64,
+    /// Đang được tính kỹ tới đâu.
+    pub detail: Detail,
+    pub(super) hold: Hold,
+    /// Lần chọn tốc độ gần nhất lo cho chừng này giây.
+    pub(super) dt: f64,
 }
 
 pub struct Traffic {
@@ -170,6 +180,14 @@ pub struct Traffic {
     /// Số xe đã vào mạng và đã rời mạng ở đầu cụt, từ lúc `clear`.
     pub entered: u32,
     pub left: u32,
+    pub(super) zones: Zones,
+    pub(super) sight: Sight,
+    pub(super) houses: Houses,
+    pub(super) flow: Flow,
+    /// Nhật ký xe hiện ra và biến mất; không có thì không ghi.
+    pub(super) passages: Option<Vec<Passage>>,
+    /// `slots` không còn khớp với các xe.
+    pub(super) dirty: bool,
 }
 
 /// Thứ gần nhất chắn phía trước.
@@ -188,6 +206,7 @@ impl Traffic {
     /// Dùng lại `map` đã tính cho cùng mạng và cùng thông số.
     pub fn with_map(net: Arc<Network>, map: Arc<Map>, spec: Spec, seed: u64) -> Self {
         let paths = map.paths.len();
+        let (houses, flow) = (Houses::new(&net), Flow::new(&net, &map, &spec));
         Self {
             closed: vec![false; map.junctions.len()],
             holders: vec![Vec::new(); map.junctions.len()],
@@ -215,6 +234,12 @@ impl Traffic {
             crossed: vec![0; paths],
             entered: 0,
             left: 0,
+            zones: Zones::default(),
+            sight: Sight::default(),
+            houses,
+            flow,
+            passages: None,
+            dirty: true,
         }
     }
 
@@ -235,6 +260,7 @@ impl Traffic {
         self.player = None;
         self.player_was = None;
         (self.entered, self.left) = (0, 0);
+        self.dirty = true;
     }
 
     /// Đặt đồng hồ đèn; đèn được tính lại từ giây này.
@@ -243,13 +269,15 @@ impl Traffic {
         self.lights.fill((Light::Green, f64::NEG_INFINITY));
     }
 
-    /// Số ô tô muốn giữ trên mạng. Mức theo giờ, theo tầm nhìn (V04-04) chỉ cần đổi số này và số ở `set_bikes`.
+    /// Số ô tô muốn giữ trên mạng, không chia theo khu. Mức mật độ của người chơi thì đặt bằng `set_density`.
     pub fn set_target(&mut self, cars: usize) {
+        self.flow.wanted = None;
         self.target = cars;
     }
 
     /// Số xe máy muốn giữ trên mạng.
     pub fn set_bikes(&mut self, bikes: usize) {
+        self.flow.wanted = None;
         self.bike_target = bikes;
     }
 
@@ -267,6 +295,7 @@ impl Traffic {
 
     /// Để bài thử và tình huống có chủ đích chỉnh một xe.
     pub fn car_mut(&mut self, id: u32) -> Option<&mut Car> {
+        self.dirty = true;
         self.index_of(id).map(|i| &mut self.cars[i])
     }
 
@@ -317,7 +346,14 @@ impl Traffic {
         self.time = time;
         self.player_was = self.player.map(|p| p.velocity);
         self.player = player;
-        self.fill_slots();
+        if self.dirty {
+            self.fill_slots();
+        } else {
+            // Từ cuối nhịp trước tới giờ chỉ có người chơi dời đi.
+            self.replace_player();
+        }
+        self.update_details();
+        self.watch_gates();
         self.update_lights();
         self.grant_junctions();
         self.choose_lanes();
@@ -326,9 +362,14 @@ impl Traffic {
         for i in 0..self.cars.len() {
             self.cars[i].was = player.map(|_| self.body(&self.cars[i]));
         }
-        let speeds: Vec<(f64, Why)> = (0..self.cars.len()).map(|i| self.next_speed(i)).collect();
-        for (i, (v, why)) in speeds.into_iter().enumerate() {
-            self.cars[i].why = why;
+        let due: Vec<bool> = (0..self.cars.len()).map(|i| self.plan(i)).collect();
+        let think = |(i, due): (usize, bool)| due.then(|| self.next_speed(i));
+        let speeds: Vec<Option<(f64, Why)>> = due.into_iter().enumerate().map(think).collect();
+        for (i, chosen) in speeds.into_iter().enumerate() {
+            if let Some((_, why)) = chosen {
+                self.cars[i].why = why;
+            }
+            let v = self.pace(i, chosen.map(|c| c.0));
             self.advance(i, v);
             self.rebase(i);
         }
@@ -336,7 +377,9 @@ impl Traffic {
         self.watch();
         // Danh sách chỗ phải xếp lại: các xe vừa dời đi, và số thứ tự đổi khi có xe rời mạng.
         self.fill_slots();
+        let last = self.next_id;
         self.spawn();
+        self.dirty = self.next_id != last;
         self.tick += 1;
     }
 
@@ -360,7 +403,14 @@ impl Traffic {
         self.place_player();
     }
 
-    fn add_slots(&mut self, i: usize) {
+    fn replace_player(&mut self) {
+        for slots in &mut self.slots {
+            slots.retain(|s| s.who != Who::Player);
+        }
+        self.place_player();
+    }
+
+    pub(super) fn add_slots(&mut self, i: usize) {
         if self.is_bike(i) {
             for (path, slot) in self.bike_slots(i) {
                 self.slots[path].push(slot);
@@ -447,12 +497,18 @@ impl Traffic {
         let mut best = self.map.paths[car.path].speed_at(car.u);
         let mut path = car.path;
         let mut distance = self.map.paths[path].length() - car.u;
+        // Lần chọn này lo cho cả quãng `dt`: ở vùng xa thì phải hợp với chỗ sẽ tới, kẻo vào khúc cua mới bắt đầu chậm.
+        let lead = if car.dt > TICK { car.v * car.dt } else { 0.0 };
+        if lead > 0.0 {
+            best = best.min(self.map.paths[path].speed_at(car.u + lead));
+        }
         let reach = map::preview(car.v);
         while distance < reach {
             let Some(next) = self.next_path(i, path) else {
                 break;
             };
-            best = best.min(map::before(self.map.paths[next].speed_at(0.0), distance));
+            let there = self.map.paths[next].speed_at((lead - distance).max(0.0));
+            best = best.min(map::before(there, distance - lead));
             distance += self.map.paths[next].length();
             path = next;
         }
@@ -608,10 +664,14 @@ impl Traffic {
         let car = &self.cars[i];
         let path = &self.map.paths[car.path];
         let (half, half_width) = (self.half(i), self.half_width(i));
-        let v = car.v;
+        let (v, dt) = (car.v, car.dt);
         let want = self.cruise(i);
         let mut style = car.style;
-        let mut best = v + follow::free(&style, v, want) * TICK;
+        let mut best = v + follow::free(&style, v, want) * dt;
+        if dt > TICK && v > want {
+            // `want` đã là mức ở cuối quãng này, nên phải về tới đó chứ không chỉ bắt đầu chậm.
+            best = best.min(want.max(v - style.brake * dt));
+        }
         let mut why = Why::Free;
         let mut limit = |speed: f64, reason: Why| {
             if speed < best {
@@ -665,7 +725,7 @@ impl Traffic {
                 && v > slow
                 && self.passes(i, change, u, slow, &f, 0.25)
             {
-                limit((v - style.brake * TICK).max(slow), reason(f.slot.who));
+                limit((v - style.brake * dt).max(slow), reason(f.slot.who));
                 fronts[1] = None;
             }
         }
@@ -683,19 +743,19 @@ impl Traffic {
                 front.slot.slowing,
             );
             style.gap = car.style.gap;
-            let safe = follow::safe(&style, front.gap, front.slot.v, TICK);
-            limit((v + a * TICK).min(safe), reason(front.slot.who));
+            let safe = follow::safe(&style, front.gap, front.slot.v, dt);
+            limit((v + a * dt).min(safe), reason(front.slot.who));
         }
         for (gap, speed, slowing, k, touches) in self.bikes_ahead(i) {
             let reason = Why::Behind(self.cars[k].id);
             if gap < 0.1 && !touches {
                 // Xe máy đang được nhường còn ở ngang bên: chậm lại cho nó qua trước.
-                limit((v - style.brake * TICK).max(0.0), reason);
+                limit((v - style.brake * dt).max(0.0), reason);
                 continue;
             }
             let a = follow::follow(&style, v, want.max(0.1), gap, speed, slowing);
-            let safe = follow::safe(&style, gap, speed, TICK);
-            limit((v + a * TICK).min(safe), reason);
+            let safe = follow::safe(&style, gap, speed, dt);
+            limit((v + a * dt).min(safe), reason);
         }
         if let Some(helped) = self.helps[i] {
             limit(self.speed_to_help(i, helped, want), Why::Free);
@@ -708,26 +768,29 @@ impl Traffic {
                 w @ (Why::Yield | Why::Room(_) | Why::Closed) => w,
                 _ => Why::Light,
             };
-            limit(follow::stop_within(v, room, style.brake, TICK), reason);
+            limit(follow::stop_within(v, room, style.brake, dt), reason);
         }
         if path.is_dead_end() && car.change.is_none() {
             let end = path.beside.iter().flatten().map(|b| b.to);
             let end = end.fold(0.0, f64::max).max(half + 1.0);
             let room = end - self.change_distance(i) - 1.0 - car.u;
-            limit(follow::stop_within(v, room, style.brake, TICK), Why::Merge);
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Merge);
             if let Some(speed) = self.speed_to_merge(i, want) {
                 limit(speed, Why::Merge);
             }
         }
         if let Some(room) = self.room_before_earlier(i) {
             limit(
-                follow::stop_within(v, room, style.brake * 1.25, TICK),
+                follow::stop_within(v, room, style.brake * 1.25, dt),
                 Why::Yield,
             );
         }
-        let v_next = best.max(v - style.hard_brake * TICK).max(0.0);
+        if let Some(room) = self.room_before_the_end(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Seen);
+        }
+        let v_next = best.max(v - style.hard_brake * dt).max(0.0);
         // Dưới mức này là đã đứng; đang đứng thì chỉ đi khi thật sự có chỗ.
-        if (v_next < 0.1 && v_next <= v) || (v == 0.0 && v_next < 0.1 * TICK) {
+        if (v_next < 0.1 && v_next <= v) || (v == 0.0 && v_next < 0.1 * dt) {
             (0.0, why)
         } else {
             (v_next, why)
@@ -840,17 +903,6 @@ impl Traffic {
         }
     }
 
-    fn remove_arrived(&mut self) {
-        let before = self.cars.len();
-        let (map, spec) = (&self.map, &self.spec);
-        self.cars.retain(|c| {
-            let path = &map.paths[c.path];
-            path.exit.is_none() || c.u + spec.vehicles[c.kind].length / 2.0 < path.length()
-        });
-        self.left += (before - self.cars.len()) as u32;
-        self.bikes = self.cars.iter().filter(|c| c.ride.is_some()).count();
-    }
-
     /// Gốc của việc đứng chờ: lần theo xe trước tới xe đầu hàng.
     pub fn root(&self, car: &Car) -> Why {
         let mut why = car.why;
@@ -872,7 +924,7 @@ impl Traffic {
             if car.v < 0.05 {
                 let why = self.root(car);
                 // Xe đầu hàng đang chạy thì cả hàng sắp đi, chưa phải bị chặn.
-                if !matches!(why, Why::Light | Why::Free) {
+                if !matches!(why, Why::Light | Why::Free | Why::Seen) {
                     let (id, before) = (car.id, car.blocked);
                     let seconds = before + TICK;
                     self.cars[i].blocked = seconds;
@@ -951,6 +1003,9 @@ impl Traffic {
             crept: 0.0,
             ride: None,
             bend: 0.0,
+            detail: Detail::Near,
+            hold: Hold::default(),
+            dt: TICK,
         }
     }
 }

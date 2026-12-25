@@ -31,7 +31,7 @@ impl CarSmlTrip {
 
     /// Đọc chuyến đang lưu; bản chính hỏng thì lấy bản dự phòng. `road` là file đường và `route_id` là mã tuyến mà cảnh chơi đang
     /// mở: chuyến ở chỗ khác, hay dùng xe không còn trong `data/`, coi như không dùng được. `road` rỗng: chưa mở cảnh nào, nhận chuyến ở mọi file đường còn có tuyến đó. Trả `problems` (lý do các file bị bỏ), và khi có chuyến thì thêm
-    /// `road`, `route_id`, `segments` (các đoạn đang đi khi khác tuyến trong file), `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `signal_seconds`, `saved_at` (giây Unix), `position` (xe đứng ở đâu), `moving` (lúc lưu xe đang chạy).
+    /// `road`, `route_id`, `segments` (các đoạn đang đi khi khác tuyến trong file), `route`, `station` (lý trình lúc lưu, âm là không biết), `vehicle`, `distance_m`, `seconds`, `signal_seconds`, `density` (mức mật độ giao thông, rỗng là file cũ), `saved_at` (giây Unix), `position` (xe đứng ở đâu), `moving` (lúc lưu xe đang chạy).
     #[func]
     fn look(&mut self, road: GString, route_id: GString) -> VarDictionary {
         self.found = None;
@@ -57,6 +57,7 @@ impl CarSmlTrip {
             out.set("distance_m", t.distance_m);
             out.set("seconds", t.seconds);
             out.set("signal_seconds", t.signal_seconds.unwrap_or(0.0));
+            out.set("density", t.density.as_str());
             out.set("saved_at", t.saved_at as i64);
             let at = t.car.state().pose.position;
             out.set(
@@ -70,7 +71,7 @@ impl CarSmlTrip {
     }
 
     /// Lưu trạng thái của `car` và `lights`. `about` cần `road`, `route`, `route_id`, `station`, `segments`, `vehicle`, `seconds`, `distance_m`,
-    /// `signal_seconds` (đồng hồ đèn tín hiệu). `wait`: ghi xong mới
+    /// `signal_seconds` (đồng hồ đèn tín hiệu), `density`. `wait`: ghi xong mới
     /// về, dùng khi sắp thoát; không thì ghi ở luồng khác và lỗi của lần ghi đó báo ở lần gọi sau.
     #[func]
     fn save(
@@ -118,6 +119,7 @@ impl CarSmlTrip {
             seconds: number("seconds"),
             distance_m: number("distance_m"),
             signal_seconds: Some(number("signal_seconds")),
+            density: text("density"),
             car,
             lights: lights.bind().lights.clone(),
         };

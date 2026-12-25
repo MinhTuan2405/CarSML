@@ -423,6 +423,27 @@ fn turns_left_from_the_kerb_by_drifting_across_in_time() {
     audit.finish();
 }
 
+/// Người chơi chạy ngang hàng ở giữa làn bên, thân không lấn sang làn của xe máy: xe máy muốn rẽ trái vẫn phải thấy họ. Trước V04-04 thì nó lấn vào.
+#[test]
+fn does_not_drift_into_a_player_beside_it() {
+    let mut t = on(network(HNHP));
+    let start = when(&t.net, "dai_lo_1", Turn::Left, Light::Red, 22.0) - 5.0;
+    let bike = put(&mut t, "xe_ga", ("dai_lo_1", 2, 30.0), 8.0, "n2_bac");
+    t.car_mut(bike).unwrap().limit = 8.0;
+    let mut audit = Audit::default();
+    let mut nearest = f64::MAX;
+    for i in 1..=360 {
+        let time = f64::from(i) * TICK;
+        let me = player_on(&t.net, ("dai_lo_1", 1, 30.0 + 8.0 * time), 0.0, 8.0);
+        t.step(start + time, Some(me));
+        audit.look(&mut t);
+        let body = t.body(t.car(bike).unwrap());
+        nearest = nearest.min(flat_distance(body.at, me.body.at));
+    }
+    println!("gần nhất {nearest:.2} m");
+    audit.finish();
+}
+
 /// Người chơi chạy sát lề: bên phải họ không còn chỗ cho một xe máy.
 #[test]
 fn slows_behind_a_player_hugging_the_kerb() {

@@ -228,23 +228,23 @@ impl Traffic {
         let mut safe = mine > -limit
             && front.is_none_or(|f| {
                 f.gap > 0.6 * car.style.gap
-                    && car.v <= follow::safe(&calm(car.style), f.gap, f.slot.v, TICK)
+                    && car.v <= follow::safe(&calm(car.style), f.gap, f.slot.v, car.dt)
             });
         // Không chui vào sau lưng người chơi đang đứng.
         safe &= front.is_none_or(|f| f.slot.who != Who::Player || f.slot.v > 1.0 || f.gap > 60.0);
         let mut cost = 0.0;
         if let Some((slot, distance)) = self.behind(i, beside.path, u) {
             let gap = distance - half - slot.half;
-            let (style, now) = match slot.who {
-                Who::Car(k) => (self.cars[k].style, self.cars[k].a),
-                Who::Player => (PLAYER_STYLE, 0.0),
+            let (style, now, dt) = match slot.who {
+                Who::Car(k) => (self.cars[k].style, self.cars[k].a, self.cars[k].dt),
+                Who::Player => (PLAYER_STYLE, 0.0, TICK),
             };
             let want = slot.v.max(3.0);
             let then = follow::follow(&style, slot.v, want, gap, car.v, 0.0);
             cost = (now - then).max(0.0);
             safe &= gap > 0.8 * style.gap
                 && then > -limit
-                && slot.v <= follow::safe(&calm(style), gap, car.v, TICK);
+                && slot.v <= follow::safe(&calm(style), gap, car.v, dt);
         }
         Some(Look {
             path: beside.path,
@@ -306,10 +306,16 @@ impl Traffic {
         if car.u < beside.from || car.u + need > beside.to {
             return;
         }
-        let Some(look) = self.look(i, side, must).filter(|l| l.safe) else {
+        let Some(mut look) = self.look(i, side, must).filter(|l| l.safe) else {
             return;
         };
         let to = &self.map.paths[look.path].curve;
+        // Ở chỗ làn vừa mở thêm, tim hai làn không song song: cùng lý trình mà lệch nhau tới vài chục cm theo chiều dọc. Lấy đúng chỗ ngang
+        // thân xe, kẻo xe nhảy lên một đoạn.
+        let along = (car.trail.at - to.point(look.u)).dot(direction(to.heading(look.u)));
+        if along.abs() > 0.03 {
+            look.u = to.project(car.trail.at, look.u - 2.0, look.u + 2.0).0;
+        }
         let width = (car.trail.at - to.point(look.u)).dot(right_of(to.heading(look.u)));
         let change = Change {
             from: car.path,
@@ -455,7 +461,7 @@ impl Traffic {
         // Còn xa thì cứ lăn tới; tới gần thì dừng hẳn sau nó nếu nó đang đứng.
         let speed = other.v.max(if gap > 25.0 { 4.0 } else { 0.0 });
         let a = follow::follow(&car.style, car.v, want.max(0.1), gap, speed, 0.0);
-        car.v + a.max(-self.help_brake(helped)) * TICK
+        car.v + a.max(-self.help_brake(helped)) * car.dt
     }
 
     /// Đang ở làn tăng tốc: giữ khoảng với xe sẽ ở trước mình bên làn chính.
@@ -478,6 +484,6 @@ impl Traffic {
             front.slot.v,
             front.slot.slowing,
         );
-        Some(car.v + a.max(-1.0) * TICK)
+        Some(car.v + a.max(-1.0) * car.dt)
     }
 }

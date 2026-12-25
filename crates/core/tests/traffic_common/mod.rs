@@ -1,12 +1,14 @@
 //! Bộ kiểm giao thông: nhìn từng nhịp từ bên ngoài, không dựa vào điều mà các xe tự nói về mình (trừ gốc của việc đứng chờ).
 #![allow(dead_code)]
 
+pub mod driver;
+
 use carsml_core::road::Network;
 use carsml_core::road::curve::{direction, flat_distance, wrap};
 use carsml_core::road::data::Class;
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::{Map, PathKind};
-use carsml_core::traffic::{Body, Car, Event, Player, Spec, TICK, Traffic, Why};
+use carsml_core::traffic::{Body, Car, Density, Event, Player, Spec, TICK, Traffic, Why};
 use carsml_core::vehicle::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -24,6 +26,14 @@ pub fn spec() -> Spec {
         env!("CARGO_MANIFEST_DIR")
     );
     Spec::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+pub fn density() -> Density {
+    let path = format!(
+        "{}/../../data/traffic/density.toml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    Density::from_toml(&std::fs::read_to_string(path).unwrap(), &spec()).unwrap()
 }
 
 pub fn network(id: &str) -> Arc<Network> {
@@ -340,7 +350,8 @@ impl Audit {
                 place(t, car)
             ));
         }
-        let rest = if flat_distance(at, old.rest.0) > 0.5 {
+        // Đứng chờ ở cuối mạng cho tới khi người chơi thôi nhìn: người chơi đỗ bao lâu thì nó đứng bấy lâu, không phải kẹt.
+        let rest = if flat_distance(at, old.rest.0) > 0.5 || t.root(car) == Why::Seen {
             (at, time)
         } else {
             old.rest

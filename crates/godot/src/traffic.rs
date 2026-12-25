@@ -7,7 +7,7 @@ use crate::traffic_lamps::{BRAKE, Doing, LEFT, RIGHT, TrafficLamps};
 use carsml_core::road::LaneId;
 use carsml_core::road::curve::{flat_distance, heading_of, wrap};
 use carsml_core::traffic::map::PathKind;
-use carsml_core::traffic::{Body, Event, Player, Spec, TICK, Traffic};
+use carsml_core::traffic::{Body, Density, Event, Player, Sight, Spec, TICK, Traffic};
 use carsml_core::vehicle::Vec3;
 use godot::prelude::*;
 
@@ -25,6 +25,7 @@ struct Pose {
 #[class(init, base = RefCounted)]
 struct CarSmlTraffic {
     traffic: Option<Traffic>,
+    density: Option<Density>,
     player: Option<Player>,
     /// Chỗ các xe ở nhịp trước, xếp theo id, để vẽ chỗ ở giữa hai nhịp.
     before: Vec<Pose>,
@@ -33,23 +34,113 @@ struct CarSmlTraffic {
 
 #[godot_api]
 impl CarSmlTraffic {
-    /// Mở mạng mà `roads` đang giữ, đọc `data/traffic/vehicles.toml`. Trả nội dung lỗi, rỗng là được.
+    /// Mở mạng mà `roads` đang giữ, đọc `vehicles.toml` và `density.toml` trong `data/traffic/`. Mạng có ghi `traffic` thì đang ở mức mật độ mặc
+    /// định. Trả nội dung lỗi, rỗng là được.
     #[func]
     fn open(&mut self, roads: Gd<CarSmlRoads>) -> GString {
         let Some(net) = roads.bind().network() else {
             return "chưa có mạng đường".into();
         };
-        let path = data_dir().join("traffic").join("vehicles.toml");
-        let spec = std::fs::read_to_string(&path)
-            .map_err(|e| format!("không đọc được {path:?}: {e}"))
-            .and_then(|text| Spec::from_toml(&text));
-        match spec {
-            Ok(spec) => {
-                self.traffic = Some(Traffic::new(net, spec, 0));
+        let read = |name: &str| {
+            let path = data_dir().join("traffic").join(name);
+            std::fs::read_to_string(&path).map_err(|e| format!("không đọc được {path:?}: {e}"))
+        };
+        let data = || {
+            let spec = Spec::from_toml(&read("vehicles.toml")?)?;
+            let density = Density::from_toml(&read("density.toml")?, &spec)?;
+            Ok::<_, String>((spec, density))
+        };
+        match data() {
+            Ok((spec, density)) => {
+                let by_density = net.density;
+                let mut traffic = Traffic::new(net, spec, 0);
+                if by_density && let Some(level) = density.find(&density.default) {
+                    traffic.set_density(level);
+                }
+                self.traffic = Some(traffic);
+                self.density = Some(density);
                 GString::new()
             }
             Err(e) => (&e).into(),
         }
+    }
+
+    /// Mạng mà `roads` đang giữ có xe theo mức mật độ không.
+    #[func]
+    fn has_density(roads: Gd<CarSmlRoads>) -> bool {
+        roads.bind().network().is_some_and(|net| net.density)
+    }
+
+    /// Các mức mật độ, từ vắng tới đông; `most` là số xe nhiều nhất của mức đông nhất trên mạng này.
+    #[func]
+    fn levels(&self) -> VarDictionary {
+        let (Some(d), Some(t)) = (&self.density, &self.traffic) else {
+            return VarDictionary::new();
+        };
+        let ids: PackedStringArray = d.levels.iter().map(|l| GString::from(&l.id)).collect();
+        let most = d.levels.iter().map(|l| t.wanted_at(l)).max().unwrap_or(0);
+        vdict! { "ids" => &ids, "default" => d.default.as_str(), "most" => most as i64 }
+    }
+
+    /// Đổi mức mật độ. Xe thêm bớt dần ở chỗ người chơi không thấy; muốn đủ xe ngay thì gọi `populate`. False là không có mức đó.
+    #[func]
+    fn set_density(&mut self, level: GString) -> bool {
+        let found = self
+            .density
+            .as_ref()
+            .and_then(|d| d.find(&level.to_string()));
+        let (Some(t), Some(level)) = (&mut self.traffic, found) else {
+            return false;
+        };
+        t.set_density(level);
+        true
+    }
+
+    /// Tầm vẽ ô tô và xe máy của mức đồ họa, m: lõi chỉ cho xe hiện ra và biến mất ngoài tầm này hoặc sau dãy nhà.
+    #[func]
+    fn set_sight(&mut self, cars: f64, bikes: f64) {
+        if let Some(t) = &mut self.traffic {
+            t.set_sight(Sight { cars, bikes });
+        }
+    }
+
+    /// Lõi có coi hai điểm này bị dãy nhà che khỏi nhau không; để bài thử so với nhà thật trong cảnh.
+    #[func]
+    fn houses_between(&self, a: Vector3, b: Vector3) -> bool {
+        let t = self.traffic.as_ref();
+        t.is_some_and(|t| t.houses_between(from_godot(a), from_godot(b)))
+    }
+
+    /// Bắt đầu ghi nhật ký xe hiện ra và biến mất, cho bài thử.
+    #[func]
+    fn log_passages(&mut self) {
+        if let Some(t) = &mut self.traffic {
+            t.log_passages();
+        }
+    }
+
+    /// Nhật ký từ lần hỏi trước: `id`, `entered` (không thì là rời đi), `bike`, `at`, `half` (nửa bề ngang, nửa chiều dài), `hidden` (vì sao người chơi
+    /// không thấy, rỗng là có thể đã thấy).
+    #[func]
+    fn passages(&mut self) -> Array<VarDictionary> {
+        let Some(t) = &mut self.traffic else {
+            return Array::new();
+        };
+        let all = t.passages();
+        let tell = |p: &carsml_core::traffic::Passage| {
+            let at = Pose {
+                id: p.id,
+                at: p.body.at,
+                heading: p.body.heading,
+                pitch: 0.0,
+            };
+            let hidden = p.hidden.map_or(String::new(), |h| format!("{h:?}"));
+            vdict! {
+                "id" => p.id, "entered" => p.entered, "bike" => t.spec.vehicles[p.kind].bike.is_some(), "at" => transform_of(at),
+                "half" => Vector2::new(p.body.half_width as f32, p.body.half_length as f32), "hidden" => hidden.as_str(),
+            }
+        };
+        all.iter().map(tell).collect()
     }
 
     /// Các loại xe: `model`, `size` (rộng, cao, dài), `wheel_radius`, `wheelbase`, `bike` (là xe máy). Thứ tự này là `kinds` của `near`.
@@ -76,17 +167,36 @@ impl CarSmlTraffic {
         TICK
     }
 
-    /// Số xe mà file mạng đường muốn giữ; -1 là file không ghi.
+    /// Số ô tô đang muốn giữ trên mạng; -1 là file mạng đường không ghi `traffic`.
     #[func]
     fn wanted_cars(&self) -> i64 {
-        let cars = self.traffic.as_ref().and_then(|t| t.net.cars);
-        cars.map_or(-1, |n| n as i64)
+        let t = self.traffic.as_ref().filter(|t| t.net.density);
+        t.map_or(-1, |t| t.wanted().0 as i64)
     }
 
-    /// Số xe máy mà file mạng đường muốn giữ, 0 là không có.
+    /// Số xe máy đang muốn giữ trên mạng.
     #[func]
     fn wanted_bikes(&self) -> i64 {
-        self.traffic.as_ref().map_or(0, |t| t.net.bikes as i64)
+        self.traffic.as_ref().map_or(0, |t| t.wanted().1 as i64)
+    }
+
+    /// Khoảng cách tới xe gần thứ `most`, m: vẽ tới đó thì đúng chừng ấy xe. Vô cực là không có nhiều xe tới thế.
+    #[func]
+    fn reach_of(&self, at: Vector3, most: i64) -> f64 {
+        let Some(t) = &self.traffic else {
+            return f64::INFINITY;
+        };
+        let at = from_godot(at);
+        let mut far: Vec<f64> = t
+            .cars()
+            .iter()
+            .map(|c| flat_distance(t.body(c).at, at))
+            .collect();
+        let most = most.max(0) as usize;
+        if most >= far.len() {
+            return f64::INFINITY;
+        }
+        *far.select_nth_unstable_by(most, f64::total_cmp).1
     }
 
     /// Bỏ hết xe, bắt đầu lại từ `seed`; `clock` là đồng hồ đèn.

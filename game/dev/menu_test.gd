@@ -36,7 +36,7 @@ const FrameLimit := preload("res://system/frame_limit.gd")
 ## Khác mặc định ở mọi khóa.
 const OTHER := {
 	"graphics": "low", "fullscreen": false, "vsync": false, "fps_limit": "30", "volume_master": 0.5, "volume_car": 0.25,
-	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false,
+	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false, "density": "dong",
 	"pad_dead_zone": 0.2, "pad_steer_curve": 2.5, "pad_rumble": false,
 	"gearbox": "manual", "aid_clutch": false, "aid_start": false, "aid_stall": false, "aid_hill": false, "aid_shift": true,
 }

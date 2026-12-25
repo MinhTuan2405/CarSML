@@ -36,6 +36,7 @@ fn trip(car: &VehicleSim, vehicle: &str) -> Trip {
         seconds: 20.0,
         distance_m: car.state().distance,
         signal_seconds: Some(431.25),
+        density: "binh_thuong".into(),
         car: car.snapshot(),
         lights: CarLights::new(),
     }

@@ -57,7 +57,7 @@ func _in_town() -> void:
 	check("remaining_distance_kept", absf((_main.path.finish - _main.place.x) - (_main.path.finish - place.x)) < 0.1, true)
 	await seconds(1)
 	_compare("one_second_later", _picture(), later)
-	var pilot := RoutePilot.new(_main.path, _main.place.x, _main.signals)
+	var pilot := RoutePilot.new(_main.path, _main.place.x, _main.signals, _main.traffic)
 	_main.car.driver = pilot
 	target = _main.path.starts[_main.path.segments.find("dai_lo_1")] + 30.0
 	check("drives_on_past_the_next_light", await wait_for(func() -> bool: return _main.place.x > target, 150.0), true)
@@ -96,7 +96,7 @@ func _on_the_expressway() -> void:
 	var near := 0
 	for body: Node3D in _main.traffic.cars().values():
 		near += int(body.position.distance_to(_main.car.position) < 6.0)
-	check("traffic_is_back", _main.traffic.cars().size() > 50, true)
+	check("traffic_is_back", _main.traffic.core.call("count") > 50, true)
 	check("no_car_on_top_of_the_player", near, 0)
 	# Đợi theo đồng hồ thật: luồng phụ dựng cảnh theo giờ thật, còn headless thì tua nhanh giờ trong game.
 	_main.car.driver = null
