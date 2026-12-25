@@ -17,11 +17,12 @@ Thư viện biển nói đúng còn thiếu bao nhiêu.
 ## Mã biển
 
 CÓ là mọi trường đã đối chiếu với văn bản gốc. CHƯA là còn ít nhất một trường chưa đối chiếu hoặc game làm khác quy chuẩn, ghi ở `unverified` của biển
-(32 CÓ, 14 CHƯA sau lần đối chiếu 2026-12-25).
+(35 CÓ, 15 CHƯA sau V05-06, 2026-12-25).
 
 | Mã | Tên | Đối chiếu |
 |---|---|---|
 | `P.102` | Cấm đi ngược chiều | CÓ |
+| `P.121` | Cự ly tối thiểu giữa hai xe | CHƯA |
 | `P.123a` | Cấm rẽ trái | CÓ |
 | `P.123b` | Cấm rẽ phải | CÓ |
 | `P.124a` | Cấm quay đầu xe | CÓ |
@@ -38,6 +39,9 @@ CÓ là mọi trường đã đối chiếu với văn bản gốc. CHƯA là c�
 | `R.301f` | Hướng đi phải theo: chỉ được đi thẳng và rẽ phải | CÓ |
 | `R.301g` | Hướng đi phải theo: chỉ được đi thẳng và rẽ trái | CÓ |
 | `R.301h` | Hướng đi phải theo: chỉ được rẽ trái và rẽ phải | CÓ |
+| `R.306` | Tốc độ tối thiểu cho phép | CÓ |
+| `R.420` | Bắt đầu khu đông dân cư | CÓ |
+| `R.421` | Hết khu đông dân cư | CÓ |
 | `W.201a` | Chỗ ngoặt nguy hiểm vòng bên trái | CÓ |
 | `W.201b` | Chỗ ngoặt nguy hiểm vòng bên phải | CÓ |
 | `W.203a` | Đường bị thu hẹp cả hai bên | CÓ |
@@ -87,12 +91,12 @@ Khai trong `slots` của đoạn, ở `data/roads/*.json`:
 | `side`, `direction` | Bên đường. Biển quay về chiều xe ở bên đó; đường một chiều thì cả hai bên đều quay về chiều đi. `direction: -1` để quay ngược lại, như P.102 |
 | `offset` | Cách bó vỉa hoặc hộ lan, mặc định 0,8 m. Game tự đẩy ra thêm nếu mép biển chưa cách mép đường 0,5 m |
 | `size` | `cao_toc`, `duong_doi`, `thong_thuong`, `do_thi`; mặc định theo loại đường (`expressway`, `ramp` là `thong_thuong`, `street` là `do_thi`) |
-| `mount` | `post` (cột), `gantry` (giá long môn), `gore` (mũi tách, vẽ như `post`); mặc định theo biển |
+| `mount` | `post` (cột), `gantry` (giá long môn), `gore` (mũi tách, vẽ như `post`; không dùng cho IE.474, Điều 47.25 đặt nó ở bên lề hoặc trên giá, trước lối ra); mặc định theo biển |
 
 | Khóa của biển | Dùng cho |
 |---|---|
 | `code` | Mã trong bảng trên |
-| `value` | P.127, DP.134 và IE.452: số km/h. Phải khớp giới hạn của đoạn ngay sau biển (DP.134: ngay trước) |
+| `value` | P.127, DP.134 và IE.452: số km/h. Phải khớp giới hạn của đoạn ngay sau biển (DP.134: ngay trước). R.306: số km/h, phải bằng `min_kmh` của mặt cắt. P.121: số mét, chỉ các số trong `allowed` |
 | `extra` | Biển phụ `{"code", "text"}`. S.502 dưới P.127 thì số trên biển được so ở chỗ cách biển chừng đó mét |
 | `groups` | I.414c, I.414d: `[{"arrow": "up"/"left"/"right"/"up_left"/"up_right", "lines": ["HẢI PHÒNG 96 km"]}]`. Trong một hướng, nơi xa hơn viết dưới |
 | `text` | TEN_PHO, I.449: một dòng. IE.452: tên đường, dòng cuối là `EXPRESSWAY`. IE.454: tên lối ra rồi tới các địa danh. IE.464a, IE.464b: địa danh. IE.467b: số mét, như `400` |
@@ -100,7 +104,7 @@ Khai trong `slots` của đoạn, ở `data/roads/*.json`:
 
 Biển tốc độ tự sinh cho từng chiều ở mỗi chỗ `speeds` đổi giới hạn, trừ khi trong 20 m đã khai biển tốc độ cho chiều đó.
 
-Lõi báo lỗi, nêu dòng trong file, khi: mã không có, biển thiếu chữ hoặc số, biển tốc độ không khớp giới hạn, quá 3 biển một cột. Đèn tín hiệu khai ở
+Lõi báo lỗi, nêu dòng trong file, khi: mã không có, biển thiếu chữ hoặc số, biển tốc độ không khớp giới hạn, R.306 khác `min_kmh`, quá 3 biển một cột. Đèn tín hiệu khai ở
 `junction.signals`, xem [README của data/roads](../roads/README.md).
 
 ## Thêm biển

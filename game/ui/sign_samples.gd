@@ -3,6 +3,7 @@ extends RefCounted
 
 const ALL := {
 	"P.127": [{"value": 40}, {"value": 60}, {"value": 80}, {"value": 100}], "DP.134": [{"value": 50}],
+	"P.121": [{"value": 70}, {"value": 8}, {"value": 35}, {"value": 100}], "R.306": [{"value": 60}],
 	"I.414c": [{"groups": [{"arrow": "up", "lines": ["BẮC NINH 25 km", "LẠNG SƠN 95 km"]}, {"arrow": "right", "lines": ["HẢI PHÒNG 96 km"]}]}],
 	"I.414d": [{"groups": [{"arrow": "up", "lines": ["LẠNG SƠN 96 km"]}, {"arrow": "left", "lines": ["BẮC NINH 20 km"]}, {"arrow": "right", "lines": ["HẢI DƯƠNG 51 km", "HẢI PHÒNG 96 km"]}]}],
 	"I.449": [{"text": ["AH14"]}], "TEN_PHO": [{"text": ["PHỐ NAM"]}],

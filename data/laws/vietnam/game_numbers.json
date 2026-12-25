@@ -19,7 +19,7 @@
    ],
    "law_says": "Trong khu đông dân cư, đường hai chiều: tối đa 50 km/h khi không có biển.",
    "verdict": "khop",
-   "note": "Tuyến không có biển \"Bắt đầu khu đông dân cư\" (R.420) nên về chữ nghĩa chưa có gì xác định đây là khu đông dân cư; giới hạn hiện đứng được là nhờ biển P.127 ghi 50. Thư viện biển của game chưa có R.420 \"Bắt đầu khu đông dân cư\", R.421 \"Hết khu đông dân cư\": nên thêm vào thư viện và vào tuyến."
+   "note": "V05-06: tuyến đã có biển R.420 \"Bắt đầu khu đông dân cư\" và R.421 \"Hết khu đông dân cư\" ở ranh giới phố với ngoại thành (duong_ngoai, hai chiều) và R.420 trên lối ra cao tốc trước Phố Hàng Mây Tre. Xe xuất phát bên trong khu nên không đi qua R.420 đầu tiên. Biển P.127 trong phố vẫn giữ."
   },
   {
    "id": "G-TOC-DO-DAI-LO",
@@ -32,7 +32,7 @@
    ],
    "law_says": "Trong khu đông dân cư, đường đôi: tối đa 60 km/h khi không có biển.",
    "verdict": "khop",
-   "note": "Cùng ghi chú về biển khu đông dân cư như dòng trên."
+   "note": "Cùng ghi chú về biển khu đông dân cư như dòng trên (V05-06)."
   },
   {
    "id": "G-TOC-DO-40",
@@ -96,7 +96,7 @@
    ],
    "law_says": "Tốc độ tối thiểu cho phép trên cao tốc là 60 km/h và phải được đặt biển.",
    "verdict": "khop",
-   "note": "min_kmh hiện chỉ dùng để vẽ số trên biển IE.452 (biển bắt đầu đường cao tốc); chưa có gì trong lõi dùng nó để đánh giá người chơi. Thư viện biển của game chưa có biển R.306 \"Tốc độ tối thiểu cho phép\"."
+   "note": "min_kmh dùng để vẽ số trên biển IE.452 và để kiểm số trên biển R.306; chưa có gì trong lõi dùng nó để đánh giá người chơi. V05-06: biển R.306 ghi 60 đứng cùng cột P.127 ở ct_0, ct_1 (sau chỗ nhập), ct_4 (sau lối ra, và đầu chiều về). Thư viện chưa có R.307 \"Hết tốc độ tối thiểu\"."
   },
   {
    "id": "G-KHOANG-CACH",

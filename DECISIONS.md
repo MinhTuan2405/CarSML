@@ -761,3 +761,15 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Học lái không phải một chuyến**: không gọi `trips.begin()`, chuyến đang lưu còn nguyên. GPS và phần theo dõi tuyến đứng yên vì sân không có đích.
 - **Tập lại là `world.restart()`**, cùng đường với phím về điểm đầu, nên không dựng lại cảnh. Esc ở màn kết quả cũng là tập lại, vì lượt đó đã xong.
 - **Khung hướng dẫn lệch trái** để không che gương trong, thứ phải nhìn khi lùi.
+
+## 2026-12-25: Biển khu đông dân cư, tốc độ tối thiểu, lối ra (V05-06)
+
+- **Khu đông dân cư là các đoạn có dãy nhà phố** (`zone` `trung_tam`, `dan_cu`, `ven_do`), vì QCVN 41:2024 Phụ lục D (D.17) tả khu này bằng nhà sát đường và lối ra vào dày. `ngoai_thanh` có nhà lẻ thưa dần nên nằm ngoài.
+  Ranh giới là nút `het_dai_lo`: `R.421` cho chiều ra, `R.420` cho chiều về. Phố Hàng Mây Tre là khu thứ hai, `R.420` đứng trên lối ra cao tốc. Không đặt ở các đầu cụt của mạng: đó là chỗ bản đồ dừng, phố vẫn đi tiếp;
+  cũng không đặt lại sau từng ngã tư (Điều 34.3). Vì vậy Phố Hàng Mây Tre không có `R.421`, và người chơi xuất phát đã ở trong khu.
+- **Giữ P.127 trong phố**. Khi đã có `R.420`, Thông tư 38/2024 Điều 6 tự cho 50 (hai chiều) và 60 (đường đôi), nên biển trùng mức đó không còn bắt buộc, nhưng vẫn hợp lệ. Vẫn cần nó sau đoạn 40 km/h, và ở ranh giới:
+  `P.127` 60 đứng cùng cột `R.421`, vì hết khu dân cư thì mức mặc định cao hơn 60.
+- **`R.306` đi cùng cột `P.127` ở đầu mỗi chiều cao tốc và sau chỗ nhập, tách**: Thông tư 38/2024 Điều 9 buộc cao tốc có biển tối đa và tối thiểu, Điều 34.3 của quy chuẩn buộc nhắc lại sau nút giao. Lõi báo lỗi khi số khác `min_kmh`.
+  Biển hết hiệu lực là `R.307`, thư viện chưa có và ticket không cho thêm mã thứ năm.
+- **`P.121` chỉ ở thư viện**: quy chuẩn không nói đoạn nào phải đặt, và Thông tư 38/2024 Điều 11 đã cho khoảng cách khi không có biển. Đặt lên tuyến là tự nghĩ ra một mệnh lệnh.
+- **`IE.474` rời mũi tách ra lề phải `ct_3`, trước nút tách 50 m**: Điều 47.25 đặt nó bên lề hoặc trên giá, trước lối ra. Khoảng 50 m là số [ước], quy chuẩn không cho số. `thu_nut_giao.json` đã đặt ở lề, trước nút, nên không sửa.
