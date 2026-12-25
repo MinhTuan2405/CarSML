@@ -296,6 +296,28 @@ impl Traffic {
         band
     }
 
+    /// Ô tô `i` đang xi nhan rẽ phải ở nút phía trước, xe máy `j` còn ở hẳn sau đuôi nó và phanh êm kịp: `j` không len vào bên phải nữa.
+    /// Cũng chính điều này cho ô tô biết khỏi phải nhường, nên không bao giờ hai xe chờ nhau.
+    fn held_off(&self, j: usize, i: usize) -> bool {
+        let (car, bike) = (&self.cars[i], &self.cars[j]);
+        if self.is_bike(i) || !self.is_bike(j) || car.signal != 1 || bike.grant.is_some() {
+            return false;
+        }
+        let (Some(a), Some(b)) = (self.approach(i), self.approach(j)) else {
+            return false;
+        };
+        let gap = a.position - self.half(i) - b.position - self.half(j);
+        self.same_way_in(a, b)
+            && self.map.paths[a.link].bearing > TURNING
+            && gap >= 0.0
+            && bike.v * bike.v <= 2.0 * bike.style.brake * gap
+    }
+
+    /// Chỗ `x` nằm bên phải một ô tô sắp rẽ phải mà xe `i` phải ở lại phía sau.
+    fn shut(&self, i: usize, t: &Thing, x: f64) -> bool {
+        x > (t.body.0 + t.body.1) / 2.0 && matches!(t.who, Who::Car(k) if self.held_off(i, k))
+    }
+
     /// Xe `i` sắp rẽ phải mà bên phải nó có xe máy `j` đang đi tới, hay đang ở ngang: `j` được đi trước.
     pub(super) fn hooked_by(&self, i: usize, j: usize) -> bool {
         if !self.is_bike(j) || i == j {
@@ -313,6 +335,7 @@ impl Traffic {
             || (a.link == b.link && self.is_bike(i))
             || self.center(j) < self.center(i)
             || !self.apart(i, j)
+            || self.held_off(j, i)
         {
             return false;
         }
@@ -935,7 +958,7 @@ impl Traffic {
                     // Đang đứng sát sau nó, không đủ đường để lách: giữ chỗ bên cạnh chỉ chắn người khác.
                     useless = 3.0;
                 }
-                if t.meets(spot, room) || late {
+                if t.meets(spot, room) || late || self.shut(i, t, x) {
                     free = free.min(gap + 4.0 * t.v.max(0.0));
                 } else if squeezes {
                     // Chưa vượt được, nhưng đi lệch sang khe bên cạnh nó thì nó chậm lại là lách lên ngay.
@@ -1135,6 +1158,11 @@ impl Traffic {
                 let a = follow::follow(&style, v, want.max(0.1), gap, t.v, t.slowing);
                 let safe = follow::safe(&style, gap, t.v, TICK);
                 limit((v + a * TICK).min(safe), reason);
+                continue;
+            }
+            if gap >= 0.0 && self.shut(i, &t, ride.x) {
+                let a = follow::follow(&style, v, want.max(0.1), gap, t.v, t.slowing);
+                limit(v + a * TICK, reason);
                 continue;
             }
             // Đi sát bên: qua xe đang đứng hay bò thì chậm, và không vượt sát sườn xe đang chạy.

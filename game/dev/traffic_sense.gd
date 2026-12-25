@@ -14,6 +14,8 @@ const HEADWAY := 1.3
 ## Nhìn trước chừng này giây khi băng qua nút, và chỗ hở quanh thân xe lúc đó, m.
 const HORIZON := 7.0
 const CLEAR := 1.0
+## Không biết trước mình sẽ đề-pa nhanh hay chậm (còn tùy xe trước), nên thử cả hai: tăng tốc 1,5 và 5 m/s².
+const PICK_UPS: Array[float] = [1.5, 5.0]
 
 var _path: RoadPath
 var _traffic: Node3D
@@ -55,11 +57,15 @@ func speed_behind(s: float, x: float, v: float) -> float:
 ## Từ lý trình `s`, tốc độ `v`, đi tiếp ngay thì trong vài giây có đụng xe nào đang băng ngang không. Xe đang đứng thì coi như nhường.
 ## `joining`: đang từ lề nhập vào, nên xe chạy cùng chiều tới từ phía sau cũng phải tính.
 func crosses(s: float, v: float, top := 7.0, joining := false) -> bool:
+	return PICK_UPS.any(func(gain: float) -> bool: return _crosses(s, v, top, joining, gain))
+
+
+func _crosses(s: float, v: float, top: float, joining: bool, gain: float) -> bool:
 	var mine: Array[Transform3D] = []
 	var at := s
 	var speed := v
 	for i in int(HORIZON * 2):
-		speed = minf(speed + 0.75, maxf(top, v))
+		speed = minf(speed + gain / 2, maxf(top, v))
 		at += speed / 2
 		mine.append(_path.upright(at, _path.drive_x(at)))
 	for id: int in _traffic.cars():

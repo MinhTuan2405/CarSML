@@ -272,6 +272,35 @@ fn a_car_turning_right_lets_the_motorbike_beside_it_go_first() {
     audit.finish();
 }
 
+/// Ô tô xi nhan rẽ phải đứng chờ đèn đỏ: xe máy tới sau ở lại sau đuôi nó. Ô tô đi thẳng thì xe máy len lên cạnh.
+#[test]
+fn does_not_slip_in_on_the_right_of_a_car_about_to_turn_right() {
+    let ends = |exit: &str| {
+        let mut t = on(network(HNHP));
+        let start = when(&t.net, "pho_1", Turn::Straight, Light::Red, 20.0);
+        let segment = t.net.segment_index("pho_1").unwrap();
+        let line = t.map.paths[t.map.lane(LaneId { segment, lane: 1 }).unwrap()]
+            .stop
+            .unwrap()
+            .1;
+        let car = put(&mut t, "suv", ("pho_1", 1, line - 3.0), 0.0, exit);
+        let bike = put(&mut t, "xe_so", ("pho_1", 1, line - 45.0), 8.0, "nc_dong");
+        let mut audit = Audit::default();
+        steps(&mut t, start, 18.0, &mut audit);
+        let waits = offset(&t, car, bike);
+        println!(
+            "ô tô tới {exit}: xe máy dọc {:.1}, ngang {:.1}",
+            waits.0, waits.1
+        );
+        steps(&mut t, start + 18.0, 30.0, &mut audit);
+        assert!(!in_junction(&t, bike) && to_line(&t, bike).is_none_or(|d| d > 30.0));
+        audit.finish();
+        waits.0
+    };
+    assert!(ends("n1_nam") < -3.0);
+    assert!(ends("nc_dong") > -1.0);
+}
+
 #[test]
 fn turns_left_from_the_kerb_by_drifting_across_in_time() {
     let mut t = on(network(HNHP));

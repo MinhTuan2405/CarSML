@@ -1,8 +1,10 @@
 extends Node3D
 ## Bản gần của một xe máy (`bike_model.gd`): xe tách rời từng phần để bánh quay, ghi đông lái; một hoặc hai người có xương, tay theo ghi
-## đông, dừng thì chống chân. Không có đèn và không đổ bóng: hai việc đó ở `bike_model.gd`.
+## đông, dừng thì chống chân. Không đổ bóng và không có quầng sáng: hai việc đó ở `bike_model.gd`.
 
 const Layers := preload("res://world/layers.gd")
+const CarLamps := preload("res://traffic/car_lamps.gd")
+const LAMPS := ["Lamp_Low", "Lamp_Tail", "Lamp_Turn_L", "Lamp_Turn_R"]
 
 ## Ghi đông quay nhiều nhất, độ: giới hạn của clip lái.
 const MOST_STEER := 30.0
@@ -13,6 +15,8 @@ const FOOT_TIME := 0.3
 static var _colors := {}
 ## File model đã nạp; không giữ lại thì mỗi lần ráp phải đọc từ đĩa.
 static var _scenes := {}
+## Lưới đèn theo loại xe, xem `glass_of`.
+static var _glass := {}
 
 var driver: String
 var passenger: String
@@ -27,6 +31,7 @@ var _rest: Basis
 var _resting := false
 var _shown := INF
 var _blend := 0.0
+var _lamps: Array[MeshInstance3D] = []
 
 
 func _init(model: String, driver_id: String, passenger_id: String) -> void:
@@ -35,11 +40,17 @@ func _init(model: String, driver_id: String, passenger_id: String) -> void:
 	passenger = passenger_id
 	_bike = instance(model)
 	add_child(_bike)
+	# Đèn dùng lưới đã gộp trong `glass_of`; bản xa ở `bike_model.gd`. Đèn của bản xa có thể là con của nó.
 	drop(_bike.find_child("Far", true, false))
-	for lamp: Node in _bike.find_children("Lamp_*", "MeshInstance3D", true, false):
-		drop(lamp)
+	for part: Node in _bike.find_children("*Lamp_*", "MeshInstance3D", true, false):
+		drop(part)
 	steer = _bike.find_child("Steer", true, false)
 	_rest = steer.basis
+	for part: Array in [["back", _bike], ["front", steer]]:
+		var lamp := MeshInstance3D.new()
+		lamp.mesh = glass_of(model)[part[0]]
+		part[1].add_child(lamp)
+		_lamps.append(lamp)
 	for name: String in ["WheelF", "WheelR"]:
 		_wheels.append(_bike.find_child(name, true, false))
 	for id: String in [driver, passenger]:
@@ -53,6 +64,12 @@ func _init(model: String, driver_id: String, passenger_id: String) -> void:
 		# Gương thấy bản xa; bóng cũng do bản xa đổ.
 		part.layers = Layers.DETAIL
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Như `lit` của `CarLamps`.
+func light(lit: Vector4) -> void:
+	for lamp in _lamps:
+		lamp.set_instance_shader_parameter("lit", lit)
 
 
 func color(paint: Color, shirts: Array[Color]) -> void:
@@ -128,3 +145,51 @@ static func pose(person: Node3D, clip: String, time: float) -> AnimationPlayer:
 	player.play(clip)
 	player.seek(time, true)
 	return player
+
+
+## Lưới đèn của một loại xe: "back" là phần đứng yên theo thân, "front" là đèn trước trong trục của ghi đông, "halo" là quầng của cả hai.
+## Màu kính lấy từ vật liệu của model, dồn vào một ảnh nhỏ để cả xe dùng chung một vật liệu.
+static func glass_of(model: String) -> Dictionary:
+	if _glass.has(model):
+		return _glass[model]
+	var bike := instance(model)
+	var front: Transform3D = bike.find_child("Steer", true, false).transform
+	var image := Image.create_empty(LAMPS.size() * 8, 8, false, Image.FORMAT_RGB8)
+	for n in LAMPS.size():
+		var lamp: MeshInstance3D = bike.find_child(LAMPS[n], true, false)
+		image.fill_rect(Rect2i(n * 8, 0, 8, 8), (lamp.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color)
+	var texture := ImageTexture.create_from_image(image)
+	_glass[model] = {
+		"back": _glass_part(bike, LAMPS.slice(1), texture, Transform3D()).glass,
+		"front": _glass_part(bike, LAMPS.slice(0, 1), texture, Transform3D()).glass,
+		"halo": _glass_part(bike, LAMPS, texture, front).halo,
+	}
+	bike.free()
+	return _glass[model]
+
+
+## `front` là chỗ của ghi đông, cho đèn trước.
+static func _glass_part(bike: Node3D, names: Array, texture: Texture2D, front: Transform3D) -> Dictionary:
+	var mesh := ArrayMesh.new()
+	for name: String in names:
+		var lamp: MeshInstance3D = bike.find_child(name, true, false)
+		var a := lamp.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uvs := PackedVector2Array()
+		uvs.resize(points.size())
+		uvs.fill(Vector2((LAMPS.find(name) + 0.5) / LAMPS.size(), 0.5))
+		a[Mesh.ARRAY_VERTEX] = (front if name == LAMPS[0] else Transform3D()) * lamp.transform * points
+		a[Mesh.ARRAY_TEX_UV] = uvs
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var material := StandardMaterial3D.new()
+		material.resource_name = name
+		material.albedo_texture = texture
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	var holder := Node3D.new()
+	var source := MeshInstance3D.new()
+	source.name = "Lamps"
+	source.mesh = mesh
+	holder.add_child(source)
+	var made := CarLamps.prepare(holder)
+	holder.free()
+	return made

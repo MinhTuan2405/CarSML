@@ -26,6 +26,16 @@ const BUILDS_PER_FRAME := 1
 const SAME_LANE := 0.4
 const LOOK_AHEAD := 200.0
 
+## Thân va chạm của một xe, giữ sẵn các phần của nó: có hơn hai trăm xe nên mỗi khung hình không tìm lại từng node.
+class Shell extends StaticBody3D:
+	var shape := CollisionShape3D.new()
+	## `CarModel` hoặc `BikeModel`; null là chưa có hình.
+	var model: Node3D
+	var bike := false
+	## Khung hình cuối cùng xe này còn trong lõi.
+	var seen := 0
+
+
 var running := true
 ## Xe người chơi, để các xe khác nhường và tránh. main.gd gán.
 var player: Node3D
@@ -51,9 +61,10 @@ var _tick := 0.05
 var _late := 0.0
 var _clock := 0.0
 var _seed := 0
-## Thân xe đang dùng: id -> StaticBody3D; các thân đang rảnh; hình đang rảnh theo loại.
+var _frame := 0
+## Thân xe đang dùng: id -> Shell; các thân đang rảnh; hình đang rảnh theo loại.
 var _bodies := {}
-var _idle: Array[StaticBody3D] = []
+var _idle: Array[Shell] = []
 var _models := {}
 
 
@@ -99,13 +110,12 @@ func _wanted_bikes() -> int:
 func _add_body() -> void:
 	# Không dùng AnimatableBody3D: nó làm Jolt thức ở mọi nhịp và chia việc cho mọi luồng dù không có gì để giải (V02-09). Xe
 	# người chơi chỉ dò hình dạng, không cần vận tốc của vật; không có vật rắn nào trong cảnh bị xe này đẩy.
-	var body := StaticBody3D.new()
+	var body := Shell.new()
 	body.collision_layer = Layers.SOLID
 	body.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.disabled = true
-	body.add_child(shape)
+	body.shape.shape = BoxShape3D.new()
+	body.shape.disabled = true
+	body.add_child(body.shape)
 	body.visible = false
 	add_child(body)
 	_idle.append(body)
@@ -187,34 +197,42 @@ func _tell_player() -> void:
 func _draw(blend: float, delta: float, builds: int) -> void:
 	var eye := player.global_position if player else _path.at(_path.start, 0.0)
 	var now: Dictionary = core.call("near", eye, INF, blend)
+	# Lấy ra biến có kiểu một lần: đọc từ Dictionary ở mỗi xe thì tốn gấp mấy lần.
 	var ids: PackedInt32Array = now.ids
-	var gone := _bodies.duplicate()
+	var kinds: PackedInt32Array = now.kinds
+	var places: Array[Transform3D] = now.at
+	var speeds: PackedFloat32Array = now.speeds
+	var bends: PackedFloat32Array = now.bends
+	var lamps: PackedInt32Array = now.lamps
 	var dark := is_dark()
 	var lit := []
+	_frame += 1
 	for i in ids.size():
 		var id := ids[i]
-		gone.erase(id)
-		var body: StaticBody3D = _bodies.get(id)
+		var body: Shell = _bodies.get(id)
 		if body == null:
-			body = _take(id, now.kinds[i])
-		var at: Transform3D = now.at[i]
-		body.transform = at
+			body = _take(id, kinds[i])
+		body.seen = _frame
+		var at := places[i]
 		var distance := eye.distance_to(at.origin)
-		var shape: CollisionShape3D = body.get_child(0)
-		if shape.disabled != (distance > SOLID_RANGE):
-			shape.disabled = distance > SOLID_RANGE
-		if body.get_child_count() == 1:
+		var solid := distance <= SOLID_RANGE
+		if body.shape.disabled == solid:
+			body.shape.disabled = not solid
+		body.transform = at
+		if body.model == null:
 			if distance > SEEN or builds <= 0:
 				continue
 			builds -= int(_dress(body))
-		if _kinds[now.kinds[i]].bike:
-			body.get_child(1).ride(now.speeds[i], now.bends[i], delta)
-		body.get_child(1).show_at(distance, now.speeds[i] * delta)
-		body.get_child(1).lamps.show_lamps(now.lamps[i], dark)
+		if body.bike:
+			body.model.ride(speeds[i], bends[i], delta, distance)
+		body.model.show_at(distance, speeds[i] * delta)
+		body.model.lamps.show_lamps(lamps[i], dark)
 		if dark and distance < CarBeams.NEAR:
 			lit.append([distance, id, body, size_of(id).z / 2])
-	for id: int in gone:
-		_release(id)
+	if _bodies.size() > ids.size():
+		for id: int in _bodies.keys():
+			if _bodies[id].seen != _frame:
+				_release(id)
 	if dark and beams.get_parent() == null:
 		get_parent().add_child(beams)
 	beams.follow(lit, delta)
@@ -226,14 +244,14 @@ func is_dark() -> bool:
 	return sky != null and sky.is_night()
 
 
-func _take(id: int, kind: int) -> StaticBody3D:
+func _take(id: int, kind: int) -> Shell:
 	if _idle.is_empty():
 		_add_body()
-	var body: StaticBody3D = _idle.pop_back()
+	var body: Shell = _idle.pop_back()
 	var size: Vector3 = _kinds[kind].size
-	var shape: CollisionShape3D = body.get_child(0)
-	shape.shape.size = size - Vector3(0, CLEARANCE, 0)
-	shape.position.y = (size.y + CLEARANCE) / 2
+	body.shape.shape.size = size - Vector3(0, CLEARANCE, 0)
+	body.shape.position.y = (size.y + CLEARANCE) / 2
+	body.bike = _kinds[kind].bike
 	body.set_meta("kind", kind)
 	body.set_meta("id", id)
 	body.visible = true
@@ -242,28 +260,28 @@ func _take(id: int, kind: int) -> StaticBody3D:
 
 
 ## Gắn hình cho xe; trả true khi phải dựng mới.
-func _dress(body: StaticBody3D) -> bool:
+func _dress(body: Shell) -> bool:
 	var kind: int = body.get_meta("kind")
 	var idle: Array = _models.get(kind, [])
 	var fresh := idle.is_empty()
-	var bike: bool = _kinds[kind].bike
-	var model: Node3D = (BikeModel.new(_kinds[kind]) if bike else CarModel.new(_kinds[kind])) if fresh else idle.pop_back()
-	if bike:
+	var model: Node3D = (BikeModel.new(_kinds[kind]) if body.bike else CarModel.new(_kinds[kind])) if fresh else idle.pop_back()
+	if body.bike:
 		model.dress(hash([_seed, body.get_meta("id")]))
 	body.add_child(model)
+	body.model = model
 	# Mức đồ họa có thể đã đổi trong lúc hình này nằm chờ.
 	Lod.refresh(model)
 	return fresh
 
 
 func _release(id: int) -> void:
-	var body: StaticBody3D = _bodies[id]
+	var body: Shell = _bodies[id]
 	_bodies.erase(id)
-	if body.get_child_count() > 1:
-		var model := body.get_child(1)
-		body.remove_child(model)
-		_models.get_or_add(body.get_meta("kind"), []).append(model)
-	body.get_child(0).disabled = true
+	if body.model:
+		body.remove_child(body.model)
+		_models.get_or_add(body.get_meta("kind"), []).append(body.model)
+		body.model = null
+	body.shape.disabled = true
 	body.visible = false
 	_idle.append(body)
 
