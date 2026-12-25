@@ -11,6 +11,9 @@ màu được đối chiếu ngày 2026-12-25 (ticket V05-01) với **bản màu
 Ngày 2026-12-25 tìm trên Công báo các văn bản ban hành từ 01/11/2024 không thấy văn bản nào sửa hay thay QCVN 41:2024/BGTVT; QCVN 41:2026/BXD
 vẫn là **dự thảo**. Có bản mới thì phải đối chiếu lại.
 
+`standard_numbers.json` là danh sách số hiệu biển có trong quy chuẩn (180 số ba chữ số, đếm bằng `tools/laws/count_signs.py`, không tách biến thể a, b, c), để màn hình
+Thư viện biển nói đúng còn thiếu bao nhiêu.
+
 ## Mã biển
 
 CÓ là mọi trường đã đối chiếu với văn bản gốc. CHƯA là còn ít nhất một trường chưa đối chiếu hoặc game làm khác quy chuẩn, ghi ở `unverified` của biển

@@ -25,6 +25,7 @@ const Updater := preload("res://update/updater.gd")
 const TripSave := preload("res://system/trip_save.gd")
 const ConfirmBox := preload("res://ui/confirm_box.gd")
 const RouteMenu := preload("res://ui/route_menu.gd")
+const LawMenu := preload("res://ui/law_menu.gd")
 const LoadingCover := preload("res://ui/loading_cover.gd")
 const LessonsMenu := preload("res://ui/lessons_menu.gd")
 const LessonResult := preload("res://ui/lesson_result.gd")
@@ -217,6 +218,10 @@ func act(action: String) -> void:
 		"restart":
 			world.restart()
 			_resume()
+		"laws":
+			var menu := LawMenu.new()
+			menu.chosen.connect(act)
+			_open(menu)
 		"settings":
 			_open_settings()
 		"controls":

@@ -71,6 +71,7 @@ func _screens() -> void:
 		await _wheel_states(tag)
 		_shell.act("back")
 		_shell.act("back")
+		await _law_states(tag)
 		_shell.act("new_trip")
 		await _wait(0.5)
 		await _save("dang_lai" + tag)
@@ -103,6 +104,34 @@ func _screens() -> void:
 		u.version = ""
 		u._go(Updater.State.IDLE)
 	get_window().size = Vector2i(1920, 1080)
+
+
+## Luật và biển báo (V05-02): một hành vi ở hai ngày, cuộn xuống câu sửa đổi, ngày không có dữ liệu, dòng chưa đối chiếu; rồi thư viện biển.
+func _law_states(tag: String) -> void:
+	_shell.act("laws")
+	var menu: Control = _shell.screens[-1]
+	menu.lookup.pick("di_vao_duong_cam")
+	for day: String in ["2026-08-14", "2026-08-15", "2024-12-31"]:
+		Settings.set_value("law_date", day)
+		menu.lookup.show_day()
+		await _save("luat_" + day.replace("-", "_") + tag)
+	Settings.set_value("law_date", "2026-08-15")
+	menu.lookup.show_day()
+	await _wait(0.1)
+	menu.lookup.pane.scroll_vertical = 100000
+	menu.lookup.pane.grab_focus()
+	await _save("luat_sua_doi" + tag)
+	menu.lookup.pick("ap_dung")
+	await _save("luat_ap_dung" + tag)
+	Settings.set_value("law_date", "")
+	menu.show_tab("sign_tab")
+	menu.focus_first()
+	for shot: Array in [["bien_danh_sach", "", "P.102"], ["bien_da_doi_chieu", "cam re trai", "P.123a"], ["bien_con_mo", "", "IE.452"], ["bien_khong_thay", "xe buýt", ""]]:
+		menu.signs.search.text = shot[1]
+		menu.signs.code = shot[2]
+		menu.signs.refresh()
+		await _save(shot[0] + tag)
+	_shell.act("back")
 
 
 ## Màn hình cân chỉnh vô lăng (V06-04): chưa có gì, rồi với bộ thiết bị giả đã cân chỉnh, rồi đang chờ đạp phanh.

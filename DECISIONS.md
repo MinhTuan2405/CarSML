@@ -728,7 +728,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Chỉ trích từ toàn văn tải ở nguồn chính thức** (Công báo, Cổng thông tin điện tử Chính phủ); báo và trang tra cứu chỉ dùng để biết số hiệu. Câu trích, mức tiền, điểm trừ do script cắt và đọc từ văn bản đã tải rồi so lại,
   không gõ tay, vì gõ lại một bảng 54 mức phạt thế nào cũng lệch một số.
 - **File tải về và toàn văn không vào repo**: `data/` được chép ra cạnh exe, và `scripts/package.sh` chỉ nhận `.json`, `.toml`, `README.md` trong `data/`. `sources.json` giữ URL, giờ tải, SHA-256 để tải lại và so.
-  Cũng vì thế script dựng bảng nằm ở `.scratch/V05-01/tools/`, chưa có chỗ trong repo: muốn giữ lâu dài thì chuyển vào `tools/laws/` ở một ticket được sửa `tools/`.
+  Script dựng bảng nằm ở `tools/laws/` từ V05-02.
 - **Mỗi mức phạt một dòng có khoảng hiệu lực riêng**. Điểm bị Nghị định 238/2026 thêm cụm từ có hai dòng (đến 14/08/2026 và từ 15/08/2026) dù mức tiền không đổi, để V05-02 chọn theo ngày mà không phải biết lịch sử sửa đổi.
   Dòng sau giữ câu gốc và thêm câu sửa nguyên văn (`amendment`): không có văn bản hợp nhất chính thức của hai nghị định, và tự ghép câu rồi gọi là trích dẫn là bịa nguồn.
 - **`da_doi_chieu` chỉ khi đã đọc đúng điều khoản đó**. Thứ đã tìm mà không thấy (sai số thiết bị đo tốc độ) cũng là một dòng `chua_doi_chieu`, để người làm V05-03 không tự đặt một số rồi coi là luật.
@@ -737,6 +737,17 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Biển báo: chỉ sửa trường đối chiếu**. Tám mã lên `da_doi_chieu` sau khi so màu và hình với bản màu của quy chuẩn. `R.301g`, `R.301h` theo Phụ lục D, vì Phụ lục M của chính quy chuẩn ghi lệch tên hai hình này. `R.122` giữ
   `chua_doi_chieu` vì Bảng 1 Điều 12 (600 mm) và hình ở Phụ lục M (700 mm) của quy chuẩn không khớp nhau; game theo Bảng 1.
 - **Không sửa số nào trong game ở ticket này**. Chỗ game khác luật ghi ở `data/laws/vietnam/game_numbers.json` và STATUS để mở ticket.
+
+## 2026-12-25: Bộ đọc luật và màn hình Luật và biển báo (V05-02)
+
+- **Một dòng sai thì từ chối cả bảng**. Bộ kiểm chạy mỗi lần đọc, không chỉ trong test: bảng luật nửa đúng nửa sai mà vẫn áp phạt thì tệ hơn là nói không tra được.
+- **`Rule` không cho đọc thẳng mức tiền**, phải hỏi `penalty()`, và hàm đó trả `None` với dòng `chua_doi_chieu`. V05-03 không thể vô ý phạt theo dòng chưa đối chiếu, kể cả khi có người điền sẵn số tiền.
+- **Ngày không có dữ liệu là một câu trả lời riêng** (`NoAnswer::NoData`), khác với "có luật nhưng không dòng nào nói về nơi này" (danh sách rỗng). Không bao giờ lấy tạm bản của ngày khác.
+- **`params.carriageway` thêm vào bốn dòng tốc độ mặc định**: hai dòng của khu đông dân cư (và hai dòng ngoài khu) trước đó chỉ khác nhau ở chữ trong `context`, nên máy không chọn được. Bộ kiểm coi đó là xung đột.
+- **Ngày áp dụng luật là một cài đặt có lưu, rỗng nghĩa là theo ngày của máy**. V05-03 đọc `Settings.law_day()`. Đổi ở màn hình Luật và biển báo, không ở màn hình chọn tuyến.
+- **Hai câu trích để riêng** khi một điểm bị sửa, vì chưa có bản hợp nhất chính thức. `context`, `trigger`, `exceptions`, `effect` là lời tóm tắt của dự án nên hiện dưới nhãn "Cách trò chơi hiểu"; `evidence` chỉ dành cho V05-03 nên không hiện.
+- **Hình biển trong menu vẽ từ đúng lưới của biển ngoài đường** (`Face.draw`, cùng tấm ảnh), làm phẳng bằng `sign_picture.gdshader`. Không có bộ hình thứ hai để lệch nhau.
+- **Thư viện nói rõ mình thiếu**: số hiệu trong quy chuẩn được đếm bằng máy vào `standard_numbers.json`, câu trên màn hình tính từ hai file dữ liệu.
 
 ## 2026-12-25: Sân tập và bài cơ bản (V06-01)
 

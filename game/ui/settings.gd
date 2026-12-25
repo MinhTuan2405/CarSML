@@ -36,6 +36,8 @@ const SCHEMA := {
 	"pad_dead_zone": {"default": 0.12, "min": 0.0, "max": 0.4},
 	"pad_steer_curve": {"default": 1.7, "min": 1.0, "max": 3.0},
 	"pad_rumble": {"default": true},
+	# V05-02: ngày áp dụng luật, "YYYY-MM-DD"; rỗng là theo ngày của máy. Đổi ở ui/law_lookup.gd, đọc bằng `law_day()`.
+	"law_date": {"default": "", "date": true},
 	# HUD lúc lái (V04-11); đổi bằng phím `toggle_hud`.
 	"hud": {"default": true},
 }
@@ -178,6 +180,12 @@ func fps_limit() -> int:
 	return int(value("fps_limit"))
 
 
+## Ngày mà luật trong game đang áp dụng.
+func law_day() -> String:
+	var picked: String = value("law_date")
+	return picked if picked != "" else Time.get_date_string_from_system()
+
+
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not _started or key == null or not key.pressed or key.echo:
@@ -252,6 +260,8 @@ static func _valid(key: String, v: Variant) -> bool:
 	var rule: Dictionary = SCHEMA[key]
 	if typeof(v) != typeof(rule.default):
 		return false
+	if rule.has("date"):
+		return v == "" or ClassDB.instantiate("CarSmlLaw").call("is_date", v)
 	if rule.has("options"):
 		return v in rule.options
 	if rule.has("min"):

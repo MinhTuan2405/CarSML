@@ -93,6 +93,21 @@ func _check_roads() -> void:
 	_check("roads_ground_height", snappedf(roads.call("ground_height", Vector3(100, 0, 150)), 0.001), -1.5)
 	_check_signs(roads)
 	_check_route(roads)
+	_check_law()
+
+
+## Bộ đọc luật qua cầu nối.
+func _check_law() -> void:
+	var law: Object = ClassDB.instantiate("CarSmlLaw")
+	_check("law_before_load", law.call("find", "qua_toc_do", "o_to_con", "2026-01-01").error, "no_table")
+	_check("law_load", law.call("load"), PackedStringArray())
+	_check("law_dates", [law.call("is_date", law.call("checked_on")), law.call("is_date", "2026-02-30"), law.call("shift", "2028-01-31", 1, 1), law.call("shift", "x", 0, 1)], [true, false, "2028-03-01", ""])
+	var days: PackedStringArray = law.call("days_of_change")
+	_check("law_days_of_change", days.size() >= 2, true)
+	_check("law_behaviours", "qua_toc_do" in law.call("behaviours", "o_to_con"), true)
+	var found: Dictionary = law.call("find", "qua_toc_do", "o_to_con", days[-1])
+	_check("law_find", [found.error, found.rules[0].has_all(["description", "source", "quote", "url", "verified", "penalty"]), found.rules[0].penalty.fine_min > 0], ["", true, true])
+	_check("law_find_no_answer", [law.call("find", "qua_toc_do", "o_to_con", "2020-01-01").error, law.call("find", "bay", "o_to_con", days[-1]).error], ["no_data", "unknown"])
 
 
 ## Biển và đèn tín hiệu qua cầu nối.
