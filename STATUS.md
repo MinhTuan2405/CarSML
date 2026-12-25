@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V05-01, V06-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V05-01, V05-06, V06-04.
 
 ## Đã kiểm chứng
 
@@ -64,6 +64,7 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Hỗ trợ sang số: chỉ giữ W là đi, dừng rồi giữ S là lùi; tắt thì theo luật cũ và có câu nhắc | `--drive-test controls` | PASS |
 | Giữ hết phím lái ở 60, 100, 150 km/h, độ nhạy 1 và 2, phải 4 giây rồi trái 4 giây | `--drive-test controls`, trên bãi phẳng | PASS: đầu xe lệch hướng chạy nhiều nhất 2.3 độ, không quay đầu |
 | Biển báo (V03-04, V04-07): 46 mã, 24 mã đối chiếu đủ với QCVN 41:2024/BGTVT; mọi chỗ khai biển có đủ tấm, quay về xe tới, cách mép đường ít nhất 0,5 m, đủ độ cao, người lái nhìn thấy | `cargo test -p carsml-core --test signs`; `--drive-test signs`. Ca âm: biển quay ngược, biển lấn đường | PASS; hai ca âm FAIL đúng |
+| Bốn biển V05-06 (`R.420`, `R.421`, `R.306`, `P.121`): 50 mã, 35 đã đối chiếu; ba mã đầu đứng trên tuyến, `P.121` chỉ ở thư viện; `IE.474` ở bên phải cao tốc, trước lối ra | `cargo test -p carsml-core --test signs`; `--drive-test hnhp_signs`; `tools/shoot.sh signs`, đã mở ảnh xem và đặt cạnh bản màu của quy chuẩn | PASS. Ở 1080p mức Thấp, `IE.474` cách 80 m thấy biển và mũi tên nhưng chữ mờ |
 | Đèn tín hiệu: dò cả chu kỳ không có hai hướng cắt nhau cùng xanh; mở lại chuyến đã lưu thì đèn đúng pha | `cargo test -p carsml-core signals`, `--test signs`; `--drive-test net_trip` | PASS |
 | Tài xế máy dừng ở vạch khi đèn đỏ, đi khi xanh, qua ba lượt nút có đèn (ngã tư, ngã ba, ngã tư) | `--drive-test net_straight`, `net_left`, `net_merge`. Ca âm: tài xế không nhìn đèn | PASS: chờ đỏ khoảng 43 giây, không lần nào vượt; ca âm vượt đỏ hai lần, FAIL đúng |
 | Cây ven đường không mọc trên đường khác của mạng, cả ba tuyến của `thu_nut_giao`; cảnh cao tốc mẫu không đổi | `--drive-test signs` (`no_tree_on_any_road`); so ảnh `tools/shoot.sh` trước và sau | PASS; trước khi sửa thì FAIL với 128 cây trên tuyến `di_thang` |
@@ -374,9 +375,8 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Lỗi và hạn chế còn lại
 
-- **Game khác luật ở ba chỗ, V05-01 tìm ra, chưa sửa** (chi tiết ở `data/laws/vietnam/game_numbers.json`): (1) xe do máy lái bám xe trước gần hơn Bảng 3 của Thông tư 38/2024 từ 60 km/h trở lên (sedan, tài xế thường: 38 m ở
-  100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng; (3) thư viện biển chưa có R.420, R.421 (khu đông dân cư), R.306 (tốc độ tối thiểu),
-  P.121 (cự ly tối thiểu), nên giới hạn 50 và 60 km/h trong phố chỉ dựa vào biển P.127. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
+- **Game khác luật ở hai chỗ, V05-01 tìm ra, chưa sửa** (chi tiết ở `data/laws/vietnam/game_numbers.json`): (1) xe do máy lái bám xe trước gần hơn Bảng 3 của Thông tư 38/2024 từ 60 km/h trở lên (sedan, tài xế thường: 38 m ở
+  100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
 - **Giao thông đông vẫn còn hai lỗi hiếm trong lõi**, tầng sâu của V04-08 tìm ra (dải seed 20000, 3 trên 300 lượt hỏng), có từ trước ticket đó và chưa sửa. (1) Xe buýt rẽ trái đè lên xe máy rẽ phải khi cả hai
   cùng vào `pho_2`, ở tuyến đang chơi với 130 ô tô và 210 xe máy, giây 1133: `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 20000`. (2) Nút không đèn khóa cứng ở `thu_chi_duong` với 90 ô tô và 130 xe máy:
   cùng lệnh với seed 20006 và 20016. Mật độ game (90 và 130 trên tuyến đang chơi) thì cả 25 seed từ 20000 đều đạt.
@@ -414,8 +414,9 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
-- Biển báo (V03-04, đối chiếu lại ở V05-01): 14 trong 46 mã còn điều chưa đối chiếu hoặc game vẽ khác quy chuẩn (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu đã
+- Biển báo (V03-04, đối chiếu lại ở V05-01): 15 trong 50 mã (thêm bốn mã ở V05-06) còn điều chưa đối chiếu hoặc game vẽ khác quy chuẩn (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu đã
   so với bản màu của quy chuẩn; mã sRGB vẫn là số ước vì quy chuẩn chỉ gọi tên màu. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.
+  Thư viện chưa có R.307 "Hết tốc độ tối thiểu". Chiều về phố trên `duong_ngoai` sau nút đường dẫn chưa có P.127 ghi 60 cho tới chỗ có `R.420`.
 - Đèn tín hiệu: chưa có chế độ nháy vàng, đèn cho người đi bộ.
 - Mạng đường (V03-02): chưa có vòng xuyến. Kích thước vạch, ngưỡng bán kính, độ dốc là số ước. Hai đường khác mức chỉ được kiểm tĩnh không, chưa dựng cầu và trụ. Mũi tên
   chỉ hướng trên mặt đường chưa có. Cảnh hai bên của mạng thử rải theo tuyến đang chọn, nên đoạn ngoài tuyến không có cây, cọc.
