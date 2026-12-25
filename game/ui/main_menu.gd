@@ -40,7 +40,7 @@ func _init(updater: Node) -> void:
 	add_child(side)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 18)
+	column.add_theme_constant_override("separation", 12)
 	side.add_child(column)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
@@ -48,7 +48,7 @@ func _init(updater: Node) -> void:
 	head.add_child(Look.label(Texts.t("game"), 52))
 	column.add_child(head)
 	column.add_child(Look.label(Texts.t("tagline"), 22, Look.MUTED))
-	_space(column, 60)
+	_space(column, 30)
 	for item: String in ["continue", "start", "learn", "laws", "settings", "keys", "quit"]:
 		var button := MenuButton_.new(item, Texts.t(item), item in ["continue", "start"])
 		button.pressed.connect(chosen.emit.bind(item))
