@@ -18,8 +18,9 @@ use std::sync::Arc;
 /// gì. Hơn ba chu kỳ của nút có đèn dài nhất (`stuck_is_longer_than_three_light_cycles`), nên đứng chờ đèn, chờ lượt, kể cả lỡ một hai lượt đều chưa
 /// phải kẹt. Không đòi thêm "nút không có xe nào qua": một làn đứng mãi trong khi các hướng khác vẫn đi cũng là kẹt (lỗi seed 9113).
 pub const STUCK: f64 = 240.0;
-/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt. Mức Ùn tắc thì không áp
-/// (`Audit::jammed`): hàng xe dài tới đó là đúng ý mức ấy, chỉ `STUCK` mới là lỗi.
+/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt. Ở hai mức đông nhất của game
+/// (`Audit::jammed`) thì đếm riêng cho từng làn: qua nhiều hàng chờ dài mới tới nơi là đúng ý mức ấy, còn một hàng dài hết phố ngang, chừng 25 xe, mà
+/// mỗi chu kỳ đèn (56 giây) đi được một xe thì cũng phải hết trong chừng này.
 const LONGEST_TRIP: f64 = 1500.0;
 
 pub fn spec() -> Spec {
@@ -126,7 +127,7 @@ pub struct Audit {
     pub outer: (usize, usize),
     /// Số lượt xe máy đứng chờ trên đường nhiều làn, tính theo nhịp: tất cả, và đứng nối đuôi ngay sau một ô tô.
     pub queued: (usize, usize),
-    /// Đang kiểm mức Ùn tắc: không áp `LONGEST_TRIP`.
+    /// Đang kiểm mức Giờ cao điểm hay Ùn tắc: `LONGEST_TRIP` tính cho từng làn, không cho cả chuyến.
     pub jammed: bool,
 }
 
@@ -137,7 +138,7 @@ impl Audit {
     /// Bộ kiểm cho một mức mật độ của game.
     pub fn at_level(level: &str) -> Self {
         Self {
-            jammed: level == "un_tac",
+            jammed: matches!(level, "cao_diem" | "un_tac"),
             ..Self::default()
         }
     }
@@ -384,11 +385,17 @@ impl Audit {
                 place(t, car)
             ));
         }
-        if !self.jammed
-            && time - old.since > LONGEST_TRIP
-            && time - TICK - old.since <= LONGEST_TRIP
-        {
-            self.blame(format!("{time:.1}s: xe {} đi mãi không tới", car.id));
+        let since = if self.jammed && car.path != old.path {
+            time
+        } else {
+            old.since
+        };
+        if time - since > LONGEST_TRIP && time - TICK - since <= LONGEST_TRIP {
+            self.blame(format!(
+                "{time:.1}s: xe {} đi mãi không tới, {}",
+                car.id,
+                place(t, car)
+            ));
         }
         Seen {
             at,
@@ -396,7 +403,7 @@ impl Audit {
             v: car.v,
             path: car.path,
             front,
-            since: old.since,
+            since,
             rest,
             crossed_line,
             signal,
