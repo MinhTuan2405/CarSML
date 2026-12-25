@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V05-01, V05-06, V06-01, V06-04.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-06, V04-07, V04-08, V04-11, V05-01, V05-06, V06-01, V06-04.
 
 ## Đã kiểm chứng
 
@@ -46,6 +46,8 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau 
 | Hình người và xe máy trên phố mẫu | `tools/shoot.sh people`, 24 ảnh (có cận mặt đủ 8 người), đã mở xem và đặt cạnh `concept-01.png` | Đạt; nhìn sát thì tóc còn là khối cứng |
 | Bộ test gọn, bám yêu cầu (V04-08): mỗi bài ghi yêu cầu nó bảo vệ, ba tầng, bảng thời gian ở cuối | `scripts/test.sh` đo xen kẽ ba lượt với bản trước; số giữa. Lỗi cấy: báo cáo của ticket | PASS: `test.sh` từ 1.985 xuống 1.505 giây CPU, 209 xuống 157 giây thật; `cargo test` từ 485 xuống 110 giây CPU; `--quick` 17 giây. Lỗi cấy nào cũng có bài đỏ |
 | Bảng quy định giao thông (V05-01): 117 dòng ở `data/laws/vietnam/`, mỗi dòng có văn bản, điều khoản, hiệu lực, câu trích, URL nguồn chính thức; 46 mã biển so lại với bản màu của QCVN 41:2024 | Script dựng bảng cắt từng câu trích từ toàn văn đã tải và dừng nếu câu không có trong văn bản; mức tiền đọc từ câu đầu của khoản, điểm trừ từ khoản 16 Điều 6; `uv run tools/signs/draw_atlas.py --check` | 113 dòng đã đối chiếu, 4 chưa (lý do ghi ở từng dòng). Biển: 32 mã đã đối chiếu, 14 chưa. Nghị định 238/2026/NĐ-CP có thật, hiệu lực 15/08/2026, không đổi mức tiền hay điểm trừ của ô tô trong bảng |
+| HUD lúc lái (V04-11): giới hạn tốc độ đúng ở hai bên cả 10 chỗ đổi trên tuyến đang chơi và đổi trong một nhịp hỏi khi xe chạy qua; ba cảnh báo bật tắt theo trạng thái thật; thẻ phím mờ rồi hiện lại; ghế lái không lặp táp-lô; Tab ẩn hết trừ câu báo; các phần không đè nhau, không vào vùng nhìn đường | `--drive-test hnhp_hud`, `controls`, `gamepad_parts`; `--menu-test controls` | PASS |
+| Hình HUD: ghế lái và sau xe, ở 1920x1080, 1280x720, 960x540; ngày có và không có thẻ phím, đêm có hai cảnh báo; thẻ số sàn, tay cầm; HUD tắt | `tools/shoot.sh hud`, 22 ảnh, đã mở xem | Đạt: không cắt, không tràn |
 | Test báo lỗi khi hỏng thật | Bỏ DLL khỏi bản Windows; để lệch version | Cả hai FAIL, thoát 1 |
 | Vật lý xe trong lõi | `cargo test -p carsml-core`, số đo ở dưới | Đạt |
 | Hệ thống treo và lốp (mục 18): treo, chuyển tải, đường ướt, dốc, gờ, rơi 0,5 m, lăn xuống taluy | `cargo test -p carsml-core --test suspension` | Đạt |
@@ -348,6 +350,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa kiểm chứng
 
+- HUD (V04-11): chưa có người ngồi lái thử. 12 giây rồi mờ và 45 giây đứng yên rồi hiện lại là số `[ước]`; FPS sau thay đổi chưa đo.
 - Luật (V05-01): chưa đọc ý nghĩa từng loại vạch kẻ đường (QCVN 41:2024 Phụ lục G), Điều 47 Nghị định 168/2024 (xử phạt qua thiết bị kỹ thuật), Luật Đường bộ 35/2024; không tìm thấy quy định về sai số thiết bị đo tốc độ và
   thời gian đèn vàng. `vbpl.vn`, `moc.gov.vn`, `tieuchuan.vsqi.gov.vn` không vào được từ máy dựng, nên việc tìm văn bản sửa đổi chỉ dựa vào Công báo. Chưa có người có chuyên môn pháp luật xem bảng.
 - **Bài tập (V06-01) chưa có người lái thử**: mới có tài xế máy. Mức khó, câu hướng dẫn, mức cho phép có hợp lý không thì phải người chơi mới biết. "Khởi hành êm" chưa đo độ giật. FPS trong sân chưa đo.
