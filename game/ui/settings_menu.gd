@@ -81,6 +81,7 @@ func _init(updater: Updater, driver: Object) -> void:
 	density.custom_minimum_size.x = CONTROL_WIDTH
 	_show.density = density.refresh
 	_row(Look.label(Texts.t("density"), 25), density)
+	_switch("scenarios")
 	_section("section_update")
 	_switch("check_updates")
 	_check.text = Texts.t("check_now")

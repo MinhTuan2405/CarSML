@@ -98,6 +98,10 @@ func resume() -> bool:
 	# Đồng hồ đèn trước: `resume_at` xếp lại xe trên đường theo đèn lúc đó.
 	_world.signals.time = saved.signal_seconds
 	_world.resume_at(saved.seconds, saved.station, saved.segments)
+	# Dòng xe đúng như lúc lưu, kể cả tình huống đang dở. Không được thì các xe vừa rải quanh xe người chơi là đủ.
+	var other: String = _world.traffic.resume(_core)
+	if other != "":
+		print("[TRIP] Rải lại dòng xe: ", other)
 	distance = saved.distance_m
 	_drive()
 	return true
@@ -123,6 +127,7 @@ func save(wait := true) -> void:
 		"segments": _world.navigator.segments,
 		"vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance,
 		"signal_seconds": _world.signals.time, "density": _world.traffic.level,
+		"traffic": _world.traffic.core,
 	}
 	var error: String = _world.car.save_trip(_core, about, wait)
 	last_usec = Time.get_ticks_usec() - start

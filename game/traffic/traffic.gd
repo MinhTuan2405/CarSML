@@ -13,6 +13,7 @@ const CarModel := preload("res://traffic/car_model.gd")
 const BikeModel := preload("res://traffic/bike_model.gd")
 const CarBeams := preload("res://traffic/car_beams.gd")
 const Walkers := preload("res://traffic/walkers.gd")
+const Parked := preload("res://traffic/parked.gd")
 
 ## Gầm xe cách mặt đường chừng này, m: hộp va chạm bắt đầu từ đó.
 const CLEARANCE := 0.2
@@ -31,6 +32,8 @@ const BUILDS_PER_FRAME := 1
 ## Tài xế máy của bài thử coi là cùng làn khi hai thân xe cách nhau theo bề ngang dưới mức này, m.
 const SAME_LANE := 0.4
 const LOOK_AHEAD := 200.0
+## Xi nhan của người chơi (`CarLights`) theo cách lõi giao thông ghi.
+const SIGNALS := {"left": -1, "right": 1}
 
 ## Thân va chạm của một xe, giữ sẵn các phần của nó: có hơn hai trăm xe nên mỗi khung hình không tìm lại từng node.
 class Shell extends StaticBody3D:
@@ -57,6 +60,8 @@ var bikes := -1
 var people := -1
 ## Gọi trong `restart` trước khi rải xe, để cảnh chụp ảnh đặt vài xe vào chỗ định trước.
 var staged := Callable()
+## Dựng sẵn một tình huống ở lần `restart` tới: kết quả của `core.scenario_start`. Dùng một lần.
+var rehearsal := {}
 ## Người chơi đã chạm vào xe `id` ở tốc độ tương đối `speed`, m/s.
 signal hit(id: int, speed: float)
 ## Xe máy `id` đã ở trong điểm mù của người chơi quá một giây; `side` -1 là bên trái. Lõi chỉ báo, chưa ai dùng (V04-05, v0.5).
@@ -64,6 +69,8 @@ signal blind_spot(id: int, side: int)
 ## Xe người chơi vừa chạm một người đi bộ: `id`, `at`, `speed` (m/s), `on_crosswalk`, `light` (đèn của xe ở vạch đó, rỗng là không có đèn). Chỉ ghi
 ## lại, không kết luận lỗi của ai (mục 27); người đó đứng lại rồi lùi về mép đường.
 signal struck(what: Dictionary)
+## Tình huống bất ngờ vừa bắt đầu hay vừa xong: `id` (mã đầy đủ trong data/scenarios), `name`, `place`, `ended`.
+signal scenario(what: Dictionary)
 
 var core: RefCounted
 ## Đèn xe rọi mặt đường lúc trời tối. Đứng cạnh node này trong cây chứ không phải con: mỗi con trực tiếp là thân một xe.
@@ -73,6 +80,8 @@ var core_usec := 0
 var draw_usec := 0
 ## Hình người đi bộ, cũng đứng cạnh node này. Thân va chạm của họ là con của node này.
 var walkers: Walkers
+## Xe đỗ trên vỉa hè, cũng đứng cạnh node này.
+var parked: Parked
 var _path: RoadPath
 var _kinds: Array[Dictionary] = []
 var _tick := 0.05
@@ -108,6 +117,8 @@ func _ready() -> void:
 			CarModel.prepare(kind)
 	walkers = Walkers.new(core)
 	walkers.prepare(self)
+	parked = Parked.new(core, _kinds)
+	Settings.changed.connect(_on_setting)
 	_seed = 1 if _is_test() else randi()
 	var most: int = core.call("levels").most if by_level() else 0
 	for i in maxi(most, _path.data.traffic.size()):
@@ -118,6 +129,34 @@ func _ready() -> void:
 static func _is_test() -> bool:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	return load("res://boot.gd").MODES.keys().any(func(flag: String) -> bool: return args.has(flag))
+
+
+## Tình huống tự xảy ra khi chơi theo cài đặt; đường đã đặt số xe riêng (`amount`, `bikes`) thì không, vì đó là bài thử hay ảnh chụp.
+func _wants_scenarios() -> bool:
+	return Settings.value("scenarios") and amount < 0 and bikes < 0
+
+
+func _on_setting(key: String) -> void:
+	if key == "scenarios" and running:
+		core.call("set_scenarios", _wants_scenarios())
+
+
+## Lần `restart` tới dùng seed này, để ra cùng một dòng xe và cùng một tình huống.
+func reseed(number: int) -> void:
+	_seed = number - 1
+
+
+## Đưa mọi xe, mọi người về đúng lúc lưu chuyến (`CarSmlTrip`). Gọi sau `restart`. Không được thì giữ các xe vừa rải, trả lý do.
+func resume(trip: Object) -> String:
+	var error: String = trip.call("restore_traffic", core)
+	if error == "":
+		core.call("set_scenarios", _wants_scenarios())
+		_late = 0.0
+		for id: int in _bodies.keys():
+			_release(id)
+		walkers.restart(_seed)
+		_draw(1.0, 0.0, 1000)
+	return error
 
 
 ## Mạng này có xe theo mức mật độ không.
@@ -183,7 +222,10 @@ func restart() -> void:
 		core.call("set_target", core.call("count"))
 		core.call("set_bikes", 0)
 	core.call("set_people", _wanted_people())
-	core.call("populate")
+	core.call("set_scenarios", _wants_scenarios())
+	if rehearsal.is_empty() or not core.call("rehearse", rehearsal.case, rehearsal.place):
+		core.call("populate")
+	rehearsal = {}
 	walkers.restart(_seed)
 	for id: int in _bodies.keys():
 		_release(id)
@@ -229,6 +271,8 @@ func _process(delta: float) -> void:
 			blind_spot.emit(e.id, e.side)
 		elif e.kind == "struck":
 			struck.emit(e)
+		elif e.kind == "scenario":
+			scenario.emit(e)
 		else:
 			print("[TRAFFIC] xe %d đứng %.0f giây vì %s: %s" % [e.id, e.seconds, e.why, core.call("car", e.id)])
 	from = Time.get_ticks_usec()
@@ -245,6 +289,9 @@ func _tell_player() -> void:
 	core.call("set_sight", CarModel.FAR * far, BikeModel.FAR * far)
 	if player:
 		core.call("set_player", player.global_transform, player.state.get("velocity", Vector3.ZERO), PLAYER_HALF)
+		# Người chơi giả của vài bài thử không có đèn.
+		var lights: Object = player.get("lights")
+		core.call("set_player_signal", SIGNALS.get(lights.state.get("turn", ""), 0) if lights else 0)
 	else:
 		core.call("no_player")
 
@@ -293,6 +340,8 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 	if walkers.get_parent() == null:
 		get_parent().add_child(walkers)
 	walkers.follow(eye, blend, delta, builds)
+	if parked.get_parent() == null:
+		get_parent().add_child(parked)
 	if dark and beams.get_parent() == null:
 		get_parent().add_child(beams)
 	beams.follow(lit, delta)
@@ -364,6 +413,8 @@ func _exit_tree() -> void:
 		beams.free()
 	if walkers and walkers.get_parent() == null:
 		walkers.free()
+	if parked and parked.get_parent() == null:
+		parked.free()
 
 
 ## Các xe trong tầm vẽ: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`; mọi xe trên mạng thì `core.near`.

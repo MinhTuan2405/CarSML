@@ -17,6 +17,7 @@ extends Node
 ## hnhp_drive, hnhp_scene, hnhp_seams, hnhp_trip, hnhp_guide, hnhp_signs  Tuyến đang chơi Hà Nội - Hải Phòng: route_test.gd, route_*_test.gd.
 ## hnhp_lamps  Đèn phanh, xi nhan, đèn ban đêm của xe do máy lái: traffic_lamps_test.gd.
 ## hnhp_hud  HUD lúc lái: giới hạn tốc độ, cảnh báo, thẻ phím, phím bật tắt: hud_test.gd.
+## hnhp_scenarios  Bốn tình huống bất ngờ: người lái chậm 1 giây thoát được, cùng seed cùng diễn biến: scenario_test.gd.
 ## signs  Biển báo, đèn tín hiệu: đủ tấm, đúng hướng, không khuất: signs_test.gd.
 ## poles, poles_ct  Đâm vào từng loại cột, cây ven đường: pole_test.gd.
 ## hill, shifter  Đề-pa lên dốc bằng số sàn; tiếng hộp số và cần số: hill_test.gd, shifter_test.gd.
@@ -51,6 +52,7 @@ const OTHER_TESTS := {
 	"hnhp_scene": "res://dev/route_test.gd", "hnhp_drive": "res://dev/route_test.gd", "hnhp_seams": "res://dev/route_test.gd", "hnhp_trip": "res://dev/route_trip_test.gd", "hnhp_guide": "res://dev/route_guide_test.gd", "hnhp_signs": "res://dev/route_signs_test.gd",
 	"hnhp_traffic": "res://dev/traffic_test.gd", "hnhp_queue": "res://dev/traffic_test.gd", "hnhp_lamps": "res://dev/traffic_lamps_test.gd",
 	"hnhp_hud": "res://dev/hud_test.gd",
+	"hnhp_scenarios": "res://dev/scenario_test.gd",
 }
 const TIME_LIMIT := 200.0
 const HALF_WIDTH := 1.879 / 2
