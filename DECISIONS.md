@@ -902,6 +902,8 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   sạch trước đó lại có người đứng quá 240 giây, nên bỏ.
 - **Xe thấy cả người vừa lên bờ mà còn đứng sát mép bó vỉa** (`sticks_out`), dù lượt qua đường của họ đã xong. Người đứng sâu hơn trên vỉa hè vẫn không chắn xe.
 - **Xe dài định vượt xe máy thì tính phần mũi văng ở cả quãng hai xe đi ngang nhau** (`swing_beside`), không chỉ ở chỗ xe máy đang đứng. Đó là gốc của `thu_nut_giao 80 120 0 119002`: lúc bắt đầu vượt đường còn thẳng, lúc ngang hàng thì đã vào khúc cong.
+- **Người bị chặn, quay lưng lại mà không tìm được chuyến mới, thì đi hết phía đang quay mặt trước rồi mới xét phía kia** (`choose_other_way`). Trước đó lấy quãng dài nhất ở cả hai phía: vỉa hè ngắn thì quãng ấy nằm đúng phía vừa bị chặn, nên người
+  quay đi rồi lại vào chỗ cũ mãi (`dong 151004`).
 
 ## 2026-12-26: Mật độ của các bài lái (V04-12)
 
