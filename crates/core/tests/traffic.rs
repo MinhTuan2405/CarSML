@@ -422,6 +422,48 @@ fn brakes_when_the_player_cuts_in() {
     }
 }
 
+/// Lỗi V04-05: trong game người chơi 60 km/h đâm vào đuôi xe đang chạy rồi bật ra gọn trong một phần sáu mươi giây, giữa hai nhịp của giao thông, nên không
+/// có cú chạm nào được ghi và xe kia chạy tiếp. Thử mọi pha giữa cú chạm và nhịp. Phanh hết sức mà dừng kịp ngay sau đuôi thì không phải là chạm.
+#[test]
+fn a_crash_between_two_ticks_is_still_a_crash() {
+    const FRAME: f64 = 1.0 / 60.0;
+    let run = |behind: f64, crash: bool| {
+        let mut t = empty("thu_nut_giao");
+        let car = put(&mut t, "sedan", ("loi_ra", 1, 60.0), 5.0, "cuoi_loi_ra");
+        t.car_mut(car).unwrap().limit = 5.0;
+        let half = t.body(t.car(car).unwrap()).half_length + 2.48;
+        let (mut s, mut v) = (60.0 - half - behind, 16.8);
+        let mut hits = 0;
+        for frame in 0..180 {
+            let road = &t.net.segments[t.net.segment_index("loi_ra").unwrap()].curve;
+            let tail = road.project(t.body(t.car(car).unwrap()).at, 0.0, 120.0).0 - half;
+            if crash && s + v * FRAME >= tail && v > 0.0 {
+                // Vật lý của game: khung hình này chạm, khung hình sau đã lùi ra.
+                v = -0.5;
+            } else if !crash {
+                let need = v * v / (2.0 * (tail - s - 0.2).max(0.01));
+                v = (v - need.min(9.5) * FRAME).max(0.0);
+            }
+            s += v * FRAME;
+            if frame % 3 == 2 {
+                let me = player_on(&t.net, ("loi_ra", 1, s), 0.0, v);
+                t.step(f64::from(frame + 1) * FRAME, Some(me));
+                let hit = |e: &&Event| matches!(e, Event::Hit { id, .. } if *id == car);
+                hits += t.events().iter().filter(hit).count();
+            }
+            if hits > 0 || v <= 0.0 && frame % 3 == 2 {
+                break;
+            }
+        }
+        (hits, t.car(car).unwrap().v)
+    };
+    for phase in 0..12 {
+        let behind = 6.0 + 0.07 * f64::from(phase);
+        assert_eq!(run(behind, true).0, 1, "cách {behind:.2} m");
+    }
+    assert_eq!(run(22.0, false).0, 0);
+}
+
 #[test]
 fn a_car_hit_by_the_player_stops_then_goes_on() {
     let mut t = empty("thu_nut_giao");

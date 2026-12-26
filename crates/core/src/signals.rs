@@ -6,7 +6,7 @@ use crate::road::Turn;
 /// Nhịp của đồng hồ đèn. Số giây được làm tròn về nhịp này để cộng dồn từ các khung hình lẻ không làm lệch chỗ đổi màu.
 pub const TICKS_PER_SECOND: f64 = 60.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Light {
     Green,
     Yellow,

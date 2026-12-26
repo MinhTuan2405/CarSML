@@ -14,6 +14,7 @@ extends Node
 ##   --benchmark [file.json]  đo FPS trong cabin; thêm --town để đo ở góc phố mẫu
 ##   --town-sample      lái thử ở ngã tư đô thị mẫu, xem dev/town_sample.gd
 ##   --people <test | thư mục ảnh>  kiểm hoặc chụp model người và xe máy, xem dev/people_shots.gd
+##   --scenario <mã> [--seed n]  mở cảnh ngay trước chỗ xảy ra một tình huống bất ngờ (data/scenarios), lái bằng bàn phím; seed khác thì chỗ khác
 ##   --road <mã file> [--route <mã tuyến>]  mở mạng đường khác, thí dụ cao_toc_mau; có chuyến đang lưu thì chuyến đó mở sau
 ## Các bài thử chạy không vsync, không giới hạn FPS.
 
@@ -32,6 +33,7 @@ const MODES := {
 	"--road-view": "res://dev/road_view.gd",
 	"--town-sample": "res://dev/town_sample.gd",
 	"--people": "res://dev/people_shots.gd",
+	"--scenario": "res://dev/scenario_play.gd",
 }
 
 

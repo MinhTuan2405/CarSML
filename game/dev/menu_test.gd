@@ -45,7 +45,7 @@ const OTHER := {
 	"steer_sensitivity": 1.5, "gear_assist": false, "check_updates": false, "density": "dong",
 	"pad_dead_zone": 0.2, "pad_steer_curve": 2.5, "pad_rumble": false,
 	"gearbox": "manual", "aid_clutch": false, "aid_start": false, "aid_stall": false, "aid_hill": false, "aid_shift": true, "hud": false,
-	"law_date": "2026-08-14",
+	"law_date": "2026-08-14", "scenarios": false,
 }
 const SEAT := {"seat_height": 0.03, "seat_forward": 0.05, "seat_recline": -3.0, "head_tilt": 4.0, "GlassL_x": -2.5, "GlassR_y": 3.0}
 const SIZES := [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440)]

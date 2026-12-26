@@ -34,6 +34,8 @@ const SCHEMA := {
 	"check_updates": {"default": true},
 	# V04-04: mức mật độ giao thông, id trong data/traffic/density.toml.
 	"density": {"default": "binh_thuong", "options": ["vang", "thua", "binh_thuong", "dong", "cao_diem", "un_tac"]},
+	# V04-05: tình huống bất ngờ tự xảy ra khi chơi (data/scenarios); đọc ở traffic/traffic.gd.
+	"scenarios": {"default": true},
 	"pad_dead_zone": {"default": 0.12, "min": 0.0, "max": 0.4},
 	"pad_steer_curve": {"default": 1.7, "min": 1.0, "max": 3.0},
 	"pad_rumble": {"default": true},

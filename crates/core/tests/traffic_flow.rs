@@ -5,6 +5,7 @@ mod traffic_common;
 
 use carsml_core::road::curve::flat_distance;
 use carsml_core::traffic::{Detail, Passage, Player, Sight, TICK, Traffic, Why, Zones};
+use traffic_common::people::{kinds, shared_ways};
 use traffic_common::*;
 
 const HNHP: &str = "ha_noi_hai_phong_01";
@@ -222,4 +223,45 @@ fn the_same_drive_gives_the_same_traffic_to_the_last_bit() {
         t.cars().iter().map(state).collect::<Vec<_>>()
     };
     assert_eq!(run(), run());
+}
+
+/// Chụp giữa chừng (có người đi bộ, người chơi đang chạy), ghi ra JSON, nạp vào một dòng xe mới mở rồi chạy tiếp: giống lượt không dừng tới từng bit.
+#[test]
+fn a_saved_moment_goes_on_to_the_last_bit() {
+    let open = |seed: u64| {
+        let mut t = at_level("binh_thuong", seed);
+        t.share_sidewalks(kinds(), shared_ways(HNHP, &t));
+        t.set_people(100);
+        t
+    };
+    let mut whole = open(9);
+    whole.populate(None);
+    let drive = |t: &mut Traffic, ticks: std::ops::Range<i32>| {
+        for i in ticks {
+            let time = f64::from(i) * TICK;
+            let me = player_on(&t.net, ("dai_lo_2", 1, 5.0 + time * 6.0 % 220.0), 0.0, 6.0);
+            t.step(time, Some(me));
+        }
+    };
+    drive(&mut whole, 1..600);
+    let text = serde_json::to_string(&whole.snapshot()).unwrap();
+    println!("ảnh chụp: {} KB", text.len() / 1024);
+    let mut resumed = open(1);
+    resumed.populate(None);
+    resumed
+        .restore(&serde_json::from_str(&text).unwrap())
+        .unwrap();
+    for until in [601, 610, 1200] {
+        let from = if until == 601 {
+            600
+        } else if until == 610 {
+            601
+        } else {
+            610
+        };
+        drive(&mut whole, from..until);
+        drive(&mut resumed, from..until);
+        let now = |t: &Traffic| serde_json::to_string(&t.snapshot()).unwrap();
+        assert!(now(&whole) == now(&resumed), "khác nhau ở nhịp {until}");
+    }
 }

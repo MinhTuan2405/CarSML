@@ -9,6 +9,7 @@ mod roads;
 mod traffic;
 mod traffic_lamps;
 mod traffic_people;
+mod traffic_scenario;
 mod trip;
 mod updater;
 

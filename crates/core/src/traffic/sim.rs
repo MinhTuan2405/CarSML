@@ -9,6 +9,7 @@ use super::junction::Grant;
 use super::lanes::{Change, Wish};
 use super::map::{self, Map, Meeting, PathId, PathKind, Trail};
 use super::player::Player;
+use super::scenario::{Act, Scene};
 use super::sight::{Houses, Sight};
 use super::spawn::Random;
 use super::spec::Spec;
@@ -18,6 +19,7 @@ use crate::road::data::Class;
 use crate::road::{Network, Turn};
 use crate::signals::Light;
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// Độ dài một nhịp, giây mô phỏng.
@@ -36,11 +38,14 @@ const BIKES: u64 = 0x6d6f_746f;
 const AFTER_HIT: f64 = 6.0;
 /// Thân xe người chơi cách dưới mức này (m) là đã chạm: va chạm của game chặn xe trước khi hai hình lún vào nhau.
 const TOUCH: f64 = 0.12;
+/// Người chơi đổi vận tốc hơn mức này trong một nhịp, m/s, thì đã đâm vào vật gì đó `[ước]`: phanh hết sức chỉ đổi 0,5, và 2,0 khi game tụt còn 5 khung
+/// hình mỗi giây.
+const JOLT: f64 = 2.0;
 /// Khoảng chừa lại sau người chơi đang đứng giữa đường, đủ để lách sang làn bên.
 const STANDOFF: f64 = 10.0;
 
 /// Ai đang chiếm chỗ.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Who {
     /// Số thứ tự trong `Traffic::cars`.
     Car(usize),
@@ -54,7 +59,7 @@ pub(super) enum Who {
 }
 
 /// Một chỗ bị chiếm trên một đường: dọc từ `u - half` tới `u + half`, ngang từ `lo` tới `hi` so với tim đường.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(super) struct Slot {
     pub u: f64,
     pub half: f64,
@@ -71,7 +76,7 @@ pub(super) struct Slot {
 }
 
 /// Vì sao xe không chạy được nhanh như muốn.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Why {
     Free,
     /// Sau xe có id này.
@@ -92,6 +97,8 @@ pub enum Why {
     Merge,
     /// Cuối mạng, chờ tới lúc người chơi không nhìn thấy mới đi khỏi.
     Seen,
+    /// Đang đóng vai trong một tình huống (`scenario/`).
+    Scripted,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,9 +118,15 @@ pub enum Event {
         on_crosswalk: bool,
         light: Option<Light>,
     },
+    /// Tình huống bắt đầu hay vừa xong: số thứ tự trong `Book::cases` và `Case::places`.
+    Scenario {
+        case: usize,
+        place: usize,
+        ended: bool,
+    },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Car {
     /// Không đổi suốt đời xe, không dùng lại.
     pub id: u32,
@@ -135,6 +148,7 @@ pub struct Car {
     /// Vượt đèn đỏ. Chỉ để thử bộ kiểm và cho tình huống có chủ đích.
     pub blind: bool,
     /// Không chạy nhanh hơn mức này, m/s; mặc định là không giới hạn.
+    #[serde(with = "super::snapshot::endless")]
     pub limit: f64,
     pub(super) style: Style,
     pub(super) trail: Trail,
@@ -149,7 +163,9 @@ pub struct Car {
     pub(super) held_up: f64,
     /// `held_up` bắt đầu tính từ lúc nào, giây; chưa phải đứng thì là vô cực. So ai chờ lâu hơn thì so số này: đường lớn xanh lâu hơn phố ngang, nên
     /// cùng chờ như nhau mà `held_up` của xe đường lớn lại nhiều hơn.
+    #[serde(with = "super::snapshot::endless")]
     pub(super) held_since: f64,
+    #[serde(with = "super::snapshot::endless")]
     pub(super) hit_until: f64,
     touching: bool,
     /// Thân xe ở nhịp trước.
@@ -169,6 +185,8 @@ pub struct Car {
     pub(super) hold: Hold,
     /// Lần chọn tốc độ gần nhất lo cho chừng này giây.
     pub(super) dt: f64,
+    /// Đang đóng vai trong một tình huống.
+    pub(super) act: Option<Act>,
 }
 
 pub struct Traffic {
@@ -202,7 +220,7 @@ pub struct Traffic {
     pub(super) events: Vec<Event>,
     pub(super) people: People,
     /// Số xe đã đi vào từng đường rẽ.
-    crossed: Vec<u32>,
+    pub(super) crossed: Vec<u32>,
     /// Số xe đã vào mạng và đã rời mạng ở đầu cụt, từ lúc `clear`.
     pub entered: u32,
     pub left: u32,
@@ -214,6 +232,7 @@ pub struct Traffic {
     pub(super) passages: Option<Vec<Passage>>,
     /// `slots` không còn khớp với các xe.
     pub(super) dirty: bool,
+    pub(super) scene: Scene,
 }
 
 /// Thứ gần nhất chắn phía trước.
@@ -267,6 +286,7 @@ impl Traffic {
             flow,
             passages: None,
             dirty: true,
+            scene: Scene::default(),
         }
     }
 
@@ -282,6 +302,10 @@ impl Traffic {
         self.tick = 0;
         self.next_spawn = time;
         self.next_grant = 0;
+        // Id và lịch đổi xe cũng về đầu: chạy lại cùng seed phải trùng với một giao thông vừa mở.
+        self.next_id = 1;
+        self.flow.watched.fill(false);
+        self.flow.next_drop = time;
         self.events.clear();
         self.crossed.fill(0);
         self.player = None;
@@ -289,6 +313,7 @@ impl Traffic {
         (self.entered, self.left) = (0, 0);
         self.dirty = true;
         self.clear_people(seed, time);
+        self.reset_scenes(seed, time);
     }
 
     /// Đặt đồng hồ đèn; đèn được tính lại từ giây này.
@@ -327,7 +352,7 @@ impl Traffic {
         self.index_of(id).map(|i| &mut self.cars[i])
     }
 
-    fn index_of(&self, id: u32) -> Option<usize> {
+    pub(super) fn index_of(&self, id: u32) -> Option<usize> {
         // Id chỉ tăng và xe mới luôn vào cuối danh sách.
         self.cars.binary_search_by_key(&id, |c| c.id).ok()
     }
@@ -374,11 +399,15 @@ impl Traffic {
         self.time = time;
         self.player_was = self.player.map(|p| p.velocity);
         self.player = player;
-        if self.dirty {
+        if std::mem::take(&mut self.dirty) {
             self.fill_slots();
         } else {
             // Từ cuối nhịp trước tới giờ chỉ có người chơi dời đi.
             self.replace_player();
+        }
+        self.direct();
+        if self.dirty {
+            self.fill_slots();
         }
         self.update_details();
         self.watch_gates();
@@ -431,6 +460,7 @@ impl Traffic {
         }
         self.place_player();
         self.place_walkers();
+        self.place_strays();
     }
 
     fn replace_player(&mut self) {
@@ -697,7 +727,7 @@ impl Traffic {
         let (half, half_width) = (self.half(i), self.half_width(i));
         let (v, dt) = (car.v, car.dt);
         let want = self.cruise(i);
-        let mut style = car.style;
+        let mut style = car.eager(car.style);
         let mut best = v + follow::free(&style, v, want) * dt;
         if dt > TICK && v > want {
             // `want` đã là mức ở cuối quãng này, nên phải về tới đó chứ không chỉ bắt đầu chậm.
@@ -717,6 +747,9 @@ impl Traffic {
         };
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
+        }
+        if let Some(speed) = self.acted_speed(i) {
+            limit(speed, Why::Scripted);
         }
         if let Some(room) = self.someone_before(i) {
             limit(follow::stop_within(v, room, style.brake, dt), Why::Walker);
@@ -767,7 +800,8 @@ impl Traffic {
         }
         for front in fronts.into_iter().flatten() {
             style.gap = car.style.gap;
-            if front.slot.who == Who::Player && self.should_stand_off(car) {
+            let standing = front.slot.who == Who::Player || self.is_broken_down(front.slot.who);
+            if standing && self.should_stand_off(car, front.slot.who) {
                 style.gap = STANDOFF.max(half * 2.4);
             }
             let a = follow::follow(
@@ -836,15 +870,15 @@ impl Traffic {
         }
     }
 
-    /// Người chơi đứng chắn làn mà có làn bên: dừng xa hơn, để còn chỗ đánh lái lách qua. Người chơi chỉ đang chờ đèn hay chờ xe
+    /// Người chơi, hay xe hỏng, đứng chắn làn mà có làn bên: dừng xa hơn, để còn chỗ đánh lái lách qua. Người chơi chỉ đang chờ đèn hay chờ xe
     /// trước thì đứng nối đuôi như thường.
-    fn should_stand_off(&self, car: &Car) -> bool {
+    fn should_stand_off(&self, car: &Car, who: Who) -> bool {
         let path = &self.map.paths[car.path];
         let room = |b: &map::Beside| car.u > b.from && car.u < b.to - 25.0;
         if !path.beside.iter().flatten().any(room) {
             return false;
         }
-        let Some(player) = self.slots[car.path].iter().find(|s| s.who == Who::Player) else {
+        let Some(player) = self.slots[car.path].iter().find(|s| s.who == who) else {
             return false;
         };
         let front = player.u + player.half;
@@ -960,7 +994,26 @@ impl Traffic {
         why
     }
 
+    /// Thân xe người chơi ở những chỗ đáng lẽ đã đi qua trong nhịp này nếu không bị cái gì chặn đứng: vật lý của game nhanh gấp ba nhịp ở đây, nên ở 60 km/h
+    /// chạm rồi bật ra gọn giữa hai nhịp, và không nhịp nào thấy hai thân xe sát nhau. Không khựng thì rỗng.
+    fn before_the_jolt(&self) -> Vec<Body> {
+        /// Dò cách nhau ngắn hơn nhiều so với bề dài thân xe nào.
+        const LOOKS: usize = 4;
+        let (Some(player), Some(was)) = (self.player, self.player_was) else {
+            return Vec::new();
+        };
+        if (player.velocity - was).length() < JOLT {
+            return Vec::new();
+        }
+        let ahead = |k: usize| Body {
+            at: player.body.at + was * (TICK * k as f64 / LOOKS as f64),
+            ..player.body
+        };
+        (1..=LOOKS).map(ahead).collect()
+    }
+
     fn watch(&mut self) {
+        let jolted = self.before_the_jolt();
         for i in 0..self.cars.len() {
             let car = &self.cars[i];
             if car.v < 0.05 {
@@ -970,7 +1023,8 @@ impl Traffic {
                 }
                 let car = &self.cars[i];
                 // Xe đầu hàng đang chạy thì cả hàng sắp đi, chưa phải bị chặn.
-                if !matches!(why, Why::Light | Why::Free | Why::Seen) {
+                let playing = car.act.is_some() && why == Why::Scripted;
+                if !playing && !matches!(why, Why::Light | Why::Free | Why::Seen) {
                     let (id, before) = (car.id, car.blocked);
                     let seconds = before + TICK;
                     self.cars[i].blocked = seconds;
@@ -987,9 +1041,10 @@ impl Traffic {
             let car = &self.cars[i];
             // Cảnh vẽ xe đi từ chỗ cũ tới chỗ mới trong nhịp này, nên lúc này thân va chạm còn ở chỗ cũ. Xe máy đi 0,5 m mỗi nhịp mà chỉ dài
             // 1,9 m: chỉ xét chỗ mới thì húc trúng đuôi nó cũng không biết.
-            let touching = std::iter::once(self.body(car))
-                .chain(car.was)
-                .any(|b| b.grown(TOUCH).overlaps(&player.body));
+            let touching = std::iter::once(self.body(car)).chain(car.was).any(|b| {
+                let b = b.grown(TOUCH);
+                b.overlaps(&player.body) || jolted.iter().any(|p| b.overlaps(p))
+            });
             if touching && !car.touching {
                 let own = crate::road::curve::direction(car.trail.heading) * car.v;
                 let was = self.player_was.unwrap_or(player.velocity);
@@ -1054,6 +1109,7 @@ impl Traffic {
             detail: Detail::Near,
             hold: Hold::default(),
             dt: TICK,
+            act: None,
         }
     }
 }

@@ -104,6 +104,11 @@ func show_banner(text: String) -> void:
 	_banner.reset_size()
 
 
+## Câu đang hiện, rỗng là không có: ai muốn báo việc nhỏ thì xem trước để không đè câu của phần khác.
+func banner_text() -> String:
+	return _banner.text
+
+
 ## Bật tắt HUD, nhớ cho lần chơi sau. Trả câu nhắc khi vừa tắt, để người chơi biết phím bật lại.
 func toggle() -> String:
 	Settings.set_value("hud", not Settings.value("hud"))

@@ -17,6 +17,7 @@ const Yard := preload("res://world/yard.gd")
 const Signs := preload("res://world/signs/signs.gd")
 const Signals := preload("res://world/signs/signals.gd")
 const Traffic := preload("res://traffic/traffic.gd")
+const ScenarioNote := preload("res://traffic/scenario_note.gd")
 const PlayerCar := preload("res://player/player_car.gd")
 const CarCamera := preload("res://player/car_camera.gd")
 const Mirrors := preload("res://player/mirrors.gd")
@@ -155,6 +156,7 @@ func _build() -> String:
 	keyboard.gps_pressed.connect(gps.press)
 	_track()
 	traffic.player = car
+	add_child(ScenarioNote.new(traffic, hud))
 	traffic.restart()
 	return ""
 

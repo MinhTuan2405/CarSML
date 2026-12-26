@@ -13,6 +13,7 @@ mod traffic_common;
 use carsml_core::road::curve::flat_distance;
 use carsml_core::road::{LaneId, Turn};
 use carsml_core::traffic::map::PathKind;
+use carsml_core::traffic::scenario::margin::usable_brake;
 use carsml_core::traffic::{Detail, Hidden, Player, TICK, Traffic};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -202,6 +203,11 @@ fn drive_among(minutes: f64, road: &str, seed: u64, level: &str) {
     t.log_passages();
     let walkers = people_of_the_game(road);
     let mut people = invite_people(&mut t, road, walkers);
+    // Như lúc chơi: mạng nào có tình huống bất ngờ thì bật.
+    let book = scenes::book(road);
+    if let Some(book) = &book {
+        t.open_scenarios(book.clone(), usable_brake(&scenes::sedan()));
+    }
     t.populate(None);
     let placed = t.cars().len();
     let (cars, bikes) = t.wanted();
@@ -236,6 +242,11 @@ fn drive_among(minutes: f64, road: &str, seed: u64, level: &str) {
         audit.hardest_brake,
     );
     println!("  theo khu: có {:?}", t.in_regions());
+    if let Some(book) = &book {
+        for (at, case) in &audit.scenarios {
+            println!("  tình huống: {at:.0}s {}", book.cases[*case].id);
+        }
+    }
     for line in audit.hard.iter().take(5) {
         println!("  gấp: {line}");
     }

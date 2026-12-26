@@ -924,3 +924,29 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Đã cân nhắc rồi bỏ:** chạy trước mọi hàm một lần ở luồng chính (phải đi qua đủ mọi nhánh, sót một nhánh là còn lỗi, và thêm thời gian mở cảnh); tắt luồng phụ (cảnh mở chậm); tự vá Godot (phải tự dựng và giữ bản export cho Windows).
 - **Tìm chỗ sót bằng máy, không bằng mắt:** một bản Godot vá thêm vài dòng in ra mọi phép tính loại này lúc biên dịch, và phép nào thật sự chạy ở luồng phụ. Bản vá và cách chạy ở `.scratch/V04-13/`. Khi Godot có bản sửa thì bỏ được quy tắc này.
 - **Bài `first-run-threads` chép hàm `wall` ra nhiều bản và biên dịch lại mỗi lượt**, vì mỗi phép tính chỉ có một lần đầu trong đời tiến trình. Không dùng `_stop_post`: hàm đó ít phép tính, phải chạy lâu hơn ngân sách 10 giây CPU mới chắc sập.
+
+## 2026-12-26: Tình huống bất ngờ (V04-05)
+
+- **Tình huống là dữ liệu, máy diễn nằm trong lõi giao thông** (`data/scenarios/`, `traffic/scenario/`). Vai diễn là xe và người đang có sẵn trong dòng xe, không phải vật riêng: chúng vẫn qua đúng vật lý 20 Hz, vẫn bị mọi xe khác nhìn thấy, và khi
+  xong thì đi tiếp như thường. Chỉ xe đang diễn được làm sai luật, ở vài hàm ghi rõ "nới luật" (`lanes::cut_in`, `bike::may_swerve`, `walkers/stray.rs`); mọi xe còn lại giữ nguyên luật cũ.
+- **"Kịp phản ứng" được tính chứ không tin vào số trong file.** Trước khi bắt đầu, lõi tính người chơi còn bao nhiêu giây từ lúc *nhìn thấy được* dấu hiệu tới lúc buộc phải phanh, theo tốc độ và khoảng cách thật. Dưới 1,5 giây `[ước]` thì không diễn.
+  Xi nhan không được tính là dấu hiệu: người lái không để ý xi nhan vẫn phải thoát được. Người sau xe đỗ chỉ tính từ lúc ló ra khỏi xe.
+- **Mức phanh dùng để tính lấy từ thông số xe đã trừ hao**, có một bài so với quãng phanh thật của xe, để phép tính không lạc quan hơn chiếc xe người chơi đang lái.
+- **Xe đỗ khai trong `data/scenarios`, nằm trên vỉa hè, và luôn có mặt**, kể cả khi tắt tình huống: nếu chỉ hiện khi sắp có người lao ra thì chính nó là lời báo trước.
+- **Thưa: cách nhau ít nhất 120 giây, cùng một tình huống thì 420 giây.** Trên tuyến đang chơi là khoảng 1 tới 6 lần trong 30 phút.
+- **Lưu chuyến nay lưu cả dòng xe** (file lưu bản 2), vì tình huống dở dang chỉ chạy tiếp đúng khi mọi xe quanh nó về đúng chỗ. File bản cũ vẫn mở được, dòng xe được rải lại như trước. File lớn từ 7 KB lên khoảng 0,3 MB (Ùn tắc: 0,9 MB), nên việc
+  đổi ra chữ chuyển sang luồng ghi; luồng chính chỉ chép trạng thái, 0,4 tới 0,5 ms.
+- **Xếp lại xe cùng seed phải trùng với một dòng xe vừa mở**: `Traffic::clear` nay đưa cả id và lịch đổi xe về đầu. Trước đó lượt chơi lại lệch từ nhịp đầu tiên, bài `hnhp_scenarios` bắt được.
+- **"Kịp phản ứng" tính cả việc người chơi đang tăng tốc.** Lúc đầu phép tính coi tốc độ là không đổi: xe bên tạt vào lúc người chơi mới 30 km/h và đang đạp ga, hai giây sau họ đã 60 km/h, không tránh được nữa. Cận trên (`within`, để còn bất ngờ) thì tính như
+  họ thôi tăng tốc.
+- **Cú chạm giữa hai nhịp giao thông vẫn được ghi.** Lõi chạy 20 Hz, vật lý xe 60 Hz: ở 60 km/h người chơi chạm đuôi xe rồi bật ra gọn giữa hai nhịp, nên cú chạm mất và xe kia chạy tiếp. Nay người chơi khựng quá 2 m/s trong một nhịp `[ước]` thì dò cả chỗ
+  đáng lẽ đã đi qua. Lỗi này có từ V04-01 và từng che lỗi ở dòng trên: bài "thoát được" của `cat_dau` xanh trong khi xe đã đâm.
+- **Dựng sẵn cảnh (`--scenario`) thì vai diễn đi cùng người chơi từ lúc đứng yên**, tăng tốc được như xe người chơi, và làn của nó được dọn trống. Thiếu việc này thì giữa dòng xe `cat_dau` chỉ diễn ra 8 tới 9 trên 20 lượt. Chỉ ở cảnh dựng sẵn; khi chơi thường vai diễn lấy từ dòng xe đang chạy.
+- **Đồng hồ đèn về 0 khi gọi `--scenario`**: pha đèn cũng là đầu vào của dòng xe.
+- **Trong bài thử, ảnh chụp và phép đo FPS thì tình huống không tự xảy ra** (`Traffic.surprises`), trừ bài nào tự bật. Một xe phanh gấp hay hỏng giữa làn làm hỏng số đo của bài về chuyện khác và làm bài ấy dài thêm tới 75 giây. `hnhp_traffic` bật, vì nó
+  là chuyến đi của người chơi mới; `hnhp_scenarios` gọi từng cái.
+
+## 2026-12-26: Xe máy sang làn trong nút, xe buýt quét mép vỉa hè (V04-09)
+
+- **Xe máy vừa dời sang làn kế thì xin lại lượt vào nút** cho đường rẽ của làn mới, không mang theo lượt của làn cũ.
+- **Xe buýt đang rẽ dừng cho người mà mũi xe sẽ quét qua ở mép vỉa hè**, kể cả khi người ấy chỉ đang đứng chờ. Trước đó chỉ thân xe ở chỗ hiện tại được xét (`130 210 250 151002`).

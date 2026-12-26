@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "ghi_chu": "Mọi con số trong file này là [ước] của dự án. Định dạng: README.md cạnh file này.",
+  "rhythm": {"first": 45, "apart": 120, "again": 420},
+  "parked": [
+    {"id": "xe_tai_pho_1", "model": "postvan", "segment": "pho_1", "side": "right", "s": 88.4, "from_kerb": 0.12},
+    {"id": "xe_tai_pho_2_giua", "model": "postvan", "segment": "pho_2", "side": "right", "s": 226.0, "from_kerb": 0.12},
+    {"id": "xe_tai_pho_2_cuoi", "model": "postvan", "segment": "pho_2", "side": "right", "s": 332.6, "from_kerb": 0.12},
+    {"id": "xe_tai_pho_xa", "model": "postvan", "segment": "pho_xa_1", "side": "right", "s": 139.2, "from_kerb": 0.12}
+  ],
+  "scenarios": [
+    {
+      "id": "phanh_gap",
+      "name": "Xe trước phanh gấp",
+      "cases": [
+        {
+          "id": "nguoi_buoc_xuong",
+          "places": [
+            {"segment": "pho_2", "lane": 1, "at": 229.6, "cover": "xe_tai_pho_2_giua"},
+            {"segment": "pho_2", "lane": 1, "at": 336.2, "cover": "xe_tai_pho_2_cuoi"},
+            {"segment": "pho_xa_1", "lane": 1, "at": 142.8, "cover": "xe_tai_pho_xa"}
+          ],
+          "trigger": {"speed_kmh": [15, 60], "chance": 0.9},
+          "roles": {"xe": {"take": "car_ahead", "gap": [9, 45]}, "nguoi": {"take": "person"}},
+          "reaction": 1.5,
+          "steps": [
+            {"at": 0.0, "who": "nguoi", "do": "walk", "beyond": 1.5, "speed": 1.6},
+            {"at": 0.4, "who": "xe", "do": "brake", "rate": 6.0, "share": 0.0},
+            {"at": 4.5, "who": "nguoi", "do": "back", "speed": 1.5},
+            {"at": 6.5, "who": "xe", "do": "go"}
+          ],
+          "end": {"least": 7, "most": 25}
+        }
+      ]
+    },
+    {
+      "id": "cat_dau",
+      "name": "Cắt đầu",
+      "cases": [
+        {
+          "id": "co_xi_nhan",
+          "places": [
+            {"segment": "dai_lo_1", "lane": 1, "s": [30, 180]},
+            {"segment": "dai_lo_1", "lane": 2, "s": [30, 180]},
+            {"segment": "dai_lo_3", "lane": 1, "s": [20, 150]},
+            {"segment": "ct_2", "lane": 1, "s": [150, 2200]},
+            {"segment": "ct_2", "lane": 2, "s": [150, 2200]}
+          ],
+          "trigger": {"speed_kmh": [30, 110], "chance": 0.8},
+          "roles": {"xe": {"take": "car_beside", "gap": [6, 45]}},
+          "reaction": 1.5,
+          "within": 4.5,
+          "steps": [
+            {"at": 0.0, "who": "xe", "do": "signal"},
+            {"at": 1.0, "who": "xe", "do": "cut_in", "seconds": 2.2},
+            {"at": 1.4, "who": "xe", "do": "brake", "rate": 2.5, "share": 0.6},
+            {"at": 8.0, "who": "xe", "do": "go"}
+          ],
+          "end": {"least": 9, "most": 15}
+        },
+        {
+          "id": "khong_xi_nhan",
+          "places": [
+            {"segment": "dai_lo_2", "lane": 1, "s": [30, 180]},
+            {"segment": "dai_lo_2", "lane": 2, "s": [30, 180]},
+            {"segment": "ct_2", "lane": 1, "s": [150, 2200]},
+            {"segment": "ct_2", "lane": 2, "s": [150, 2200]}
+          ],
+          "trigger": {"speed_kmh": [30, 110], "chance": 0.7},
+          "roles": {"xe": {"take": "car_beside", "gap": [7, 45]}},
+          "reaction": 1.5,
+          "within": 4.5,
+          "steps": [
+            {"at": 0.0, "who": "xe", "do": "cut_in", "seconds": 2.2},
+            {"at": 0.4, "who": "xe", "do": "brake", "rate": 2.5, "share": 0.6},
+            {"at": 7.0, "who": "xe", "do": "go"}
+          ],
+          "end": {"least": 8, "most": 15}
+        },
+        {
+          "id": "xe_may_tat_le",
+          "places": [
+            {"segment": "pho_2", "lane": 1, "s": [60, 330]},
+            {"segment": "dai_lo_1", "lane": 2, "s": [30, 140]},
+            {"segment": "dai_lo_2", "lane": 2, "s": [30, 140]},
+            {"segment": "duong_ngoai", "lane": 1, "s": [60, 560]},
+            {"segment": "pho_xa_1", "lane": 1, "s": [30, 120]}
+          ],
+          "trigger": {"speed_kmh": [25, 65], "chance": 0.7},
+          "roles": {"xe_may": {"take": "bike_at_kerb", "gap": [7, 30]}},
+          "reaction": 1.5,
+          "steps": [
+            {"at": 0.0, "who": "xe_may", "do": "cut_in", "seconds": 2.0},
+            {"at": 0.3, "who": "xe_may", "do": "brake", "rate": 2.0, "share": 0.5},
+            {"at": 6.0, "who": "xe_may", "do": "go"}
+          ],
+          "end": {"least": 7, "most": 12}
+        }
+      ]
+    },
+    {
+      "id": "nguoi_bang_ngang",
+      "name": "Người băng ngang",
+      "cases": [
+        {
+          "id": "sau_xe_do",
+          "places": [
+            {"segment": "pho_1", "lane": 1, "at": 92.0, "cover": "xe_tai_pho_1"},
+            {"segment": "pho_2", "lane": 1, "at": 229.6, "cover": "xe_tai_pho_2_giua"},
+            {"segment": "pho_2", "lane": 1, "at": 336.2, "cover": "xe_tai_pho_2_cuoi"},
+            {"segment": "pho_xa_1", "lane": 1, "at": 142.8, "cover": "xe_tai_pho_xa"}
+          ],
+          "trigger": {"speed_kmh": [15, 60], "chance": 0.9, "clear_ahead": true},
+          "roles": {"nguoi": {"take": "person"}},
+          "reaction": 1.5,
+          "within": 2.8,
+          "steps": [
+            {"at": 0.0, "who": "nguoi", "do": "walk", "beyond": 2.3, "speed": 1.5},
+            {"at": 5.0, "who": "nguoi", "do": "cross", "speed": 1.5}
+          ],
+          "end": {"least": 6, "most": 30}
+        }
+      ]
+    },
+    {
+      "id": "xe_hong",
+      "name": "Xe hỏng giữa làn",
+      "cases": [
+        {
+          "id": "chet_may",
+          "places": [
+            {"segment": "dai_lo_1", "lane": 1, "s": [5, 80]},
+            {"segment": "dai_lo_1", "lane": 2, "s": [5, 80]},
+            {"segment": "dai_lo_2", "lane": 1, "s": [5, 80]},
+            {"segment": "dai_lo_2", "lane": 2, "s": [5, 80]},
+            {"segment": "ct_2", "lane": 1, "s": [150, 1500]},
+            {"segment": "ct_2", "lane": 2, "s": [150, 1500]}
+          ],
+          "trigger": {"speed_kmh": [25, 110], "chance": 0.5},
+          "roles": {"xe": {"take": "car_ahead", "gap": [25, 90]}},
+          "reaction": 1.5,
+          "steps": [
+            {"at": 0.0, "who": "xe", "do": "hazard"},
+            {"at": 0.0, "who": "xe", "do": "brake", "rate": 2.0, "share": 0.0}
+          ],
+          "end": {"least": 20, "most": 75, "passed": 40}
+        }
+      ]
+    }
+  ]
+}

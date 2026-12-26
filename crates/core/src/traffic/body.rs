@@ -2,11 +2,12 @@
 
 use crate::road::curve::{direction, right_of};
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 
 /// Hai xe chênh cao quá mức này (m) thì ở hai đường khác mức.
 const TALL: f64 = 3.0;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Body {
     pub at: Vec3,
     pub heading: f64,

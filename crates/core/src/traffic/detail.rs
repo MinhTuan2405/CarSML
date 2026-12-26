@@ -5,9 +5,10 @@
 use super::map::PathId;
 use super::sim::{TICK, Traffic, Who};
 use crate::road::curve::flat_distance;
+use serde::{Deserialize, Serialize};
 
 /// Xe này được tính kỹ tới đâu.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Detail {
     /// Nghĩ ở mọi nhịp.
     #[default]
@@ -61,7 +62,7 @@ const SLACK: f64 = 25.0;
 const LOOK: u64 = 10;
 
 /// Tốc độ đang giữ tới lần nghĩ sau.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub(super) struct Hold {
     to: f64,
     /// Mỗi nhịp thêm bao nhiêu m/s.

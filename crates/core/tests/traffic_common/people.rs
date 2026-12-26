@@ -25,9 +25,11 @@ pub fn posts(road: &str) -> Vec<Post> {
         "{}/../../data/people/sidewalk_{road}.json",
         env!("CARGO_MANIFEST_DIR")
     );
-    std::fs::read_to_string(path).map_or(Vec::new(), |t| {
+    let mut posts = std::fs::read_to_string(path).map_or(Vec::new(), |t| {
         carsml_core::traffic::walkers::read_posts(&t).unwrap()
-    })
+    });
+    posts.extend(super::scenes::book(road).iter().flat_map(|b| b.posts()));
+    posts
 }
 
 /// Vỉa hè của một mạng, tính một lần cho cả file test: mất vài giây.
@@ -235,7 +237,9 @@ impl Crowd {
             Ground::Road(segment, s, _) => {
                 let informal =
                     net.segments[segment].lanes(1) == 1 && net.segments[segment].lanes(-1) == 1;
-                if !w.is_crossing() || (zebra(net, segment, s).is_none() && !informal) {
+                // Người của tình huống băng ngang ngoài chỗ qua là có chủ ý.
+                let allowed = zebra(net, segment, s).is_some() || informal;
+                if !w.is_stray() && !(w.is_crossing() && allowed) {
                     self.blame(format!(
                         "{time:.2}s: {} ở dưới lòng đường ngoài chỗ qua",
                         who(t, w)

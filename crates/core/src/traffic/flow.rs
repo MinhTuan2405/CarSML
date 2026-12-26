@@ -13,6 +13,7 @@ use super::sim::{TICK, Traffic, Who};
 use super::spec::Spec;
 use crate::road::Network;
 use crate::road::curve::{flat_distance, heading_of, wrap};
+use serde::{Deserialize, Serialize};
 
 /// Chỗ khuất phải còn khuất từ giờ tới chừng này giây nữa, nếu người chơi cứ chạy như đang chạy `[ước]`: đủ để xe vừa hiện ra đã hòa vào dòng xe.
 const SOON: f64 = 4.0;
@@ -35,7 +36,7 @@ const CHANGE_OF_EXIT: f64 = 40.0;
 const SHORT_OF_END: f64 = 0.6;
 
 /// Số xe muốn giữ ở từng khu: ô tô, xe máy.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Wanted {
     pub each: [[f64; Region::COUNT]; 2],
 }
@@ -50,7 +51,7 @@ pub(super) struct Flow {
     lanes: Vec<Vec<PathId>>,
     /// Đầu cụt này đang bị nhìn.
     pub watched: Vec<bool>,
-    next_drop: f64,
+    pub next_drop: f64,
 }
 
 /// Một lần xe hiện ra hoặc biến mất.
@@ -330,6 +331,7 @@ impl Traffic {
                 && matches!(self.map.paths[car.path].kind, PathKind::Lane(_))
                 && car.grant.is_none()
                 && car.change.is_none()
+                && car.act.is_none()
                 && self.out_of_sight(&self.body(car), bike)
         })
     }

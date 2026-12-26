@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-04, V04-06, V04-07, V04-08, V04-09, V04-10, V04-11, V04-12, V04-13, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-04, V04-05, V04-06, V04-07, V04-08, V04-09, V04-10, V04-11, V04-12, V04-13, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
 
 ## Đã kiểm chứng
 
@@ -24,6 +24,14 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau 
 | Như trên với 28 seed khác, 308 lượt mỗi dải (nửa ít nửa đông, có và không có xe máy) | `many_more_seeds`, nay là `scripts/test-deep.sh traffic 9100`, rồi `12000` | PASS cả 616 lượt; đứng lâu nhất 122 giây, phanh gấp nhất 9,5 m/s²; ô tô sang làn 485.045 lần, xi nhan trước ít nhất 3,0 giây; xe máy 143.541 lần, ít nhất 1,6 giây. Dải 9100 từng bắt được một làn đứng 60 giây (seed 9113), đã sửa, ca nhỏ ở `traffic_bikes.rs` |
 | Lỗi hiếm ở mật độ cao (V04-09): xe đè nhau trong nút, nút khóa cứng, người và xe chờ nhau mãi | Ba lượt của ticket và mọi lượt từng hỏng, 61 lượt `scripts/test-deep.sh one`; `scripts/test-deep.sh traffic 151000` (2026-12-26, 485 lượt 30 phút, 8 luồng, 37 phút 19 giây) | 61 lượt có tên sạch. **Dải 151000 chưa sạch: 3 trên 485 lượt hỏng** (dải 119000 trước đó: 5). Một lượt ở mức game (`dong 151004`) đã sửa, có ca nhỏ, chạy lại sạch cùng 25 seed mới của mức Đông (161000). Hai lượt trên mức game: `130 210 250 151000` hết nhờ cùng cách sửa, `130 210 250 151002` còn hỏng, xem "Chưa xong". Sau lần sửa cuối chưa chạy dải mới nào |
 | Sáu mức mật độ của game, 25 seed mỗi mức từ 131000, có người đi bộ và người chơi lái | `.scratch/V04-04/levels.sh`, 150 lượt 30 phút, 2026-12-26 | 4 lượt hỏng: hai đã sửa (`binh_thuong 131024`, `thua 131009`), hai còn lại (`un_tac 131005`, `dong 131022`) sửa ở V04-09, có ca nhỏ. Sau khi sửa: 25 seed mới mỗi mức ở Bình thường và Thưa (143000) sạch cả 50 |
+| Bốn tình huống bất ngờ, sáu cách diễn (V04-05): người lái chậm 1 giây thoát được, không phản ứng thì va chạm | `scripts/test-deep.sh scenarios` (2026-12-26): 20 seed mỗi cách, mọi chỗ khai, giữa dòng xe, lúc đang chạy và lúc xuất phát từ đứng yên | 240 trên 240 lượt diễn ra; người lái cẩn thận không va chạm lượt nào; không phản ứng thì lượt nào cũng va chạm |
+| Như trên bằng xe thật trong cảnh thật; cùng seed cùng diễn biến; xe hỏng nháy hai bên; câu báo; công tắc trong Cài đặt | `drive-hnhp_scenarios` | PASS. Gọi lần lượt từng chỗ khai: chỗ nào ở làn mà tài xế máy đi theo tuyến thì đều diễn ra, trừ hai chỗ sau xe `xe_tai_pho_2_cuoi` (xem hạn chế) |
+| Tình huống tự xảy ra khi chơi, thưa | `drive-hnhp_traffic`: 2 lần trong 13 phút mô phỏng. Dải sâu 181000, 60 lượt 30 phút có người chơi: 92 lần | PASS. Nhiều nhất là người băng ngang (39), xe hỏng (27), xe máy tạt (21); xe trước phanh gấp chỉ 3 |
+| Lỗi cấy cho V04-05 và V04-09 | `.scratch/V04-05/loi_cay.py`: sửa hỏng chín chỗ, mỗi chỗ chạy bài của nó | Cả chín đều đỏ, bản không sửa thì xanh |
+| Ảnh sáu cách diễn: dấu hiệu, lúc nguy hiểm, sau đó, từ trên cao, cận cảnh | `tools/shoot.sh scenario` (RTX 3090), đã mở từng ảnh | 30 ảnh. Thấy đèn phanh, xi nhan, hai đèn báo nguy, người đứng dưới lòng đường ngay sau xe đỗ |
+| Lỗi hiếm V04-09, hai lượt còn lại | `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 0 171002` và `130 210 250 151002`, mã cuối; ca nhỏ của mỗi lỗi đỏ khi bỏ cách sửa. Chạy lại cả ba lượt gốc của ticket (seed 20000, 20006, 20016) | Sạch cả năm |
+| Toàn bộ build và test sau V04-05 | `scripts/build-all.sh`, 6 bài cùng lúc, 2026-12-26 | PASS, không bài nào vượt ngân sách CPU. `hnhp_traffic` 198 trên 210 giây, còn sát: có lần đo 227 ngay sau khi máy khởi động |
+| Dải sâu của V04-05, V04-09 | `scripts/test-deep.sh traffic 181000` (2026-12-26, 485 lượt, 8 luồng, 35 phút 46 giây) | **Chưa sạch: 2 trên 485 lượt hỏng**, đều ở 130 ô tô, 210 xe máy, 250 người (trên mức game). 60 lượt ở sáu mức game sạch cả |
 | Từng thói quen của xe máy: vượt ô tô bò ở làn rộng, không vượt ở làn hẹp; đi song song; luồn lên vạch ở lề và giữa hai hàng xe, đứng lại khi khe hẹp; dồn ở vạch rồi đi trước ô tô; ô tô rẽ phải nhường xe máy bên phải, còn xe máy ở sau đuôi ô tô đang xi nhan phải thì không len vào; rẽ trái từ lề; không chui vào khe hẹp bên phải người chơi; ghi điểm mù một lần; người chơi quệt đuôi xe máy đang lướt qua thì được báo là va chạm | `cargo test -p carsml-core --test traffic_bikes` | PASS |
 | Trong game: xe máy có trên phố, đại lộ, ngoại thành, không có trên đường dẫn và cao tốc; đứng ở vạch khi đèn đỏ tại ba ngã tư; hình nằm đúng chỗ lõi nói; tài xế máy đi hết tuyến không chạm ai | `--drive-test hnhp_traffic`, `hnhp_queue` | PASS: hình lệch lõi nhiều nhất 4 cm; 25 lần xe máy ở điểm mù quá một giây được báo |
 | Hình xe máy: chờ đèn đỏ với xe máy hai bên và phía trước, gương trái, sát lề phố, hàng chờ từ trên cao, chở hai người | `tools/shoot.sh traffic` (`TRAFFIC_VIEWS=xe_may_den_do,...`), đã mở ảnh xem và đặt cạnh `concept-01.png` | Đạt |
@@ -399,6 +407,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa kiểm chứng
 
+- Tình huống bất ngờ (V04-05): chưa có người lái thử. 1,5 giây phản ứng, nhịp 120 giây và mọi số trong `data/scenarios` là `[ước]`; FPS lúc có tình huống chưa đo; chưa thử trên bản Windows ngoài những gì `build-all.sh` chạy.
 - HUD (V04-11): chưa có người ngồi lái thử. 12 giây rồi mờ và 45 giây đứng yên rồi hiện lại là số `[ước]`; FPS sau thay đổi chưa đo.
 - Luật (V05-01): chưa đọc ý nghĩa từng loại vạch kẻ đường (QCVN 41:2024 Phụ lục G), Điều 47 Nghị định 168/2024 (xử phạt qua thiết bị kỹ thuật), Luật Đường bộ 35/2024; không tìm thấy quy định về sai số thiết bị đo tốc độ và
   thời gian đèn vàng. `vbpl.vn`, `moc.gov.vn`, `tieuchuan.vsqi.gov.vn` không vào được từ máy dựng, nên việc tìm văn bản sửa đổi chỉ dựa vào Công báo. Chưa có người có chuyên môn pháp luật xem bảng.
@@ -435,22 +444,26 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 
 ## Chưa xong: lỗi giao thông hiếm (V04-04, V04-09)
 
-Không còn lượt nào đã biết là hỏng ở mức mật độ của game. Còn một lượt trên mức game, chưa sửa, tất định, chạy lại bằng lệnh ghi ở bảng:
+Không còn lượt nào đã biết là hỏng ở mức mật độ của game. Hai lượt trên mức game, chưa sửa và chưa tìm nguyên nhân, tất định, chạy lại bằng lệnh ở bảng. Cả hai không có người chơi nên không dính tới tình huống bất ngờ:
 
 | Lượt | Mức game? | Lỗi |
 |---|---|---|
-| `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 250 151002` | không, 250 người | Giây 1275,45: xe buýt rẽ trái từ `ngang_1_nam` vào `pho_1` quẹt người 1262 đang đứng sát mép vỉa hè, 2 nhịp (0,1 giây) |
+| `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 250 181006` | không, 250 người | Giây 1467: người 1307 đứng chờ một chỗ 240 giây ở `dai_lo_2`, lý trình 256 |
+| `scripts/test-deep.sh one ha_noi_hai_phong_01 130 210 250 181017` | không, 250 người | Giây 554: ba xe máy đầu hàng ở `ngang_1_nam` làn -1 đứng chờ đèn quá 240 giây |
 
-Dòng **Xong khi** "một dải `scripts/test-deep.sh traffic` mới sạch" của V04-09 **chưa đạt**: dải 151000 hỏng 3 trên 485.
+Dòng **Xong khi** "một dải `scripts/test-deep.sh traffic` mới sạch" của V04-09 **chưa đạt**: dải 151000 hỏng 3 trên 485, dải 171000 hỏng 1, dải 181000 hỏng 2.
 Chưa có ca nhỏ: xe chạy vòng quanh khối phố nam quá 1500 giây ở `dong 119006`, và lượt `thua 119003` (lỗi ở người chơi giả của bộ kiểm); cả hai chỉ được bảo vệ bằng lượt 30 phút.
 
 ## Lỗi và hạn chế còn lại
 
+- **Tình huống bất ngờ mới có bốn trong hai mươi của mục 41** (phanh gấp, cắt đầu, người băng ngang, xe hỏng). Chưa có: xe buýt rời trạm, xe trước rẽ bất ngờ, vật cản, xe tải che tầm nhìn, đường thi công, xe cứu thương và các ca cần thời tiết;
+  điều kiện theo thời tiết chưa có (v0.7), ghi vào dữ liệu thì bị từ chối.
+- `--scenario` ở hai chỗ sau xe `xe_tai_pho_2_cuoi` (`phanh_gap` seed 2, `nguoi_bang_ngang` seed 3) thường không diễn ra: biển cho tăng từ 40 lên 50 km/h ngay trước đó, người chơi đang đạp ga nên phép tính an toàn từ chối. Đi khỏi làn lúc mở cảnh thì cũng không diễn ra.
 - **Game khác luật ở hai chỗ, V05-01 tìm ra, chưa sửa** (chi tiết ở `data/laws/vietnam/game_numbers.json`): (1) xe do máy lái bám xe trước gần hơn Bảng 3 của Thông tư 38/2024 từ 60 km/h trở lên (sedan, tài xế thường: 38 m ở
   100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
 - **Mức Ùn tắc: phố ngang chờ lâu ở `nga_tu_2`.** Xe đầu hàng ở `ngang_2_bac` đứng tới 219 giây (bốn chu kỳ đèn) trong các lượt đã chạy, dưới giới hạn 240 giây của bộ kiểm nhưng sát. Làn ra `dai_lo_1` bò theo nút kế tiếp nên mỗi
   chu kỳ chỉ nhận được vài xe.
-- Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
+- Tiếp tục một chuyến lưu bằng bản game trước V04-05 thì xe giao thông xếp lại quanh người chơi. Chuyến lưu từ V04-05 thì mọi xe về đúng chỗ. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở hầu hết lần đo, và FPS tụt mạnh khi CPU bị chiếm.

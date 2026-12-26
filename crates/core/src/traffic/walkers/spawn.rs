@@ -200,7 +200,7 @@ impl Traffic {
         self.choose_other_way(ways, people, w, Avoid::Ahead);
     }
 
-    fn player_is_near(&self, at: Vec3) -> bool {
+    pub(super) fn player_is_near(&self, at: Vec3) -> bool {
         self.player
             .is_some_and(|p| flat_distance(p.body.at, at) < NEAR_VIEW)
     }
@@ -213,7 +213,13 @@ impl Traffic {
         }
     }
 
-    fn new_walker(&self, ways: &Ways, people: &mut People, way: usize, cell: Cell) -> Walker {
+    pub(super) fn new_walker(
+        &self,
+        ways: &Ways,
+        people: &mut People,
+        way: usize,
+        cell: Cell,
+    ) -> Walker {
         let kinds = people.kinds.len();
         let random = people.random();
         let kind = pick(random, kinds);
@@ -248,6 +254,7 @@ impl Traffic {
             struck_until: f64::NEG_INFINITY,
             zone: None,
             done: false,
+            stray: None,
         }
     }
 
@@ -378,7 +385,7 @@ impl Traffic {
 }
 
 /// Ô trống trên vỉa hè gần chỗ này nhất.
-fn sidewalk_cell(
+pub(super) fn sidewalk_cell(
     ways: &Ways,
     (segment, side, s): (usize, i32, f64),
     aside: f64,

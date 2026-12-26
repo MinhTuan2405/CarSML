@@ -4,6 +4,7 @@ extends "res://dev/route_test.gd"
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
 ## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều;
 ##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn. Không chạm người đi bộ nào.
+##               Tình huống bất ngờ tự xảy ra ít nhất một lần (V04-05).
 ##               Chạy ở mức mặc định của người chơi mới; không xe nào hiện ra hay biến mất ở chỗ thấy được (V04-04).
 ## hnhp_queue    Đứng nhìn từng ngã tư qua hai chu kỳ đèn: xe dừng trước vạch khi đỏ, đi khi xanh; hình trong cảnh nằm đúng chỗ lõi nói. Sau đó, vẫn cảnh
 ##               này, một người đi bộ ngay cạnh người chơi: hình đúng chỗ, chân không trượt; rồi đèn sang xanh lúc còn người trên vạch: tài xế máy
@@ -39,6 +40,8 @@ const MOST_WHILE_CROSSING := 2.0
 const Walkers := preload("res://traffic/walkers.gd")
 
 var _main: Node3D
+## Tình huống tự xảy ra: [giây của chuyến, mã].
+var _sudden := []
 var _hits := []
 var _hidden := []
 ## Loại xe -> số hình đã dựng trước khi thử đổi mức.
@@ -52,6 +55,9 @@ func _ready() -> void:
 	add_child(_main)
 	check("scene_opens", _main.error, "")
 	if not failures:
+		_main.traffic.scenario.connect(func(what: Dictionary) -> void:
+			if not what.ended:
+				_sudden.append([roundi(_main.seconds), what.id]))
 		_main.traffic.hit.connect(func(id: int, speed: float) -> void: _hits.append([_main.place.x, speed, _main.traffic.core.call("car", id)]))
 		_main.traffic.struck.connect(func(what: Dictionary) -> void: _struck.append(what))
 		_main.traffic.blind_spot.connect(func(id: int, side: int) -> void: _hidden.append([id, side]))
@@ -71,6 +77,8 @@ func _among_traffic() -> void:
 	var car: Node3D = _main.car
 	# Mức mặc định: không dòng Xong khi nào đòi đông hơn; các mức kia chạy ở lõi, `drive_among` của traffic_long.rs (V04-12).
 	check("runs_at_the_usual_level", _main.traffic.level, Settings.SCHEMA.density.default)
+	# Như người chơi mới: tình huống bất ngờ bật sẵn.
+	_main.traffic.surprises = true
 	_main.traffic.core.call("log_passages")
 	_main.traffic.core.call("passages")
 	var passed := {"vào": 0, "ra": 0, "sau nhà": 0}
@@ -131,6 +139,8 @@ func _among_traffic() -> void:
 	print("[DRIVE] người đi bộ trong 80 m: %d đi trên vỉa hè, %d chờ qua đường, %d qua đường ; nhường khi đang chạy (người: lý trình) %s; chạm %s" % [
 			walking.get(Walkers.WALK, {}).size(), walking.get(Walkers.WAIT, {}).size(), walking.get(Walkers.CROSS, {}).size(), gave_way, _struck])
 	check("touches_nobody", _struck, [])
+	print("[DRIVE] tình huống tự xảy ra (giây, mã): ", _sudden)
+	check("sudden_things_happen_by_themselves", _sudden.is_empty(), false)
 	check("meets_people_on_the_sidewalk_and_crossing", [walking.get(Walkers.WALK, {}).size() > 20, walking.get(Walkers.CROSS, {}).size() > 0], [true, true])
 	check("keeps_off_the_posts", room > POST_ROOM and room < INF, true)
 	check("reaches_finish", _main.has_arrived, true)

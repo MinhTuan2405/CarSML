@@ -57,7 +57,11 @@ func _after_a_turn() -> void:
 	check("on_the_street_after_the_turn", _segment(), "pho_dong")
 	_main.car.driver = Steady.new()
 	await frames(5)
+	# Có xe quanh người chơi lúc lưu: mở lại thì đúng các xe ấy, đúng chỗ ấy (V04-05), không phải xe rải lại.
+	_main.path.data.traffic = CARS
+	_main.traffic.restart()
 	_trips.save()
+	var others: int = _main.traffic.core.call("print_of_everything")
 	var then := _picture()
 	# `place` của cảnh tính trước khi xe chạy trong khung hình đó, nên đo lại theo chỗ xe đang đứng.
 	var place := _here()
@@ -71,10 +75,9 @@ func _after_a_turn() -> void:
 
 	await _close()
 	await _open()
-	# Xe giao thông có mặt lúc mở lại, để `resume` phải xếp xe quanh người chơi trên tuyến của mạng.
-	_main.path.data.traffic = CARS
 	check("trip_is_found", [_trips.saved.get("route"), _trips.broken], ["Phố Nam ra cao tốc rồi xuống lối ra", false])
 	check("resumes", _trips.resume(), true)
+	check("traffic_exactly_as_saved", _main.traffic.core.call("print_of_everything"), others)
 	_main.car.driver = Steady.new()
 	_compare("reopened", _picture(), then)
 	check("same_place_on_the_route", _here().distance_to(place) < 0.01, true)

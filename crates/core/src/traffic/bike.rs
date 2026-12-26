@@ -18,6 +18,7 @@ use super::spec::BikeKind;
 use crate::road::Turn;
 use crate::road::curve::{right_of, wrap};
 use crate::signals::Light;
+use serde::{Deserialize, Serialize};
 
 /// Đánh lái gắt nhất khi chạy chậm, 1/m, chưa cộng độ cong của đường. Trong nút giao cũng một mức này: đổi mức giữa chừng thì chỗ đã giữ
 /// phình ra đột ngột, xe sau phải phanh gấp.
@@ -68,7 +69,7 @@ pub(super) const WARN: f64 = 1.5;
 pub(super) const BLIND_AFTER: f64 = 1.0;
 
 /// Phần riêng của xe máy trong trạng thái một xe.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ride {
     /// Tâm xe lệch khỏi tim đường đang đi, m, dương là bên phải.
     pub x: f64,
@@ -887,6 +888,20 @@ impl Traffic {
         })
     }
 
+    /// Vai diễn tạt sang chỗ người chơi sẽ đi, `x` mét lệch khỏi tim làn: không kể người chơi, mọi xe khác vẫn phải đủ khoảng như một lần dời thường.
+    pub(super) fn may_swerve(&self, i: usize, x: f64) -> bool {
+        let car = &self.cars[i];
+        let mut things = self.view(i, car.path, car.u, 30.0, 60.0);
+        things.retain(|t| t.who != Who::Player);
+        let (lo, hi) = self.corridor(i, 20.0);
+        x >= lo && x <= hi && self.may_take(i, self.reserved(i, x), &things)
+    }
+
+    /// Chỗ `at` lệch khỏi tim làn xe `i` đang đi bao nhiêu mét.
+    pub(super) fn aside_of(&self, i: usize, at: crate::vehicle::Vec3) -> Option<f64> {
+        super::map::beside_path(&self.map.paths[self.cars[i].path], at, 8.0).map(|p| p.1)
+    }
+
     /// Có xe hướng khác được cấp quyền xen giữa hai xe này, nên thứ tự của chúng là điều xe kia đang dựa vào.
     fn someone_between(&self, a: Grant, b: Grant) -> bool {
         let (first, last) = (a.order.min(b.order), a.order.max(b.order));
@@ -920,6 +935,14 @@ impl Traffic {
         let map = self.map.clone();
         let car = &self.cars[i];
         if car.why == Why::Hit {
+            return;
+        }
+        if let Some(act) = car.act {
+            // Vai diễn: tới đúng chỗ kịch bản bảo, không thì đứng nguyên hàng đang đi.
+            if let (Some(x), Some(ride)) = (act.side, &mut self.cars[i].ride) {
+                (ride.target, ride.wish) = (x, x);
+                self.reslot(i);
+            }
             return;
         }
         let ride = car.ride.expect("chỉ gọi cho xe máy");
@@ -1126,7 +1149,12 @@ impl Traffic {
         let ride = car.ride.expect("chỉ gọi cho xe máy");
         let kind = self.bike_kind(i);
         let path = &self.map.paths[car.path];
-        let (half, w, v, style) = (self.half_along(i), self.half_width(i), car.v, car.style);
+        let (half, w, v, style) = (
+            self.half_along(i),
+            self.half_width(i),
+            car.v,
+            car.eager(car.style),
+        );
         let (want, dt) = (self.cruise(i), car.dt);
         let mut best = v + follow::free(&style, v, want) * dt;
         if dt > TICK && v > want {
@@ -1142,6 +1170,9 @@ impl Traffic {
         };
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
+        }
+        if let Some(speed) = self.acted_speed(i) {
+            limit(speed, Why::Scripted);
         }
         if let Some(room) = self.someone_before(i) {
             limit(follow::stop_within(v, room, style.brake, dt), Why::Walker);
@@ -1412,7 +1443,14 @@ impl Traffic {
         let car = &self.cars[i];
         let Some(ride) = car.ride else { return };
         let path = &self.map.paths[car.path];
-        if car.grant.is_some() || matches!(path.kind, PathKind::Link(_)) {
+        // Quyền vào nút là của làn đang rời: sang làn khác mà còn dừng êm được thì trả lại, xin cùng các xe của làn mới. Giữ lại thì nó đi thẳng qua sườn xe
+        // rẽ phải của làn ấy, vì `Meeting` coi hai làn là đi song song.
+        let ours = |g: Grant| self.map.paths[g.link].previous[0] == car.path;
+        let held = car.grant.is_some_and(|g| {
+            let ahead = path.stop.map_or(0.0, |s| s.1 - car.u - self.half(i));
+            !ours(g) || !self.can_still_stop(i, ahead)
+        });
+        if held || matches!(path.kind, PathKind::Link(_)) {
             return;
         }
         let ending = path.is_dead_end() && path.length() - car.u < 40.0;
@@ -1430,6 +1468,7 @@ impl Traffic {
             let just_open = other.previous.is_empty() && u < 3.0;
             if better || (over && !soon_gone && !just_open) {
                 let to = near.path;
+                self.take_back(i);
                 let car = &mut self.cars[i];
                 let ride = car.ride.as_mut().expect("vừa hỏi ở trên");
                 ride.x -= shift;
