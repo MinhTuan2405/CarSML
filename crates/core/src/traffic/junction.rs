@@ -238,13 +238,17 @@ impl Traffic {
                     let both_cars = !self.is_bike(i) && !self.is_bike(*j);
                     (both_cars || self.can_still_stop(i, distance)) && self.waits_for(i, *j)
                 };
-                if self.cars[i].grant.is_some()
+                // Làn này cũng là làn ra của nút trước: xe chưa rút hết đuôi khỏi nút ấy còn giữ quyền của nó, không phải quyền ở đây.
+                let granted_here = self.cars[i]
+                    .grant
+                    .is_some_and(|g| map.paths[g.link].previous[0] == lane);
+                if granted_here
                     && (waiting.iter().any(must_wait)
                         || (self.can_still_stop(i, distance) && self.is_hooked(map, i)))
                 {
                     self.take_back(i);
-                }
-                if self.cars[i].grant.is_none() {
+                    waiting.push(i);
+                } else if !granted_here {
                     waiting.push(i);
                 }
             }
@@ -1758,6 +1762,60 @@ mod tests {
             let waits = |c: &Car| c.still > 5.0 && c.why != Why::Seen;
             let left_behind = t.cars.iter().any(waits);
             assert!(!left_behind, "vẫn đứng cạnh người chơi, chạy đi: {leaves}");
+        }
+    }
+
+    /// Lỗi V04-09, `un_tac 131005`: làn ra của nút này là làn vào của nút sau. Xe vừa sang làn ấy, đuôi còn trong nút, mà phía trước có xe đang chờ ở nút
+    /// sau, thì bị thu quyền như thể đang xếp hàng: nút cũ mở ra khi đuôi nó chưa rút, và thời gian đã chờ ở nút cũ theo nó sang nút sau.
+    #[test]
+    fn a_vehicle_leaving_a_junction_keeps_its_grant_until_its_tail_is_out() {
+        for model in ["sedan", "citybus", "xe_so"] {
+            let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+            let map = t.map.clone();
+            let links = map.junctions.iter().flat_map(|j| &j.links);
+            let mut leading = links.filter(|&&l| {
+                let out = map.paths[l].next[0];
+                map.junctions.iter().any(|j| j.lanes.contains(&out))
+                    && map.paths[out].length() > 60.0
+            });
+            let link = *leading.next().unwrap();
+            let out = map.paths[link].next[0];
+            arrange(
+                &mut t,
+                &[put(
+                    model,
+                    link,
+                    map.paths[link].length() - 0.1,
+                    0.0,
+                    Some(1),
+                )],
+            );
+            t.cars[0].v = 2.0;
+            (t.cars[0].held_up, t.cars[0].held_since) = (20.0, 0.0);
+            let PathKind::Lane(lane) = map.paths[out].kind else {
+                unreachable!()
+            };
+            // Xe trước trên cùng làn, chưa có quyền ở nút sau.
+            t.place(model, lane, map.paths[out].station(45.0), 0.0)
+                .unwrap();
+            t.cars[1].limit = 0.0;
+            let clear = t.half(0) + 1.0;
+            let mut out_at = None;
+            for tick in 1..=400 {
+                t.step(f64::from(tick) * TICK, None);
+                let car = &t.cars[0];
+                if car.path == out && car.u > clear {
+                    out_at = Some(tick);
+                    break;
+                }
+                assert!(
+                    car.grant.is_some(),
+                    "{model}: mất quyền khi đuôi còn trong nút, u={:.1}",
+                    car.u
+                );
+            }
+            assert!(out_at.is_some(), "{model}: không ra khỏi nút");
+            assert_eq!((t.cars[0].grant, t.cars[0].held_up), (None, 0.0), "{model}");
         }
     }
 

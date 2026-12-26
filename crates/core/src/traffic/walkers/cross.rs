@@ -1011,6 +1011,36 @@ mod tests {
         t.open_sidewalks(t.people.kinds.clone(), &posts);
     }
 
+    /// Lỗi V04-09, `un_tac 131005` và `dong 131022`: hai người chờ ở một bờ, người này nhích đi thì chỗ tốt nhất của người kia đổi, cứ thế đổi chỗ cho
+    /// nhau 240 giây, mà đồng hồ chờ chỉ chạy lúc đứng.
+    #[test]
+    fn people_waiting_at_the_kerb_stay_where_they_stand() {
+        let (mut t, crossing) = empty("dai_lo_1", "nga_ba");
+        real_sidewalks(&mut t);
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        for count in [3, 4, 6] {
+            t.people.list.clear();
+            let start = t.time;
+            for n in 0..count {
+                let at = (c.segment, 1, c.s + 1.5 * f64::from(n));
+                let there = if c.s > 60.0 { c.s - 40.0 } else { c.s + 40.0 };
+                if let Some(id) = t.place_walker("nguoi_nam_tre", at, 0.5 + 0.3 * f64::from(n)) {
+                    t.send_walker(id, (c.segment, -1, there));
+                }
+            }
+            let mut before = std::collections::HashMap::new();
+            while t.time - start < 100.0 {
+                t.step(t.time + TICK, None);
+                for w in &t.people.list {
+                    let was = before.insert(w.id, w.doing);
+                    let moved = was == Some(Doing::Wait) && w.doing == Doing::Walk;
+                    assert!(!moved, "{count} người: người {} đổi chỗ", w.id);
+                }
+            }
+        }
+    }
+
     /// Lỗi V04-04, `binh_thuong 131024`: người quay về bờ lên đúng chỗ có vật cản, không bước sang vỉa hè được nên đứng đó mãi.
     #[test]
     fn someone_who_lands_beside_an_obstacle_still_gets_off_the_crossing() {
