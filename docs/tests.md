@@ -575,7 +575,8 @@ Phép đo của V04-04, không phải bài kiểm: `COST="mới" cargo test --lo
 
 ### `traffic_flow`
 
-V04-04: xe vào ra ở chỗ khuất, ba vùng cập nhật, các mức mật độ. Cả file: khoảng 2,8 giây thật, 9 giây CPU.
+V04-04: xe vào ra ở chỗ khuất, ba vùng cập nhật, các mức mật độ. Cả file: khoảng 2,8 giây thật, 9 giây CPU. Ngân sách 35: 9 tới 14 giây CPU lúc máy rảnh, 16 lúc tải 50, lấy gấp đôi số lúc bận
+(V04-12; trước đó file này chưa có dòng nên ăn ngân sách mặc định 10 giây).
 
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
@@ -606,7 +607,8 @@ v0.4 "chạy 30 phút không kẹt vĩnh viễn, không xuyên nhau", V04-01, V0
 
 ### `traffic_walkers`
 
-V04-03 "người sang đường tránh xe, không đi xuyên vật"; mục 25, 27. Mỗi ca một điều, trên mạng không có xe nào ngoài xe bài thử đặt. Cả file: 3,8 giây thật.
+V04-03 "người sang đường tránh xe, không đi xuyên vật"; mục 25, 27. Mỗi ca một điều, trên mạng không có xe nào ngoài xe bài thử đặt. Cả file: 3,8 giây thật. Ngân sách 50: 12 tới 14 giây CPU lúc máy rảnh, 24
+lúc tải 48, lấy gấp đôi số lúc bận (V04-12).
 
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
