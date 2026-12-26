@@ -29,6 +29,74 @@ const COVERS := ["bat", "bat_soc", "ton", ""]
 const MEMORY := 14
 
 
+## Một kế hoạch, mọi mục đã khai kiểu. Mã dựng lưới chạy ở luồng phụ đọc bản này chứ không đọc Dictionary: phép tính trên giá trị không kiểu
+## có thể làm game sập khi hai luồng cùng chạy nó lần đầu (V04-13, xem Quy tắc trong CLAUDE.md). Mỗi lần dựng một nhà thì tạo một bản riêng.
+class Typed:
+	extends RefCounted
+	var width: float
+	var depth: float
+	var floors: int
+	var ground_height: float
+	var floor_height: float
+	var old: bool
+	var worn: float
+	var setback: float
+	var at: float
+	var number: int
+	var corner: String
+	var face: String
+	var roof: String
+	var railing: String
+	var ground: String
+	var wall: Color
+	var trim: Color
+	var wood: Color
+	var metal: Color
+	var tin: Color
+	var cover: String
+	var cover_color: Color
+	var cover_depth: float
+	var shop: String
+	var sign: Dictionary
+	var blade: Dictionary
+	var seed: int
+	## Bàn ghế của quán trên vỉa hè, shopfront.gd ghi: {kind, color}; rỗng là không có.
+	var outdoor := {}
+
+	func _init(h: Dictionary) -> void:
+		width = h.width
+		depth = h.depth
+		floors = h.floors
+		ground_height = h.ground_height
+		floor_height = h.floor_height
+		old = h.old
+		worn = h.worn
+		setback = h.setback
+		at = h.at
+		number = h.number
+		corner = h.get("corner", "")
+		face = h.face
+		roof = h.roof
+		railing = h.railing
+		ground = h.ground
+		wall = h.wall
+		trim = h.trim
+		wood = h.wood
+		metal = h.metal
+		tin = h.tin
+		cover = h.cover
+		cover_color = h.cover_color
+		cover_depth = h.cover_depth
+		shop = h.shop
+		sign = h.sign
+		blade = h.blade
+		seed = h.seed
+
+	## Cao từ chân nhà tới sàn mái.
+	func tall() -> float:
+		return ground_height + (floors - 1) * floor_height
+
+
 ## `seen`: nhớ kiểu nhà và biển đã dùng; các dãy của cùng một chỗ dùng chung để không lặp trong tầm mắt.
 ## Trả các nhà theo thứ tự từ đầu dãy: {at, width, ...}; `at` là mép trái tính từ đầu dãy.
 static func row(length: float, rng: RandomNumberGenerator, zone: String, seen: Dictionary) -> Array[Dictionary]:

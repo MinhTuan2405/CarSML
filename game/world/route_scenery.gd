@@ -377,13 +377,15 @@ func _make_corners(_none: Variant, here: Array) -> Array:
 	var named := 0
 	for c: Dictionary in here:
 		solids.append_array(Junction.add_corner(k, c.transform, c.radius, c.walk_across, c.walk_along))
-		var names: Array = [_segments[c.along].name, _segments[c.across].name].map(func(n: String) -> String: return n.to_upper())
-		if named < 2 and names[0] != names[1]:
+		var along: String = _segments[c.along].name
+		var across: String = _segments[c.across].name
+		if named < 2 and along != across:
 			# Hai góc đối nhau có biển tên phố.
 			if named == 0 or here.size() < 4 or here.find(c) == 2:
-				var inset: float = c.radius * 0.36 + 0.9
+				var radius: float = c.radius
+				var inset := radius * 0.36 + 0.9
 				var at: Transform3D = c.transform.translated_local(Vector3(inset, Strip.CURB, -inset))
-				solids.append(Junction.add_street_names(k, pictures, at, names[1], names[0]))
+				solids.append(Junction.add_street_names(k, pictures, at, across.to_upper(), along.to_upper()))
 				named += 1
 	var steps := [_show.bind("Corner", k.commit(Materials.surface()), HOUSE_END, true), func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID)]
 	if not pictures.is_empty():

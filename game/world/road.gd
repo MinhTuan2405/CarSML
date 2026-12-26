@@ -144,15 +144,16 @@ func _materials(steel: Material) -> Dictionary:
 func _mesh(part: Dictionary) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = part.vertices
+	var vertices: PackedVector3Array = part.vertices
+	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = part.normals
 	if part.has("uvs"):
 		# UV theo mét trên mặt bằng, chung cho mọi mảnh nên vân nhựa liền qua mép đoạn đường và nút giao.
 		arrays[Mesh.ARRAY_TEX_UV] = part.uvs
 		var tangents := PackedFloat32Array([1, 0, 0, 1])
-		while tangents.size() < part.vertices.size() * 4:
+		while tangents.size() < vertices.size() * 4:
 			tangents.append_array(tangents)
-		arrays[Mesh.ARRAY_TANGENT] = tangents.slice(0, part.vertices.size() * 4)
+		arrays[Mesh.ARRAY_TANGENT] = tangents.slice(0, vertices.size() * 4)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

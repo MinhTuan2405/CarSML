@@ -133,10 +133,11 @@ func tube(path: PackedVector3Array, radii: PackedFloat32Array, sides: int, surfa
 func lathe(profile: Array, sides: int, at: Transform3D, surface: int, color: Color, finish := Finish.MATTE) -> void:
 	var rings: Array[PackedVector3Array] = []
 	for p: Array in profile:
+		var radius: float = p[0]
 		var ring := PackedVector3Array()
 		for k in sides:
 			var angle := -TAU * k / sides
-			ring.append(at * Vector3(cos(angle) * p[0], p[1], sin(angle) * p[0]))
+			ring.append(at * Vector3(cos(angle) * radius, p[1], sin(angle) * radius))
 		rings.append(ring)
 	loft(rings, surface, color, finish)
 
@@ -153,10 +154,12 @@ func loft(rings: Array[PackedVector3Array], surface: int, color: Color, finish :
 		var here := rings[i]
 		var row := PackedVector3Array()
 		for k in sides:
-			var across := here[(k + 1) % sides] - here[(k + sides - 1) % sides]
+			var next := posmod(k + 1, sides)
+			var last := posmod(k - 1, sides)
+			var across := here[next] - here[last]
 			if across.length_squared() < 1e-8:
 				var near := after if i == 0 else before
-				across = (near[(k + 1) % sides] - near[(k + sides - 1) % sides])
+				across = near[next] - near[last]
 			row.append(across.cross(after[k] - before[k]).normalized())
 		smooth.append(row)
 	var along := 0.0
@@ -166,7 +169,7 @@ func loft(rings: Array[PackedVector3Array], surface: int, color: Color, finish :
 		var step := (b[0] - a[0]).length()
 		var around := 0.0
 		for k in sides:
-			var j := (k + 1) % sides
+			var j := posmod(k + 1, sides)
 			var wide := maxf((a[j] - a[k]).length(), (b[j] - b[k]).length())
 			_add(PackedVector3Array([a[k], a[j], b[j], b[k]]), PackedVector3Array([smooth[i][k], smooth[i][j], smooth[i + 1][j], smooth[i + 1][k]]),
 				PackedVector2Array([Vector2(around, -along), Vector2(around + wide, -along), Vector2(around + wide, -along - step), Vector2(around, -along - step)]), surface, color, finish)
@@ -181,7 +184,7 @@ func cap(ring: PackedVector3Array, surface: int, color: Color, finish := Finish.
 		center += p / ring.size()
 	for k in ring.size():
 		var a := ring[k]
-		var b := ring[(k + 1) % ring.size()]
+		var b := ring[posmod(k + 1, ring.size())]
 		if flip:
 			quad(b, a, center, center, surface, color, finish)
 		else:
@@ -228,12 +231,11 @@ func commit(material: Material, mesh: ArrayMesh = null) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = kinds
 	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = _indices(points.size() / 4)
-	if mesh == null:
-		mesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
-	return mesh
+	arrays[Mesh.ARRAY_INDEX] = _indices(points.size() >> 2)
+	var out := mesh if mesh else ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	out.surface_set_material(out.get_surface_count() - 1, material)
+	return out
 
 
 ## Mọi lưới đều là tứ giác nên dãy chỉ số luôn giống nhau, chỉ khác độ dài.
@@ -242,7 +244,7 @@ func commit(material: Material, mesh: ArrayMesh = null) -> ArrayMesh:
 ## nhớ đã xóa và game sập ở chỗ bất kỳ (V04-10). Lấy được `whole` rồi thì bảng còn sống tới khi trả xong, nên chép ngoài khóa.
 static func _indices(quads: int) -> PackedInt32Array:
 	_pattern_lock.lock()
-	var have := _pattern.size() / 6
+	var have := floori(_pattern.size() / 6.0)
 	if have < quads:
 		# Nhân đôi để gọi nhiều lần vẫn rẻ.
 		var more := _pattern.duplicate()

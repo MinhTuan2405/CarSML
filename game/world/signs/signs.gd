@@ -179,14 +179,15 @@ func _stand(kit: SignKit, solids: Array, spot: Dictionary, items: Array, mount: 
 
 
 func _post(kit: SignKit, solids: Array, spot: Dictionary, items: Array, wide: float, rules: Dictionary) -> void:
-	var bottom: float = rules.bottom_m[spot.size]
-	var y := bottom
+	var gap: float = rules.gap_m
+	var y: float = rules.bottom_m[spot.size]
 	for i in range(items.size() - 1, -1, -1):
-		y = _plate(kit, solids, spot, items[i], 0.0, y, "post") + rules.gap_m
-	if kit == null:
+		y = _plate(kit, solids, spot, items[i], 0.0, y, "post") + gap
+	if is_same(kit, null):
 		return
-	var top: float = y - rules.gap_m
-	var radius: float = rules.post_diameter_m / 2
+	var top := y - gap
+	var thick: float = rules.post_diameter_m
+	var radius := thick / 2
 	var feet := [0.0]
 	if wide > TWO_POSTS:
 		radius *= 1.6
@@ -221,19 +222,27 @@ func _plate(kit: SignKit, solids: Array, spot: Dictionary, item: Dictionary, x: 
 func _gantry(kit: SignKit, solids: Array, spot: Dictionary, items: Array, rules: Dictionary) -> void:
 	const LEG := 0.14
 	var way: float = spot.lane_sign
-	var local := func(x: float) -> float: return (x - spot.x) * way
+	var here: float = spot.x
+	var lanes: Vector2 = spot.lanes
+	var size: String = spot.size
+	var gap: float = rules.gap_m
+	var local := func(x: float) -> float: return (x - here) * way
 	var own := 1 if way > 0.0 else 0
-	var outer: float = local.call(way * (spot.borders[own] + 0.9))
-	var inner: float = local.call(0.0 if absf(spot.lanes.x) >= 0.6 else -way * (spot.borders[1 - own] + 0.9))
-	var bottom: float = rules.gantry_bottom_m["cao_toc" if spot.size == "cao_toc" else "other"] + 0.3
-	var center: float = local.call((spot.lanes.x + spot.lanes.y) / 2)
-	if Library.sign_of(items[0].code).get("layout", "") == "exit_lane":
+	var own_border: float = spot.borders[own]
+	var other_border: float = spot.borders[1 - own]
+	var outer: float = local.call(way * (own_border + 0.9))
+	var inner: float = local.call(0.0 if absf(lanes.x) >= 0.6 else -way * (other_border + 0.9))
+	var bottom: float = rules.gantry_bottom_m["cao_toc" if size == "cao_toc" else "other"]
+	bottom += 0.3
+	var center: float = local.call((lanes.x + lanes.y) / 2)
+	var layout: String = Library.sign_of(items[0].code).get("layout", "")
+	if layout == "exit_lane":
 		# Biển của riêng làn ra: tâm biển ở giữa làn ngoài cùng.
-		center = local.call(way * (maxf(absf(spot.lanes.x), absf(spot.lanes.y)) - LANE / 2))
+		center = local.call(way * (maxf(absf(lanes.x), absf(lanes.y)) - LANE / 2))
 	var y := bottom
 	for i in range(items.size() - 1, -1, -1):
-		y = _plate(kit, solids, spot, items[i], center, y, "gantry") + rules.gap_m
-	if kit == null:
+		y = _plate(kit, solids, spot, items[i], center, y, "gantry") + gap
+	if is_same(kit, null):
 		return
 	var top := maxf(y, bottom + 2.4)
 	var back := -0.32
@@ -248,7 +257,7 @@ func _gantry(kit: SignKit, solids: Array, spot: Dictionary, items: Array, rules:
 	for i in n:
 		var a := lerpf(inner, outer, float(i) / n)
 		var b := lerpf(inner, outer, float(i + 1) / n)
-		kit.tube(Vector3(a, levels[i % 2], back), Vector3(b, levels[1 - i % 2], back), 0.035, 6)
+		kit.tube(Vector3(a, levels[i & 1], back), Vector3(b, levels[1 - (i & 1)], back), 0.035, 6)
 
 
 func _bar(solids: Array, spot: Dictionary, a: Vector3, b: Vector3, radius: float, high := false) -> void:
