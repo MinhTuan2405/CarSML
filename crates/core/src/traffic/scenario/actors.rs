@@ -39,7 +39,7 @@ impl crate::traffic::Car {
         self.act.is_some()
     }
 
-    /// Cách chạy của xe này khi đường trống: xe đang chờ vai trong cảnh dựng sẵn thì theo kịp người chơi. Lúc chơi thường không có xe nào chờ vai như vậy.
+    /// Cách chạy của xe này, kể cả khi có xe ở xa phía trước: xe đang chờ vai trong cảnh dựng sẵn thì theo kịp người chơi. Lúc chơi thường không có xe nào chờ vai như vậy.
     pub(in crate::traffic) fn eager(&self, style: Style) -> Style {
         match self.act {
             Some(Act { keep: Some(_), .. }) => Style {
@@ -364,7 +364,8 @@ impl Traffic {
                 Role::CarBeside { gap } => (gap, false, true),
                 Role::BikeAtKerb { gap } => (gap, true, false),
             };
-            let gap = gap[0] + if bike { 0.5 } else { 0.3 } * (gap[1] - gap[0]);
+            // Xe máy không quá 50 km/h, người chơi có thể nhanh hơn: đặt xa để lúc họ thôi tăng tốc vẫn còn đủ khoảng.
+            let gap = gap[0] + if bike { 0.8 } else { 0.3 } * (gap[1] - gap[0]);
             let mut lane = me.lane;
             if beside {
                 let path = &self.map.paths[me.path];

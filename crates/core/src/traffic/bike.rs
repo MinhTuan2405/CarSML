@@ -1149,9 +1149,14 @@ impl Traffic {
         let ride = car.ride.expect("chỉ gọi cho xe máy");
         let kind = self.bike_kind(i);
         let path = &self.map.paths[car.path];
-        let (half, w, v, style) = (self.half_along(i), self.half_width(i), car.v, car.style);
+        let (half, w, v, style) = (
+            self.half_along(i),
+            self.half_width(i),
+            car.v,
+            car.eager(car.style),
+        );
         let (want, dt) = (self.cruise(i), car.dt);
-        let mut best = v + follow::free(&car.eager(style), v, want) * dt;
+        let mut best = v + follow::free(&style, v, want) * dt;
         if dt > TICK && v > want {
             // `want` đã là mức ở cuối quãng này, nên phải về tới đó chứ không chỉ bắt đầu chậm.
             best = best.min(want.max(v - style.brake * dt));
