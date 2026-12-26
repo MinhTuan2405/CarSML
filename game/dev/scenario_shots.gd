@@ -55,7 +55,7 @@ func _show(view: String, id: String, first: float, worst: float) -> void:
 		return
 	var now: Dictionary = core.call("scenario")
 	await seconds(first)
-	await _lit(now)
+	await _lit(now, id == "cat_dau/co_xi_nhan")
 	await _save(view + "_1_dau_hieu")
 	RenderingServer.render_loop_enabled = false
 	await seconds(worst - first)
@@ -68,9 +68,9 @@ func _show(view: String, id: String, first: float, worst: float) -> void:
 	await _save(view + "_3_sau_do")
 
 
-## Xe hỏng nháy đèn: chờ tới nhịp đang sáng.
-func _lit(now: Dictionary) -> void:
-	if not now.id.begins_with("xe_hong"):
+## Xe hỏng nháy đèn, hay xe bên đang xi nhan (`signals`): chờ tới nhịp đang sáng.
+func _lit(now: Dictionary, signals := false) -> void:
+	if not signals and not now.id.begins_with("xe_hong"):
 		return
 	var lamp := func(on: bool) -> bool: return _main.traffic.core.call("car", now.cars[0]).get("left_lamp", on) == on
 	await wait_for(lamp.bind(false), 2.0)
