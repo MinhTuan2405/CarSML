@@ -1,5 +1,5 @@
 # Ngân sách CPU (giây) của từng file test Rust, khoảng gấp đôi số đo. File không có ở đây thì ngân sách là 10. Phần còn lại như godot.txt.
-traffic_long             290
+traffic_long             190
 traffic                   20
 traffic_bikes             20
 traffic_walkers           20

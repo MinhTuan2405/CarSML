@@ -2,12 +2,14 @@ extends "res://dev/trip_test.gd"
 ## Bảo vệ: V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe"; V03-06 (chỉ tải đoạn quanh xe).
 ## `--drive-test hnhp_trip`: trên tuyến đang chơi, lái từ ô đỗ qua ngã tư đầu, lưu khi đang chạy giữa phố, dựng lại cảnh, vào đúng chỗ rồi
 ## lái tiếp. Lưu cả lúc xe còn ở trong ô đỗ và lúc đang trên cao tốc giữa các xe khác; mở lại ở đó thì chỉ dựng các đoạn quanh xe.
+## Xe ở mức Thưa: dòng Xong khi không đòi đường đông (V04-12).
 
 const RoutePilot := preload("res://dev/route_pilot.gd")
 const Stream := preload("res://world/stream.gd")
 
 
 func _ready() -> void:
+	Settings.set_value("density", "thua")
 	_road = "ha_noi_hai_phong_01"
 	await _open()
 	if _main.error == "":

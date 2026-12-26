@@ -1108,7 +1108,9 @@ mod tests {
                 let line = map.paths[lane].stop.unwrap().1;
                 let holders = t.slots[lane].iter().rev().filter_map(|s| match s.who {
                     Who::Car(i) if t.cars[i].path == lane && s.u + s.half < line => {
-                        t.cars[i].grant.map(|g| (i, g))
+                        // Quyền của nút trước, chưa rút hết đuôi khỏi đó, không so với quyền ở nút này.
+                        let here = |g: &Grant| map.paths[g.link].previous[0] == lane;
+                        t.cars[i].grant.filter(here).map(|g| (i, g))
                     }
                     _ => None,
                 });

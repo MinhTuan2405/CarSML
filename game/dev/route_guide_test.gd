@@ -2,7 +2,7 @@ extends "res://dev/test_steps.gd"
 ## Bảo vệ: V03-05 "rẽ sai thì GPS dẫn lại được đến đích".
 ## `--drive-test hnhp_guide`: trên tuyến đang chơi, tài xế rẽ phải ở ngã tư thứ hai trong phố thay vì đi thẳng, rồi theo đường mới của GPS về
 ## lại tuyến; đoạn cao tốc sau đó giống hệt hnhp_drive nên xe nhảy tới gần đích rồi chạy nốt. Tài xế phải nhìn xe và người: không thì húc vào
-## đuôi hàng chờ đèn, kẹt giữa các xe đang nhường nó, và cùng seed mà mỗi lượt một thời gian. Đo luôn thời gian tính lại đường từ nhiều chỗ trên mạng.
+## đuôi hàng chờ đèn, kẹt giữa các xe đang nhường nó, và cùng seed mà mỗi lượt một thời gian. Xe ở mức Thưa: dòng Xong khi không đòi đường đông (V04-12). Đo luôn thời gian tính lại đường từ nhiều chỗ trên mạng.
 
 const Main := preload("res://main.tscn")
 const RoadPath := preload("res://world/road_path.gd")
@@ -22,6 +22,7 @@ var _main: Node3D
 
 
 func _ready() -> void:
+	Settings.set_value("density", "thua")
 	_main = Main.instantiate()
 	_main.road = ROAD
 	add_child(_main)

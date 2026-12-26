@@ -1460,7 +1460,7 @@ impl Traffic {
                 return None;
             }
             let at = (t.from + t.to) / 2.0;
-            let swing = self.swing(i, car.path, car.u + at) + self.swing_in_turn(i, at);
+            let swing = self.swing_beside(i, t) + self.swing_in_turn(i, at);
             let band = (band.0 - swing.max(0.0), band.1 - swing.min(0.0));
             // Xe máy được đi trước mà còn ở sau thì chỉ chờ khi nó có đường để vượt lên.
             let let_by = t.first && !t.touches(plain, room);
@@ -1471,6 +1471,33 @@ impl Traffic {
             counts.then(|| (t.from - half, t.v, t.slowing, k, t.touches(band, room)))
         });
         found.collect()
+    }
+
+    /// Như `swing`, ở chỗ xe `i` đi ngang hông xe máy `t`: nó cũng đang chạy, nên khúc cong nằm giữa chỗ nó đang ở và chỗ mình vượt xong cũng tính. Chỉ
+    /// xét chỗ nó đang ở thì xe buýt lao tới vượt, ngang hàng rồi mới thấy mũi mình sắp văng vào nó, hết đường phanh.
+    fn swing_beside(&self, i: usize, t: &Thing) -> f64 {
+        /// Vượt lâu hơn chừng này giây thì chỉ nhìn tới đây `[ước]`: đủ để phanh êm từ 50 km/h.
+        const PASSING: f64 = 6.0;
+        const STEPS: i32 = 4;
+        let car = &self.cars[i];
+        let here = car.u + (t.from + t.to) / 2.0;
+        let mut most = self.swing(i, car.path, here);
+        let closing = car.v - t.v;
+        if closing < 0.5 || t.v <= 0.0 {
+            return most;
+        }
+        let far = t.v * ((t.to + self.half(i)) / closing).min(PASSING);
+        for k in 1..=STEPS {
+            let u = here + far * f64::from(k) / f64::from(STEPS);
+            if u > self.map.paths[car.path].length() {
+                break;
+            }
+            let swing = self.swing(i, car.path, u);
+            if swing.abs() > most.abs() {
+                most = swing;
+            }
+        }
+        most
     }
 
     /// Như `swing`, cho khúc rẽ trong nút: mũi xe đi thẳng thêm một đoạn rồi mới quay theo, nên văng về phía xe máy đứng bên ngoài.
