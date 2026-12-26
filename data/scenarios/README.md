@@ -21,8 +21,8 @@ Mỗi mạng đường một file, tên trùng mã mạng (`ha_noi_hai_phong_01.
 | `places` | các chỗ xảy ra, trên một làn của một đoạn. Không có người: `s` [từ, tới] là chỗ người chơi đang ở lúc bắt đầu. Có người: `at` là lý trình chỗ bước xuống, `cover` là xe đỗ che, `at` phải ngay sau đầu phía xa của xe ấy; chỉ ở phố mỗi chiều một làn |
 | `trigger` | mọi điều phải cùng đúng, xem dưới |
 | `roles` | tên vai và người đóng: xem dưới. Một vai xe, một vai người, hoặc mỗi thứ một |
-| `reaction` | từ lúc người chơi **nhìn thấy được** dấu hiệu tới lúc phải phanh: ít nhất chừng này giây. Không dưới 1,5. Tính bằng tốc độ lúc đó, mức phanh của xe người chơi (đã trừ hao) và khoảng cách thật; không đủ thì **không bắt đầu** |
-| `within` | còn dư hơn chừng này giây thì chưa bắt đầu, để tình huống còn bất ngờ. Không ghi là không giới hạn |
+| `reaction` | từ lúc người chơi **nhìn thấy được** dấu hiệu tới lúc phải phanh: ít nhất chừng này giây. Không dưới 1,5. Tính bằng tốc độ và mức tăng tốc lúc đó, mức phanh của xe người chơi (đã trừ hao) và khoảng cách thật; không đủ thì **không bắt đầu** |
+| `within` | còn dư hơn chừng này giây thì chưa bắt đầu, để tình huống còn bất ngờ; tính như người chơi thôi tăng tốc. Không ghi là không giới hạn |
 | `steps` | việc theo thứ tự: `at` giây sau lúc bắt đầu, `who` tên vai, `do` việc làm |
 | `end` | `least`: xong sớm nhất; `most`: muộn nhất; `passed`: chờ người chơi vượt qua xe diễn chừng này mét. Xong thì xe chạy tiếp như thường, người lên vỉa hè |
 
@@ -55,5 +55,7 @@ Mỗi mạng đường một file, tên trùng mã mạng (`ha_noi_hai_phong_01.
 ## Thử
 
 - `godot --path game -- --scenario <mã> [--seed n]`: mở cảnh ngay trước chỗ xảy ra; mã tình huống hay mã đầy đủ đều được.
+  Người chơi xuất phát từ đứng yên ở làn của chỗ ấy; **đi khỏi làn đó thì tình huống không diễn ra**. Hai chỗ sau xe `xe_tai_pho_2_cuoi` thường cũng không: biển
+  cho tăng từ 40 lên 50 km/h ngay trước đó, người chơi đang đạp ga nên phép tính từ chối.
 - `cargo test -p carsml-core --test traffic_scenarios`: mỗi cách có người lái cẩn thận thoát được và người không phản ứng thì va chạm.
-- `scripts/test-deep.sh scenarios`: 20 seed mỗi cách, mọi chỗ khai. Chạy sau khi đổi số ở đây.
+- `scripts/test-deep.sh scenarios`: 20 seed mỗi cách, mọi chỗ khai, người chơi đang chạy và xuất phát từ đứng yên. Chạy sau khi đổi số ở đây.

@@ -941,7 +941,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
   họ thôi tăng tốc.
 - **Cú chạm giữa hai nhịp giao thông vẫn được ghi.** Lõi chạy 20 Hz, vật lý xe 60 Hz: ở 60 km/h người chơi chạm đuôi xe rồi bật ra gọn giữa hai nhịp, nên cú chạm mất và xe kia chạy tiếp. Nay người chơi khựng quá 2 m/s trong một nhịp `[ước]` thì dò cả chỗ
   đáng lẽ đã đi qua. Lỗi này có từ V04-01 và từng che lỗi ở dòng trên: bài "thoát được" của `cat_dau` xanh trong khi xe đã đâm.
-- **Dựng sẵn cảnh (`--scenario`) thì vai diễn đi cùng người chơi từ lúc đứng yên**, tăng tốc được như xe người chơi, và làn của nó được dọn trống. Chỉ ở cảnh dựng sẵn; khi chơi thường vai diễn lấy từ dòng xe đang chạy.
+- **Dựng sẵn cảnh (`--scenario`) thì vai diễn đi cùng người chơi từ lúc đứng yên**, tăng tốc được như xe người chơi, và làn của nó được dọn trống. Thiếu việc này thì giữa dòng xe `cat_dau` chỉ diễn ra 8 tới 9 trên 20 lượt. Chỉ ở cảnh dựng sẵn; khi chơi thường vai diễn lấy từ dòng xe đang chạy.
 - **Đồng hồ đèn về 0 khi gọi `--scenario`**: pha đèn cũng là đầu vào của dòng xe.
 - **Trong bài thử, ảnh chụp và phép đo FPS thì tình huống không tự xảy ra** (`Traffic.surprises`), trừ bài nào tự bật. Một xe phanh gấp hay hỏng giữa làn làm hỏng số đo của bài về chuyện khác và làm bài ấy dài thêm tới 75 giây. `hnhp_traffic` bật, vì nó
   là chuyến đi của người chơi mới; `hnhp_scenarios` gọi từng cái.
