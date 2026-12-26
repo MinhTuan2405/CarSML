@@ -2,8 +2,10 @@
 
 use crate::car_lights::CarLights;
 use crate::car_sim::{CarSim, data_dir, read_vehicle};
+use crate::traffic::CarSmlTraffic;
 use carsml_core::road::Network;
 use carsml_core::save::{Loaded, SaveError, Trip, TripStore};
+use carsml_core::traffic::Traffic;
 use carsml_core::vehicle::VehicleSim;
 use godot::prelude::*;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -71,7 +73,7 @@ impl CarSmlTrip {
     }
 
     /// Lưu trạng thái của `car` và `lights`. `about` cần `road`, `route`, `route_id`, `station`, `segments`, `vehicle`, `seconds`, `distance_m`,
-    /// `signal_seconds` (đồng hồ đèn tín hiệu), `density`. `wait`: ghi xong mới
+    /// `signal_seconds` (đồng hồ đèn tín hiệu), `density`; có `traffic` (`CarSmlTraffic`) thì lưu cả dòng xe. `wait`: ghi xong mới
     /// về, dùng khi sắp thoát; không thì ghi ở luồng khác và lỗi của lần ghi đó báo ở lần gọi sau.
     #[func]
     fn save(
@@ -122,6 +124,10 @@ impl CarSmlTrip {
             density: text("density"),
             car,
             lights: lights.bind().lights.clone(),
+            traffic: about
+                .get("traffic")
+                .and_then(|v| v.try_to::<Gd<CarSmlTraffic>>().ok())
+                .and_then(|t| t.bind().traffic.as_ref().map(Traffic::snapshot)),
         };
         answer(if wait {
             store.save(&trip)
@@ -142,6 +148,19 @@ impl CarSmlTrip {
         }
         lights.bind_mut().lights.restore(&trip.lights);
         GString::new()
+    }
+
+    /// Đưa dòng xe, người đi bộ, tình huống về đúng lúc lưu. Gọi sau khi `traffic` đã mở đúng mạng và đã `populate`. Lỗi (file cũ không có, dữ liệu giao thông
+    /// đã đổi) thì `traffic` giữ nguyên các xe đang có.
+    #[func]
+    fn restore_traffic(&mut self, mut traffic: Gd<CarSmlTraffic>) -> GString {
+        let Some(saved) = self.found.as_ref().and_then(|t| t.traffic.as_ref()) else {
+            return "file lưu không có dòng xe".into();
+        };
+        match traffic.bind_mut().resume(saved) {
+            Ok(()) => GString::new(),
+            Err(e) => (&e).into(),
+        }
     }
 
     /// Xóa chuyến đang lưu: đã tới đích, hoặc người chơi bắt đầu chuyến khác.

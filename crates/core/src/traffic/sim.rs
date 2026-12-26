@@ -299,6 +299,10 @@ impl Traffic {
         self.tick = 0;
         self.next_spawn = time;
         self.next_grant = 0;
+        // Id và lịch đổi xe cũng về đầu: chạy lại cùng seed phải trùng với một giao thông vừa mở.
+        self.next_id = 1;
+        self.flow.watched.fill(false);
+        self.flow.next_drop = time;
         self.events.clear();
         self.crossed.fill(0);
         self.player = None;

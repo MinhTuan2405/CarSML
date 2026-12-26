@@ -15,8 +15,8 @@ use std::thread::{self, JoinHandle};
 const CURRENT: &str = "trip.json";
 const BACKUP: &str = "trip.backup.json";
 const TEMP: &str = "trip.tmp";
-/// File thật chừng 7 KB; lớn hơn mức này thì không phải do game ghi.
-const MAX_BYTES: u64 = 1 << 20;
+/// File thật chừng 0,4 MB ở mức Bình thường, hơn 1 MB ở mức Ùn tắc; lớn hơn mức này thì không phải do game ghi.
+const MAX_BYTES: u64 = 8 << 20;
 /// Giữ nhiều nhất chừng này file hỏng, sau đó file cuối bị ghi đè để thư mục không phình mãi.
 const MAX_BROKEN: u32 = 20;
 
@@ -54,16 +54,15 @@ impl TripStore {
         write(&self.dir, &text)
     }
 
-    /// Ghi ở luồng khác để ổ đĩa chậm không làm khựng hình. Trả lỗi của lần ghi nền trước, nếu có. Lần trước còn chưa xong thì bỏ
+    /// Đổi ra chữ và ghi ở luồng khác để không làm khựng hình. Trả lỗi của lần ghi nền trước, nếu có. Lần trước còn chưa xong thì bỏ
     /// qua lần này.
     pub fn save_in_background(&mut self, trip: &Trip) -> Result<(), SaveError> {
         if self.writing.as_ref().is_some_and(|w| !w.is_finished()) {
             return Ok(());
         }
         let before = self.wait();
-        let text = encode(trip)?;
-        let dir = self.dir.clone();
-        self.writing = Some(thread::spawn(move || write(&dir, &text)));
+        let (dir, trip) = (self.dir.clone(), trip.clone());
+        self.writing = Some(thread::spawn(move || write(&dir, &encode(&trip)?)));
         before
     }
 
@@ -177,6 +176,7 @@ fn set_aside(path: &Path) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::VERSION;
     use super::super::format::tests::{sealed, trip};
     use super::*;
     use crate::update::testing::TempDir;
@@ -373,7 +373,7 @@ mod tests {
         assert_eq!(trip.distance_m, 2000.0);
         store.save(&trip).unwrap();
         let text = fs::read_to_string(dir.path().join(CURRENT)).unwrap();
-        assert!(text.contains("\"version\": 1"));
+        assert!(text.contains(&format!("\"version\": {VERSION}")));
     }
 
     /// Cập nhật game chỉ được đụng tới thư mục cài. `scripts/test-update.sh` thử việc này trọn vòng bằng Wine.

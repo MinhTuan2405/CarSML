@@ -11,6 +11,7 @@ pub use format::{VERSION, decode, encode};
 pub use store::{Loaded, TripStore};
 
 use crate::lights::CarLights;
+use crate::traffic::TrafficSnapshot;
 use crate::vehicle::VehicleSnapshot;
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -50,6 +51,9 @@ pub struct Trip {
     pub density: String,
     pub car: VehicleSnapshot,
     pub lights: CarLights,
+    /// Mọi xe do máy lái, người đi bộ và tình huống đang diễn. Không có: file ghi trước V04-05, hay lúc lưu không có giao thông; khi đó dòng xe được rải
+    /// lại quanh người chơi. Không khớp dữ liệu đang có thì cũng vậy, chuyến đi vẫn tiếp tục được.
+    pub traffic: Option<TrafficSnapshot>,
 }
 
 /// Vì sao một file lưu không dùng được. Chỉ để ghi log; người chơi thấy một câu chung trong `ui/texts.gd`.

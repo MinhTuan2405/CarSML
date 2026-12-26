@@ -8,7 +8,9 @@ use crate::traffic_people::People;
 use carsml_core::road::LaneId;
 use carsml_core::road::curve::{flat_distance, heading_of, wrap};
 use carsml_core::traffic::map::PathKind;
-use carsml_core::traffic::{Body, Density, Event, Player, Sight, Spec, TICK, Traffic};
+use carsml_core::traffic::{
+    Body, Density, Event, Player, Sight, Spec, TICK, Traffic, TrafficSnapshot,
+};
 use carsml_core::vehicle::Vec3;
 use godot::prelude::*;
 
@@ -463,6 +465,16 @@ impl CarSmlTraffic {
 }
 
 impl CarSmlTraffic {
+    /// Đặt lại mọi xe, mọi người theo ảnh chụp.
+    pub(crate) fn resume(&mut self, saved: &TrafficSnapshot) -> Result<(), String> {
+        let traffic = self.with_sidewalks().ok_or("chưa mở giao thông")?;
+        traffic.restore(saved)?;
+        self.lamps.clear();
+        self.remember();
+        self.advance_lamps(0.0);
+        Ok(())
+    }
+
     pub(crate) fn advance_lamps(&mut self, dt: f64) {
         let Some(t) = &self.traffic else { return };
         let doing = |c: &carsml_core::traffic::Car| Doing {

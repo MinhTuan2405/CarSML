@@ -9,12 +9,12 @@ use sha2::{Digest, Sha256};
 
 const KIND: &str = "carsml-trip";
 /// Phiên bản định dạng đang ghi.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 type Migration = fn(&mut Value) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` đổi nội dung phiên bản n thành n + 1.
-const MIGRATIONS: [Migration; VERSION as usize] = [from_0];
+const MIGRATIONS: [Migration; VERSION as usize] = [from_0, from_1];
 
 #[derive(Deserialize)]
 struct Header {
@@ -33,7 +33,8 @@ struct File<'a> {
 
 pub fn encode(trip: &Trip) -> Result<String, SaveError> {
     let bad = |e: serde_json::Error| SaveError::Damaged(e.to_string());
-    let body = serde_json::to_string_pretty(trip).map_err(bad)?;
+    // Không xuống dòng: riêng dòng xe đã có hàng chục nghìn số.
+    let body = serde_json::to_string(trip).map_err(bad)?;
     let raw = RawValue::from_string(body).map_err(bad)?;
     let text = seal(VERSION, &raw).map_err(bad)?;
     // JSON không ghi được NaN hay vô cực: đọc thử lại để một trạng thái như vậy không bao giờ thay file đang tốt.
@@ -97,6 +98,13 @@ fn from_0(trip: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Bản 0.3 chưa lưu dòng xe: mở lại thì xe được rải lại quanh người chơi, như bản đó vẫn làm.
+fn from_1(trip: &mut Value) -> Result<(), String> {
+    let map = trip.as_object_mut().ok_or("trip không phải đối tượng")?;
+    map.insert("traffic".into(), Value::Null);
+    Ok(())
+}
+
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
@@ -123,6 +131,7 @@ pub(super) mod tests {
             density: "dong".into(),
             car: VehicleSim::new(spec).snapshot(),
             lights,
+            traffic: None,
         }
     }
 
@@ -166,8 +175,8 @@ pub(super) mod tests {
 
     #[test]
     fn newer_version_is_refused_and_unknown_fields_are_not() {
-        let text = r#"{"kind": "carsml-trip", "version": 2, "la": 1}"#;
-        assert!(matches!(decode(text), Err(SaveError::Newer(2))));
+        let text = r#"{"kind": "carsml-trip", "version": 3, "la": 1}"#;
+        assert!(matches!(decode(text), Err(SaveError::Newer(3))));
         let mut value = serde_json::to_value(trip(3.0)).unwrap();
         value["phat_nguoi"] = json!([1, 2]);
         assert_eq!(decode(&sealed(VERSION, &value)).unwrap().distance_m, 3.0);
@@ -182,7 +191,9 @@ pub(super) mod tests {
         map.remove("signal_seconds");
         map.remove("segments");
         map.remove("density");
-        let new = decode(&sealed(VERSION, &old)).unwrap();
+        map.remove("traffic");
+        let new = decode(&sealed(1, &old)).unwrap();
+        assert!(new.traffic.is_none());
         assert_eq!((new.route_id.as_str(), new.station), ("", None));
         assert_eq!((new.signal_seconds, new.density.as_str()), (None, ""));
     }
@@ -192,7 +203,7 @@ pub(super) mod tests {
         let text = encode(&trip(1234.5)).unwrap();
         for changed in [
             text.replace("1234.5", "1234.6"),
-            text.replace("\"version\": 1", "\"version\": 0"),
+            text.replace("\"version\": 2", "\"version\": 1"),
             text.replace(KIND, "khac"),
             text[..text.len() / 2].to_owned(),
             String::new(),

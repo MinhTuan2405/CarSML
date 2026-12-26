@@ -5,10 +5,13 @@
 
 mod traffic_common;
 
+use carsml_core::lights::CarLights;
 use carsml_core::road::curve::direction;
+use carsml_core::save::{Trip, decode, encode};
 use carsml_core::traffic::scenario::margin::usable_brake;
 use carsml_core::traffic::scenario::{Actor, Book, Case, Do};
-use carsml_core::traffic::{TICK, Why};
+use carsml_core::traffic::{TICK, Traffic, Why};
+use carsml_core::vehicle::VehicleSim;
 use traffic_common::scenes::{book, sedan, stage};
 use traffic_common::*;
 
@@ -55,6 +58,26 @@ fn four_scenarios_with_two_places_each() {
     }
 }
 
+fn trip(t: &Traffic) -> Trip {
+    Trip {
+        game_version: "0.4.0".into(),
+        saved_at: 1_800_000_000,
+        road: ROAD.into(),
+        route: String::new(),
+        route_id: String::new(),
+        station: None,
+        segments: Vec::new(),
+        vehicle: "sedan_d".into(),
+        seconds: 60.0,
+        distance_m: 500.0,
+        signal_seconds: Some(t.time()),
+        density: density().default,
+        car: VehicleSim::new(sedan()).snapshot(),
+        lights: CarLights::new(),
+        traffic: Some(t.snapshot()),
+    }
+}
+
 /// Cùng seed và cùng cách lái thì mọi xe, mọi người đi đúng như nhau tới từng bit; lưu ở giữa tình huống rồi nạp vào một dòng xe khác thì chạy tiếp cũng
 /// vậy.
 #[test]
@@ -68,12 +91,11 @@ fn a_scenario_repeats_and_survives_saving_halfway() {
         two.step();
     }
     assert_eq!(one.outcome, two.outcome);
-    let text = serde_json::to_string(&one.t.snapshot()).unwrap();
+    // Qua đúng khuôn file lưu chuyến đi của game.
+    let saved = decode(&encode(&trip(&one.t)).unwrap()).unwrap();
+    let saved = saved.traffic.unwrap();
     let mut three = make();
-    three
-        .t
-        .restore(&serde_json::from_str(&text).unwrap())
-        .unwrap();
+    three.t.restore(&saved).unwrap();
     let mut three = three.at_the_tick_of(&one);
     assert_eq!(three.t.scenario(), one.t.scenario());
     assert!(one.t.scenario().is_some());

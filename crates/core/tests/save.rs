@@ -39,6 +39,7 @@ fn trip(car: &VehicleSim, vehicle: &str) -> Trip {
         density: "binh_thuong".into(),
         car: car.snapshot(),
         lights: CarLights::new(),
+        traffic: None,
     }
 }
 
