@@ -20,11 +20,15 @@
 
 mod bike;
 pub mod body;
+mod density;
+mod detail;
+mod flow;
 pub mod follow;
 mod junction;
 mod lanes;
 pub mod map;
 mod player;
+mod sight;
 mod sim;
 mod spawn;
 mod spec;
@@ -32,7 +36,11 @@ pub mod walkers;
 
 pub use bike::Ride;
 pub use body::Body;
+pub use density::{Density, Level, Region, lane_km};
+pub use detail::{Detail, Zones};
+pub use flow::Passage;
 pub use player::Player;
+pub use sight::{Hidden, Sight};
 pub use sim::{Car, Event, TICK, Traffic, Why};
 pub use spec::{BikeKind, DriverKind, Spec, VehicleKind};
 pub use walkers::{Doing, Walker, WalkerKind};

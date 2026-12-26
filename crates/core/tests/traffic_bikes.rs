@@ -144,6 +144,46 @@ fn keeps_station_beside_a_moving_car_without_either_braking() {
 }
 
 /// Hai hàng ô tô chờ đèn đỏ, một xe máy tới sau cùng.
+/// V04-09, seed 30000: xe máy lách ở vạch giữa hai làn, dọc hàng xe đang bò; xe buýt chạy ngang hông nó tới khúc cong trái thì mũi văng sang.
+#[test]
+fn a_long_bus_does_not_swing_into_a_bike_beside_it() {
+    let net = network("thu_nut_giao");
+    let map = shared_map(&net);
+    let mut beside = 0;
+    for n in 0..12 {
+        let mut t = Traffic::with_map(net.clone(), map.clone(), spec(), 1);
+        let queue = |t: &mut Traffic, model: &str, s: f64| {
+            let id = put(t, model, ("pho_tay", 2, s), 2.5, "dau_nam");
+            t.car_mut(id).unwrap().limit = 2.5;
+        };
+        // Từ trái qua phải theo chiều chạy: đuôi hàng là ô tô, rồi xe máy sát lề, rồi lại ô tô.
+        queue(&mut t, "sedan", 75.0);
+        for k in 0..10 {
+            queue(&mut t, "xe_so", 82.0 + 4.5 * f64::from(k));
+        }
+        for k in 0..5 {
+            queue(&mut t, "sedan", 132.0 + 9.0 * f64::from(k));
+        }
+        let bus = put(&mut t, "citybus", ("pho_tay", 1, 85.0), 9.5, "dau_nam");
+        let at = 84.0 + 0.5 * f64::from(n);
+        let bike = put(&mut t, "xe_ga", ("pho_tay", 2, at), 8.5, "dau_nam");
+        t.shift_bike(bike, -1.57);
+        let mut audit = Audit::default();
+        for i in 1..=120 {
+            t.step(f64::from(i) * TICK, None);
+            audit.look(&mut t);
+            let (along, aside) = offset(&t, bus, bike);
+            beside += u32::from(along.abs() < 5.0 && aside < 2.2);
+        }
+        println!(
+            "ca {n}: phanh {:.1}, {} lỗi",
+            audit.hardest_brake, audit.count
+        );
+        audit.finish();
+    }
+    assert!(beside > 100, "chỉ {beside} nhịp đi sát hông");
+}
+
 #[test]
 fn filters_up_to_the_line_between_standing_cars_but_not_through_a_tight_gap() {
     let gap = |net: Arc<Network>, lane: i32, exit: &str| {
@@ -380,6 +420,27 @@ fn turns_left_from_the_kerb_by_drifting_across_in_time() {
     assert_eq!(turned, Some(Turn::Left));
     assert_eq!(audit.signal_lead[1].0, 1);
     assert!(hardest > -4.0);
+    audit.finish();
+}
+
+/// Người chơi chạy ngang hàng ở giữa làn bên, thân không lấn sang làn của xe máy: xe máy muốn rẽ trái vẫn phải thấy họ. Trước V04-04 thì nó lấn vào.
+#[test]
+fn does_not_drift_into_a_player_beside_it() {
+    let mut t = on(network(HNHP));
+    let start = when(&t.net, "dai_lo_1", Turn::Left, Light::Red, 22.0) - 5.0;
+    let bike = put(&mut t, "xe_ga", ("dai_lo_1", 2, 30.0), 8.0, "n2_bac");
+    t.car_mut(bike).unwrap().limit = 8.0;
+    let mut audit = Audit::default();
+    let mut nearest = f64::MAX;
+    for i in 1..=360 {
+        let time = f64::from(i) * TICK;
+        let me = player_on(&t.net, ("dai_lo_1", 1, 30.0 + 8.0 * time), 0.0, 8.0);
+        t.step(start + time, Some(me));
+        audit.look(&mut t);
+        let body = t.body(t.car(bike).unwrap());
+        nearest = nearest.min(flat_distance(body.at, me.body.at));
+    }
+    println!("gần nhất {nearest:.2} m");
     audit.finish();
 }
 

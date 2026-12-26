@@ -184,6 +184,8 @@ func _whole_flow() -> void:
 	core.call("open", _main.path.net)
 	core.call("start", 7, 0.0)
 	core.call("set_target", core.call("wanted_cars"))
+	# Chỉ ô tô: xe máy dạt ngang trong làn và qua mép làn theo luật khác, thử ở traffic_bikes.rs.
+	core.call("set_bikes", 0)
 	core.call("populate")
 	var last := {}
 	var change: Array[float] = []

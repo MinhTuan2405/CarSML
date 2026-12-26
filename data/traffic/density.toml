@@ -1,0 +1,47 @@
+# Mật độ giao thông người chơi chọn được (đặc tả mục 26). Bộ đọc: crates/core/src/traffic/density.rs. V04-04.
+#
+# Mọi số trong file này là [ước]: chọn để đường trông đúng tên mức và dòng xe vẫn chạy được, không phải số đếm xe ở một con đường có thật.
+# `cars`, `bikes`: số xe trên mỗi km làn, theo khu và loại đường. Khu lấy từ `zone` của đoạn đường (data/roads/README.md); `duong_dan` là mọi
+# đường dẫn, `cao_toc` là mọi đường cao tốc. Xe máy không được lên hai loại đó. Số xe của một mạng = tổng (km làn x số này), nên mạng dài hơn
+# thì tự có nhiều xe hơn.
+# `shares`: tỉ lệ từng loại xe ở mức đó; ô tô so với ô tô, xe máy so với xe máy. Đủ mọi loại trong vehicles.toml.
+# `default`: mức của người chơi mới.
+
+default = "binh_thuong"
+
+[[levels]]
+id = "vang"
+cars = { trung_tam = 2, dan_cu = 1.5, ven_do = 1.5, ngoai_thanh = 1, dong_trong = 0.5, duong_dan = 0.5, cao_toc = 0.6 }
+bikes = { trung_tam = 4, dan_cu = 4, ven_do = 3, ngoai_thanh = 1.5, dong_trong = 0 }
+shares = { sedan = 32, hatchback = 24, suv = 18, minivan = 9, pickup = 7, postvan = 6, citybus = 2, xe_so = 45, xe_ga = 55 }
+
+[[levels]]
+id = "thua"
+cars = { trung_tam = 5, dan_cu = 4, ven_do = 3.5, ngoai_thanh = 2.5, dong_trong = 1, duong_dan = 1.5, cao_toc = 1.4 }
+bikes = { trung_tam = 11, dan_cu = 10, ven_do = 8, ngoai_thanh = 4, dong_trong = 0 }
+shares = { sedan = 30, hatchback = 23, suv = 18, minivan = 10, pickup = 8, postvan = 7, citybus = 4, xe_so = 45, xe_ga = 55 }
+
+[[levels]]
+id = "binh_thuong"
+cars = { trung_tam = 10, dan_cu = 8, ven_do = 6, ngoai_thanh = 4, dong_trong = 2, duong_dan = 3, cao_toc = 2.6 }
+bikes = { trung_tam = 24, dan_cu = 21, ven_do = 16, ngoai_thanh = 9, dong_trong = 0 }
+shares = { sedan = 30, hatchback = 22, suv = 18, minivan = 10, pickup = 8, postvan = 8, citybus = 6, xe_so = 45, xe_ga = 55 }
+
+[[levels]]
+id = "dong"
+cars = { trung_tam = 15, dan_cu = 12, ven_do = 9, ngoai_thanh = 6, dong_trong = 3, duong_dan = 5, cao_toc = 4.5 }
+bikes = { trung_tam = 36, dan_cu = 31, ven_do = 24, ngoai_thanh = 13, dong_trong = 0 }
+shares = { sedan = 30, hatchback = 22, suv = 18, minivan = 10, pickup = 7, postvan = 8, citybus = 7, xe_so = 48, xe_ga = 52 }
+
+# Người đi làm: thêm xe con và xe buýt, bớt xe tải.
+[[levels]]
+id = "cao_diem"
+cars = { trung_tam = 20, dan_cu = 16, ven_do = 12, ngoai_thanh = 8, dong_trong = 4, duong_dan = 7, cao_toc = 6.5 }
+bikes = { trung_tam = 50, dan_cu = 43, ven_do = 32, ngoai_thanh = 17, dong_trong = 0 }
+shares = { sedan = 33, hatchback = 25, suv = 19, minivan = 8, pickup = 4, postvan = 3, citybus = 8, xe_so = 50, xe_ga = 50 }
+
+[[levels]]
+id = "un_tac"
+cars = { trung_tam = 30, dan_cu = 24, ven_do = 18, ngoai_thanh = 13, dong_trong = 6, duong_dan = 12, cao_toc = 11 }
+bikes = { trung_tam = 66, dan_cu = 54, ven_do = 40, ngoai_thanh = 24, dong_trong = 0 }
+shares = { sedan = 34, hatchback = 26, suv = 19, minivan = 8, pickup = 4, postvan = 2, citybus = 7, xe_so = 50, xe_ga = 50 }

@@ -3,7 +3,9 @@
 //! (người chơi dừng giữa đường). V04-03 ("người đi bộ qua đường tránh xe, không đi xuyên vật thể: test 30 phút"): các lượt có người, bộ kiểm ở
 //! `traffic_common/people.rs`, ca âm của nó ở `traffic_walkers.rs`.
 //!
-//! Hai phần. `mod long` là bài bắt buộc: 30 phút ở mật độ game đang dùng, thêm một lượt ở mức đông hơn. `deep` chạy tay bằng `scripts/test-deep.sh
+//! V04-04: có người chơi lái dọc mạng thì xe chỉ hiện ra, biến mất ở chỗ khuất, và mọi điều trên đúng ở cả ba vùng.
+//!
+//! Hai phần. `mod long` là bài bắt buộc: 30 phút ở mức mật độ mặc định và ở Giờ cao điểm. `deep` chạy tay bằng `scripts/test-deep.sh
 //! traffic`: nhiều seed, nhiều mật độ. Thêm loại xe, người đi bộ hay mức mật độ thì thêm dòng vào `DEEP`; chỉ thêm vào `long!` khi một dòng Xong khi đòi.
 
 mod traffic_common;
@@ -11,9 +13,10 @@ mod traffic_common;
 use carsml_core::road::curve::flat_distance;
 use carsml_core::road::{LaneId, Turn};
 use carsml_core::traffic::map::PathKind;
-use carsml_core::traffic::{Player, TICK, Traffic};
+use carsml_core::traffic::{Detail, Hidden, Player, TICK, Traffic};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
+use traffic_common::driver::Driver;
 use traffic_common::people::{Crowd, kinds, posts, shared_ways};
 use traffic_common::*;
 
@@ -30,12 +33,7 @@ fn drive_on(minutes: f64, road: &str, seed: u64, crowd: (usize, usize, usize)) {
     let mut t = Traffic::new(net.clone(), spec(), seed);
     t.set_target(cars);
     t.set_bikes(bikes);
-    let mut people = Crowd::new();
-    if walkers > 0 {
-        people.watch(&posts(road));
-        t.share_sidewalks(kinds(), shared_ways(road, &t));
-        t.set_people(walkers);
-    }
+    let mut people = invite_people(&mut t, road, walkers);
     t.populate(None);
     let placed = t.cars().len();
     let mut audit = Audit::default();
@@ -57,8 +55,17 @@ fn drive_on(minutes: f64, road: &str, seed: u64, crowd: (usize, usize, usize)) {
                     .stop
                     .is_some_and(|(_, line)| line - car.u < 30.0)
                     && let Some(link) = t.map.next(car.kind, car.exit, car.path)
-                    && last_link.insert(car.id, link) != Some(link)
                 {
+                    let before = last_link.insert(car.id, link);
+                    if before == Some(link) {
+                        continue;
+                    }
+                    // Tới gần vạch thì lỡ làn nên đi hướng khác: không còn là xe muốn đi hướng cũ.
+                    if let Some(old) = before
+                        && t.map.paths[old].previous[0] == car.path
+                    {
+                        wanted[old] = wanted[old].saturating_sub(1);
+                    }
                     wanted[link] += 1;
                 }
             }
@@ -136,11 +143,17 @@ fn drive_on(minutes: f64, road: &str, seed: u64, crowd: (usize, usize, usize)) {
 }
 
 /// Người chơi dừng bừa giữa đường, mỗi phút một chỗ, mỗi chỗ 40 giây: không xe nào đâm vào, và đường thông lại sau đó. `skip` là số chỗ bỏ qua lúc đầu, để
-/// hai lượt không dừng trùng chỗ.
-fn park_anywhere(road: &str, cars: usize, bikes: usize, minutes: usize, skip: usize) {
+/// hai lượt không dừng trùng chỗ. `count` là số ô tô, xe máy; bỏ trống là mức mật độ mặc định của game.
+fn park_anywhere(road: &str, count: Option<(usize, usize)>, minutes: usize, skip: usize) {
     let mut t = Traffic::new(network(road), spec(), 3);
-    t.set_target(cars);
-    t.set_bikes(bikes);
+    let density = density();
+    match count {
+        Some((cars, bikes)) => {
+            t.set_target(cars);
+            t.set_bikes(bikes);
+        }
+        None => t.set_density(density.find(&density.default).unwrap()),
+    }
     t.populate(None);
     let mut audit = Audit::default();
     let lanes: Vec<LaneId> = t.net.lane_ids().collect();
@@ -173,22 +186,131 @@ fn park_anywhere(road: &str, cars: usize, bikes: usize, minutes: usize, skip: us
         audit.look(&mut t);
     }
     println!(
-        "{road}, {bikes} xe máy: {stops} chỗ dừng, phanh gấp nhất {:.1}, {} xe tới nơi",
+        "{road}, {count:?}: {stops} chỗ dừng, phanh gấp nhất {:.1}, {} xe tới nơi",
         audit.hardest_brake, t.left
     );
     assert!(stops > minutes / 2);
     audit.finish();
 }
 
-/// Mật độ mà game giữ trên mạng này, đọc từ file mạng đường: ô tô, xe máy, người.
-fn of_the_game(road: &str) -> (usize, usize, usize) {
-    let net = network(road);
-    let people = net.people.iter().map(|p| p.1).sum();
-    (
-        net.cars.expect("mạng không khai số ô tô"),
-        net.bikes,
-        people,
-    )
+/// Ở mức mật độ `level` của bảng, người chơi giả lái xe từ đầu cụt này sang đầu cụt khác: ngoài mọi điều của `Audit`, không xe nào hiện ra hay
+/// biến mất ở chỗ người chơi có thể thấy, và đổi vùng thì xe không nhảy chỗ, không đổi tốc độ đột ngột.
+fn drive_among(minutes: f64, road: &str, seed: u64, level: &str) {
+    let mut t = Traffic::new(network(road), spec(), seed);
+    let density = density();
+    t.set_density(density.find(level).unwrap());
+    t.log_passages();
+    let walkers = people_of_the_game(road);
+    let mut people = invite_people(&mut t, road, walkers);
+    t.populate(None);
+    let placed = t.cars().len();
+    let (cars, bikes) = t.wanted();
+    let mut audit = Audit::at_level(level);
+    let mut driver = Driver::new();
+    let mut tally = Tally::default();
+    let started = Instant::now();
+    let mut stepping = Duration::ZERO;
+    for i in 1..=(minutes * 60.0 / TICK) as usize {
+        let me = driver.step(&t);
+        let began = Instant::now();
+        t.step(i as f64 * TICK, me);
+        stepping += began.elapsed();
+        audit.look(&mut t);
+        if walkers > 0 {
+            people.look(&t, me);
+        }
+        // Người chơi giả vừa hiện ra giữa mạng, điều game không làm: xe sắp ra ở gần đó không kịp dừng.
+        tally.look(&mut t, &mut audit, driver.present > 10.0);
+    }
+    println!(
+        "{road} seed {seed}, mức {level}, {minutes} phút, muốn {cars} ô tô, {bikes} xe máy, {walkers} người (xếp được {placed}, lúc cuối {}): {:.1} s, mỗi nhịp {:.2} ms; \
+         người chơi đi {:.1} km, tới nơi {} lần, bỏ cuộc {} lần; {tally:?}; đứng lâu nhất {:.0} s ({}), phanh gấp nhất {:.1}",
+        t.cars().len(),
+        started.elapsed().as_secs_f64(),
+        stepping.as_secs_f64() * 1000.0 / (minutes * 60.0 / TICK),
+        driver.metres / 1000.0,
+        driver.trips.0,
+        driver.trips.1,
+        audit.longest_wait.0,
+        audit.longest_wait.1,
+        audit.hardest_brake,
+    );
+    println!("  theo khu: có {:?}", t.in_regions());
+    for line in audit.hard.iter().take(5) {
+        println!("  gấp: {line}");
+    }
+    audit.finish();
+    people.finish();
+}
+
+/// Số người đi bộ mà game giữ trên mạng này, đọc từ file mạng đường.
+fn people_of_the_game(road: &str) -> usize {
+    network(road).people.iter().map(|p| p.1).sum()
+}
+
+/// Mở vỉa hè cho `walkers` người, vật cản lấy từ cảnh thật nếu có; trả bộ kiểm của họ.
+fn invite_people(t: &mut Traffic, road: &str, walkers: usize) -> Crowd {
+    let mut people = Crowd::new();
+    if walkers > 0 {
+        people.watch(&posts(road));
+        t.share_sidewalks(kinds(), shared_ways(road, t));
+        t.set_people(walkers);
+    }
+    people
+}
+
+/// Đếm các lần xe hiện ra, biến mất và đổi vùng.
+#[derive(Debug, Default)]
+struct Tally {
+    entered: usize,
+    left: usize,
+    midway: usize,
+    behind_houses: usize,
+    nearest: Option<i64>,
+    changes: usize,
+    /// Vùng của từng xe ở nhịp trước.
+    zones: Zones,
+}
+
+#[derive(Default)]
+struct Zones(BTreeMap<u32, Detail>);
+
+impl std::fmt::Debug for Zones {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let of = |d: Detail| self.0.values().filter(|v| **v == d).count();
+        write!(
+            f,
+            "gần {}, giữa {}, xa {}",
+            of(Detail::Near),
+            of(Detail::Middle),
+            of(Detail::Far)
+        )
+    }
+}
+
+impl Tally {
+    fn look(&mut self, t: &mut Traffic, audit: &mut Audit, settled: bool) {
+        for p in t.passages() {
+            self.entered += usize::from(p.entered);
+            self.left += usize::from(!p.entered);
+            self.midway += usize::from(!p.gate);
+            self.behind_houses += usize::from(p.hidden == Some(Hidden::Houses));
+            if let Some((away, _)) = p.from_player {
+                let away = away as i64;
+                self.nearest = Some(self.nearest.map_or(away, |n| n.min(away)));
+            }
+            if p.hidden.is_none() && settled {
+                audit.blame(format!(
+                    "xe hiện ra hoặc biến mất trước mắt người chơi: {p:?}"
+                ));
+            }
+        }
+        let now: BTreeMap<u32, Detail> = t.cars().iter().map(|c| (c.id, c.detail)).collect();
+        for (id, detail) in &now {
+            self.changes += usize::from(self.zones.0.get(id).is_some_and(|old| old != detail));
+        }
+        self.zones = Zones(now);
+    }
 }
 
 const HNHP: &str = "ha_noi_hai_phong_01";
@@ -197,32 +319,15 @@ const HNHP: &str = "ha_noi_hai_phong_01";
 mod long {
     use super::*;
 
-    fn at_game_density(seed: u64) {
-        let (cars, bikes, _) = of_the_game(HNHP);
-        half_an_hour(HNHP, seed, (cars, bikes, 0));
+    #[test]
+    fn playing_route_at_the_usual_level() {
+        drive_among(30.0, HNHP, 1, &density().default);
     }
 
-    /// Đúng như trong game: thêm người đi bộ, vật cản lấy từ cảnh thật.
+    /// Mức đông nhất người chơi chọn được, trừ Ùn tắc (mức ấy ở tầng sâu).
     #[test]
-    fn playing_route_with_people() {
-        half_an_hour(HNHP, 1, of_the_game(HNHP));
-    }
-
-    #[test]
-    fn playing_route_seed_1() {
-        at_game_density(1);
-    }
-
-    #[test]
-    fn playing_route_seed_2() {
-        at_game_density(2);
-    }
-
-    /// Một mức trên mật độ game: hàng chờ dài gấp rưỡi, nơi các ca chờ vòng tròn của V04-01, V04-02 từng xuất hiện. Ticket không đòi mức này nên
-    /// chỉ chạy 15 phút `[ước]`, gần bốn lần `STUCK`.
-    #[test]
-    fn playing_route_crowded() {
-        drive_on(15.0, HNHP, 3, (130, 210, 0));
+    fn playing_route_at_rush_hour() {
+        drive_among(30.0, HNHP, 1, "cao_diem");
     }
 
     // Hai mạng thử không nằm trong game nên không khai mật độ; số xe chọn `[ước]` để phố của chúng đông ngang tuyến đang chơi. Chúng có thứ tuyến kia
@@ -240,24 +345,22 @@ mod long {
 
     #[test]
     fn player_parked_on_the_route() {
-        let (cars, bikes, _) = of_the_game(HNHP);
-        park_anywhere(HNHP, cars, bikes, 10, 0);
+        park_anywhere(HNHP, None, 10, 0);
     }
 
     #[test]
     fn player_parked_elsewhere_on_the_route() {
-        let (cars, bikes, _) = of_the_game(HNHP);
-        park_anywhere(HNHP, cars, bikes, 10, 10);
+        park_anywhere(HNHP, None, 10, 10);
     }
 
     #[test]
     fn player_parked_in_the_test_junctions() {
-        park_anywhere("thu_nut_giao", 30, 45, 20, 0);
+        park_anywhere("thu_nut_giao", Some((30, 45)), 20, 0);
     }
 
     #[test]
     fn player_parked_where_no_lights_are() {
-        park_anywhere("thu_chi_duong", 35, 50, 20, 0);
+        park_anywhere("thu_chi_duong", Some((35, 50)), 20, 0);
     }
 }
 
@@ -294,6 +397,25 @@ fn paths_join_without_a_step() {
     }
 }
 
+/// Biến môi trường là số, hoặc `usual`.
+fn number(name: &str, usual: u64) -> u64 {
+    std::env::var(name).map_or(usual, |v| v.parse().unwrap())
+}
+
+/// Các mức mật độ của game, chạy ở tầng sâu có người đi bộ và người chơi lái dọc tuyến; mỗi mức hai phần năm số seed, vì mức đông tốn gấp nhiều lần.
+const DEEP_LEVELS: [&str; 6] = ["vang", "thua", "binh_thuong", "dong", "cao_diem", "un_tac"];
+
+/// Một lượt của tầng sâu: "mạng ô_tô xe_máy người" không có người chơi, hoặc "mạng mức" có người chơi.
+fn deep_run(what: &str, seed: u64) {
+    let parts: Vec<&str> = what.split_whitespace().collect();
+    let n = |text: &str| text.parse::<usize>().unwrap();
+    match parts[..] {
+        [road, cars, bikes, people] => half_an_hour(road, seed, (n(cars), n(bikes), n(people))),
+        [road, level] => drive_among(number("MINUTES", 30) as f64, road, seed, level),
+        _ => panic!("cần \"mạng ô_tô xe_máy người\" hoặc \"mạng mức\", đang là {what:?}"),
+    }
+}
+
 /// Mạng, số ô tô, xe máy, người đi bộ của tầng sâu. Có mật độ ngoài game, để tìm ca hiếm.
 const DEEP: [(&str, usize, usize, usize); 17] = [
     (HNHP, 90, 0, 0),
@@ -316,47 +438,40 @@ const DEEP: [(&str, usize, usize, usize); 17] = [
 ];
 
 /// Dò ca hiếm khi sửa luật chạy; `scripts/test-deep.sh traffic` đặt các biến: `FIRST` seed đầu, `SEEDS` số seed, `THREADS` số luồng, `MIX` là
-/// "mạng ô_tô xe_máy người" thay cho cả bảng `DEEP`, nhiều mục cách nhau bằng dấu phẩy.
+/// "mạng ô_tô xe_máy người" hoặc "mạng mức" thay cho cả bảng `DEEP`, nhiều mục cách nhau bằng dấu phẩy.
 #[test]
 #[ignore = "tầng sâu, chạy bằng scripts/test-deep.sh traffic"]
 fn deep() {
-    let number = |name: &str, usual: u64| std::env::var(name).map_or(usual, |v| v.parse().unwrap());
+    let (first, seeds) = (number("FIRST", 100), number("SEEDS", 25));
     let mix = std::env::var("MIX").unwrap_or_default();
-    let mut runs: Vec<(String, (usize, usize, usize))> = mix
-        .split(',')
-        .filter(|m| !m.trim().is_empty())
-        .map(|m| {
-            let parts: Vec<&str> = m.split_whitespace().collect();
-            let [road, cars, bikes, people] = parts[..] else {
-                panic!("MIX cần \"mạng ô_tô xe_máy người\", đang là {m:?}")
-            };
-            let n = |text: &str| text.parse::<usize>().unwrap();
-            (road.into(), (n(cars), n(bikes), n(people)))
-        })
-        .collect();
+    let named = mix.split(',').map(str::trim).filter(|m| !m.is_empty());
+    let mut runs: Vec<(String, u64)> = named.map(|m| (m.to_string(), seeds)).collect();
     if runs.is_empty() {
-        runs = DEEP
-            .map(|(road, cars, bikes, people)| (road.into(), (cars, bikes, people)))
-            .into();
+        runs.extend(
+            DEEP.map(|(road, cars, bikes, people)| {
+                (format!("{road} {cars} {bikes} {people}"), seeds)
+            }),
+        );
+        runs.extend(DEEP_LEVELS.map(|level| (format!("{HNHP} {level}"), seeds * 2 / 5)));
     }
-    let first = number("FIRST", 100);
-    let jobs: Vec<_> = (first..first + number("SEEDS", 25))
-        .flat_map(|seed| runs.iter().map(move |r| (r, seed)))
+    // Lượt dài nhất trước, để cuối cùng các luồng cùng xong.
+    let jobs: Vec<_> = runs
+        .iter()
+        .rev()
+        .flat_map(|(what, seeds)| (first..first + seeds).map(move |seed| (what, seed)))
         .collect();
     let failed = std::sync::Mutex::new(Vec::new());
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|scope| {
-        for _ in 0..number("THREADS", 12) {
+        for _ in 0..number("THREADS", 8) {
             scope.spawn(|| {
                 loop {
                     let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(&((road, crowd), seed)) = jobs.get(n) else {
+                    let Some(&(what, seed)) = jobs.get(n) else {
                         break;
                     };
-                    if std::panic::catch_unwind(|| half_an_hour(road, seed, *crowd)).is_err() {
-                        let (cars, bikes, people) = crowd;
-                        let run = format!("{road} {cars} {bikes} {people} {seed}");
-                        failed.lock().unwrap().push(run);
+                    if std::panic::catch_unwind(|| deep_run(what, seed)).is_err() {
+                        failed.lock().unwrap().push(format!("{what} {seed}"));
                     }
                 }
             });
@@ -374,14 +489,13 @@ fn deep() {
     assert!(failed.is_empty());
 }
 
-/// Một lượt 30 phút: `ONE="mạng ô_tô xe_máy người seed"`, để chạy lại ca mà `deep` báo lỗi.
+/// Một lượt 30 phút: `ONE="mạng ô_tô xe_máy người seed"` hoặc `ONE="mạng mức seed"`, để chạy lại ca mà `deep` báo lỗi.
 #[test]
-#[ignore = "tầng sâu, chạy bằng scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <người> <seed>"]
+#[ignore = "tầng sâu, chạy bằng scripts/test-deep.sh one <mạng> (<ô tô> <xe máy> <người> | <mức>) <seed>"]
 fn one_run() {
     let Ok(what) = std::env::var("ONE") else {
         return;
     };
-    let parts: Vec<&str> = what.split(' ').collect();
-    let n = |k: usize| parts[k].parse::<usize>().unwrap();
-    half_an_hour(parts[0], n(4) as u64, (n(1), n(2), n(3)));
+    let (run, seed) = what.rsplit_once(' ').unwrap();
+    deep_run(run, seed.parse().unwrap());
 }

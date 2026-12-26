@@ -4,9 +4,14 @@ extends "res://dev/route_test.gd"
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
 ## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều;
 ##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn. Không chạm người đi bộ nào.
+##               Chạy ở mức Đông; không xe nào hiện ra hay biến mất ở chỗ thấy được (V04-04).
 ## hnhp_queue    Đứng nhìn từng ngã tư qua hai chu kỳ đèn: xe dừng trước vạch khi đỏ, đi khi xanh; hình trong cảnh nằm đúng chỗ lõi nói. Sau đó, vẫn cảnh
 ##               này, một người đi bộ ngay cạnh người chơi: hình đúng chỗ, chân không trượt; rồi đèn sang xanh lúc còn người trên vạch: tài xế máy
-##               dừng cho họ qua hết, còn tài xế không nhìn người thì chạm và game ghi lại. Cuối cùng người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
+##               dừng cho họ qua hết, còn tài xế không nhìn người thì chạm và game ghi lại. Rồi người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
+##               Cuối cùng đổi mức mật độ mười lần khi đang chạy (V04-04).
+
+const CarModel := preload("res://traffic/car_model.gd")
+const BikeModel := preload("res://traffic/bike_model.gd")
 
 const JUNCTIONS := ["nga_tu_1", "nga_tu_2", "nga_tu_3"]
 const LONGEST := 900.0
@@ -23,6 +28,8 @@ const KINDS := {
 const DRAWN := 0.1
 ## Tài xế máy bám xe trước thì không phải phanh gấp hơn mức này, m/s².
 const HARDEST := 8.0
+## Trong khoảng này xe nào cũng phải có thân trong cảnh, m; ngắn hơn tầm vẽ một chút vì hình vẽ trễ hơn lõi một nhịp.
+const NEAR := 880.0
 ## Chu kỳ đèn dài nhất trên tuyến không quá mức này, giây.
 const CYCLES := 170.0
 ## Bàn chân trụ được trượt nhiều nhất chừng này, m/s [ước]: bằng một phần tám tốc độ đi, dưới mức mắt thấy từ ghế lái.
@@ -34,6 +41,8 @@ const Walkers := preload("res://traffic/walkers.gd")
 var _main: Node3D
 var _hits := []
 var _hidden := []
+## Loại xe -> số hình đã dựng trước khi thử đổi mức.
+var _most_before := {}
 var _struck := []
 
 
@@ -51,6 +60,7 @@ func _ready() -> void:
 			await _person_beside()
 			await _late_on_the_crosswalk()
 			await _hit()
+			await _change_levels()
 		else:
 			await _among_traffic()
 	finish()
@@ -59,6 +69,13 @@ func _ready() -> void:
 func _among_traffic() -> void:
 	var path: RoadPath = _main.path
 	var car: Node3D = _main.car
+	# V04-04 đòi ở mức Đông.
+	_main.traffic.level = "dong"
+	_main.traffic.restart()
+	_main.traffic.core.call("log_passages")
+	_main.traffic.core.call("passages")
+	var passed := {"vào": 0, "ra": 0, "sau nhà": 0}
+	var in_view := []
 	car.driver = RoutePilot.new(path, -1.0, _main.signals, _main.traffic)
 	var lights: Array = _main.signals.on_route(path)
 	var red := []
@@ -102,12 +119,16 @@ func _among_traffic() -> void:
 			var around: Dictionary = _main.traffic.core.call("people", car.position, 80.0, 1.0)
 			for i in around.ids.size():
 				walking.get_or_add(around.doings[i], {})[around.ids[i]] = true
+		_count_passages(passed, in_view)
 		if s >= next_mark:
 			print("[DRIVE] t=%5.1fs s=%4.0f %5.1f km/h, %d xe" % [seconds_spent, s, v * 3.6, _main.traffic.cars().size()])
 			next_mark = s + 500.0
 	print("[DRIVE] %.0f giây, chậm gấp nhất %.1f m/s² ở %.0f, chạm %s, đã gặp %s" % [seconds_spent, hardest, hardest_at, _hits, met])
 	print("[DRIVE] chỗ sát vật ven đường nhất: %s" % [near if near else "không thấy vật nào"])
 	print("[DRIVE] xe máy ở điểm mù quá một giây: %d lần" % _hidden.size())
+	print("[DRIVE] xe hiện ra và biến mất: %s" % passed)
+	check("cars_come_and_go", passed["vào"] > 100 and passed["ra"] > 100, true)
+	check("nothing_pops_in_or_out_of_view", in_view, [])
 	print("[DRIVE] người đi bộ trong 80 m: %d đi trên vỉa hè, %d chờ qua đường, %d qua đường ; nhường khi đang chạy (người: lý trình) %s; chạm %s" % [
 			walking.get(Walkers.WALK, {}).size(), walking.get(Walkers.WAIT, {}).size(), walking.get(Walkers.CROSS, {}).size(), gave_way, _struck])
 	check("touches_nobody", _struck, [])
@@ -126,6 +147,64 @@ func _among_traffic() -> void:
 	check("reports_bikes_in_the_blind_spot", _hidden.size() > 0 and _hidden.all(func(h: Array) -> bool: return h[1] in [-1, 1]), true)
 	for kind: String in ["street", "avenue", "suburb", "expressway"]:
 		check("oncoming_cars_on_%s" % kind, met.get(kind + "_oncoming", {}).size() > 0, true)
+
+
+## V04-04 "không thấy xe xuất hiện hoặc biến mất ngay trước người chơi": mỗi lần như vậy phải ở ngoài tầm vẽ, hoặc sau dãy nhà theo lõi; dãy nhà của
+## lõi so với nhà thật ở `_check_screens` của hnhp_scene.
+func _count_passages(passed: Dictionary, in_view: Array) -> void:
+	for p: Dictionary in _main.traffic.core.call("passages"):
+		passed["vào" if p.entered else "ra"] += 1
+		var far: float = _main.camera.global_position.distance_to(p.at.origin)
+		passed["sau nhà"] += int(p.hidden == "Houses")
+		if p.hidden == "" or (p.hidden == "Far" and far < (BikeModel.FAR if p.bike else CarModel.FAR)):
+			in_view.append("%.0f m, %s" % [far, p])
+
+
+## Đổi mức mười lần khi đang chạy: không dựng thừa hình, không sót node, xe thêm bớt ở chỗ khuất.
+func _change_levels() -> void:
+	var traffic: Node3D = _main.traffic
+	traffic.amount = -1
+	traffic.level = "vang"
+	traffic.restart()
+	traffic.core.call("log_passages")
+	traffic.core.call("passages")
+	var bodies: int = traffic.get_child_count()
+	for kind: int in traffic._models:
+		_most_before[kind] = traffic._models[kind].size()
+	for body: Node in traffic.cars().values():
+		if body.model:
+			_most_before[body.get_meta("kind")] = _most_before.get(body.get_meta("kind"), 0) + 1
+	var most := {}
+	var counts := []
+	var passed := {"vào": 0, "ra": 0, "sau nhà": 0}
+	var in_view := []
+	for level: String in ["un_tac", "vang", "cao_diem", "thua", "dong", "binh_thuong", "un_tac", "thua", "dong", "vang"]:
+		Settings.set_value("density", level)
+		traffic.set_level(level)
+		for i in 240:
+			await frames(1)
+			_count_passages(passed, in_view)
+			var used := {}
+			for body: Node in traffic.cars().values():
+				if body.model:
+					var kind: int = body.get_meta("kind")
+					used[kind] = used.get(kind, 0) + 1
+			for kind: int in used:
+				most[kind] = maxi(most.get(kind, 0), used[kind])
+		counts.append(traffic.core.call("count"))
+	var made := {}
+	for body: Node in traffic.cars().values():
+		if body.model:
+			made[body.get_meta("kind")] = made.get(body.get_meta("kind"), 0) + 1
+	for kind: int in traffic._models:
+		made[kind] = made.get(kind, 0) + traffic._models[kind].size()
+	Settings.set_value("density", Settings.SCHEMA.density.default)
+	print("[DRIVE] đổi mức mười lần, số xe sau mỗi lần %s; %s; hình đã dựng theo loại %s" % [counts, passed, made])
+	check("levels_change_the_traffic", counts[0] > counts[1] and counts[6] > counts[0], true)
+	check("no_new_bodies", traffic.get_child_count(), bodies)
+	# Mỗi loại chỉ dựng đúng bằng số hình đã dùng cùng lúc nhiều nhất từ lúc mở cảnh.
+	check("no_model_is_left_behind", made.keys().filter(func(k: int) -> bool: return made[k] > maxi(most[k], _most_before.get(k, 0))), [])
+	check("changes_stay_out_of_view", in_view, [])
 
 
 ## Các xe đang trong tầm nhìn của người chơi, xếp theo loại đường.
@@ -152,6 +231,7 @@ func _queues() -> void:
 		var node: Dictionary = _main.path.net.call("nodes").filter(func(n: Dictionary) -> bool: return n.id == l.node)[0]
 		var ahead: Vector3 = Vector3.UP.cross(l.to - l.from).normalized()
 		l.ahead = ahead * signf(ahead.dot(node.at - l.from))
+	var kinds: Array = _main.traffic.core.call("kinds")
 	var noses := {}
 	var waited := {}
 	var passed := {}
@@ -163,16 +243,23 @@ func _queues() -> void:
 	for i in int(CYCLES * 60):
 		await frames(1)
 		var cars: Dictionary = _main.traffic.cars()
-		check_quiet("one_node_per_car", cars.size(), _main.traffic.core.call("count"))
-		for id: int in cars:
-			var body: Node3D = cars[id]
+		var near: Dictionary = _main.traffic.core.call("near", _main.car.global_position, NEAR, 1.0)
+		check_quiet("one_node_per_car_in_view", Array(near.ids).all(func(id: int) -> bool: return cars.has(id)), true)
+		# Các ngã tư ở xa hơn tầm vẽ thì hỏi lõi.
+		var all: Dictionary = _main.traffic.core.call("near", _main.car.global_position, INF, 1.0)
+		for n in all.ids.size():
+			var id: int = all.ids[n]
+			var at: Transform3D = all.at[n]
+			var kind: Dictionary = kinds[all.kinds[n]]
 			var on: Dictionary = _main.traffic.core.call("car", id)
-			apart = maxf(apart, body.position.distance_to(on.at.origin) - on.speed * TICK)
-			if _main.traffic.is_bike(id) and body.get_child_count() > 1:
-				# Hình xe nghiêng quanh vệt bánh, nên chân xe luôn ở đúng chỗ của thân.
-				bikes_apart = maxf(bikes_apart, body.get_child(1).global_position.distance_to(on.at.origin) - on.speed * TICK)
-			tilted = maxf(tilted, body.basis.y.angle_to(on.at.basis.y))
-			var nose: Vector3 = body.transform * Vector3(0, 0, -_main.traffic.size_of(id).z / 2)
+			var body: Node3D = cars.get(id)
+			if body:
+				apart = maxf(apart, body.position.distance_to(on.at.origin) - on.speed * TICK)
+				if kind.bike and body.get_child_count() > 1:
+					# Hình xe nghiêng quanh vệt bánh, nên chân xe luôn ở đúng chỗ của thân.
+					bikes_apart = maxf(bikes_apart, body.get_child(1).global_position.distance_to(on.at.origin) - on.speed * TICK)
+				tilted = maxf(tilted, body.basis.y.angle_to(on.at.basis.y))
+			var nose: Vector3 = at * Vector3(0, 0, -kind.size.z / 2)
 			var was: Vector3 = noses.get(id, nose)
 			noses[id] = nose
 			for l: Dictionary in lines:
@@ -181,9 +268,9 @@ func _queues() -> void:
 				var light := _light(l, on)
 				if light == "red" and on.speed < 0.1 and on.get("segment", "") == l.segment and _beyond(l, nose) < 0.0 and _beyond(l, nose) > -8.0:
 					waited.get_or_add(l.node, {})[id] = true
-					if _main.traffic.is_bike(id):
+					if kind.bike:
 						bikes.get_or_add(l.node, {})[id] = true
-				if _beyond(l, was) < 0.0 and _beyond(l, nose) >= 0.0 and _between(l, nose) and on.get("segment", l.segment) == l.segment and _faces(l, body):
+				if _beyond(l, was) < 0.0 and _beyond(l, nose) >= 0.0 and _between(l, nose) and on.get("segment", l.segment) == l.segment and _faces(l, at):
 					passed.get_or_add(l.node, {})[id] = true
 					if light == "red":
 						red.append("%s xe %d ở giây %.1f" % [l.segment, id, _main.signals.time])
@@ -380,8 +467,8 @@ func _between(l: Dictionary, p: Vector3) -> bool:
 	return t > 0.0 and t < 1.0
 
 
-func _faces(l: Dictionary, body: Node3D) -> bool:
-	return -body.basis.z.dot(l.ahead) > 0.7
+func _faces(l: Dictionary, at: Transform3D) -> bool:
+	return -at.basis.z.dot(l.ahead) > 0.7
 
 
 class Still:

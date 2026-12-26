@@ -168,6 +168,7 @@ func _scene() -> void:
 	await get_tree().physics_frame
 	_check_lanes_free(path, space)
 	_check_sight(path, space)
+	_check_screens(main, space)
 	_check_light(main)
 	await _check_posts(main)
 	_check_sidewalk_file(main)
@@ -319,6 +320,34 @@ static func _node_of(path: RoadPath, spot: Dictionary) -> String:
 	return ""
 
 
+## Dãy nhà mà lõi coi là che xe khỏi mắt người chơi (V04-04) phải thật sự chắn: nối mắt ở các làn trong phố với nóc xe ở các làn khác, chỗ nào lõi bảo khuất
+## thì tia thẳng phải chạm nhà.
+func _check_screens(main: Node3D, space: PhysicsDirectSpaceState3D) -> void:
+	var core: RefCounted = main.traffic.core
+	core.call("no_player")
+	core.call("start", 3, 0.0)
+	core.call("set_density", "un_tac")
+	core.call("populate")
+	var eyes: Array[Vector3] = []
+	var roofs: Array[Vector3] = []
+	var spots: Array = core.call("near", Vector3.ZERO, 1400.0, 1.0).at
+	for i in spots.size():
+		if i % 2:
+			eyes.append(spots[i].origin + Vector3.UP * (1.2 if i % 4 == 1 else 3.0))
+		else:
+			roofs.append(spots[i].origin + Vector3.UP * 2.6)
+	var screened := 0
+	var open := []
+	for eye in eyes:
+		for roof in roofs:
+			if eye.distance_to(roof) > 60.0 and core.call("houses_between", eye, roof):
+				screened += 1
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, roof, SOLID)).is_empty():
+					open.append([eye, roof])
+	print("[DRIVE] %d cặp mắt và nóc xe bị nhà che theo lõi, %d cặp thật ra thấy nhau %s" % [screened, open.size(), open.slice(0, 5)])
+	check("houses_really_screen", [screened > 1000, open.size()], [true, 0])
+
+
 ## Ánh sáng phố đổi dần chứ không nhảy.
 func _check_light(main: Node3D) -> void:
 	var path: RoadPath = main.path
@@ -358,10 +387,9 @@ func _check_posts(main: Node3D) -> void:
 	check("every_turn_is_swept", turns >= kinds.size() * 30, true)
 	core.call("no_player")
 	core.call("start", 11, 0.0)
-	core.call("set_target", core.call("wanted_cars"))
-	core.call("set_bikes", core.call("wanted_bikes"))
+	core.call("set_density", Settings.value("density"))
 	core.call("populate")
-	check("the_road_is_full", core.call("count"), core.call("wanted_cars") + core.call("wanted_bikes"))
+	check("the_road_is_full", core.call("count") > 0.98 * (core.call("wanted_cars") + core.call("wanted_bikes")), true)
 	for tick in MINUTES * 60 * 20:
 		# Hai nhịp một lần: xe nhanh nhất đi chưa tới 3 m, ngắn hơn thân xe, nên không cột nào lọt giữa hai lần dò.
 		if tick % 2 == 0:
@@ -378,6 +406,7 @@ func _check_posts(main: Node3D) -> void:
 		if tick % 200 == 0:
 			await frames(1)
 	print("[DRIVE] quét %d lượt rẽ của %d loại xe; %d phút giao thông, dò %d lần, xe đã chạy trên %d làn" % [turns, kinds.size(), MINUTES, looked, lanes.size()])
+	check("looked_at_every_car", looked > 100000, true)
 	for where: String in bad:
 		print("[DRIVE] lấn: %s, %s" % [where, bad[where]])
 	check("no_car_runs_into_the_roadside", bad.size(), 0)

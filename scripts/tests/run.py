@@ -125,7 +125,7 @@ def godot(wanted):
             if not done:
                 continue
             del running[pid]
-            rc = 124 if r["late"] else os.waitstatus_to_exitcode(status)
+            rc = r["child"].returncode = 124 if r["late"] else os.waitstatus_to_exitcode(status)
             (LOGS / f"{t['name']}.rc").write_text(f"{rc}\n")
             record("godot", t["name"], wall, used.ru_utime + used.ru_stime, used.ru_maxrss / 2**20)
             if len(r["chain"]) > 1:

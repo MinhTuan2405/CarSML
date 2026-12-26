@@ -280,7 +280,8 @@ impl Traffic {
                     self.arrive(&ways, &mut people, &mut w);
                 }
             }
-            if w.doing != Doing::Walk || flat_distance(w.at, w.mark.0) > PROGRESS {
+            let moving = matches!(w.doing, Doing::Walk | Doing::Cross);
+            if !moving || flat_distance(w.at, w.mark.0) > PROGRESS {
                 w.mark = (w.at, self.time);
             }
             w.still = if w.v < 0.05 { w.still + TICK } else { 0.0 };

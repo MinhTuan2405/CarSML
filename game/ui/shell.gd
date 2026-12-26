@@ -531,5 +531,7 @@ func _apply_setting(key: String) -> void:
 		var g := Settings.graphics()
 		world.apply_quality(g)
 		_backdrop.far = g.view_distance
+	elif key == "density":
+		world.traffic.set_level(Settings.value(key))
 	elif key in ["steer_sensitivity", "gear_assist"] and world.car.driver != null and key in world.car.driver:
 		world.car.driver.set(key, Settings.value(key))

@@ -16,11 +16,9 @@ use super::map::{ASTRIDE, INSIDE, Meeting, PathId, PathKind, own_room};
 use super::sim::{Slot, TICK, Traffic, Who, Why};
 use super::spec::BikeKind;
 use crate::road::Turn;
-use crate::road::curve::wrap;
+use crate::road::curve::{right_of, wrap};
 use crate::signals::Light;
 
-/// Mỗi xe máy nghĩ lại về chỗ đứng ngang sau chừng này nhịp.
-const THINK: u64 = 4;
 /// Đánh lái gắt nhất khi chạy chậm, 1/m, chưa cộng độ cong của đường. Trong nút giao cũng một mức này: đổi mức giữa chừng thì chỗ đã giữ
 /// phình ra đột ngột, xe sau phải phanh gấp.
 const BEND: f64 = 0.17;
@@ -42,6 +40,8 @@ const COMMITTED: f64 = 45.0;
 const GIVE_UP: f64 = 14.0;
 /// Ô tô đứng quá chừng này giây, không kể lúc đèn đỏ, thì thôi nhường dòng xe máy len bên cạnh.
 const IMPATIENT: f64 = 8.0;
+/// Xe ngang hông đứng yên quá chừng này giây mà lại đang chờ xe máy này, hay chờ nhập làn, thì xe máy thôi chờ nó [ước].
+pub(super) const STOOD: f64 = 3.0;
 /// Mũi xe cách vạch dưới mức này, m, là đang đứng đầu hàng.
 const FRONT: f64 = 4.0;
 /// Lệch ra ngoài chỗ lọt chừng này, m, thì vẫn đi được: mép đường đã chừa rộng hơn thế.
@@ -531,7 +531,9 @@ impl Traffic {
         out
     }
 
-    fn thing(&self, i: usize, slot: &Slot, along: f64, (lo, hi): (f64, f64)) -> Thing {
+    /// `shift`: tim đường của xe `i` lệch bao nhiêu so với tim đường mà `slot` ghi theo.
+    fn thing(&self, i: usize, slot: &Slot, along: f64, shift: f64) -> Thing {
+        let (lo, hi) = (slot.soon.0 - shift, slot.soon.1 - shift);
         let (left, right, first) = match slot.who {
             Who::Car(k) => self.sweeps(i, k),
             Who::Player | Who::Walker { .. } => (false, false, false),
@@ -541,7 +543,7 @@ impl Traffic {
             to: along + slot.half,
             lo: if left { f64::NEG_INFINITY } else { lo },
             hi: if right { f64::INFINITY } else { hi },
-            body: (lo, hi),
+            body: (slot.wide.0 - shift, slot.wide.1 - shift),
             v: slot.v,
             slowing: slot.slowing,
             who: slot.who,
@@ -572,7 +574,7 @@ impl Traffic {
         for slot in &here[a..b] {
             let gap = base + slot.u - slot.half - self.half(i);
             if slot.who != Who::Car(i) && self.heeds(i, slot.who, gap) {
-                out.push(self.thing(i, slot, base + slot.u, slot.wide));
+                out.push(self.thing(i, slot, base + slot.u, 0.0));
             }
         }
         for near in self.map.paths[path].near.iter().flatten() {
@@ -594,7 +596,14 @@ impl Traffic {
                 8.0 + (self.map.paths[near.path].length() - self.map.paths[path].length()).abs();
             let (a, b) = within(there, from - slack, to + slack);
             for slot in &there[a..b] {
-                if slot.who == Who::Car(i) || !matches!(slot.who, Who::Car(_)) {
+                // Người chơi chỉ được ghi vào làn mà thân họ lấn tới (`place_player`): ở giữa làn bên thì phải lấy từ đó.
+                let twice = || here.iter().any(|s| s.who == Who::Player);
+                let skip = match slot.who {
+                    Who::Car(k) => k == i,
+                    Who::Player => twice(),
+                    Who::Walker { .. } => true,
+                };
+                if skip {
                     continue;
                 }
                 // Xe đã có chỗ ở chính làn này thì không tính hai lần.
@@ -602,8 +611,7 @@ impl Traffic {
                     continue;
                 }
                 if let Some((u, shift)) = back_here.across(slot.u, step) {
-                    let wide = (slot.wide.0 - shift, slot.wide.1 - shift);
-                    out.push(self.thing(i, slot, base + u, wide));
+                    out.push(self.thing(i, slot, base + u, shift));
                 }
             }
         }
@@ -649,7 +657,12 @@ impl Traffic {
                 let body = self.body(&self.cars[k]);
                 let (u, x) = path.curve.project(body.at, 0.0, path.length());
                 let (deep, wide) = body.extents(path.curve.heading(u));
-                let thing = self.thing(i, slot, base + u, (x - wide, x + wide));
+                let beside = Slot {
+                    wide: (x - wide, x + wide),
+                    soon: (x - wide, x + wide),
+                    ..*slot
+                };
+                let thing = self.thing(i, &beside, base + u, 0.0);
                 out.push(Thing {
                     from: base + u - deep,
                     to: base + u + deep,
@@ -838,7 +851,7 @@ impl Traffic {
                 // Nó giữ cả bề ngang đường rẽ nhưng thân còn ở bên cạnh thì phải còn đủ chỗ phanh mới dời ra sau nó.
                 return t.touches(now, room - DEEP)
                     || !t.ahead()
-                    || car.v <= follow::safe(&car.style, t.from - half, t.v, TICK);
+                    || car.v <= follow::safe(&car.style, t.from - half, t.v, car.dt);
             }
             // Đã có thứ tự vào nút thì không chen ngược thứ tự ấy, nếu không hai bên và xe hướng khác chờ vòng tròn.
             if let Who::Car(k) = t.who {
@@ -865,7 +878,7 @@ impl Traffic {
             }
             if t.from > half + 0.2 {
                 // Phía trước: miễn là dừng kịp sau nó.
-                return self.fits_behind(&car.style, car.v, t.from - half, t.v);
+                return fits_behind(&car.style, car.v, t.from - half, t.v, car.dt);
             }
             if t.to < tail {
                 return self.lets_in(t, -half - t.to, car.v);
@@ -887,22 +900,17 @@ impl Traffic {
 
     /// Xe `t` ở sau `gap` mét có kịp phanh êm khi mình vào trước nó ở tốc độ `v` không.
     pub(super) fn lets_in(&self, t: &Thing, gap: f64, v: f64) -> bool {
-        let style = match t.who {
-            Who::Car(k) => self.cars[k].style,
-            Who::Player | Who::Walker { .. } => super::lanes::PLAYER_STYLE,
+        let (style, dt) = match t.who {
+            Who::Car(k) => (self.cars[k].style, self.cars[k].dt),
+            Who::Player | Who::Walker { .. } => (super::lanes::PLAYER_STYLE, TICK),
         };
-        self.fits_behind(&style, t.v, gap, v)
-    }
-
-    /// Người lái này đang chạy `v`, vừa có xe chạy `ahead` ở trước `gap` mét: chỉ phải phanh êm thôi chứ.
-    fn fits_behind(&self, style: &Style, v: f64, gap: f64, ahead: f64) -> bool {
-        let then = follow::follow(style, v, v.max(2.0), gap, ahead, 0.0);
-        v <= follow::safe(&calm(style), gap, ahead, TICK) && (then > -CUT_IN || v < 0.3)
+        fits_behind(&style, t.v, gap, v, dt)
     }
 
     pub(super) fn choose_sides(&mut self) {
         for i in 0..self.cars.len() {
-            if self.is_bike(i) && (self.tick + u64::from(self.cars[i].id)).is_multiple_of(THINK) {
+            let every = self.cars[i].detail.side_ticks();
+            if self.is_bike(i) && (self.tick + u64::from(self.cars[i].id)).is_multiple_of(every) {
                 self.choose_side(i);
             }
         }
@@ -1021,7 +1029,8 @@ impl Traffic {
             target = best_here.map_or(ride.target, |b| b.1);
         }
         // Không tới được đích từ làn này nữa mà đã ở vạch: đi hướng khác.
-        let lost = map.next(car.kind, car.exit, car.path).is_none()
+        let missed = car.grant.is_none() && self.missed_the_turn(i);
+        let lost = (missed || map.next(car.kind, car.exit, car.path).is_none())
             && !map.paths[car.path].is_dead_end()
             && map.paths[car.path].exit.is_none()
             && line.is_some_and(|s| s.1 - car.u - half < GIVE_UP);
@@ -1083,6 +1092,7 @@ impl Traffic {
             lo: band.0,
             hi: band.1,
             wide: band,
+            soon: band,
             v: car.v,
             slowing: (-car.a).max(0.0),
             who: Who::Car(i),
@@ -1101,6 +1111,7 @@ impl Traffic {
                         lo: there.0,
                         hi: there.1,
                         wide: there,
+                        soon: there,
                         ..slot
                     },
                 ));
@@ -1116,8 +1127,12 @@ impl Traffic {
         let kind = self.bike_kind(i);
         let path = &self.map.paths[car.path];
         let (half, w, v, style) = (self.half_along(i), self.half_width(i), car.v, car.style);
-        let want = self.cruise(i);
-        let mut best = v + follow::free(&style, v, want) * TICK;
+        let (want, dt) = (self.cruise(i), car.dt);
+        let mut best = v + follow::free(&style, v, want) * dt;
+        if dt > TICK && v > want {
+            // `want` đã là mức ở cuối quãng này, nên phải về tới đó chứ không chỉ bắt đầu chậm.
+            best = best.min(want.max(v - style.brake * dt));
+        }
         let mut why = Why::Free;
         let mut limit = |speed: f64, reason: Why| {
             if speed < best {
@@ -1129,7 +1144,10 @@ impl Traffic {
             limit(0.0, Why::Hit);
         }
         if let Some(room) = self.someone_before(i) {
-            limit(follow::stop_within(v, room, style.brake, TICK), Why::Walker);
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Walker);
+        }
+        if self.lets_player_by(i) {
+            limit((v - 1.6 * style.brake * dt).max(0.0), Why::Player);
         }
         let now = {
             let turn = wrap(car.trail.heading - path.curve.heading(car.u));
@@ -1158,21 +1176,32 @@ impl Traffic {
                 };
                 need <= 0.0 || gap > room_to_shift(need, bend)
             };
+            if let Who::Car(k) = t.who
+                && self.goes_round(i, k)
+            {
+                limit((kind.squeeze_kmh / 3.6).max(v - style.brake * dt), reason);
+                continue;
+            }
             if t.meets(band, room) && !passing {
                 if gap < 0.1 && !t.touches(band, 0.05) {
-                    // Đang ngang nhau mà chưa chạm, chỉ là chỗ hai bên giữ lấn nhau hay nó sắp quét qua: tụt lại êm.
-                    let slower = (t.v - 2.0).max(0.0);
-                    limit(slower.max(v - 1.2 * style.brake * TICK), reason);
+                    // Đang ngang nhau mà chưa chạm, chỉ là chỗ hai bên giữ lấn nhau hay nó sắp quét qua: tụt lại êm. Nó đứng yên đã lâu vì chờ
+                    // chính mình thì lách chậm qua, kẻo hai xe nhường nhau mãi.
+                    let slower = if self.stands_for(&t, car.id) {
+                        kind.squeeze_kmh / 3.6
+                    } else {
+                        (t.v - 2.0).max(0.0)
+                    };
+                    limit(slower.max(v - 1.2 * style.brake * dt), reason);
                     continue;
                 }
                 let a = follow::follow(&style, v, want.max(0.1), gap, t.v, t.slowing);
-                let safe = follow::safe(&style, gap, t.v, TICK);
-                limit((v + a * TICK).min(safe), reason);
+                let safe = follow::safe(&style, gap, t.v, dt);
+                limit((v + a * dt).min(safe), reason);
                 continue;
             }
             if gap >= 0.0 && self.shut(i, &t, ride.x) {
                 let a = follow::follow(&style, v, want.max(0.1), gap, t.v, t.slowing);
-                limit(v + a * TICK, reason);
+                limit(v + a * dt, reason);
                 continue;
             }
             // Đi sát bên: qua xe đang đứng hay bò thì chậm, và không vượt sát sườn xe đang chạy.
@@ -1185,7 +1214,7 @@ impl Traffic {
                 };
                 let most = t.v.max(0.0) + faster;
                 let most = (most * most + 2.0 * style.brake * gap.max(0.0)).sqrt();
-                limit(most.max(v - style.brake * TICK), reason);
+                limit(most.max(v - style.brake * dt), reason);
             }
         }
         if let Some((junction, line)) = path.stop
@@ -1203,19 +1232,22 @@ impl Traffic {
                 line
             };
             let room = line - 0.35 - car.u - half;
-            limit(follow::stop_within(v, room, style.brake, TICK), reason);
+            limit(follow::stop_within(v, room, style.brake, dt), reason);
         }
         if path.is_dead_end() {
             let room = path.length() - 1.0 - car.u - half;
-            limit(follow::stop_within(v, room, style.brake, TICK), Why::Merge);
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Merge);
         }
         if let Some(room) = self.room_before_earlier(i) {
-            let speed = follow::stop_within(v, room, style.brake * 1.25, TICK);
+            let speed = follow::stop_within(v, room, style.brake * 1.25, dt);
             limit(speed, Why::Yield);
+        }
+        if let Some(room) = self.room_before_standing_player(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Player);
         }
         if let Some(room) = self.room_before_narrow(i) {
             // Đã dời vào chỗ còn đủ rộng thì vẫn được bò tới.
-            let speed = follow::stop_within(v, room, style.brake, TICK);
+            let speed = follow::stop_within(v, room, style.brake, dt);
             let red = |l: PathId| self.lights[l].0 != Light::Green;
             let reason = match self.next_path(i, car.path) {
                 Some(link) if car.grant.is_none() && red(link) => Why::Light,
@@ -1223,12 +1255,73 @@ impl Traffic {
             };
             limit(speed.max(if room > 0.3 { 1.0 } else { 0.0 }), reason);
         }
-        let next = best.max(v - style.hard_brake * TICK).max(0.0);
-        if (next < 0.1 && next <= v) || (v == 0.0 && next < 0.1 * TICK) {
+        if let Some(room) = self.room_before_the_end(i) {
+            limit(follow::stop_within(v, room, style.brake, dt), Why::Seen);
+        }
+        let next = best.max(v - style.hard_brake * dt).max(0.0);
+        if (next < 0.1 && next <= v) || (v == 0.0 && next < 0.1 * dt) {
             (0.0, why)
         } else {
             (next, why)
         }
+    }
+
+    /// Vật `t` là xe đứng yên đã lâu, chờ xe `id` hoặc chờ chỗ để nhập làn.
+    fn stands_for(&self, t: &Thing, id: u32) -> bool {
+        let Who::Car(k) = t.who else { return false };
+        let other = &self.cars[k];
+        let waits = match other.why {
+            Why::Behind(front) => front == id,
+            Why::Merge => true,
+            _ => false,
+        };
+        waits && other.still > STOOD
+    }
+
+    /// Sắp rẽ cắt ngang đầu người chơi đang chạy tới bên cạnh mà thân còn chưa lấn vào đường của họ: đứng lại cho họ qua. Đã qua vạch thì không còn bị
+    /// thu quyền nữa, nên phải tự dừng.
+    fn lets_player_by(&self, i: usize) -> bool {
+        let (Some(a), Some(player)) = (self.approach(i), &self.player) else {
+            return false;
+        };
+        let to = self.body(&self.cars[i]).at - player.body.at;
+        let aside = to.dot(right_of(player.body.heading)).abs();
+        let clear = player.body.half_width + self.half_width(i) + 0.2;
+        self.cars[i].grant.is_some() && aside > clear && self.turns_across_player(i, a.link)
+    }
+
+    /// Sắp rẽ, hay đang rẽ, mà thân sẽ quẹt vào người chơi đang đứng yên: còn đi được bao nhiêu mét. Chỗ hở tính theo làn thì đủ lúc đi thẳng, nhưng
+    /// vào cua thì thân xe máy quay vào góc xe họ, còn mũi xe buýt thò sang làn bên.
+    pub(super) fn room_before_standing_player(&self, i: usize) -> Option<f64> {
+        /// Nhìn tới trước chừng này mét, và chừa chừng này mét `[ước]`.
+        const LOOK: f64 = 8.0;
+        const CLEAR: f64 = 0.15;
+        let player = self.player.filter(|p| p.velocity.length() < 0.5)?;
+        let a = self.approach(i)?;
+        self.cars[i].grant?;
+        if self.map.paths[a.link].bearing.abs() < TURNING {
+            return None;
+        }
+        if crate::road::curve::flat_distance(player.body.at, self.cars[i].trail.at)
+            > 2.0 * LOOK + self.half(i)
+        {
+            return None;
+        }
+        let there = player.body.grown(CLEAR);
+        let past = if self.is_bike(i) { 0.0 } else { self.half(i) };
+        let ours = self.bodies_beyond(i, a.position + LOOK, past);
+        let (here, first) = ours.first()?;
+        if first.overlaps(&there) {
+            return None;
+        }
+        let touch = ours.iter().find(|(_, body)| body.overlaps(&there))?;
+        // Còn ở trên làn thì dừng trên làn, để người chơi đứng mãi thì còn đổi được hướng (`go_another_way_round_the_player`).
+        let stop = if *here < 0.0 {
+            (touch.0 - 0.6).min(-0.1)
+        } else {
+            touch.0 - 0.6
+        };
+        Some(stop - here)
     }
 
     /// Vật `t` có tâm ở sau mình mà cũng đang chờ mình đi: mình nằm ngay trên phần đường của nó.
@@ -1333,7 +1426,9 @@ impl Traffic {
             let beyond = |x: f64| (x - shift / 2.0) * shift.signum();
             let over = beyond(ride.x) > OVER && beyond(ride.target) > OVER;
             let soon_gone = other.is_dead_end() && other.length() - u < 45.0;
-            if better || (over && !soon_gone) {
+            // Làn vừa mở thì mấy mét đầu tim làn còn gãy góc: tính theo nó ngay thì xe lệch tim sẽ giật tới.
+            let just_open = other.previous.is_empty() && u < 3.0;
+            if better || (over && !soon_gone && !just_open) {
                 let to = near.path;
                 let car = &mut self.cars[i];
                 let ride = car.ride.as_mut().expect("vừa hỏi ở trên");
@@ -1358,14 +1453,21 @@ impl Traffic {
         let (plain, band) = (self.band(i), self.cutting_band(i));
         let room = super::sim::SIDE_ROOM - SLACK;
         let things = self.view(i, car.path, car.u, 8.0, self.reach(car.v));
+        let soon = self.swing_soon(i);
         let found = things.iter().filter(|t| t.bike).filter_map(|t| {
             let Who::Car(k) = t.who else { return None };
+            if self.goes_round(i, k) {
+                return None;
+            }
             let at = (t.from + t.to) / 2.0;
             let swing = self.swing(i, car.path, car.u + at) + self.swing_in_turn(i, at);
             let band = (band.0 - swing.max(0.0), band.1 - swing.min(0.0));
             // Xe máy được đi trước mà còn ở sau thì chỉ chờ khi nó có đường để vượt lên.
             let let_by = t.first && !t.touches(plain, room);
-            let counts = (t.ahead() || let_by) && t.meets(band, room);
+            // Sắp văng mũi sang xe máy đang ở ngang bên: chậm lại từ trước, chưa phải phanh gấp.
+            let near = t.from < half;
+            let later = (band.0 - soon.max(0.0), band.1 - soon.min(0.0));
+            let counts = (t.ahead() || let_by) && t.meets(if near { later } else { band }, room);
             counts.then(|| (t.from - half, t.v, t.slowing, k, t.touches(band, room)))
         });
         found.collect()
@@ -1383,14 +1485,16 @@ impl Traffic {
             };
             (&self.map.paths[next], car.u + along - here.length())
         };
-        if !matches!(path.kind, PathKind::Link(_)) || u <= 0.0 || u > path.length() {
+        let half = self.half(i);
+        // Mũi xe đã ra tới làn bên kia thì thân vẫn còn chéo.
+        let over = u > path.length() + 2.0 * half;
+        if !matches!(path.kind, PathKind::Link(_)) || u <= 0.0 || over {
             return 0.0;
         }
-        let half = self.half(i);
         let wheelbase = self.spec.vehicles[car.kind].wheelbase;
         let along = (0..=4).map(|k| {
             path.curve
-                .curvature((u - half * 0.5 * f64::from(k)).max(0.0))
+                .curvature((u - half * 0.5 * f64::from(k)).clamp(0.0, path.length()))
         });
         let most = along.fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
         most * (half * (half + wheelbase)).min(u * u) / 2.0
@@ -1417,9 +1521,11 @@ impl Traffic {
             .filter(|t| t.bike && t.touches(band, super::sim::SIDE_ROOM))
             .all(|t| {
                 if t.from > half + 0.5 {
-                    car.v <= follow::safe(&calm(&car.style), t.from - half, t.v, TICK)
+                    car.v <= follow::safe(&calm(&car.style), t.from - half, t.v, car.dt)
                 } else {
-                    t.to < -half - 0.4 && self.lets_in(t, -half - t.to, car.v)
+                    // Đứng yên đã lâu sau đuôi mình để chừa chỗ cho mình thì không vướng: nó không tiến lên, và đuôi xe chỉ đi tới trước.
+                    let waits = self.stands_for(t, car.id) && t.to < -half - SLACK;
+                    waits || t.to < -half - 0.4 && self.lets_in(t, -half - t.to, car.v)
                 }
             })
     }
@@ -1448,6 +1554,12 @@ impl Traffic {
             -1
         })
     }
+}
+
+/// Người lái này đang chạy `v` và `dt` giây mới nghĩ một lần, vừa có xe chạy `ahead` ở trước `gap` mét: chỉ phải phanh êm thôi chứ.
+fn fits_behind(style: &Style, v: f64, gap: f64, ahead: f64, dt: f64) -> bool {
+    let then = follow::follow(style, v, v.max(2.0), gap, ahead, 0.0);
+    v <= follow::safe(&calm(style), gap, ahead, dt) && (then > -CUT_IN || v < 0.3)
 }
 
 /// Đi cách chỗ sát lề nhất bao xa. Lề rộng thì đi xa mép hơn; đường hẹp thì ai cũng phải nép sát để ô tô đi lọt.

@@ -98,7 +98,7 @@ func _on_the_expressway() -> void:
 	var near := 0
 	for body: Node3D in _main.traffic.cars().values():
 		near += int(body.position.distance_to(_main.car.position) < 6.0)
-	check("traffic_is_back", _main.traffic.cars().size() > 50, true)
+	check("traffic_is_back", _main.traffic.core.call("count") > 50, true)
 	check("no_car_on_top_of_the_player", near, 0)
 	# Đợi theo đồng hồ thật: luồng phụ dựng cảnh theo giờ thật, còn headless thì tua nhanh giờ trong game.
 	_main.car.driver = null

@@ -709,6 +709,52 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Không đổi mức tối ưu của lõi trong bản dev**: `opt-level` 3 chỉ bớt khoảng 14% CPU của bài giao thông, trong khi mỗi lần sửa lõi phải dịch lâu hơn.
 - **`docs/tests.md` là bảng kiểm kê sống**: `test.sh` so nó với danh sách bài có thật, lệch thì FAIL. Thời gian trong bảng là số lúc làm ticket, không cập nhật từng lần.
 
+## 2026-12-25: Hai lỗi hiếm của nút giao ở mật độ cao (V04-09)
+
+- **Xe đã qua vạch vẫn trả lại quyền được**, khi nó đứng yên 3 giây `[ước]`, còn trên làn vào, chưa nằm trên phần đường của hướng nào khác, và thứ giữ nó lại là một xe chưa có quyền hoặc chỗ hẹp phải nép vào.
+  Trước đó qua vạch là giữ quyền mãi: mọi hướng chờ nó, còn thứ nó chờ lại chờ các hướng ấy. Đã cân nhắc mở rộng luật đổi lượt (`untangle`) rồi bỏ: ở seed 20016 xe chắn chưa có quyền nên không có lượt để đổi.
+- **Bảng "hai đường rẽ chạm nhau ở đâu" tính xe máy nằm trong dải làn của nó.** Xe máy có thể còn kẹt ngoài dải ấy trong nút (chưa nép vào được vì bên cạnh có xe). Khi đó chỗ phải dừng tính lại từ chỗ hai thân xe đang đứng
+  thật (`first_touch`). Không nới dải trong bảng: nới thì mọi xe phải dừng xa hơn ở mọi lượt, trong khi ca này hiếm.
+- **Mỗi chỗ chiếm (`Slot`) mang thêm phần mũi xe sắp văng ra trong 3 giây tới `[ước]`** (`soon`). Lỗi thứ ba, có từ trước, dải seed 30000 mới tìm ra (`thu_nut_giao 80 120 30000`): xe buýt và xe máy đi ngang hàng, tới khúc cong
+  thì mũi xe buýt quét vào chỗ xe máy mà cả hai chỉ thấy khi đã chạm. Nay hai xe tách nhau dần từ trước khúc cong, bằng phanh nhẹ.
+
+## 2026-12-25: Mật độ giao thông và ba vùng cập nhật (V04-04)
+
+- **Mức mật độ là số xe trên mỗi km làn của từng loại đường và khu** (`data/traffic/density.toml`), không phải tổng số xe: tuyến dài thêm thì xe tự nhiều thêm, phố vẫn đông
+  hơn cao tốc. File mạng đường chỉ còn `"traffic": {"density": true}`. Lõi giữ số xe của từng khu, thiếu ở đâu thì thêm ở đó.
+- **Thấy hay không thấy tính ở lõi, bằng hình học đơn giản và luôn nghiêng về phía thấy** (`sight.rs`): ngoài tầm vẽ của mức đồ họa, hoặc bốn góc nóc xe đều bị dãy nhà phố che khỏi mọi
+  chỗ mắt người chơi có thể tới trong bốn giây. Không xét hướng nhìn, vì gương, nhìn quanh và camera sau xe đổi hướng lúc nào cũng được. Dãy nhà suy ra từ `border: town` của mạng đường
+  chứ không đọc từ cảnh, để lõi vẫn tất định và chạy không cần Godot; `drive-hnhp_scene` so nó với nhà thật bằng tia va chạm: 67.252 cặp mắt và xe, không cặp nào sai.
+- **Đầu cụt đang bị nhìn thì xe chờ ở đó** (`Why::Seen`), xe khác chọn lối ra khác. Xe chỉ rời mạng lúc chính thân nó khuất: lúc đầu xét chỗ cuối đường thay cho chỗ xe đang ở, và người chơi
+  đi ngang ngã tư vừa kịp thấy nó biến mất.
+- **Ba vùng khác nhau ở nhịp quyết định, không khác luật**: gần 20 Hz, giữa (từ 250 m) 5 Hz, xa (từ 950 m) 2 Hz. Giữa hai lần quyết định, xe giữ nguyên gia tốc và vẫn dời chỗ mỗi nhịp, nên
+  đổi vùng không làm nhảy chỗ hay nhảy tốc độ. Đã cân nhắc trạng thái nhẹ riêng cho vùng xa (chỉ thứ tự và tốc độ trung bình): phải có luật nhường, đèn, đổi làn thứ hai và một bước đổi qua lại có thể
+  làm hai xe chồng nhau. Xe sắp tới vạch hay đang giữ quyền trong nút thì vẫn được quyết định dày, nên luật không vượt đỏ giữ nguyên ở mọi vùng.
+- **Phố ngang không bị đại lộ bỏ đói ở nút đông.** Mức Ùn tắc có làn phố ngang đứng tới 883 giây, không phải khóa vòng tròn mà vì chỗ trống ở làn ra luôn bị hướng kia lấy trước. Bốn nguyên nhân, sửa ở luật chạy,
+  không nới bộ kiểm: (1) xe đã lỡ hơn 12 giây đèn xanh `[ước]` thì hướng kia chừa chỗ cho nó **trên cả bề ngang làn ra**, trước đó xe máy chỉ xét hàng trống bên trái rồi lại đứng ở hàng phải; (2) ai được chừa thì so **lúc bắt đầu
+  chờ**, không so số giây đèn xanh đã lỡ, vì đại lộ xanh 28 giây còn phố ngang 18 giây; (3) xe máy chỉ vào nút khi **hàng dọc của chính nó** ở bên kia còn chỗ, không thì chúng đứng nối đuôi chắn giữa nút; (4) người đi bộ và xe rẽ vẫn
+  thay phiên theo chu kỳ, nhưng xe đã lỡ trọn một pha xanh, 17 giây `[ước]`, thì người ở lại tới khi nó đi, trừ khi bên kia nút còn đầy.
+- **Hai xe đứng chờ nhau thì xe nào đi được mà không chạm xe kia sẽ đi** (`goes_round`), xét bằng thân xe thật quét tới trước 3 m, sau khi cả hai đã đứng 3 giây `[ước]`. Các dải ngang để giữ khoảng cách rộng hơn thân, nên xe rẽ trái và xe
+  máy rẽ phải từ cùng một làn, đứng ngang nhau, từng khóa cứng cả nút. Cùng ý đó, xe buýt ở cuối làn nhập không chờ xe máy đang đứng yên sau đuôi để chừa chỗ cho chính nó.
+- **Xe máy đã qua vạch vẫn phải để người chơi đang chạy tới bên cạnh đi qua rồi mới rẽ cắt ngang** (`lets_player_by`). Trước đó luật này chỉ thu quyền vào nút, nên hết tác dụng từ lúc xe qua vạch.
+- **Xe xếp sẵn lúc mở cảnh phải dừng êm được trước vạch, kể cả đèn xanh**, vì chưa ai có quyền vào nút; tốc độ tính lặp từ xe đầu hàng về sau tới khi không đổi.
+- **Lỡ chỗ rẽ thì chọn đích khác** (`missed_the_turn`), không vòng quanh khối phố để thử lại: vòng lại là vào đúng đoạn ngắn ấy, lỡ lần nữa; có xe chạy ba vòng, 25 phút, và các xe như vậy làm tắc luôn khối phố nam. Lúc chọn lại, đích ở sau lưng cũng tính như phải đi vòng.
+- **Giờ tới và qua nút tính cả quãng chậm lại trước chỗ rẽ** (`times`), và người chơi chạy nhanh thì được tính từ xa 14 giây `[ước]`. Trước đó xe rẽ trái ước theo tốc độ đang chạy nên cắt ngang mũi người chơi đi ngược chiều.
+- **Gỡ vòng chờ thì chỉ đưa một xe lên đầu, các xe còn lại giữ thứ tự** (`untangle`). Đổi chỗ hai xe thì xe bị đẩy xuống có thể đang nằm trên đường của xe có lượt ở giữa. Xe vừa qua hết vùng cắt mà dừng thì xe sau vẫn xét đuôi thật của nó (`room_before_tail`).
+- **Quyền vào nút cấp từ xa được xét lại khi người chơi có ưu tiên chạy nhanh lên** (`let_the_player_through`): xe còn dừng êm được thì trả quyền. Xe máy ở vạch không được đi khi ô tô rẽ phải cùng làn đã tới sát, không còn dừng kịp (`is_about_to_be_cut`).
+- **Ô tô, xe buýt đang rẽ cũng dừng trước người chơi đang đứng yên** (cùng hàm `room_before_standing_player`). Đứng đúng vạch thì xe buýt vẫn rẽ qua được; đứng quá vạch thì nó dừng lại chứ không tông, và đợi tới khi họ lùi hay đi.
+- **Người lên bờ đúng chỗ có vật cản thì đi ngang tới ô có lối lên vỉa hè** (`way_ashore`).
+- **Xe máy không rẽ sát mũi người chơi đang đứng yên** (`room_before_standing_player`): đợi họ đi; đợi quá 15 giây `[ước]` thì bỏ rẽ, chọn hướng khác, để người chơi đỗ mãi ở vạch không làm kẹt đường.
+- **Người đang qua đường mà 8 giây không tiến được 0,8 m trước xe chắn thì quay về bờ**, kể cả khi còn nhích qua nhích lại.
+- **Tài xế máy của test nhìn sang bên trước khi rẽ hay sang làn** (`_speed_beside` trong `dev/traffic_sense.gd`). Các cú chạm nhẹ với xe máy ở `hnhp_guide` (seed 2, 16, 19) là do nó: xe máy giữ hàng, chạy thẳng, còn nó rẽ
+  phải đè vào. Xe máy không tạt đầu ở các cú này, nên không thêm luật nào cho xe máy. Nó cũng thôi coi xe trên cầu vượt là xe trước, thứ từng gây phanh 8,9 m/s² giữa cao tốc trống.
+- **Sửa hai chỗ của bộ kiểm dài, không nới ngưỡng nào**: người chơi giả dừng lố vài phân ở vạch rồi vượt đèn đỏ (hai lượt "chạm người chơi" là lỗi của nó); xe tới gần vạch mới đổi hướng thì không còn tính là "muốn đi hướng cũ".
+- **Xe không được thả vào làn ngay trước người đang qua đường** (`has_room`): chỗ chắn của người bị bỏ qua khi xe "không còn dừng kịp", mà xe vừa hiện ra thì luôn không kịp.
+- **Ở Giờ cao điểm và Ùn tắc, giới hạn 25 phút tính cho từng làn**, không cho cả chuyến: một chuyến dò được ở Giờ cao điểm (seed 10) sau 25 phút vẫn trên đường vì 7 phút trong hàng ở `pho_vong_nam` rồi 9 phút ở `ngang_2_nam`, và vẫn nhích đều. Giới hạn 240 giây đứng một chỗ (`STUCK`) giữ nguyên ở mọi mức.
+- **Đo FPS cả tuyến mà chưa tới đích thì báo hỏng**: trước đó phép đo tự dừng ở 900 giây, nên lượt Giờ cao điểm thiếu phần cao tốc mà vẫn ra số. Ùn tắc cần khoảng 1390 giây.
+- **Mức đồ họa Thấp và Vừa chỉ bớt hình, không bớt xe**: vẽ nhiều nhất 90 và 180 xe gần nhất, không bao giờ bỏ xe gần hơn 200 m. Số xe chạy trên đường luôn đúng mức mật độ.
+- **Mức mật độ lưu cùng cài đặt và cùng chuyến đi**; mở lại chuyến thì cài đặt theo chuyến, như hộp số. Mục mới của file lưu không bắt buộc nên không tăng `VERSION`.
+
 ## 2026-12-25: Vô lăng, bàn đạp, cần số (V06-04)
 
 - **Góc thật bằng góc trong xe, tính bằng độ**: xoay 90 độ thì vô lăng trong cabin ở 90 độ, dù vô lăng thật quay 270 hay 1080 độ. Vô lăng quay ít thì tăng Độ nhạy. Không làm mượt, không giới hạn theo tốc độ: người

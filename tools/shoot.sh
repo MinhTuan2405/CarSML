@@ -22,6 +22,7 @@
 #   lessons     : sân tập từ trên cao, nhìn chéo, từ đỉnh dốc; mỗi bài đang tập từ ghế lái và từ sau xe; lượt quệt đổ cọc
 #   people      : người đi bộ và xe máy có người lái trên phố mẫu, bản gần cạnh bản xa. PEOPLE_VIEWS=ten1,ten2 để chỉ chụp vài ảnh
 #   quality     : cùng một góc ở ba mức đồ họa, ngã tư phố và cao tốc, từ ghế lái (kèm ba gương) và từ sau xe; ghep_* đặt ba mức cạnh nhau
+#   density     : cùng một góc ghế lái ở bốn mức mật độ giao thông (Thưa, Bình thường, Đông, Ùn tắc), ngã tư phố và cao tốc; ghep_* đặt bốn mức cạnh nhau
 #   traffic     : xe do máy lái: chờ đèn đỏ sau hai xe (kèm ba gương), xe ngược chiều, xe đổi làn và nhập làn trên cao tốc, ngã tư từ trên cao,
 #                 cận cảnh ba xe. TRAFFIC_VIEWS=ten1,ten2 (cho_den_do, nguoc_chieu, doi_lan, nhap_lan, nga_tu_tren_cao, can_canh);
 #                 đèn của các xe đó: den_phanh (đang phanh, đứng chờ, đã đi), xi_nhan (sáng, tắt), dem_pho, dem_cao_toc, dem_guong, den_can_canh (từng loại xe);
@@ -37,7 +38,7 @@ with_mirrors() { local n m; for n in "$@"; do for m in "${mirrors[@]}"; do echo 
 
 mode=views fixed=() def=shots
 case ${1:-} in
-  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | people | traffic | lessons | hud) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
+  close | drive | gauges | lights | seat | shifter | camera | chase | body | manual | roads | signs | town | gps | route | quality | density | people | traffic | lessons | hud) mode=$1 def=$1 fixed=(--fixed-fps 60); shift ;;
   '' | */* | .*) ;;
   *) die "Không hiểu chế độ '$1'. Thư mục ảnh thì ghi có dấu /, ví dụ ./$1" ;;
 esac
@@ -83,6 +84,7 @@ case $mode in
   quality)
     want=({nga_tu,cao_toc}_{ghe,sau}_{thap,vua,cao} ghep_{nga_tu,cao_toc}_{ghe,sau})
     mapfile -t -O ${#want[@]} want < <(with_mirrors {nga_tu,cao_toc}_ghe_{thap,vua,cao}) ;;
+  density) want=({nga_tu,cao_toc}_{thua,binh_thuong,dong,un_tac} ghep_{nga_tu,cao_toc}) ;;
   traffic)
     want=()
     for v in $(tr , ' ' <<<"${TRAFFIC_VIEWS:-cho_den_do,nguoc_chieu,doi_lan,nhap_lan,nga_tu_tren_cao,can_canh,den_phanh,xi_nhan,dem_pho,dem_cao_toc,dem_guong,den_can_canh,xe_may_den_do,xe_may_guong_trai,xe_may_sat_le,xe_may_tren_cao,xe_may_cho_hai,nguoi_qua_duong,nguoi_via_he,nguoi_cho_goc_pho,nguoi_nga_tu_tren_cao,nguoi_can_canh}"); do

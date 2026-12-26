@@ -7,6 +7,7 @@ const Look := preload("res://ui/menu_theme.gd")
 const Texts := preload("res://ui/texts.gd")
 const GpuInfo := preload("res://system/gpu_info.gd")
 const Updater := preload("res://update/updater.gd")
+const DensityChoice := preload("res://ui/density_choice.gd")
 
 const LABEL_WIDTH := 310
 const CONTROL_WIDTH := 500
@@ -75,6 +76,11 @@ func _init(updater: Updater, driver: Object) -> void:
 		_switch("gear_assist")
 		_toggles("aids_common", ["aid_start", "aid_hill"])
 		_toggles("aids_manual", ["aid_clutch", "aid_stall", "aid_shift"])
+	_section("section_traffic")
+	var density := DensityChoice.new()
+	density.custom_minimum_size.x = CONTROL_WIDTH
+	_show.density = density.refresh
+	_row(Look.label(Texts.t("density"), 25), density)
 	_section("section_update")
 	_switch("check_updates")
 	_check.text = Texts.t("check_now")

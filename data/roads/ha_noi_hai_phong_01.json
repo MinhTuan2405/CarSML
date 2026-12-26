@@ -10,7 +10,7 @@
   ],
   "name": "Hà Nội - Hải Phòng, chặng 1",
   "field_level": -0.4,
-  "traffic": {"cars": 90, "bikes": 130, "people": {"trung_tam": 70, "dan_cu": 55, "ven_do": 25}},
+  "traffic": {"density": true, "people": {"trung_tam": 70, "dan_cu": 55, "ven_do": 25}},
   "sections": {
     "pho_hai_lan": {
       "class": "street",

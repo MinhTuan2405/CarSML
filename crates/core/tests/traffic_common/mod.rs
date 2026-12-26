@@ -1,6 +1,7 @@
 //! Bộ kiểm giao thông: nhìn từng nhịp từ bên ngoài, không dựa vào điều mà các xe tự nói về mình (trừ gốc của việc đứng chờ).
 #![allow(dead_code)]
 
+pub mod driver;
 pub mod people;
 
 use carsml_core::road::Network;
@@ -8,7 +9,7 @@ use carsml_core::road::curve::{direction, flat_distance, wrap};
 use carsml_core::road::data::Class;
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::{Map, PathKind};
-use carsml_core::traffic::{Body, Car, Event, Player, Spec, TICK, Traffic, Why};
+use carsml_core::traffic::{Body, Car, Density, Event, Player, Spec, TICK, Traffic, Why};
 use carsml_core::vehicle::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -17,7 +18,9 @@ use std::sync::Arc;
 /// gì. Hơn ba chu kỳ của nút có đèn dài nhất (`stuck_is_longer_than_three_light_cycles`), nên đứng chờ đèn, chờ lượt, kể cả lỡ một hai lượt đều chưa
 /// phải kẹt. Không đòi thêm "nút không có xe nào qua": một làn đứng mãi trong khi các hướng khác vẫn đi cũng là kẹt (lỗi seed 9113).
 pub const STUCK: f64 = 240.0;
-/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt.
+/// Không xe nào ở trên mạng lâu hơn mức này, giây `[ước]`: xe nhích từng chút mãi không tới nơi cũng là kẹt. Ở hai mức đông nhất của game
+/// (`Audit::jammed`) thì đếm riêng cho từng làn: qua nhiều hàng chờ dài mới tới nơi là đúng ý mức ấy, còn một hàng dài hết phố ngang, chừng 25 xe, mà
+/// mỗi chu kỳ đèn (56 giây) đi được một xe thì cũng phải hết trong chừng này.
 const LONGEST_TRIP: f64 = 1500.0;
 
 pub fn spec() -> Spec {
@@ -26,6 +29,14 @@ pub fn spec() -> Spec {
         env!("CARGO_MANIFEST_DIR")
     );
     Spec::from_toml(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+pub fn density() -> Density {
+    let path = format!(
+        "{}/../../data/traffic/density.toml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    Density::from_toml(&std::fs::read_to_string(path).unwrap(), &spec()).unwrap()
 }
 
 pub fn network(id: &str) -> Arc<Network> {
@@ -80,6 +91,7 @@ impl Default for Audit {
             along_edge: 0,
             outer: (0, 0),
             queued: (0, 0),
+            jammed: false,
         }
     }
 }
@@ -115,12 +127,22 @@ pub struct Audit {
     pub outer: (usize, usize),
     /// Số lượt xe máy đứng chờ trên đường nhiều làn, tính theo nhịp: tất cả, và đứng nối đuôi ngay sau một ô tô.
     pub queued: (usize, usize),
+    /// Đang kiểm mức Giờ cao điểm hay Ùn tắc: `LONGEST_TRIP` tính cho từng làn, không cho cả chuyến.
+    pub jammed: bool,
 }
 
 /// Các mức khe hở để dò `Audit::tightest`.
 const ROOMS: [f64; 4] = [0.0, 0.05, 0.1, 0.2];
 
 impl Audit {
+    /// Bộ kiểm cho một mức mật độ của game.
+    pub fn at_level(level: &str) -> Self {
+        Self {
+            jammed: matches!(level, "cao_diem" | "un_tac"),
+            ..Self::default()
+        }
+    }
+
     pub fn blame(&mut self, what: String) {
         self.count += 1;
         if self.problems.len() < 30 {
@@ -346,7 +368,8 @@ impl Audit {
                 place(t, car)
             ));
         }
-        let rest = if flat_distance(at, old.rest.0) > 0.5 {
+        // Đứng chờ ở cuối mạng cho tới khi người chơi thôi nhìn: người chơi đỗ bao lâu thì nó đứng bấy lâu, không phải kẹt.
+        let rest = if flat_distance(at, old.rest.0) > 0.5 || t.root(car) == Why::Seen {
             (at, time)
         } else {
             old.rest
@@ -362,8 +385,17 @@ impl Audit {
                 place(t, car)
             ));
         }
-        if time - old.since > LONGEST_TRIP && time - TICK - old.since <= LONGEST_TRIP {
-            self.blame(format!("{time:.1}s: xe {} đi mãi không tới", car.id));
+        let since = if self.jammed && car.path != old.path {
+            time
+        } else {
+            old.since
+        };
+        if time - since > LONGEST_TRIP && time - TICK - since <= LONGEST_TRIP {
+            self.blame(format!(
+                "{time:.1}s: xe {} đi mãi không tới, {}",
+                car.id,
+                place(t, car)
+            ));
         }
         Seen {
             at,
@@ -371,7 +403,7 @@ impl Audit {
             v: car.v,
             path: car.path,
             front,
-            since: old.since,
+            since,
             rest,
             crossed_line,
             signal,

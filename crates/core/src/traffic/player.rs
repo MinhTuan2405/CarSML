@@ -48,6 +48,7 @@ impl Traffic {
                 lo: across.0,
                 hi: across.1,
                 wide: across,
+                soon: across,
                 v: player.velocity.dot(direction(heading)),
                 slowing: 0.0,
                 who: Who::Player,

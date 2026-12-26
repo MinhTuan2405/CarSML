@@ -37,11 +37,8 @@ pub struct File {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Traffic {
-    /// Số ô tô giữ trên mạng.
-    pub cars: usize,
-    /// Số xe máy giữ trên mạng; không ghi là không có.
-    #[serde(default)]
-    pub bikes: usize,
+    /// Có xe do máy lái theo mức mật độ mà người chơi chọn (`data/traffic/density.toml`).
+    pub density: bool,
     /// Số người đi bộ giữ ở từng khu (`zone` của đoạn); khu không ghi thì không có ai.
     #[serde(default)]
     pub people: BTreeMap<Zone, usize>,

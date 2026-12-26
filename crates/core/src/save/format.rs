@@ -120,6 +120,7 @@ pub(super) mod tests {
             seconds: 12.5,
             distance_m,
             signal_seconds: Some(431.25),
+            density: "dong".into(),
             car: VehicleSim::new(spec).snapshot(),
             lights,
         }
@@ -140,6 +141,7 @@ pub(super) mod tests {
         assert_eq!(after.station, before.station);
         assert_eq!(after.signal_seconds, before.signal_seconds);
         assert_eq!(after.segments, before.segments);
+        assert_eq!(after.density, "dong");
         assert_eq!(after.lights.turn(), Some(Side::Left));
     }
 
@@ -179,9 +181,10 @@ pub(super) mod tests {
         map.remove("station");
         map.remove("signal_seconds");
         map.remove("segments");
+        map.remove("density");
         let new = decode(&sealed(VERSION, &old)).unwrap();
         assert_eq!((new.route_id.as_str(), new.station), ("", None));
-        assert_eq!(new.signal_seconds, None);
+        assert_eq!((new.signal_seconds, new.density.as_str()), (None, ""));
     }
 
     #[test]

@@ -2,9 +2,9 @@ extends Node3D
 ## Xe do máy lái trên đường. Lõi Rust (`CarSmlTraffic`) quyết định mọi chuyển động theo nhịp cố định; file này đưa đồng hồ đèn và chỗ của
 ## người chơi vào lõi, rồi vẽ các xe ở giữa hai nhịp và đặt thân va chạm.
 ##
-## Mạng đường ghi `traffic.cars` thì lõi giữ chừng ấy xe trên cả mạng. Mạng không ghi thì xếp đúng danh sách `traffic` của tuyến.
-## Mỗi con trực tiếp là thân va chạm của một xe (hay của một người đi bộ ở gần), tạo sẵn một lần để camera biết hết. Hình người đi bộ ở
-## `walkers.gd`.
+## Mạng đường ghi `traffic` thì lõi giữ số xe theo mức mật độ `level` (data/traffic/density.toml). Mạng không ghi thì xếp đúng danh sách
+## `traffic` của tuyến. Mỗi con trực tiếp là thân va chạm của một xe (hay của một người đi bộ ở gần), tạo sẵn một lần để camera biết hết; xe ngoài
+## tầm vẽ thì không có thân. Hình người đi bộ ở `walkers.gd`.
 
 const RoadPath := preload("res://world/road_path.gd")
 const Layers := preload("res://world/layers.gd")
@@ -17,9 +17,13 @@ const Walkers := preload("res://traffic/walkers.gd")
 ## Gầm xe cách mặt đường chừng này, m: hộp va chạm bắt đầu từ đó.
 const CLEARANCE := 0.2
 const PLAYER_HALF := Vector2(0.94, 2.48)
-## Xe trong khoảng này mới có hình, và trong khoảng kia mới có thân va chạm, m.
-const SEEN := CarModel.FAR
+## Trong khoảng này mới có hộp va chạm, m.
 const SOLID_RANGE := 150.0
+## Mức đồ họa giới hạn số xe được vẽ (`cars_drawn`) thì chỉ vẽ các xe gần nhất, nhưng không bao giờ bỏ xe gần hơn mức này, m `[ước]`: hơn quãng
+## phanh ở 100 km/h.
+const ALWAYS_DRAWN := 200.0
+## Tầm vẽ co giãn theo giới hạn đó nhanh nhất chừng này m/s, để xe không nhấp nháy ở mép.
+const REACH_SPEED := 40.0
 ## Khung hình bị khựng lâu thì mô phỏng bù nhiều nhất chừng này giây.
 const MOST_CATCH_UP := 0.25
 ## Mỗi khung hình dựng thêm nhiều nhất chừng này hình xe; xe mới vào tầm nhìn còn ở rất xa.
@@ -43,9 +47,11 @@ var running := true
 var player: Node3D
 ## Đèn tín hiệu, giữ đồng hồ đèn. Mạng không có đèn thì để trống.
 var signals: Node3D
-## Số xe muốn có, thay cho số trong file đường; -1 là theo file. Đổi rồi gọi `restart`. Mật độ theo giờ là việc của V04-04.
+## Mức mật độ, `id` trong data/traffic/density.toml. Đổi bằng `set_level`: xe thêm bớt dần ở chỗ khuất.
+var level: String = Settings.value("density")
+## Số xe muốn có, thay cho mức mật độ; -1 là theo mức. Đổi rồi gọi `restart`. Cho bài thử và chụp ảnh.
 var amount := -1
-## Số xe máy muốn có; -1 là theo file, nhưng đã đặt `amount` thì mặc định không có xe máy nào.
+## Số xe máy muốn có; -1 là theo mức, nhưng đã đặt `amount` thì mặc định không có xe máy nào.
 var bikes := -1
 ## Số người đi bộ muốn có trên mọi vỉa hè; -1 là theo từng khu trong file, nhưng đã đặt `amount` thì mặc định không có ai.
 var people := -1
@@ -62,6 +68,9 @@ signal struck(what: Dictionary)
 var core: RefCounted
 ## Đèn xe rọi mặt đường lúc trời tối. Đứng cạnh node này trong cây chứ không phải con: mỗi con trực tiếp là thân một xe.
 var beams := CarBeams.new()
+## Khung hình vừa rồi: thời gian lõi chạy các nhịp, và thời gian đặt hình các xe, micro giây; cho dev/route_bench.gd.
+var core_usec := 0
+var draw_usec := 0
 ## Hình người đi bộ, cũng đứng cạnh node này. Thân va chạm của họ là con của node này.
 var walkers: Walkers
 var _path: RoadPath
@@ -75,6 +84,8 @@ var _frame := 0
 var _bodies := {}
 var _idle: Array[Shell] = []
 var _models := {}
+## Đang vẽ tới bao xa, m; ngắn hơn tầm của mức đồ họa khi số xe bị giới hạn.
+var _reach := 0.0
 
 
 func _init(road_path: RoadPath) -> void:
@@ -98,7 +109,8 @@ func _ready() -> void:
 	walkers = Walkers.new(core)
 	walkers.prepare(self)
 	_seed = 1 if _is_test() else randi()
-	for i in maxi(_target() + _wanted_bikes(), _path.data.traffic.size()):
+	var most: int = core.call("levels").most if by_level() else 0
+	for i in maxi(most, _path.data.traffic.size()):
 		_add_body()
 
 
@@ -106,6 +118,18 @@ func _ready() -> void:
 static func _is_test() -> bool:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	return load("res://boot.gd").MODES.keys().any(func(flag: String) -> bool: return args.has(flag))
+
+
+## Mạng này có xe theo mức mật độ không.
+func by_level() -> bool:
+	return core.call("has_density", _path.net)
+
+
+## Đổi mức mật độ khi đang chạy: số xe về mức mới dần dần, không xe nào hiện ra hay biến mất trước mắt người chơi.
+func set_level(to: String) -> void:
+	level = to
+	if running and by_level() and amount < 0 and bikes < 0:
+		core.call("set_density", level)
 
 
 func _target() -> int:
@@ -148,17 +172,22 @@ func restart() -> void:
 	_tell_player()
 	if staged.is_valid():
 		staged.call()
-	if _target() >= 0:
-		core.call("set_target", _target())
-	else:
+	if by_level():
+		core.call("set_density", level)
+	if amount >= 0 or bikes >= 0:
+		var count := Vector2i(_target(), _wanted_bikes())
+		core.call("set_target", count.x)
+		core.call("set_bikes", count.y)
+	elif not by_level():
 		_place_list()
 		core.call("set_target", core.call("count"))
-	core.call("set_bikes", _wanted_bikes())
+		core.call("set_bikes", 0)
 	core.call("set_people", _wanted_people())
 	core.call("populate")
 	walkers.restart(_seed)
 	for id: int in _bodies.keys():
 		_release(id)
+	_reach = 0.0
 	_draw(1.0, 0.0, 1000)
 
 
@@ -187,10 +216,12 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	_late = minf(_late + delta, MOST_CATCH_UP)
+	var from := Time.get_ticks_usec()
 	_tell_player()
 	while _late >= _tick:
 		_late -= _tick
 		core.call("step", _time() - _late)
+	core_usec = Time.get_ticks_usec() - from
 	for e: Dictionary in core.call("events"):
 		if e.kind == "hit":
 			hit.emit(e.id, e.speed)
@@ -200,7 +231,9 @@ func _process(delta: float) -> void:
 			struck.emit(e)
 		else:
 			print("[TRAFFIC] xe %d đứng %.0f giây vì %s: %s" % [e.id, e.seconds, e.why, core.call("car", e.id)])
+	from = Time.get_ticks_usec()
 	_draw(_late / _tick, delta, BUILDS_PER_FRAME)
+	draw_usec = Time.get_ticks_usec() - from
 
 
 func _time() -> float:
@@ -208,6 +241,8 @@ func _time() -> float:
 
 
 func _tell_player() -> void:
+	var far := Lod.scale(Lod.FAR)
+	core.call("set_sight", CarModel.FAR * far, BikeModel.FAR * far)
 	if player:
 		core.call("set_player", player.global_transform, player.state.get("velocity", Vector3.ZERO), PLAYER_HALF)
 	else:
@@ -217,7 +252,8 @@ func _tell_player() -> void:
 ## Đặt mọi xe vào chỗ của nó ở giữa hai nhịp. `builds` là số hình xe được dựng thêm trong lần này.
 func _draw(blend: float, delta: float, builds: int) -> void:
 	var eye := player.global_position if player else _path.at(_path.start, 0.0)
-	var now: Dictionary = core.call("near", eye, INF, blend)
+	_set_reach(eye, delta)
+	var now: Dictionary = core.call("near", eye, _reach, blend)
 	# Lấy ra biến có kiểu một lần: đọc từ Dictionary ở mỗi xe thì tốn gấp mấy lần.
 	var ids: PackedInt32Array = now.ids
 	var kinds: PackedInt32Array = now.kinds
@@ -241,7 +277,7 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 			body.shape.disabled = not solid
 		body.transform = at
 		if body.model == null:
-			if distance > SEEN or builds <= 0:
+			if builds <= 0:
 				continue
 			builds -= int(_dress(body))
 		if body.bike:
@@ -260,6 +296,14 @@ func _draw(blend: float, delta: float, builds: int) -> void:
 	if dark and beams.get_parent() == null:
 		get_parent().add_child(beams)
 	beams.follow(lit, delta)
+
+
+## Tầm vẽ của lần này: tầm của mức đồ họa, hoặc gần hơn cho vừa số xe mà mức ấy cho vẽ.
+func _set_reach(eye: Vector3, delta: float) -> void:
+	var full := CarModel.FAR * Lod.scale(Lod.FAR)
+	var most: int = Lod.level.get("cars_drawn", 0)
+	var to := clampf(core.call("reach_of", eye, most), minf(ALWAYS_DRAWN, full), full) if most > 0 else full
+	_reach = move_toward(_reach, to, REACH_SPEED * delta) if _reach > 0.0 else to
 
 
 ## Trời có đang tối không; cảnh không có trời riêng thì coi là ban ngày.
@@ -322,7 +366,7 @@ func _exit_tree() -> void:
 		walkers.free()
 
 
-## Các xe đang có: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`.
+## Các xe trong tầm vẽ: id -> thân xe (StaticBody3D, đặt ở chỗ đang vẽ). Thêm về một xe thì hỏi `core.car(id)`; mọi xe trên mạng thì `core.near`.
 func cars() -> Dictionary:
 	return _bodies
 

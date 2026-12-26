@@ -11,6 +11,7 @@ const Distance := preload("res://ui/distance_text.gd")
 const RoadPath := preload("res://world/road_path.gd")
 const RoadMap := preload("res://ui/road_map.gd")
 const RouteMap := preload("res://ui/route_map.gd")
+const DensityChoice := preload("res://ui/density_choice.gd")
 
 const WIDTH := 700
 const LABEL_WIDTH := 210
@@ -28,6 +29,8 @@ var map := RouteMap.new()
 var _begin: Button
 var _info := GridContainer.new()
 var _ways := VBoxContainer.new()
+## Mật độ xe (V04-04); chỉ hiện ở mạng đường có xe theo mức.
+var _density := VBoxContainer.new()
 var _maps := {}
 
 
@@ -126,6 +129,10 @@ func _build() -> void:
 	column.add_child(_info)
 	_ways.add_theme_constant_override("separation", 10)
 	column.add_child(_ways)
+	_density.add_theme_constant_override("separation", 10)
+	_density.add_child(Look.label(Texts.t("density"), 23, Look.AMBER))
+	_density.add_child(DensityChoice.new(22))
+	column.add_child(_density)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 18)
 	column.add_child(foot)
@@ -172,6 +179,7 @@ func _show_selected() -> void:
 		n.queue_free()
 	var card: Dictionary = cards[selected] if selected < cards.size() else {"error": true}
 	_begin.disabled = card.has("error")
+	_density.visible = not card.has("error") and ClassDB.instantiate("CarSmlTraffic").call("has_density", card.net)
 	if card.has("error"):
 		return
 	if card.choices.size() > 1:

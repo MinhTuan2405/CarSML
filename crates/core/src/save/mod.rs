@@ -45,6 +45,9 @@ pub struct Trip {
     /// Đồng hồ của đèn tín hiệu, giây, để mở lại thì đèn đúng pha. Không có: file ghi trước khi có đèn.
     #[serde(default)]
     pub signal_seconds: Option<f64>,
+    /// Mức mật độ giao thông, `id` trong `data/traffic/density.toml`. Rỗng: file ghi trước khi có các mức.
+    #[serde(default)]
+    pub density: String,
     pub car: VehicleSnapshot,
     pub lights: CarLights,
 }

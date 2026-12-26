@@ -94,6 +94,7 @@ func resume() -> bool:
 		saved = {}
 		broken = true
 		return false
+	_use_density(saved.density)
 	# Đồng hồ đèn trước: `resume_at` xếp lại xe trên đường theo đèn lúc đó.
 	_world.signals.time = saved.signal_seconds
 	_world.resume_at(saved.seconds, saved.station, saved.segments)
@@ -121,7 +122,7 @@ func save(wait := true) -> void:
 		"road": _world.road, "route": _world.path.data.name, "route_id": _world.path.data.id, "station": _world.navigator.station_to_save(_world.place.x),
 		"segments": _world.navigator.segments,
 		"vehicle": _world.car.vehicle, "seconds": _world.seconds, "distance_m": distance,
-		"signal_seconds": _world.signals.time,
+		"signal_seconds": _world.signals.time, "density": _world.traffic.level,
 	}
 	var error: String = _world.car.save_trip(_core, about, wait)
 	last_usec = Time.get_ticks_usec() - start
@@ -181,6 +182,13 @@ func _on_arrived() -> void:
 func _on_restarted() -> void:
 	if state != State.IDLE:
 		begin()
+
+
+## Về mức mật độ của chuyến, và cho Cài đặt theo như với hộp số. File cũ không ghi, hoặc mức không còn: giữ mức đang chọn.
+func _use_density(level: String) -> void:
+	if level in Settings.SCHEMA.density.options:
+		Settings.set_value("density", level)
+		_world.traffic.set_level(level)
 
 
 ## Đổi sang xe của chuyến, và cho Cài đặt theo để hai bên không nói khác nhau.
