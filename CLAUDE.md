@@ -13,7 +13,7 @@ Mỗi phiên đọc file này và [STATUS.md](STATUS.md) trước, cập nhật 
 | `scripts/build-all.sh` | Build và test toàn bộ, chạy được từ clone mới. Chạy trước khi merge. Khoảng 5 phút khi đã dựng sẵn |
 | `scripts/check-environment.sh` | Báo công cụ còn thiếu |
 | `scripts/test.sh --quick` | Tầng nhanh, trong lúc sửa: fmt, clippy, test lõi trừ mô phỏng dài, build `.so`, smoke test. Khoảng 20 giây khi đã dựng sẵn, ngân sách 2 phút. `--only <bài>...` chỉ build rồi chạy vài bài Godot, thí dụ `--only hnhp_queue menu-buttons` |
-| `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. Khoảng 2,5 phút. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
+| `scripts/test.sh` | Tầng đầy đủ trên Linux: thêm mô phỏng 30 phút, mọi bài Godot headless. 2,5 tới 6,5 phút tùy số bài chạy cùng lúc. Cuối log có bảng thời gian (cũng ở `.scratch/logs/times.txt`) |
 | `scripts/test-deep.sh traffic [seed đầu]` | Tầng sâu, chạy tay: 485 lượt giao thông 30 phút: mật độ ngoài mức game, có và không có người đi bộ, và sáu mức của game có người chơi lái. **Chỉ khi sửa `crates/core/src/traffic`, một lần trước khi báo xong, một dải seed chưa ai chạy.** Khoảng 30 phút với 8 luồng. Lượt hỏng thì chạy lại riêng: `scripts/test-deep.sh one <mạng> <ô tô> <xe máy> <người> <seed>` hoặc `one <mạng> <mức> <seed>` |
 | `scripts/test-open-leave.sh [số lượt] [số tiến trình]` | Chạy tay: mở và rời cảnh lái 200 lượt trong lúc luồng phụ đang dựng, mặc định một tiến trình trên 4 lõi. Khoảng 9 phút. Chạy khi sửa `stream.gd` hay mã chạy ở luồng phụ |
 | `cargo test -p carsml-core -- --nocapture` | Test lõi và in số đo của xe (0-100, quãng phanh, quay đầu) |
