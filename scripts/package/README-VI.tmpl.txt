@@ -27,6 +27,11 @@ CHƠI
 Bấm "Bắt đầu lái" ở menu, xem tuyến trên bản đồ rồi bấm "Bắt đầu hành trình". Đi theo vạch xanh trên màn hình GPS giữa táp-lô;
 đi sai thì đợi vài giây, GPS tìm đường khác. Các phím GPS nằm ở cuối bảng phím bên trên.
 Chuyến đi tự lưu, kể cả khi thoát giữa đường: lần sau bấm "Tiếp tục chuyến đi".
+Đường đông hay vắng: Cài đặt, "Mật độ xe", sáu mức từ Đường vắng tới Ùn tắc.
+Tình huống bất ngờ (phanh gấp, cắt đầu, người băng ngang, xe hỏng) tự xảy ra khi lái; tắt ở Cài đặt.
+Học lái: nút "Học lái" ở menu, năm bài trong sân tập.
+Tra quy định theo ngày và xem biển báo: nút "Luật và biển báo" ở menu.
+Bật, tắt HUD: phím Tab (đổi được trong màn hình Điều khiển).
 Máy chạy chậm: Cài đặt, "Chất lượng hình ảnh", chọn Vừa hoặc Thấp. Đổi được ngay khi đang lái.
 
 KHI CÓ TRỤC TRẶC
