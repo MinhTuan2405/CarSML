@@ -169,6 +169,10 @@ impl Traffic {
         self.scene.state.on = on;
     }
 
+    pub fn scenarios_on(&self) -> bool {
+        self.scene.state.on
+    }
+
     /// Xi nhan của người chơi, cho điều kiện `action`.
     pub fn set_player_signal(&mut self, signal: i32) {
         self.scene.state.signal = signal;

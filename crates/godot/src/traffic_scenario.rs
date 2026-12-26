@@ -50,6 +50,14 @@ impl CarSmlTraffic {
         }
     }
 
+    /// Tình huống có đang được tự xảy ra không.
+    #[func]
+    fn scenarios_on(&self) -> bool {
+        self.traffic
+            .as_ref()
+            .is_some_and(|t| t.scenario_book().is_some() && t.scenarios_on())
+    }
+
     /// Xi nhan của người chơi: -1 trái, 1 phải.
     #[func]
     fn set_player_signal(&mut self, signal: i32) {

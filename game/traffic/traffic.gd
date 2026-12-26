@@ -60,6 +60,13 @@ var bikes := -1
 var people := -1
 ## Gọi trong `restart` trước khi rải xe, để cảnh chụp ảnh đặt vài xe vào chỗ định trước.
 var staged := Callable()
+## Tình huống bất ngờ có được tự xảy ra không, nếu Cài đặt cũng bật. Bài thử, ảnh chụp, đo FPS thì không, trừ khi chính nó cần và tự bật: một xe phanh gấp
+## hay tạt đầu làm sai số đo của bài về chuyện khác.
+var surprises := not _is_test():
+	set(on):
+		surprises = on
+		if running and core:
+			core.call("set_scenarios", _wants_scenarios())
 ## Dựng sẵn một tình huống ở lần `restart` tới: kết quả của `core.scenario_start`. Dùng một lần.
 var rehearsal := {}
 ## Người chơi đã chạm vào xe `id` ở tốc độ tương đối `speed`, m/s.
@@ -131,9 +138,8 @@ static func _is_test() -> bool:
 	return load("res://boot.gd").MODES.keys().any(func(flag: String) -> bool: return args.has(flag))
 
 
-## Tình huống tự xảy ra khi chơi theo cài đặt; đường đã đặt số xe riêng (`amount`, `bikes`) thì không, vì đó là bài thử hay ảnh chụp.
 func _wants_scenarios() -> bool:
-	return Settings.value("scenarios") and amount < 0 and bikes < 0
+	return surprises and Settings.value("scenarios")
 
 
 func _on_setting(key: String) -> void:

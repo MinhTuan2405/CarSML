@@ -33,12 +33,13 @@ func _ready() -> void:
 			check("%s_is_explained" % id, safe.banner.begins_with("Vừa rồi"), true)
 			if id == "xe_hong":
 				check("both_signals_blink", safe.hazards, true)
-		# Hai lượt cùng seed: mọi xe và mọi người ở đúng một chỗ, tới từng bit.
-		var one := await _play("nguoi_bang_ngang", true)
-		var two := await _play("nguoi_bang_ngang", true)
-		check("same_seed_same_run", one.print, two.print)
-		check("careless_driver_hits_someone", [one.began, one.touched.is_empty()], [true, false])
-		await _switch_off()
+			# Cũng cảnh ấy mà không phản ứng thì phải chạm: thoát được ở trên là nhờ người lái, không phải xe kia tự né hộ.
+			var careless := await _play(id, true)
+			check("%s_unhandled_is_a_crash" % id, [careless.began, careless.touched.is_empty()], [true, false])
+			if id == "nguoi_bang_ngang":
+				# Hai lượt cùng seed: mọi xe và mọi người ở đúng một chỗ, tới từng bit.
+				check("same_seed_same_run", (await _play(id, true)).print, careless.print)
+		_switch()
 	finish()
 
 
@@ -97,14 +98,17 @@ func _parked() -> void:
 		check("%s_is_solid" % body.name, hits.any(func(h: Dictionary) -> bool: return h.collider == body), true)
 
 
-## Công tắc trong Cài đặt có tác dụng ngay với cảnh đang chạy: tắt thì đi qua chỗ có tình huống mà không có gì.
-func _switch_off() -> void:
-	Settings.set_value("scenarios", false)
-	var start: Dictionary = Stage.open(_main, "nguoi_bang_ngang", 1)
-	_main.traffic.core.call("start", 1, 0.0)
-	_main.traffic.core.call("populate")
-	_told.clear()
-	_main.car.driver = LatePilot.new(_main.path, _main.place.x, _main.signals, _main.traffic)
-	await frames(60 * 20)
-	check("switched_off", [start.is_empty(), _told], [false, []])
-	Settings.set_value("scenarios", true)
+## Bài thử thì tình huống tắt sẵn, để không xen vào bài về chuyện khác. Khi chơi thì công tắc trong Cài đặt bật tắt ngay ở cảnh đang chạy; tắt rồi thì lõi không
+## bắt đầu cái nào: `comes_by_itself_and_not_too_often` của lõi.
+func _switch() -> void:
+	var is_on := func() -> bool: return _main.traffic.core.call("scenarios_on")
+	var seen := [is_on.call()]
+	_main.traffic.surprises = true
+	seen.append(is_on.call())
+	for on: bool in [false, true]:
+		Settings.set_value("scenarios", on)
+		seen.append(is_on.call())
+		_main.traffic.restart()
+		seen.append(is_on.call())
+	_main.traffic.surprises = false
+	check("off_in_tests_and_follows_the_setting", seen, [false, true, false, false, true, true])

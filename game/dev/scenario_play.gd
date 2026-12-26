@@ -20,6 +20,8 @@ func _ready() -> void:
 	if _main.error != "":
 		get_tree().quit(1)
 		return
+	# Qua tình huống này rồi lái tiếp thì như chơi bình thường.
+	_main.traffic.surprises = true
 	_main.traffic.scenario.connect(func(what: Dictionary) -> void:
 		print("[SCENARIO] %s chỗ %d %s" % [what.id, what.place, "xong" if what.ended else "bắt đầu"]))
 	# Phím về điểm đầu vẫn đi qua main.restart, dựng lại ngay sau đó.
