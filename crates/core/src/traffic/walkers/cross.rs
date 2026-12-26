@@ -1083,6 +1083,51 @@ mod tests {
         );
     }
 
+    /// Lỗi V04-09, `dong 151004`: một người đã được qua đường và một người đi dọc vỉa hè gặp nhau ở khe chỉ lọt một người. Người đi dọc quay lưng lại
+    /// rồi chọn đúng phía vừa bị chặn, nên hai người đứng đó, và xe nhường người kia, 240 giây.
+    #[test]
+    fn someone_who_turns_back_from_a_blocked_gap_walks_away_from_it() {
+        let (mut t, elsewhere) = empty("pho_1", "nga_tu_1");
+        real_sidewalks(&mut t);
+        let ways = t.people.ways.clone();
+        let vong_nam = t.net.segment_index("pho_vong_nam").unwrap();
+        let here = |c: &Crossing| c.segment == vong_nam && (c.s - 125.0).abs() < 2.0;
+        let crossing = ways.crossings.iter().position(here).unwrap();
+        let (landing, row) = ways.crossings[crossing].landings[1];
+        let way = &ways.ways[landing];
+        someone_at(&mut t, elsewhere);
+        someone_at(&mut t, elsewhere);
+        let [across, along] = &mut t.people.list[..] else {
+            unreachable!()
+        };
+        // Trạng thái của người 584 và 552 ở giây 884 của lượt ấy: người thứ nhất vừa được qua đường, còn đứng trên vỉa hè.
+        let c = &ways.crossings[crossing];
+        let over = c.landings[0];
+        let door = crate::traffic::walkers::spawn::door_cell(&ways.ways[over.0], over.1);
+        across.goal = (over.0, door.unwrap());
+        across.at = Vec3::new(735.307, 0.15, 435.229);
+        (across.pace, across.habit, across.heading) = (1.079, 0.199, -0.335);
+        (across.doing, across.legs, across.dir) = (Doing::Cross, vec![(crossing, 1)], -1);
+        across.go = Some(Go {
+            crossing,
+            until: Some(0),
+        });
+        (across.way, across.cell, across.next) = (c.way, (36, 13), Some((36, 13)));
+        along.at = Vec3::new(735.576, 0.15, 434.988);
+        (along.pace, along.habit, along.heading) = (1.009, 0.767, -2.356);
+        (along.way, along.cell, along.dir) = (landing, (way.step(row, 3).unwrap(), 6), -1);
+        (along.legs, along.next) = (Vec::new(), Some((way.step(row, 2).unwrap(), 9)));
+        along.goal = (landing, (24, 30));
+        let id = across.id;
+        let mut time = 0.0;
+        while time < 100.0 && t.people.list.iter().any(|w| w.id == id && w.at.z > 433.0) {
+            t.step(t.time + TICK, None);
+            time += TICK;
+        }
+        println!("đứng ở khe {time:.0} giây");
+        assert!(time < 60.0, "người qua đường đứng ở khe {time:.0} giây");
+    }
+
     /// Lỗi V04-09, `130 210 250 83005`: người vừa lên bờ bị đám đông chặn sát mép bó vỉa 26 giây, xe máy đi sát lề quẹt vào vai.
     #[test]
     fn a_bike_stops_for_someone_stuck_at_the_very_edge_of_the_kerb() {

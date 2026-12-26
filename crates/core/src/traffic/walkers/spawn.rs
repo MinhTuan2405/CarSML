@@ -181,10 +181,12 @@ impl Traffic {
         if self.choose_trip(ways, people, w, &mut random, avoid) {
             return;
         }
-        // Đi dọc phố một quãng rồi tính tiếp.
+        // Đi dọc phố một quãng rồi tính tiếp. Hết phía đang quay mặt rồi mới tới phía kia: vỉa hè ngắn mà lấy quãng dài nhất ở cả hai phía thì người vừa
+        // quay lưng lại chỗ tắc lại đi vào đúng chỗ ấy.
         let way = &ways.ways[w.way];
         let dir = if w.dir == 0 { 1 } else { w.dir };
-        for by in (10..=60).rev().step_by(5).flat_map(|n| [dir * n, -dir * n]) {
+        let far = (10..=60).rev().step_by(5);
+        for by in far.clone().map(|n| dir * n).chain(far.map(|n| -dir * n)) {
             if let Some(cell) = way.step(w.cell.0, by).and_then(|row| door_cell(way, row)) {
                 (w.legs, w.goal, w.next) = (Vec::new(), (w.way, cell), None);
                 return;
