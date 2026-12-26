@@ -12,7 +12,7 @@ use carsml_core::traffic::scenario::margin::usable_brake;
 use carsml_core::traffic::scenario::{Actor, Book, Case, Do};
 use carsml_core::traffic::{TICK, Traffic, Why};
 use carsml_core::vehicle::VehicleSim;
-use traffic_common::scenes::{book, sedan, stage};
+use traffic_common::scenes::{book, sedan, stage, stage_at_rest};
 use traffic_common::*;
 
 const ROAD: &str = "ha_noi_hai_phong_01";
@@ -131,9 +131,7 @@ fn refuses_what_the_player_could_not_avoid() {
 fn can_be_handled_after_a_hard_start_from_a_standstill() {
     let mut wrong = Vec::new();
     for id in cases() {
-        let mut s = stage(&id, 0, 1, None, DELAY);
-        s.pilot.v = 0.0;
-        s.pilot.pull = 5.0;
+        let mut s = stage_at_rest(&id, 0, 1, None, DELAY);
         let full = s.pilot.cruise;
         while s.outcome.began.is_none() && s.step() {}
         let speed = s.pilot.v;
@@ -315,13 +313,20 @@ fn each_of_the_four_comes_by_itself() {
     });
 }
 
-/// Tầng sâu, chạy tay một lần (`scripts/test-deep.sh scenarios`): 20 seed mỗi cách, mọi chỗ khai, giữa dòng xe ở mức mặc định.
+/// Tầng sâu, chạy tay một lần (`scripts/test-deep.sh scenarios`): 20 seed mỗi cách, mọi chỗ khai, giữa dòng xe ở mức mặc định; người chơi đang chạy, và
+/// người chơi xuất phát từ đứng yên như `--scenario`.
 #[test]
 #[ignore = "tầng sâu"]
 fn deep_twenty_seeds_each() {
     let level = density().default;
     let book = book(ROAD).unwrap();
-    let one = |case: &Case| {
+    let one = |(case, at_rest): (&Case, bool)| {
+        let stage = if at_rest { stage_at_rest } else { stage };
+        let how = if at_rest {
+            "từ đứng yên"
+        } else {
+            "đang chạy"
+        };
         let (mut began, mut hits, mut harmless) = (0, 0, 0);
         let mut wrong = Vec::new();
         for seed in 1..=20 {
@@ -330,22 +335,26 @@ fn deep_twenty_seeds_each() {
             began += usize::from(safe.began.is_some());
             if safe.hit {
                 hits += 1;
-                wrong.push(format!("{} chỗ {place} seed {seed}: {safe:?}", case.id));
+                wrong.push(format!(
+                    "{} {how}, chỗ {place} seed {seed}: {safe:?}",
+                    case.id
+                ));
             }
             let blind = stage(&case.id, place, seed, Some(&level), None).play(100.0);
             harmless += usize::from(blind.began.is_some() && !blind.hit);
         }
         println!(
-            "{}: bắt đầu {began}/20, người lái cẩn thận va chạm {hits}, không phản ứng mà vẫn thoát {harmless}",
+            "{} {how}: bắt đầu {began}/20, người lái cẩn thận va chạm {hits}, không phản ứng mà vẫn thoát {harmless}",
             case.id
         );
         if began < 10 {
-            wrong.push(format!("{}: chỉ bắt đầu {began}/20", case.id));
+            wrong.push(format!("{} {how}: chỉ bắt đầu {began}/20", case.id));
         }
         wrong
     };
     let wrong: Vec<String> = std::thread::scope(|s| {
-        let runs: Vec<_> = book.cases.iter().map(|c| s.spawn(|| one(c))).collect();
+        let both = book.cases.iter().flat_map(|c| [(c, false), (c, true)]);
+        let runs: Vec<_> = both.map(|what| s.spawn(move || one(what))).collect();
         let ends = runs.into_iter().flat_map(|r| r.join().unwrap());
         ends.collect()
     });

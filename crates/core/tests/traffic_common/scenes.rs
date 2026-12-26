@@ -168,6 +168,28 @@ const ROAD: &str = "ha_noi_hai_phong_01";
 
 /// `crowd`: mức mật độ của game, trống là chỉ có vai diễn.
 pub fn stage(id: &str, place: usize, seed: u64, crowd: Option<&str>, delay: Option<f64>) -> Stage {
+    stage_from(id, place, seed, crowd, delay, false)
+}
+
+/// Như `--scenario`: người chơi đứng yên lúc dựng cảnh, rồi đạp ga mạnh.
+pub fn stage_at_rest(
+    id: &str,
+    place: usize,
+    seed: u64,
+    crowd: Option<&str>,
+    delay: Option<f64>,
+) -> Stage {
+    stage_from(id, place, seed, crowd, delay, true)
+}
+
+fn stage_from(
+    id: &str,
+    place: usize,
+    seed: u64,
+    crowd: Option<&str>,
+    delay: Option<f64>,
+    at_rest: bool,
+) -> Stage {
     let net = network(ROAD);
     let mut t = Traffic::with_map(net.clone(), shared_map(&net), spec(), seed);
     let book = book(ROAD).unwrap();
@@ -186,9 +208,9 @@ pub fn stage(id: &str, place: usize, seed: u64, crowd: Option<&str>, delay: Opti
     let pilot = Pilot {
         path,
         u,
-        v: cruise,
+        v: if at_rest { 0.0 } else { cruise },
         cruise,
-        pull: 1.5,
+        pull: if at_rest { 5.0 } else { 1.5 },
         delay,
         alert: None,
         hardest: 0.0,
