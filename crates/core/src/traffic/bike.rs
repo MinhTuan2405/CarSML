@@ -18,6 +18,7 @@ use super::spec::BikeKind;
 use crate::road::Turn;
 use crate::road::curve::{right_of, wrap};
 use crate::signals::Light;
+use serde::{Deserialize, Serialize};
 
 /// Đánh lái gắt nhất khi chạy chậm, 1/m, chưa cộng độ cong của đường. Trong nút giao cũng một mức này: đổi mức giữa chừng thì chỗ đã giữ
 /// phình ra đột ngột, xe sau phải phanh gấp.
@@ -68,7 +69,7 @@ pub(super) const WARN: f64 = 1.5;
 pub(super) const BLIND_AFTER: f64 = 1.0;
 
 /// Phần riêng của xe máy trong trạng thái một xe.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ride {
     /// Tâm xe lệch khỏi tim đường đang đi, m, dương là bên phải.
     pub x: f64,

@@ -5,6 +5,7 @@ use super::map::beside_path;
 use super::sim::{Slot, Traffic, Who};
 use crate::road::curve::{direction, flat_distance, right_of};
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 
 /// Xe tính trước người chơi sẽ lấn sang bên bao xa trong chừng này giây.
 const LOOK_AHEAD: f64 = 0.9;
@@ -13,7 +14,7 @@ const REACH: f64 = 8.0;
 /// Lệch ngang chậm hơn mức này (m/s) là đang chỉnh lái, chưa phải sang làn.
 const DRIFT: f64 = 0.4;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Player {
     /// Tâm hình chữ nhật thân xe trên mặt bằng.
     pub body: Body,

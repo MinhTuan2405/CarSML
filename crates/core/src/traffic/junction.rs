@@ -7,6 +7,7 @@ use super::map::{EASE, Junction, Map, Meeting, PathId, PathKind, own_room};
 use super::sim::{Car, Slot, TICK, Traffic, Who, Why};
 use crate::road::curve::{direction, right_of, wrap};
 use crate::signals::Light;
+use serde::{Deserialize, Serialize};
 
 /// Xe còn cách vạch quá mức này (m) thì chưa ai phải tính tới nó.
 const FAR: f64 = 130.0;
@@ -32,7 +33,7 @@ const SHUT_OUT: f64 = 12.0;
 const CAR_SIDE: f64 = 1.2;
 
 /// Quyền đi qua một nút theo một đường rẽ. Quyền cấp sau (`order` lớn hơn) nhường quyền cấp trước.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Grant {
     pub junction: usize,
     pub link: PathId,

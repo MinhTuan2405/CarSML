@@ -1,7 +1,9 @@
 //! Bám xe trước (IDM bản sửa), và các tốc độ an toàn để dừng được. Hàm thuần, đơn vị SI.
 
+use serde::{Deserialize, Serialize};
+
 /// Cách một người lái bám xe trước.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Style {
     pub accel: f64,
     pub brake: f64,

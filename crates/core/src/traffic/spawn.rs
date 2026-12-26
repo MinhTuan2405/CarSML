@@ -9,6 +9,7 @@ use crate::road::LaneId;
 use crate::road::curve::{direction, flat_distance, right_of};
 use crate::signals::Light;
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 
 /// Thử thả xe mỗi chừng này giây.
 const SPAWN_PERIOD: f64 = 0.4;
@@ -26,7 +27,7 @@ const AHEAD_OF_PLAYER: f64 = 35.0;
 const BEHIND_PLAYER: f64 = 30.0;
 
 /// Bộ sinh số ngẫu nhiên nhỏ (SplitMix64), để kết quả không phụ thuộc thư viện nào.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Random(u64);
 
 impl Random {

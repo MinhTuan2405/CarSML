@@ -7,6 +7,7 @@ use super::sim::{Ahead, Slot, TICK, Traffic, Who, Why};
 use super::spawn::ROUND_THE_BLOCK;
 use crate::road::curve::{direction, right_of, wrap};
 use crate::road::data::Class;
+use serde::{Deserialize, Serialize};
 
 /// Mỗi xe nghĩ lại về làn sau chừng này nhịp.
 const THINK: u64 = 10;
@@ -32,7 +33,7 @@ pub(super) const PLAYER_STYLE: Style = Style {
 };
 
 /// Một lần đổi làn đang diễn ra. Xe đã thuộc về làn mới, còn lệch ngang và trượt dần về tim làn.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Change {
     pub from: PathId,
     /// Lệch ngang của tim làn cũ so với tim làn mới.
@@ -72,7 +73,7 @@ fn ease(t: f64) -> f64 {
 }
 
 /// Ý định đổi làn, đang bật xi nhan.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wish {
     /// 0 trái, 1 phải.
     pub side: usize,

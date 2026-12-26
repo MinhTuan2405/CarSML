@@ -22,6 +22,7 @@ use crate::road::data::Zone;
 use crate::signals::Light;
 use crate::traffic::Body;
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use ways::{Cell, Post, RADIUS, WayKind, Ways};
 
@@ -68,7 +69,7 @@ impl WalkerKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doing {
     /// Đi trên vỉa hè.
     Walk,
@@ -83,14 +84,14 @@ pub enum Doing {
 }
 
 /// Lượt qua đường đang đi.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Go {
     crossing: usize,
     /// Đã được bước qua hết quãng lòng đường này; không có là đang đứng ở dải phân cách.
     until: Option<usize>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Walker {
     /// Không đổi suốt đời, không dùng lại.
     pub id: u32,
@@ -126,6 +127,7 @@ pub struct Walker {
     back: Option<(usize, f64)>,
     hurry: bool,
     touching: bool,
+    #[serde(with = "crate::traffic::snapshot::endless")]
     struck_until: f64,
     /// Khu mà người này được tính vào số lượng.
     zone: Option<Zone>,
@@ -201,6 +203,62 @@ impl People {
 
     fn random(&mut self) -> &mut Random {
         self.random.get_or_insert_with(|| Random::new(PEOPLE))
+    }
+}
+
+/// Phần của người đi bộ trong `TrafficSnapshot`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PeopleSnapshot {
+    /// Số dải, số chỗ qua đường và số kiểu người lúc chụp: chỗ của từng người ghi bằng số thứ tự trong đó.
+    ways: [usize; 3],
+    list: Vec<Walker>,
+    targets: Vec<(Option<Zone>, usize)>,
+    random: Option<Random>,
+    next_id: u32,
+    next_spawn: f64,
+}
+
+impl People {
+    fn sizes(&self) -> [usize; 3] {
+        let ways = &self.ways;
+        [ways.ways.len(), ways.crossings.len(), self.kinds.len()]
+    }
+
+    pub(super) fn snapshot(&self) -> PeopleSnapshot {
+        PeopleSnapshot {
+            ways: self.sizes(),
+            list: self.list.clone(),
+            targets: self.targets.clone(),
+            random: self.random.clone(),
+            next_id: self.next_id,
+            next_spawn: self.next_spawn,
+        }
+    }
+
+    pub(super) fn fits(&self, s: &PeopleSnapshot) -> bool {
+        let ways = &self.ways.ways;
+        let on = |way: usize, cell: Cell| {
+            way < ways.len() && cell.0 < ways[way].rows.len() && cell.1 < ways[way].bins
+        };
+        let crossings = self.ways.crossings.len();
+        s.ways == self.sizes()
+            && s.list.windows(2).all(|w| w[0].id < w[1].id)
+            && s.list.iter().all(|w| {
+                on(w.way, w.cell)
+                    && w.next.is_none_or(|n| on(w.way, n))
+                    && on(w.goal.0, w.goal.1)
+                    && w.kind < self.kinds.len()
+                    && w.legs.iter().all(|l| l.0 < crossings && l.1 < 2)
+                    && w.go.is_none_or(|g| g.crossing < crossings)
+            })
+    }
+
+    pub(super) fn restore(&mut self, s: &PeopleSnapshot) {
+        self.list.clone_from(&s.list);
+        self.targets.clone_from(&s.targets);
+        self.random.clone_from(&s.random);
+        (self.next_id, self.next_spawn) = (s.next_id, s.next_spawn);
+        self.events.clear();
     }
 }
 

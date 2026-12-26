@@ -8,6 +8,7 @@ use crate::road::data::{Border, Class};
 use crate::road::{LEFT, LaneId, Network, NodeKind, RIGHT, Segment, Turn};
 use crate::signals::{Light, Plan};
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 
 pub type PathId = usize;
 
@@ -921,7 +922,7 @@ fn keep_clear(paths: &mut [Path], links: &[PathId], size: (f64, f64, f64)) {
 }
 
 /// Tâm xe đi theo đường, trục sau bị kéo theo và không trượt ngang: hướng thân xe tự ra như xe thật.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Trail {
     pub at: Vec3,
     pub heading: f64,

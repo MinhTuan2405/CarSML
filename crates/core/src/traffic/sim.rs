@@ -18,6 +18,7 @@ use crate::road::data::Class;
 use crate::road::{Network, Turn};
 use crate::signals::Light;
 use crate::vehicle::Vec3;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// Độ dài một nhịp, giây mô phỏng.
@@ -40,7 +41,7 @@ const TOUCH: f64 = 0.12;
 const STANDOFF: f64 = 10.0;
 
 /// Ai đang chiếm chỗ.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Who {
     /// Số thứ tự trong `Traffic::cars`.
     Car(usize),
@@ -54,7 +55,7 @@ pub(super) enum Who {
 }
 
 /// Một chỗ bị chiếm trên một đường: dọc từ `u - half` tới `u + half`, ngang từ `lo` tới `hi` so với tim đường.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(super) struct Slot {
     pub u: f64,
     pub half: f64,
@@ -71,7 +72,7 @@ pub(super) struct Slot {
 }
 
 /// Vì sao xe không chạy được nhanh như muốn.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Why {
     Free,
     /// Sau xe có id này.
@@ -113,7 +114,7 @@ pub enum Event {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Car {
     /// Không đổi suốt đời xe, không dùng lại.
     pub id: u32,
@@ -135,6 +136,7 @@ pub struct Car {
     /// Vượt đèn đỏ. Chỉ để thử bộ kiểm và cho tình huống có chủ đích.
     pub blind: bool,
     /// Không chạy nhanh hơn mức này, m/s; mặc định là không giới hạn.
+    #[serde(with = "super::snapshot::endless")]
     pub limit: f64,
     pub(super) style: Style,
     pub(super) trail: Trail,
@@ -149,7 +151,9 @@ pub struct Car {
     pub(super) held_up: f64,
     /// `held_up` bắt đầu tính từ lúc nào, giây; chưa phải đứng thì là vô cực. So ai chờ lâu hơn thì so số này: đường lớn xanh lâu hơn phố ngang, nên
     /// cùng chờ như nhau mà `held_up` của xe đường lớn lại nhiều hơn.
+    #[serde(with = "super::snapshot::endless")]
     pub(super) held_since: f64,
+    #[serde(with = "super::snapshot::endless")]
     pub(super) hit_until: f64,
     touching: bool,
     /// Thân xe ở nhịp trước.
@@ -202,7 +206,7 @@ pub struct Traffic {
     pub(super) events: Vec<Event>,
     pub(super) people: People,
     /// Số xe đã đi vào từng đường rẽ.
-    crossed: Vec<u32>,
+    pub(super) crossed: Vec<u32>,
     /// Số xe đã vào mạng và đã rời mạng ở đầu cụt, từ lúc `clear`.
     pub entered: u32,
     pub left: u32,
