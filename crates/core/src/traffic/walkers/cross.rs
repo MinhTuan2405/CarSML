@@ -41,6 +41,8 @@ const LET_CARS_GO: f64 = 8.0;
 /// Xe đứng đầu hàng lỡ chừng này giây đèn xanh, vì bất cứ lý do gì, thì không theo phiên nữa: người ở lại tới khi nó đi [ước]. Pha xanh ngắn nhất là 18
 /// giây, nên đây là trọn một pha.
 const OVERDUE: f64 = 17.0;
+/// Đang đứng chờ mà chỗ khác tốt hơn chừng này (tính như `waiting_spot`, m) thì mới dời sang [ước].
+const WORTH_MOVING: f64 = 0.5;
 /// Người đã qua khỏi mép làn chừng này, m, thì xe làn đó được đi.
 const PAST: f64 = 0.35;
 /// Nhìn xe tới từ xa nhất chừng này, m.
@@ -127,7 +129,7 @@ impl Traffic {
         w.asks = c.zebra.is_some()
             && w.waited > ask
             && self.lights_let(c, 0.0)
-            && !self.lets_a_car_go(c, 0.0);
+            && !self.lets_a_car_go(c, 0.0, w.waited);
         let patience = if c.zebra.is_some() {
             GIVE_UP_AT_ZEBRA
         } else {
@@ -202,6 +204,8 @@ impl Traffic {
         let reach = over.aside(over.bins - 1);
         let wish = -f64::from(dir_from(from)) * reach * (0.25 + 0.6 * w.habit);
         let rows = (reach / ALONG).ceil() as i32;
+        let discomfort =
+            |r: usize, b: usize| (landing.rows[r].s - c.s - wish).abs() + 1.5 * landing.aside(b);
         let mut best = ((row, 0), f64::INFINITY);
         for r in (-rows..=rows).filter_map(|by| landing.step(row, by)) {
             let aside = landing.rows[r].s - c.s;
@@ -214,14 +218,18 @@ impl Traffic {
                 }
                 let p = landing.point((r, b));
                 let taken = around(people, w.id, p, 2.0 * RADIUS + 0.1).any(|o| o.v < 0.3);
-                let score =
-                    (aside - wish).abs() + 1.5 * landing.aside(b) + if taken { 10.0 } else { 0.0 };
+                let score = discomfort(r, b) + if taken { 10.0 } else { 0.0 };
                 if score < best.1 {
                     best = ((r, b), score);
                 }
             }
         }
-        best.0
+        // Đang đứng chờ thì ô dưới chân là của mình, có ai sát bên cũng vậy. Coi nó là "có người" thì hai người đứng gần nhau cùng dời, rồi cứ đổi chỗ
+        // cho nhau mãi. Chỗ khác phải hơn hẳn mới dời.
+        let stays = w.doing == Doing::Wait
+            && w.way == c.landings[from].0
+            && discomfort(w.cell.0, w.cell.1) < best.1 + WORTH_MOVING;
+        if stays { w.cell } else { best.0 }
     }
 
     /// Đang trên chỗ qua đường: chọn ô kế, dừng ở dải phân cách, hoặc đã sang tới bờ kia.
@@ -462,7 +470,7 @@ impl Traffic {
         let speed = crossing_speed(people, w, c);
         let x = c.x_of(way, w.at);
         let need = |until: usize| until_far_side(c, x, dir, until) / speed + SPARE;
-        if from.is_none() && self.lets_a_car_go(c, need(last)) {
+        if from.is_none() && self.lets_a_car_go(c, need(last), w.waited) {
             return None;
         }
         let try_until = |until: usize| {
@@ -656,7 +664,7 @@ impl Traffic {
             .people
             .list
             .iter()
-            .filter(|w| w.go.is_some())
+            .filter(|w| w.go.is_some() || self.sticks_out(w))
             .filter_map(|w| {
                 let to = w.at - car.trail.at;
                 let along = to.dot(ahead);
@@ -668,10 +676,18 @@ impl Traffic {
         gaps.min_by(f64::total_cmp)
     }
 
+    /// Vừa lên bờ mà bị đám đông chặn ngay ở mép: lượt qua đường đã hết nhưng thân người còn thò ra ngoài bó vỉa.
+    fn sticks_out(&self, w: &Walker) -> bool {
+        let way = &self.people.ways.ways[w.way];
+        let row = &way.rows[w.cell.0];
+        w.at.y - row.at.y < 2.0 && (w.at - row.at).dot(row.out) < RADIUS + 0.02
+    }
+
     /// Có xe đứng đã lâu chỉ vì hết người này tới người khác qua chỗ này: để nó đi trước. Ở chỗ có đèn, xe rẽ và người qua đường được đi cùng một
     /// lúc trong chu kỳ, nên hai bên thay phiên: một chu kỳ người giữ lại cho xe, chu kỳ sau người đi. Ở phố tắc, chu kỳ của xe có thể rơi đúng lúc
-    /// bên kia nút đầy, nên xe đã lỡ quá lâu thì được đi trước ở chu kỳ nào bên kia có chỗ. `need` là giây mình cần để qua hết.
-    fn lets_a_car_go(&self, c: &Crossing, need: f64) -> bool {
+    /// bên kia nút đầy, nên xe đã lỡ quá lâu thì được đi trước ở chu kỳ nào bên kia có chỗ, miễn là nó tới đây trước mình: ở phố tắc lúc nào cũng có
+    /// một xe quá hạn, nhường hết thì không ai qua được. `need` là giây mình cần để qua hết, `waited` là mình đã chờ bao lâu.
+    fn lets_a_car_go(&self, c: &Crossing, need: f64, waited: f64) -> bool {
         let leads_here = |k: usize| {
             let path = self.cars[k].path;
             let next = self.next_path(k, path);
@@ -695,7 +711,9 @@ impl Traffic {
         (0..self.cars.len()).any(|k| {
             let car = &self.cars[k];
             let kept = turn % 2 == 0 && car.kept > LET_CARS_GO;
-            let overdue = car.held_up > OVERDUE && !matches!(car.why, Why::Room(_));
+            let overdue = car.held_up > OVERDUE
+                && car.held_since < self.time - waited
+                && !matches!(car.why, Why::Room(_));
             (kept || overdue)
                 && leads_here(k).is_some_and(|(path, next)| {
                     // Xe đang đỏ ở chính vạch này thì người qua trước mũi nó không làm nó chậm thêm.
@@ -845,8 +863,16 @@ mod tests {
     /// trọn một pha xanh thì phiên nào người cũng ở lại, trừ khi bên kia nút vẫn đầy: giữ người lại cũng không giúp gì cho nó.
     #[test]
     fn a_car_long_overdue_goes_before_people_in_any_turn() {
-        let stepped = turns_people_take(|car| car.held_up = OVERDUE + 1.0);
+        let overdue = |since: f64| {
+            move |car: &mut crate::traffic::Car| {
+                (car.held_up, car.held_since) = (OVERDUE + 1.0, since);
+            }
+        };
+        let stepped = turns_people_take(overdue(-1.0));
         assert!(stepped.is_empty(), "{stepped:?}");
+        // Lỗi V04-09, `un_tac 21`: ở phố tắc lúc nào cũng có một xe quá hạn, nên xe tới sau người mà vẫn được nhường thì người đứng mãi.
+        let stepped = turns_people_take(overdue(f64::INFINITY));
+        assert!(!stepped.is_empty(), "xe tới sau mà người vẫn phải nhường");
         let (mut t, crossing) = turning_car();
         let ways = t.people.ways.clone();
         let c = &ways.crossings[crossing];
@@ -854,8 +880,9 @@ mod tests {
         let steps = (2.0 * cycle.cycle() / TICK) as usize;
         for i in 1..=steps {
             t.step(i as f64 * TICK, None);
-            (t.cars[0].held_up, t.cars[0].why) = (OVERDUE + 1.0, Why::Room(0));
-            assert!(!t.lets_a_car_go(c, 0.0), "bên kia nút đầy, nhịp {i}");
+            (t.cars[0].held_up, t.cars[0].held_since) = (OVERDUE + 1.0, -1.0);
+            t.cars[0].why = Why::Room(0);
+            assert!(!t.lets_a_car_go(c, 0.0, 0.0), "bên kia nút đầy, nhịp {i}");
         }
     }
 
@@ -1012,32 +1039,89 @@ mod tests {
     }
 
     /// Lỗi V04-09, `un_tac 131005` và `dong 131022`: hai người chờ ở một bờ, người này nhích đi thì chỗ tốt nhất của người kia đổi, cứ thế đổi chỗ cho
-    /// nhau 240 giây, mà đồng hồ chờ chỉ chạy lúc đứng.
+    /// nhau 240 giây (75 lần), mà đồng hồ chờ chỉ chạy lúc đứng. Đúng góc phố ấy, hai ô ấy, xe đang xanh.
     #[test]
-    fn people_waiting_at_the_kerb_stay_where_they_stand() {
-        let (mut t, crossing) = empty("dai_lo_1", "nga_ba");
+    fn people_waiting_at_the_kerb_do_not_keep_swapping_places() {
+        let (mut t, crossing) = empty("ngang_1_bac", "nga_tu_1");
         real_sidewalks(&mut t);
         let ways = t.people.ways.clone();
         let c = &ways.crossings[crossing];
-        for count in [3, 4, 6] {
+        while !c.guards.iter().all(|&g| t.lights[g].0 == Light::Green) {
+            t.step(t.time + TICK, None);
+        }
+        let (landing, row) = c.landings[1];
+        let mut most = (0, 0, 0);
+        for (a, b) in (0..=10).flat_map(|a| (0..=10).map(move |b| (a, b))) {
             t.people.list.clear();
-            let start = t.time;
-            for n in 0..count {
-                let at = (c.segment, 1, c.s + 1.5 * f64::from(n));
-                let there = if c.s > 60.0 { c.s - 40.0 } else { c.s + 40.0 };
-                if let Some(id) = t.place_walker("nguoi_nam_tre", at, 0.5 + 0.3 * f64::from(n)) {
-                    t.send_walker(id, (c.segment, -1, there));
+            // Hai ô mà người 223 và 158 đã đứng.
+            for (habit, by, bin) in [(a, -2, 6), (b, 0, 7)] {
+                someone_at(&mut t, crossing);
+                let w = t.people.list.last_mut().unwrap();
+                let cell = (ways.ways[landing].step(row, by).unwrap(), bin);
+                (w.way, w.cell, w.at) = (landing, cell, ways.ways[landing].point(cell));
+                (w.legs, w.next) = (vec![(crossing, 1)], None);
+                w.habit = f64::from(habit) / 10.0;
+            }
+            let mut moves = [0; 2];
+            let mut was = [Doing::Walk; 2];
+            // Đèn đứng yên nên không ai được bước xuống.
+            for _ in 0..400 {
+                t.walk();
+                for (n, w) in t.people.list.iter().enumerate() {
+                    moves[n] += i32::from(was[n] == Doing::Wait && w.doing == Doing::Walk);
+                    was[n] = w.doing;
                 }
             }
-            let mut before = std::collections::HashMap::new();
-            while t.time - start < 100.0 {
+            most = most.max((moves[0].max(moves[1]), a, b));
+        }
+        assert!(
+            most.0 <= 2,
+            "đổi chỗ {} lần trong 20 giây, thói quen {} và {}",
+            most.0,
+            most.1,
+            most.2
+        );
+    }
+
+    /// Lỗi V04-09, `130 210 250 83005`: người vừa lên bờ bị đám đông chặn sát mép bó vỉa 26 giây, xe máy đi sát lề quẹt vào vai.
+    #[test]
+    fn a_bike_stops_for_someone_stuck_at_the_very_edge_of_the_kerb() {
+        let (mut t, crossing) = empty("pho_1", "nga_tu_1");
+        let ways = t.people.ways.clone();
+        let c = &ways.crossings[crossing];
+        let lane = c.lanes.iter().max_by(|a, b| a.hi.total_cmp(&b.hi)).unwrap();
+        let PathKind::Lane(id) = t.map.paths[lane.path].kind else {
+            unreachable!()
+        };
+        let (landing, row) = c.landings[1];
+        for (inside, stops) in [(0.05, true), (0.6, false)] {
+            t.cars.clear();
+            t.people.list.clear();
+            someone_at(&mut t, crossing);
+            let row_at = &ways.ways[landing].rows[row];
+            let there = row_at.at + row_at.out * inside;
+            let w = &mut t.people.list[0];
+            (w.way, w.cell, w.at, w.legs) = (landing, (row, 0), there, Vec::new());
+            let u = t.map.paths[lane.path].station(lane.near - 12.0);
+            t.place("xe_so", id, u, 3.0).unwrap();
+            // Đi sát lề, thân chạm mép làn.
+            let edge = (lane.hi - lane.lo) / 2.0 - t.half_width(0);
+            let ride = t.cars[0].ride.as_mut().unwrap();
+            (ride.x, ride.target, ride.wish) = (edge, edge, edge);
+            let mut closest = f64::INFINITY;
+            for _ in 0..160 {
                 t.step(t.time + TICK, None);
-                for w in &t.people.list {
-                    let was = before.insert(w.id, w.doing);
-                    let moved = was == Some(Doing::Wait) && w.doing == Doing::Walk;
-                    assert!(!moved, "{count} người: người {} đổi chỗ", w.id);
-                }
+                let w = &mut t.people.list[0];
+                (w.at, w.v, w.next, w.done) = (there, 0.0, None, false);
+                let Some(car) = t.cars.first() else { break };
+                closest = closest.min(t.body(car).distance(there) - RADIUS);
             }
+            assert!(closest > 0.0, "cách mép {inside} m: quẹt, {closest:.2} m");
+            assert_eq!(
+                t.cars.first().is_some_and(|c| c.v < 0.1),
+                stops,
+                "cách mép {inside} m"
+            );
         }
     }
 

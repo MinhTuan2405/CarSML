@@ -226,11 +226,6 @@ impl Traffic {
                 return;
             }
         }
-        // Đã đứng chờ thì đứng yên đó: chọn lại chỗ theo người bên cạnh thì hai người cứ đổi chỗ cho nhau, và đồng hồ chờ không chạy.
-        if w.doing == Doing::Wait && w.back.is_none() && !w.legs.is_empty() {
-            self.wait_to_cross(ways, people, w);
-            return;
-        }
         let goal = match w.legs.first() {
             _ if w.back.is_some() => (w.back.map_or(0, |b| b.0), None),
             Some(&(crossing, from)) => {
