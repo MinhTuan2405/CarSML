@@ -6,6 +6,7 @@ use super::{Doing, Go, People, TOUCH, Walker, around};
 use crate::road::curve::{direction, flat_distance, heading_of, right_of, wrap};
 use crate::signals::Light;
 use crate::traffic::Body;
+use crate::traffic::bike::TURNING;
 use crate::traffic::map::{PathId, PathKind};
 use crate::traffic::sim::{Slot, TICK, Traffic, Who, Why};
 use crate::vehicle::Vec3;
@@ -673,7 +674,45 @@ impl Traffic {
                     along > half - 0.2 && along < reach && aside.abs() < wide && to.y.abs() < 2.0;
                 before.then_some((along - half - RADIUS - SHORT).max(0.0))
             });
-        gaps.min_by(f64::total_cmp)
+        gaps.chain(self.someone_under_the_nose(i))
+            .min_by(f64::total_cmp)
+    }
+
+    /// Ô tô `i` đang rẽ mà đầu xe sẽ văng qua bó vỉa, tới chỗ có người đứng trên vỉa hè: còn đi được bao nhiêu mét. Tính bằng thân xe thật, vì đầu
+    /// xe buýt chỉ thò ra ngoài lòng đường vài tấc ở vài mét cuối của đường rẽ.
+    fn someone_under_the_nose(&self, i: usize) -> Option<f64> {
+        /// Hở ít nhất chừng này, m `[ước]`, và dừng trước chỗ chạm chừng này: hơn một bước dò của `bodies_beyond`, kẻo xe nhích mãi tới khi chạm.
+        const CLEAR: f64 = 0.05;
+        const SHORT: f64 = 0.6;
+        let car = &self.cars[i];
+        if self.is_bike(i) {
+            return None;
+        }
+        let grant = car.grant?;
+        let position = grant.position(&self.map, car);
+        if self.map.paths[grant.link].bearing.abs() < TURNING || position < -self.half(i) {
+            return None;
+        }
+        let far = 2.0 + car.v * car.v / (2.0 * car.style.brake) + car.v;
+        let near = |w: &&Walker| {
+            w.go.is_none()
+                && (w.at.y - car.trail.at.y).abs() < 2.0
+                && flat_distance(w.at, car.trail.at) < self.half(i) + far + 2.0
+        };
+        let people: Vec<Vec3> = self.people.list.iter().filter(near).map(|w| w.at).collect();
+        if people.is_empty() {
+            return None;
+        }
+        let ours = self.bodies_beyond(i, position + far, self.half(i));
+        let (here, first) = ours.first()?;
+        let touches = |b: &Body, p: Vec3| b.distance(p) < RADIUS + CLEAR;
+        // Đã sát người ấy rồi thì dừng không ích gì.
+        let stands = |p: &Vec3| !touches(first, *p);
+        let people: Vec<Vec3> = people.into_iter().filter(stands).collect();
+        let touch = ours
+            .iter()
+            .find(|(_, b)| people.iter().any(|&p| touches(b, p)))?;
+        Some((touch.0 - here - SHORT).max(0.0))
     }
 
     /// Vừa lên bờ mà bị đám đông chặn ngay ở mép: lượt qua đường đã hết nhưng thân người còn thò ra ngoài bó vỉa.
@@ -1167,6 +1206,38 @@ mod tests {
                 stops,
                 "cách mép {inside} m"
             );
+        }
+    }
+
+    /// Lỗi V04-09, `130 210 250 151002`: xe buýt rẽ trái, mũi văng qua bó vỉa 0,4 m và quẹt người đứng cách mép 0,6 m. Người đứng sâu hơn thì xe cứ đi.
+    #[test]
+    fn a_turning_bus_stops_for_someone_its_nose_would_sweep() {
+        for (aside, stops) in [(0.5, true), (1.2, false)] {
+            let (mut t, _) = empty("pho_1", "nga_tu_1");
+            let [from, to] = ["ngang_1_nam", "pho_1"].map(|id| t.net.segment_index(id).unwrap());
+            let there = t.net.segments[to].curve.at(160.0, -4.0 - aside);
+            let lane = crate::road::LaneId {
+                segment: from,
+                lane: -1,
+            };
+            let person = t.place_walker("nguoi_co", (to, -1, 160.0), 1.0).unwrap();
+            assert!(t.send_walker(person, (to, -1, 60.0)));
+            let bus = t.place("citybus", lane, 20.0, 0.0).unwrap();
+            let node = t.net.nodes.iter().position(|n| n.id == "dau_pho").unwrap();
+            t.car_mut(bus).unwrap().exit = t.map.gates.iter().position(|g| g.node == node).unwrap();
+            let mut closest = f64::INFINITY;
+            for _ in 0..1600 {
+                t.step(t.time + TICK, None);
+                let w = &mut t.people.list[0];
+                (w.at, w.v, w.next, w.done) = (there, 0.0, None, false);
+                let Some(car) = t.car(bus) else { break };
+                closest = closest.min(t.body(car).distance(there) - RADIUS);
+            }
+            assert!(closest > 0.0, "cách mép {aside} m: quẹt, {closest:.2} m");
+            let waits = t
+                .car(bus)
+                .is_some_and(|c| c.v < 0.1 && c.why == Why::Walker);
+            assert_eq!(waits, stops, "cách mép {aside} m, gần nhất {closest:.2} m");
         }
     }
 
