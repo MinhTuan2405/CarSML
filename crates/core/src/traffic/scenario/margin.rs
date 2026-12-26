@@ -37,15 +37,20 @@ impl Threat {
         }
     }
 
-    /// Người chơi giữ nguyên `v` thêm `wait` giây rồi phanh `brake` thì có dừng, hay chậm lại, kịp không.
-    fn leaves_room(&self, v: f64, brake: f64, wait: f64) -> bool {
+    /// Người chơi đang chạy `v`, còn tăng tốc `pull` m/s², cứ thế thêm `wait` giây rồi phanh `brake` thì có dừng, hay chậm lại, kịp không.
+    fn leaves_room(&self, (v, pull): (f64, f64), brake: f64, wait: f64) -> bool {
         let (mut gap, mut mine, mut its, mut time) = (self.gap - SPARE, v, self.v, 0.0);
         // Dừng xem khi người chơi đã chậm hơn mức cuối cùng của vật ấy.
-        while gap > 0.0 && mine > 0.0 && (time < self.delay || mine > its || its > self.to + 1e-6) {
+        while gap > 0.0
+            && (time < wait && pull > 0.0
+                || mine > 0.0 && (time < self.delay || mine > its || its > self.to + 1e-6))
+        {
             time += STEP;
-            if time > wait {
-                mine = (mine - brake * STEP).max(0.0);
-            }
+            mine = if time > wait {
+                (mine - brake * STEP).max(0.0)
+            } else {
+                mine + pull * STEP
+            };
             if time > self.delay && its > self.to {
                 its = (its - self.rate * STEP).max(self.to);
             }
@@ -57,8 +62,10 @@ impl Threat {
         gap > 0.0
     }
 
-    /// Người chơi đang chạy `v` m/s được chậm trễ nhiều nhất bao nhiêu giây trước khi phanh `brake`. Âm là phanh ngay cũng không kịp.
-    pub fn leeway(&self, v: f64, brake: f64) -> f64 {
+    /// Người chơi đang chạy `v` m/s và còn tăng tốc `pull` m/s² được chậm trễ nhiều nhất bao nhiêu giây trước khi phanh `brake`. Âm là phanh ngay cũng
+    /// không kịp. Phải tính cả `pull`: người đang đề-pa ở 30 km/h thì 2 giây sau đã 60 km/h.
+    pub fn leeway(&self, (v, pull): (f64, f64), brake: f64) -> f64 {
+        let v = (v, pull);
         if !self.leaves_room(v, brake, 0.0) {
             return -1.0;
         }
@@ -87,14 +94,14 @@ mod tests {
         let (v, brake) = (50.0 / 3.6, 9.0);
         for gap in [15.0, 30.0, 45.0] {
             let expected = (gap - SPARE - v * v / (2.0 * brake)) / v;
-            let got = Threat::standing(gap).leeway(v, brake);
+            let got = Threat::standing(gap).leeway((v, 0.0), brake);
             let expected = expected.max(-1.0);
             assert!(
                 (got - expected).abs() < 0.12 || (got < 0.0 && expected < 0.0),
                 "{gap}: {got} và {expected}"
             );
         }
-        assert!(Threat::standing(10.0).leeway(v, brake) < 0.0);
+        assert!(Threat::standing(10.0).leeway((v, 0.0), brake) < 0.0);
     }
 
     #[test]
@@ -106,8 +113,11 @@ mod tests {
             rate: 3.0,
             to,
         };
-        let (slows, stops) = (lead(10.0).leeway(16.0, 9.0), lead(0.0).leeway(16.0, 9.0));
+        let (slows, stops) = (
+            lead(10.0).leeway((16.0, 0.0), 9.0),
+            lead(0.0).leeway((16.0, 0.0), 9.0),
+        );
         assert!(slows >= stops, "{slows} {stops}");
-        assert_eq!(lead(16.0).leeway(15.0, 9.0), PLENTY);
+        assert_eq!(lead(16.0).leeway((15.0, 0.0), 9.0), PLENTY);
     }
 }

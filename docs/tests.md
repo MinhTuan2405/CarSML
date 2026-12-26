@@ -528,6 +528,7 @@ V04-01, mục 25: mỗi ca một điều. Cả file: 2,3 giây thật, 8,6 giây
 
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
+| `a_crash_between_two_ticks_is_still_a_crash` | 0,3 | chắn lỗi cũ | V04-05: người chơi 60 km/h đâm vào đuôi xe đang chạy rồi bật ra giữa hai nhịp giao thông thì cú chạm không được ghi, xe kia chạy tiếp |
 | `a_car_hit_by_the_player_stops_then_goes_on` | 0,2 | yêu cầu | Bị húc thì dừng rồi đi tiếp |
 | `a_left_turn_waits_for_oncoming_traffic` | 0,4 | yêu cầu | Rẽ trái nhường xe đi thẳng |
 | `a_left_turn_waits_for_the_player_coming_the_other_way` | 0,5 | yêu cầu | Rẽ trái nhường người chơi đi thẳng (V04-08 thêm: lỗi cấy cho thấy chưa bài nào giữ) |
@@ -622,6 +623,7 @@ V04-05, tình huống bất ngờ. Người lái máy trong `traffic_common/scen
 | `each_of_the_four_comes_by_itself` | 12 | yêu cầu | Xong khi: cả bốn tự xảy ra khi chơi. Lái đi lái lại một đoạn tới khi có, không ép |
 | `comes_by_itself_and_not_too_often` | 5 | yêu cầu | Việc 5: cách nhau ít nhất hai phút, không hai cái cùng lúc, tắt được |
 | `a_scenario_repeats_and_survives_saving_halfway` | 3 | yêu cầu | Xong khi: tái hiện bằng seed; Việc 1: lưu giữa tình huống rồi chạy tiếp như cũ |
+| `can_be_handled_after_a_hard_start_from_a_standstill` | 3 | chắn lỗi cũ | Việc 3, 5: gọi bằng `--scenario`, người chơi đề-pa mạnh: mọi cách đều diễn ra và tránh được; trước khi phép tính "còn kịp" xét gia tốc thì `cat_dau` trong game không tránh được |
 | `refuses_what_the_player_could_not_avoid` | 0,3 | yêu cầu | Việc 3: không thể tránh thì không bắt đầu |
 | `cars_go_round_a_broken_down_car` | 4 | yêu cầu | Việc 2: xe sau đổi làn vòng qua xe hỏng, không kẹt mãi |
 | `waits_for_what_the_player_does` | 0,3 | yêu cầu | Việc 1: điều kiện theo việc người chơi làm |
@@ -757,6 +759,7 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
 | V04-03 | Người sang đường tránh xe, không đi xuyên vật | `traffic_long long::playing_route_at_the_usual_level`, `traffic_walkers`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`; ảnh: `tools/shoot.sh traffic` |
 | V04-04 | Không thấy xe hiện ra, biến mất trước mặt; có số đo FPS từng mức | `traffic_flow`, `traffic_long long::playing_route_at_the_usual_level`, `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`, `menu-*`. FPS: `benchmark.sh --density` chạy tay |
+| V04-05 | Mỗi tình huống gọi ra được và có cách xử lý an toàn | `traffic_scenarios`, `drive-hnhp_scenarios`; tự xảy ra trong chuyến thường: `drive-hnhp_traffic`; bật trong lượt 30 phút: `traffic_long`; chạy tay: `scripts/test-deep.sh scenarios`; ảnh: `tools/shoot.sh scenario` |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
 | V04-11 | HUD lúc lái: thẻ phím, giới hạn, cảnh báo, phím bật tắt | `drive-hnhp_hud`, `drive-controls`, `drive-gamepad_parts`; ảnh: `tools/shoot.sh hud` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |

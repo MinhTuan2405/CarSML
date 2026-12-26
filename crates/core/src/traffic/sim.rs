@@ -38,6 +38,9 @@ const BIKES: u64 = 0x6d6f_746f;
 const AFTER_HIT: f64 = 6.0;
 /// Thân xe người chơi cách dưới mức này (m) là đã chạm: va chạm của game chặn xe trước khi hai hình lún vào nhau.
 const TOUCH: f64 = 0.12;
+/// Người chơi đổi vận tốc hơn mức này trong một nhịp, m/s, thì đã đâm vào vật gì đó `[ước]`: phanh hết sức chỉ đổi 0,5, và 2,0 khi game tụt còn 5 khung
+/// hình mỗi giây.
+const JOLT: f64 = 2.0;
 /// Khoảng chừa lại sau người chơi đang đứng giữa đường, đủ để lách sang làn bên.
 const STANDOFF: f64 = 10.0;
 
@@ -725,7 +728,7 @@ impl Traffic {
         let (v, dt) = (car.v, car.dt);
         let want = self.cruise(i);
         let mut style = car.style;
-        let mut best = v + follow::free(&style, v, want) * dt;
+        let mut best = v + follow::free(&car.eager(style), v, want) * dt;
         if dt > TICK && v > want {
             // `want` đã là mức ở cuối quãng này, nên phải về tới đó chứ không chỉ bắt đầu chậm.
             best = best.min(want.max(v - style.brake * dt));
@@ -991,7 +994,26 @@ impl Traffic {
         why
     }
 
+    /// Thân xe người chơi ở những chỗ đáng lẽ đã đi qua trong nhịp này nếu không bị cái gì chặn đứng: vật lý của game nhanh gấp ba nhịp ở đây, nên ở 60 km/h
+    /// chạm rồi bật ra gọn giữa hai nhịp, và không nhịp nào thấy hai thân xe sát nhau. Không khựng thì rỗng.
+    fn before_the_jolt(&self) -> Vec<Body> {
+        /// Dò cách nhau ngắn hơn nhiều so với bề dài thân xe nào.
+        const LOOKS: usize = 4;
+        let (Some(player), Some(was)) = (self.player, self.player_was) else {
+            return Vec::new();
+        };
+        if (player.velocity - was).length() < JOLT {
+            return Vec::new();
+        }
+        let ahead = |k: usize| Body {
+            at: player.body.at + was * (TICK * k as f64 / LOOKS as f64),
+            ..player.body
+        };
+        (1..=LOOKS).map(ahead).collect()
+    }
+
     fn watch(&mut self) {
+        let jolted = self.before_the_jolt();
         for i in 0..self.cars.len() {
             let car = &self.cars[i];
             if car.v < 0.05 {
@@ -1019,9 +1041,10 @@ impl Traffic {
             let car = &self.cars[i];
             // Cảnh vẽ xe đi từ chỗ cũ tới chỗ mới trong nhịp này, nên lúc này thân va chạm còn ở chỗ cũ. Xe máy đi 0,5 m mỗi nhịp mà chỉ dài
             // 1,9 m: chỉ xét chỗ mới thì húc trúng đuôi nó cũng không biết.
-            let touching = std::iter::once(self.body(car))
-                .chain(car.was)
-                .any(|b| b.grown(TOUCH).overlaps(&player.body));
+            let touching = std::iter::once(self.body(car)).chain(car.was).any(|b| {
+                let b = b.grown(TOUCH);
+                b.overlaps(&player.body) || jolted.iter().any(|p| b.overlaps(p))
+            });
             if touching && !car.touching {
                 let own = crate::road::curve::direction(car.trail.heading) * car.v;
                 let was = self.player_was.unwrap_or(player.velocity);

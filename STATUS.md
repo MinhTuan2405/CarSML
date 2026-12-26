@@ -450,7 +450,7 @@ Chưa có ca nhỏ: xe chạy vòng quanh khối phố nam quá 1500 giây ở `
   100 km/h, luật ghi 70 m); (2) xe do máy lái gặp đèn vàng vẫn đi tiếp nếu phanh êm không kịp, luật chỉ cho đi tiếp khi đã ở trên hoặc qua vạch dừng. Luật không cho số giây phải xi nhan trước khi chuyển làn: 3 giây của game là thói quen lái, không phải ngưỡng phạt.
 - **Mức Ùn tắc: phố ngang chờ lâu ở `nga_tu_2`.** Xe đầu hàng ở `ngang_2_bac` đứng tới 219 giây (bốn chu kỳ đèn) trong các lượt đã chạy, dưới giới hạn 240 giây của bộ kiểm nhưng sát. Làn ra `dai_lo_1` bò theo nút kế tiếp nên mỗi
   chu kỳ chỉ nhận được vài xe.
-- Tiếp tục chuyến đi thì xe giao thông xếp lại quanh người chơi, không về đúng chỗ lúc lưu. Góc camera, nhìn quanh không lưu.
+- Tiếp tục một chuyến lưu bằng bản game trước V04-05 thì xe giao thông xếp lại quanh người chơi. Chuyến lưu từ V04-05 thì mọi xe về đúng chỗ. Góc camera, nhìn quanh không lưu.
 - Vào số khi chưa đạp côn chỉ có câu nhắc, chưa có tiếng nghiến số. Máy quá vòng tua không hỏng: chỉ vọt vòng tua, bánh trượt và có câu nhắc.
 - Chưa có tiếng chuyển số, má phanh, đường ướt.
 - 1% thấp dưới 60 FPS ở hầu hết lần đo, và FPS tụt mạnh khi CPU bị chiếm.

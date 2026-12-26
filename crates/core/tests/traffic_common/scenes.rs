@@ -32,7 +32,9 @@ pub struct Pilot {
     path: usize,
     pub u: f64,
     pub v: f64,
-    cruise: f64,
+    pub cruise: f64,
+    /// Tăng tốc bao nhiêu khi đường trống, m/s².
+    pub pull: f64,
     /// Thấy rồi bao lâu mới đạp phanh, giây; trống là không bao giờ.
     delay: Option<f64>,
     /// Thấy phải phanh từ lúc nào.
@@ -96,7 +98,7 @@ impl Pilot {
     /// Đi một nhịp. False là đã hết đường để thử.
     pub fn step(&mut self, t: &Traffic) -> bool {
         let front = self.front(t);
-        let mut a = 1.5;
+        let mut a = self.pull;
         let mut need: f64 = 0.0;
         if let Some((gap, v, slowing)) = front {
             // Phanh vừa đủ để dừng sau nó, tính cả quãng nó còn chạy khi đang phanh; và giữ khoảng cách như khi bám xe (IDM).
@@ -109,7 +111,7 @@ impl Pilot {
             };
             need = (closing * closing / (2.0 * room)).max(self.v * self.v / (2.0 * (room + still)));
             let want = SHORT + 1.0 * self.v + self.v * (self.v - v) / 4.0;
-            a = (1.5 * (1.0 - (want.max(0.0) / room).powi(2))).max(-5.0);
+            a = (self.pull * (1.0 - (want.max(0.0) / room).powi(2))).max(-5.0);
             if gap < SHORT && self.v > v {
                 need = need.max(4.0);
             }
@@ -125,9 +127,13 @@ impl Pilot {
             .is_some_and(|(d, s)| t.time() - s >= d);
         let a = match (acts, self.alert) {
             (true, _) => a
-                .min(if need > NOTICE { -1.15 * need } else { 1.5 })
+                .min(if need > NOTICE {
+                    -1.15 * need
+                } else {
+                    self.pull
+                })
                 .max(-9.0),
-            (false, None) => 1.5,
+            (false, None) => self.pull,
             (false, Some(_)) => 0.0,
         };
         let was = self.v;
@@ -182,6 +188,7 @@ pub fn stage(id: &str, place: usize, seed: u64, crowd: Option<&str>, delay: Opti
         u,
         v: cruise,
         cruise,
+        pull: 1.5,
         delay,
         alert: None,
         hardest: 0.0,

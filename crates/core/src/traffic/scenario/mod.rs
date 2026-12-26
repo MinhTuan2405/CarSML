@@ -1,7 +1,7 @@
 //! Tình huống bất ngờ (mục 41 "Đột ngột nhưng luôn có khoảng phản ứng"): một kịch bản là dữ liệu, máy ở đây chỉ xét điều kiện, giao vai, làm từng bước
 //! rồi trả vai về dòng xe thường. Định dạng ở data/scenarios/README.md.
 //!
-//! - **Không bao giờ không thể tránh**: trước khi bắt đầu, tính xem người chơi giữ nguyên tốc độ thêm `reaction` giây rồi mới phanh có kịp không
+//! - **Không bao giờ không thể tránh**: trước khi bắt đầu, tính xem người chơi cứ chạy, hay cứ tăng tốc, như đang làm thêm `reaction` giây rồi mới phanh có kịp không
 //!   (`margin.rs`, mức phanh lấy từ thông số xe). Không kịp thì không bắt đầu.
 //! - **Tái hiện được**: dãy ngẫu nhiên riêng theo seed, cùng nhịp với giao thông; mọi trạng thái nằm trong `TrafficSnapshot`.
 //! - **Không hiện ra trước mắt**: xe lấy từ dòng xe đang chạy; người hiện ra sau xe đỗ khi người chơi còn xa hơn tầm người được hiện ra.
@@ -30,6 +30,8 @@ const SCENES: u64 = 0x7475_7068;
 /// Người chơi đổi vận tốc hơn mức này, m/s², là đang phanh; lệch ngang hơn mức này, m/s, là đang sang làn `[ước]`.
 const BRAKING: f64 = 1.5;
 const SIDEWAYS: f64 = 0.5;
+/// Không xe nào của người chơi tăng tốc quá mức này, m/s²; hơn là do vừa đâm hay vừa được đặt vào chỗ khác `[ước]`.
+const HARDEST_PULL: f64 = 6.0;
 /// Không có file thông số xe thì tính người chơi phanh được chừng này, m/s² `[ước]`.
 const USUAL_BRAKE: f64 = 7.0;
 /// Người chuẩn bị bước xuống mà người chơi chưa tới sau chừng này giây thì thôi.
@@ -76,6 +78,8 @@ struct Me {
     x: f64,
     s: f64,
     v: f64,
+    /// Đang tăng tốc bao nhiêu, m/s²; đang chậm lại thì tính là 0.
+    pull: f64,
     half: f64,
     half_width: f64,
 }
@@ -231,6 +235,9 @@ impl Traffic {
             x: (player.body.at - curve.point(u)).dot(right_of(curve.heading(u))),
             s: place.s,
             v: player.velocity.dot(along).max(0.0),
+            pull: self.player_was.map_or(0.0, |was| {
+                ((player.velocity - was).dot(along) / TICK).clamp(0.0, HARDEST_PULL)
+            }),
             half: player.body.half_length,
             half_width: player.body.half_width,
         })
@@ -281,7 +288,8 @@ impl Traffic {
         }
         let state = &self.scene.state;
         let ready = state.on && self.time >= state.next_at || !forced.is_empty();
-        let Some(me) = me.filter(|_| ready) else {
+        // Nhịp đầu tiên thấy người chơi thì chưa biết họ có đang tăng tốc không.
+        let Some(me) = me.filter(|_| ready && self.player_was.is_some()) else {
             return;
         };
         open.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -364,7 +372,8 @@ impl Traffic {
         });
         people.next()??;
         let gap = at_line(self, me, at) - me.u - me.half;
-        let left = Threat::standing(gap).leeway(me.v, self.scene.brake);
+        // Đang tăng tốc thì chưa phải là lỡ: chờ họ thôi đạp ga, `start` tự xét lại.
+        let left = Threat::standing(gap).leeway((me.v, 0.0), self.scene.brake);
         Some(left - self.cue(case, run) < case.reaction)
     }
 
@@ -438,8 +447,10 @@ impl Traffic {
             });
         }
         let Some(threat) = threat else { return false };
-        let left = threat.leeway(me.v, self.scene.brake) - self.cue(case, &run);
-        if left < case.reaction || left > case.within {
+        // Phải kịp cả khi họ cứ đạp ga như bây giờ; còn bất ngờ thì phải đủ bất ngờ cả khi họ thôi tăng tốc.
+        let cue = self.cue(case, &run);
+        let left = |pull: f64| threat.leeway((me.v, pull), self.scene.brake) - cue;
+        if left(me.pull) < case.reaction || left(0.0) > case.within {
             return false;
         }
         if case.trigger.clear_ahead && !line.is_none_or(|l| self.is_clear_to(me, l)) {

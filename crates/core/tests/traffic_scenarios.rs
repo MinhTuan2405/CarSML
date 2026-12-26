@@ -125,6 +125,33 @@ fn refuses_what_the_player_could_not_avoid() {
     assert!(tried(26.0));
 }
 
+/// Gọi tình huống bằng `--scenario`: người chơi xuất phát từ đứng yên, đạp ga mạnh. Cách nào cũng phải diễn ra, và người lái chậm 1 giây phải thoát được.
+/// Trước khi phép tính "còn kịp" xét tới gia tốc thì xe bên tạt vào lúc người chơi mới 30 km/h, hai giây sau họ đã 60 km/h và đâm vào đuôi nó.
+#[test]
+fn can_be_handled_after_a_hard_start_from_a_standstill() {
+    let mut wrong = Vec::new();
+    for id in cases() {
+        let mut s = stage(&id, 0, 1, None, DELAY);
+        s.pilot.v = 0.0;
+        s.pilot.pull = 5.0;
+        let full = s.pilot.cruise;
+        while s.outcome.began.is_none() && s.step() {}
+        let speed = s.pilot.v;
+        let safe = s.play(100.0);
+        println!("{id}: bắt đầu lúc {speed:.1} m/s, {safe:?}");
+        if safe.began.is_none() || safe.hit || safe.ended.is_none() {
+            wrong.push(format!("{id}: {safe:?}"));
+        }
+        // Xe bên tạt vào cách mũi xe chừng 18 m: chỉ kịp khi người chơi đã thôi tăng tốc.
+        if id == "cat_dau/co_xi_nhan" && speed < 0.9 * full {
+            wrong.push(format!(
+                "{id}: bắt đầu lúc mới {speed:.1} m/s, đang lên {full:.1}"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// Mức phanh dùng để tính không được lạc quan hơn xe thật trong game: phanh hết sức từ 100 km/h phải dừng ngắn hơn quãng tính.
 #[test]
 fn the_brake_in_the_sum_is_one_the_real_car_has() {

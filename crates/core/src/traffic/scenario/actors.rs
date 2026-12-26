@@ -3,6 +3,7 @@
 use super::data::{Case, Do, Role};
 use super::{Actor, Me, Run};
 use crate::traffic::Player;
+use crate::traffic::follow::Style;
 use crate::traffic::map::PathKind;
 use crate::traffic::sim::{Traffic, Who, Why};
 use crate::traffic::walkers::stray::Leg;
@@ -12,6 +13,10 @@ use serde::{Deserialize, Serialize};
 const OTHERS_BRAKE: f64 = 3.5;
 /// Làn trống giữa sườn người chơi và xe máy sát lề, m: hẹp hơn thì hai xe đã sát nhau, chưa phải lúc tạt ra.
 const BESIDE: f64 = 0.15;
+/// Xe chờ vai lúc dựng sẵn tăng tốc được tới mức này, m/s² `[ước]`: người chơi xuất phát từ đứng yên và lên 60 km/h trong bốn giây, xe thường không theo kịp.
+const EAGER: f64 = 6.0;
+/// Dựng sẵn thì dọn làn của vai diễn tới cách người chơi chừng này, m `[ước]`.
+const CLEAR_LANE: f64 = 150.0;
 /// Giữ khoảng với người chơi lúc dựng sẵn: lệch một mét thì chỉnh chừng này m/s.
 const KEEP: f64 = 0.4;
 
@@ -32,6 +37,17 @@ impl crate::traffic::Car {
     /// Đang đóng vai trong một tình huống: được làm điều xe thường không làm.
     pub fn is_acting(&self) -> bool {
         self.act.is_some()
+    }
+
+    /// Cách chạy của xe này khi đường trống: xe đang chờ vai trong cảnh dựng sẵn thì theo kịp người chơi. Lúc chơi thường không có xe nào chờ vai như vậy.
+    pub(in crate::traffic) fn eager(&self, style: Style) -> Style {
+        match self.act {
+            Some(Act { keep: Some(_), .. }) => Style {
+                accel: EAGER,
+                ..style
+            },
+            _ => style,
+        }
     }
 
     /// Đang nháy đèn báo nguy.
@@ -307,10 +323,24 @@ impl Traffic {
         };
         let road = &self.map.paths[me.path];
         let end = road.at_station(there.at.unwrap_or(there.from + 60.0)) + 15.0;
+        let path = |c: &crate::traffic::Car| c.act.is_some().then_some(c.path);
+        let theirs: Vec<_> = self.cars.iter().filter_map(path).collect();
         let between = |c: &crate::traffic::Car| {
-            c.act.is_none() && c.path == me.path && c.u > me.u - 5.0 && c.u < end
+            // Vai diễn ở làn bên cũng cần đường trống để giữ khoảng với người chơi, không thì nối đuôi xe trước và bị vượt mất.
+            let end = if c.path == me.path {
+                end
+            } else if theirs.contains(&c.path) {
+                me.u + CLEAR_LANE
+            } else {
+                return false;
+            };
+            c.act.is_none() && c.u > me.u - 5.0 && c.u < end
         };
         self.cars.retain(|c| !between(c));
+        // `populate` cho mọi xe chạy đều theo làn của nó, còn vai diễn thì đi cùng người chơi, cả khi họ đang đứng yên.
+        for car in self.cars.iter_mut().filter(|c| c.act.is_some()) {
+            car.v = me.v;
+        }
         self.bikes = self.cars.iter().filter(|c| c.ride.is_some()).count();
         self.dirty = true;
         self.force_scenario(vec![case]);

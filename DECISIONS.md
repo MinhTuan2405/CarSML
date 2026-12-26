@@ -937,7 +937,14 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Lưu chuyến nay lưu cả dòng xe** (file lưu bản 2), vì tình huống dở dang chỉ chạy tiếp đúng khi mọi xe quanh nó về đúng chỗ. File bản cũ vẫn mở được, dòng xe được rải lại như trước. File lớn từ 7 KB lên khoảng 0,3 MB (Ùn tắc: 0,9 MB), nên việc
   đổi ra chữ chuyển sang luồng ghi; luồng chính chỉ chép trạng thái, 0,4 tới 0,5 ms.
 - **Xếp lại xe cùng seed phải trùng với một dòng xe vừa mở**: `Traffic::clear` nay đưa cả id và lịch đổi xe về đầu. Trước đó lượt chơi lại lệch từ nhịp đầu tiên, bài `hnhp_scenarios` bắt được.
+- **"Kịp phản ứng" tính cả việc người chơi đang tăng tốc.** Lúc đầu phép tính coi tốc độ là không đổi: xe bên tạt vào lúc người chơi mới 30 km/h và đang đạp ga, hai giây sau họ đã 60 km/h, không tránh được nữa. Cận trên (`within`, để còn bất ngờ) thì tính như
+  họ thôi tăng tốc.
+- **Cú chạm giữa hai nhịp giao thông vẫn được ghi.** Lõi chạy 20 Hz, vật lý xe 60 Hz: ở 60 km/h người chơi chạm đuôi xe rồi bật ra gọn giữa hai nhịp, nên cú chạm mất và xe kia chạy tiếp. Nay người chơi khựng quá 2 m/s trong một nhịp `[ước]` thì dò cả chỗ
+  đáng lẽ đã đi qua. Lỗi này có từ V04-01 và từng che lỗi ở dòng trên: bài "thoát được" của `cat_dau` xanh trong khi xe đã đâm.
+- **Dựng sẵn cảnh (`--scenario`) thì vai diễn đi cùng người chơi từ lúc đứng yên**, tăng tốc được như xe người chơi, và làn của nó được dọn trống. Chỉ ở cảnh dựng sẵn; khi chơi thường vai diễn lấy từ dòng xe đang chạy.
 - **Đồng hồ đèn về 0 khi gọi `--scenario`**: pha đèn cũng là đầu vào của dòng xe.
+- **Trong bài thử, ảnh chụp và phép đo FPS thì tình huống không tự xảy ra** (`Traffic.surprises`), trừ bài nào tự bật. Một xe phanh gấp hay hỏng giữa làn làm hỏng số đo của bài về chuyện khác và làm bài ấy dài thêm tới 75 giây. `hnhp_traffic` bật, vì nó
+  là chuyến đi của người chơi mới; `hnhp_scenarios` gọi từng cái.
 
 ## 2026-12-26: Xe máy sang làn trong nút, xe buýt quét mép vỉa hè (V04-09)
 
