@@ -1,34 +1,45 @@
-## CarSML v@VERSION@: từ bãi đỗ trong phố lên cao tốc
+## CarSML v@VERSION@: phố có xe, xe máy và người đi bộ
 
 **Chơi được**
-- Tuyến mới "Hà Nội - Hải Phòng, chặng 1", khoảng 6,8 km lái liền: rời bãi đỗ, qua phố và đại lộ có ngã tư, ngã ba, ra ngoại thành, lên đường dẫn,
-  nhập vào cao tốc rồi theo lối ra tới bãi đỗ cuối.
-- Biển báo và đèn tín hiệu có số đếm. Trong phố có nhà, cửa hàng, cây, dây điện, xe máy đỗ.
-- Màn hình GPS giữa táp-lô: bản đồ, chỗ rẽ kế tiếp, đường còn lại. Đi sai đường thì GPS tính lại; không còn đường hợp lệ thì báo thẳng.
-- Màn hình chọn tuyến có thông tin tuyến và bản đồ kéo, phóng được.
-- Lưu chuyến: tự lưu khi đang lái và khi thoát, mở lại game thì bấm "Tiếp tục chuyến đi" để chạy tiếp đúng chỗ.
-- Ba mức đồ họa Thấp, Vừa, Cao, đổi được ngay khi đang lái. Mức nào cũng có đủ gương, biển, đèn tín hiệu, vạch đường và đồng hồ.
-- Như bản trước: số tự động và số sàn có hỗ trợ, đèn, xi nhan, còi, gạt mưa, chỉnh ghế và gương, camera ghế lái và sau xe, đổi phím, tự cập nhật.
+- Ô tô, xe bán tải, xe tải van và xe buýt do máy lái chạy trên cả tuyến: giữ làn, giữ khoảng cách, đổi làn có xi nhan, dừng đèn đỏ, sáng đèn phanh.
+- Xe máy kiểu Việt Nam: đi sát lề, luồn lên vạch dừng, không lên cao tốc. Người đi bộ đi trên vỉa hè và qua đường ở vạch.
+- Sáu mức mật độ giao thông, từ Đường vắng tới Ùn tắc, chọn ở màn hình chọn tuyến hoặc trong Cài đặt.
+- Bốn tình huống bất ngờ: xe trước phanh gấp, xe cắt đầu, người băng ngang từ sau xe đỗ, xe hỏng giữa làn. Sau mỗi lần có một câu nhắc chuyện vừa xảy ra.
+  Chưa chấm điểm, chưa phạt. Tắt được trong Cài đặt.
+- HUD mới: thẻ phím tự mờ, biển giới hạn tốc độ của đoạn đang đi, cảnh báo như vượt giới hạn hay còn kéo phanh tay. Phím Tab bật, tắt HUD.
+- "Luật và biển báo": tra quy định cho ô tô con theo ngày, xem thư viện biển báo.
+- "Học lái": năm bài trong sân tập: đỗ dọc (lùi vào chuồng), đỗ ngang, côn (khởi hành và dừng không chết máy), dốc (dừng và khởi hành ngang dốc),
+  quay đầu trong đường hẹp.
+- Vô lăng, bàn đạp, cần số USB có màn hình cân chỉnh. Mới thử bằng thiết bị giả, **chưa thử thiết bị thật**.
+- Bộ cài `CarSML-v@VERSION@-Setup.exe` bên cạnh file ZIP. Gỡ cài đặt vẫn giữ chuyến đi và cài đặt, trừ khi bạn chọn xóa.
+- Xe va được vào cột đèn, cột biển báo và cây ven đường.
+- Chuyến đi đang lưu nay giữ cả dòng xe. Chuyến lưu từ bản 0.3.0 vẫn mở được, xe xung quanh được xếp lại.
 
 **Đã sửa từ bản trước**
-- Mức đồ họa Thấp và Vừa giờ giảm cả tầm vẽ, chi tiết nhỏ, mật độ cây và độ nét của gương, không chỉ bóng đổ và hậu kỳ.
-- Xe bị đẩy qua dải phân cách trong một số cú đâm chéo hiếm gặp.
+- Game có thể tắt đột ngột (hiếm) lúc dựng cảnh, do một lỗi của Godot khi nhiều luồng cùng chạy một đoạn mã lần đầu.
+- Chữ hoa hai dấu trên biển báo bị cụt đầu dấu.
+- File cài đặt hay chuyến đi bị hỏng: game nay báo cho bạn, dùng bản dự phòng hoặc mặc định và giữ lại file hỏng.
+- Biển lối ra trên cao tốc đặt lại đúng chỗ theo quy chuẩn.
 
 **Chưa có**
-- Người đi bộ và xe chạy trong phố; xe giao thông chỉ có trên cao tốc, chưa biết dừng đèn đỏ, chưa chuyển làn.
+- Phát hiện vi phạm và phạt nguội. Bảng luật mới để tra cứu.
+- Ban đêm, mưa và mặt đường ướt.
 - Giọng đọc của GPS.
-- Xe chưa va vào cột đèn tín hiệu, cột biển báo và cây ven cao tốc.
-- Vô lăng chơi game. Tay cầm kiểu Xbox **chưa thử với thiết bị thật**, mới thử bằng tín hiệu giả.
-- Ban đêm, mưa và mặt đường ướt: đèn và gạt mưa chạy được nhưng tuyến luôn là ban ngày, khô ráo.
-- Đường tự dựng theo đặc trưng của hành lang Hà Nội - Hải Phòng, **không theo bản đồ thật**: đừng dùng để tìm đường.
-- 19 trong 43 loại biển báo chưa đối chiếu đủ với quy chuẩn; giới hạn tốc độ là số ước.
-- Chưa thử trên máy Windows thật: bản này mới được thử bằng Wine. Mức Thấp nhắm tới card tích hợp ở 720p nhưng chưa đo trên máy như vậy.
+- Bản đồ thật: đường vẫn là tự dựng, đừng dùng để tìm đường.
+- Mới có 4 trong 20 tình huống bất ngờ dự kiến.
+- 15 trong 50 biển báo và 4 trong 117 dòng quy định chưa đối chiếu đủ với văn bản gốc. Đây không phải tư vấn pháp luật.
+- Chưa thử trên máy Windows thật, bộ cài cũng vậy: bản này mới được thử bằng Wine.
+- Tay cầm và vô lăng chưa thử với thiết bị thật.
+- File exe và bộ cài chưa ký số.
+- Ở mật độ cao hơn các mức của game, mô phỏng dài còn hiếm khi có xe hay người đứng kẹt (2 trên 485 lượt 30 phút ở lần thử gần nhất). Ở các mức của game
+  lần thử đó không gặp.
+- Mức Ùn tắc ở đồ họa Cao có quãng phố xuống dưới 60 FPS trên RTX 3090. FPS trên card yếu hơn khi đường đông chưa đo.
 
 **Cách chạy**
-1. Tải file ZIP, giải nén ra thư mục ghi được, mở `CarSML/CarSML.exe`. Không cần cài đặt.
+1. Cài đặt: tải `CarSML-v@VERSION@-Setup.exe` rồi chạy. Không cần cài: tải file ZIP, giải nén ra thư mục ghi được, mở `CarSML/CarSML.exe`.
 2. Máy không vẽ được thì chạy `CarSML-an-toan.bat`.
 
-**Cảnh báo SmartScreen:** exe chưa ký số, Windows có thể chặn lần đầu. Nếu bạn tải đúng từ trang này, bấm "More info" rồi "Run anyway".
+**Cảnh báo SmartScreen:** exe và bộ cài chưa ký số, Windows có thể chặn lần đầu. Nếu bạn tải đúng từ trang này, bấm "More info" rồi "Run anyway".
 Đối chiếu file tải về với `SHA256SUMS`.
 
 **Số đo FPS**
