@@ -14,7 +14,9 @@
 //!
 //! Người đi bộ ở `walkers/`: đi trên vỉa hè, qua đường, và xe nhường họ thế nào ghi ở đầu `walkers/mod.rs`.
 //!
-//! Thêm vật cản khác (tình huống V04-05): mọi thứ trên đường là một `Slot` có bề ngang riêng (`lo`, `hi`, `wide`), và
+//! Tình huống bất ngờ và xe đỗ ở `scenario/`; vai diễn là xe và người trong chính các danh sách ở đây.
+//!
+//! Thêm vật cản khác: mọi thứ trên đường là một `Slot` có bề ngang riêng (`lo`, `hi`, `wide`), và
 //! xe chỉ bám thứ nằm chắn ngang phần đường của nó. Vật không phải xe thì thêm một giá trị vào `Who` và đặt `Slot` như `player.rs` đang
 //! làm cho người chơi, `walkers/cross.rs` làm cho người qua đường: ô tô (`ahead_where`) và xe máy (`view`) đều đọc từ đó.
 
@@ -28,6 +30,7 @@ mod junction;
 mod lanes;
 pub mod map;
 mod player;
+pub mod scenario;
 mod sight;
 mod sim;
 pub mod snapshot;
@@ -41,6 +44,7 @@ pub use density::{Density, Level, Region, lane_km};
 pub use detail::{Detail, Zones};
 pub use flow::Passage;
 pub use player::Player;
+pub use scenario::Book;
 pub use sight::{Hidden, Sight};
 pub use sim::{Car, Event, TICK, Traffic, Why};
 pub use snapshot::TrafficSnapshot;

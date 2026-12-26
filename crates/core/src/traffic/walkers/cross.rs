@@ -75,6 +75,20 @@ fn until_far_side(c: &Crossing, x: f64, dir: i32, stage: usize) -> f64 {
     if dir > 0 { hi - x } else { x - lo }
 }
 
+/// Người `w` bước tới `at` thì xe `body` chạy `v` m/s không dừng kịp, hoặc người đâm vào xe đang đứng.
+fn would_hit(body: Body, v: f64, w: &Walker, at: Vec3) -> bool {
+    let reach = v * REACTION + v * v / (2.0 * TOO_HARD);
+    let swept = Body {
+        at: body.at + direction(body.heading) * (reach / 2.0),
+        half_length: body.half_length + reach / 2.0,
+        ..body
+    };
+    let then = swept.distance(at);
+    // Xe đang đứng thì đi sát qua được; `choose` đã chọn lối còn hở hơn mức này.
+    let room = if v < 0.3 { TOUCH + 0.04 } else { 0.15 };
+    then < RADIUS + room && then < swept.distance(w.at)
+}
+
 fn dir_from(side: usize) -> i32 {
     if side == 0 { 1 } else { -1 }
 }
@@ -352,26 +366,19 @@ impl Traffic {
     /// Bước vào chỗ này thì một xe đang tới sẽ không dừng kịp, hoặc đâm vào xe đang đứng. Người đã ở trong phần đường đó thì cứ đi cho qua. Trên vỉa hè
     /// thì chỉ xét xe người chơi: xe máy lái không bao giờ lên đó.
     pub(super) fn is_run_over(&self, w: &Walker, at: Vec3) -> bool {
-        let hits = |body: Body, v: f64| {
-            let reach = v * REACTION + v * v / (2.0 * TOO_HARD);
-            let swept = Body {
-                at: body.at + direction(body.heading) * (reach / 2.0),
-                half_length: body.half_length + reach / 2.0,
-                ..body
-            };
-            let then = swept.distance(at);
-            // Xe đang đứng thì đi sát qua được; `choose` đã chọn lối còn hở hơn mức này.
-            let room = if v < 0.3 { TOUCH + 0.04 } else { 0.15 };
-            then < RADIUS + room && then < swept.distance(w.at)
-        };
-        let near = |p: Vec3| flat_distance(p, w.at) < 60.0 && (p.y - w.at.y).abs() < 3.0;
-        self.player
-            .is_some_and(|p| near(p.body.at) && hits(p.body, p.velocity.length()))
-            || (w.go.is_some()
-                && self
-                    .cars
-                    .iter()
-                    .any(|c| near(c.trail.at) && hits(self.body(c), c.v)))
+        self.player.is_some_and(|p| {
+            self.is_near(p.body.at, w) && would_hit(p.body, p.velocity.length(), w, at)
+        }) || ((w.go.is_some() || w.is_stray()) && self.cars_run_over(w, at))
+    }
+
+    fn is_near(&self, p: Vec3, w: &Walker) -> bool {
+        flat_distance(p, w.at) < 60.0 && (p.y - w.at.y).abs() < 3.0
+    }
+
+    /// Như trên, chỉ xét xe do máy lái.
+    pub(super) fn cars_run_over(&self, w: &Walker, at: Vec3) -> bool {
+        let mut near = self.cars.iter().filter(|c| self.is_near(c.trail.at, w));
+        near.any(|c| would_hit(self.body(c), c.v, w, at))
     }
 
     /// Có xe đang chạy tới mà mình đi thong thả thì chưa qua hết.
@@ -665,7 +672,7 @@ impl Traffic {
             .people
             .list
             .iter()
-            .filter(|w| w.go.is_some() || self.sticks_out(w))
+            .filter(|w| w.go.is_some() || w.is_stray() || self.sticks_out(w))
             .filter_map(|w| {
                 let to = w.at - car.trail.at;
                 let along = to.dot(ahead);

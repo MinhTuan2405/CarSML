@@ -4,6 +4,7 @@
 use carsml_core::road::curve::{direction, flat_distance, wrap};
 use carsml_core::signals::Light;
 use carsml_core::traffic::map::{Trail, before};
+use carsml_core::traffic::walkers::Doing;
 use carsml_core::traffic::walkers::ways::RADIUS;
 use carsml_core::traffic::{Body, Player, TICK, Traffic, follow};
 use carsml_core::vehicle::Vec3;
@@ -190,7 +191,8 @@ impl Driver {
         let crossing: Vec<(Vec3, Vec3)> = t
             .walkers()
             .iter()
-            .filter(|w| w.is_crossing() && flat_distance(w.at, self.trail.at) < reach + 10.0)
+            .filter(|w| w.is_crossing() || (w.is_stray() && w.doing == Doing::Cross))
+            .filter(|w| flat_distance(w.at, self.trail.at) < reach + 10.0)
             .map(|w| (w.at, direction(w.heading) * w.v))
             .collect();
         // Thân xe đi theo đường nhưng quay chậm hơn nó: tính theo tim đường thì sượt đuôi xe đang đứng ở chỗ rẽ.

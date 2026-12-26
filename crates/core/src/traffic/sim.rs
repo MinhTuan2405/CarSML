@@ -9,6 +9,7 @@ use super::junction::Grant;
 use super::lanes::{Change, Wish};
 use super::map::{self, Map, Meeting, PathId, PathKind, Trail};
 use super::player::Player;
+use super::scenario::{Act, Scene};
 use super::sight::{Houses, Sight};
 use super::spawn::Random;
 use super::spec::Spec;
@@ -93,6 +94,8 @@ pub enum Why {
     Merge,
     /// Cuối mạng, chờ tới lúc người chơi không nhìn thấy mới đi khỏi.
     Seen,
+    /// Đang đóng vai trong một tình huống (`scenario/`).
+    Scripted,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,6 +114,12 @@ pub enum Event {
         speed: f64,
         on_crosswalk: bool,
         light: Option<Light>,
+    },
+    /// Tình huống bắt đầu hay vừa xong: số thứ tự trong `Book::cases` và `Case::places`.
+    Scenario {
+        case: usize,
+        place: usize,
+        ended: bool,
     },
 }
 
@@ -173,6 +182,8 @@ pub struct Car {
     pub(super) hold: Hold,
     /// Lần chọn tốc độ gần nhất lo cho chừng này giây.
     pub(super) dt: f64,
+    /// Đang đóng vai trong một tình huống.
+    pub(super) act: Option<Act>,
 }
 
 pub struct Traffic {
@@ -218,6 +229,7 @@ pub struct Traffic {
     pub(super) passages: Option<Vec<Passage>>,
     /// `slots` không còn khớp với các xe.
     pub(super) dirty: bool,
+    pub(super) scene: Scene,
 }
 
 /// Thứ gần nhất chắn phía trước.
@@ -271,6 +283,7 @@ impl Traffic {
             flow,
             passages: None,
             dirty: true,
+            scene: Scene::default(),
         }
     }
 
@@ -293,6 +306,7 @@ impl Traffic {
         (self.entered, self.left) = (0, 0);
         self.dirty = true;
         self.clear_people(seed, time);
+        self.reset_scenes(seed, time);
     }
 
     /// Đặt đồng hồ đèn; đèn được tính lại từ giây này.
@@ -331,7 +345,7 @@ impl Traffic {
         self.index_of(id).map(|i| &mut self.cars[i])
     }
 
-    fn index_of(&self, id: u32) -> Option<usize> {
+    pub(super) fn index_of(&self, id: u32) -> Option<usize> {
         // Id chỉ tăng và xe mới luôn vào cuối danh sách.
         self.cars.binary_search_by_key(&id, |c| c.id).ok()
     }
@@ -378,11 +392,15 @@ impl Traffic {
         self.time = time;
         self.player_was = self.player.map(|p| p.velocity);
         self.player = player;
-        if self.dirty {
+        if std::mem::take(&mut self.dirty) {
             self.fill_slots();
         } else {
             // Từ cuối nhịp trước tới giờ chỉ có người chơi dời đi.
             self.replace_player();
+        }
+        self.direct();
+        if self.dirty {
+            self.fill_slots();
         }
         self.update_details();
         self.watch_gates();
@@ -435,6 +453,7 @@ impl Traffic {
         }
         self.place_player();
         self.place_walkers();
+        self.place_strays();
     }
 
     fn replace_player(&mut self) {
@@ -722,6 +741,9 @@ impl Traffic {
         if car.hit_until > self.time {
             limit(0.0, Why::Hit);
         }
+        if let Some(speed) = self.acted_speed(i) {
+            limit(speed, Why::Scripted);
+        }
         if let Some(room) = self.someone_before(i) {
             limit(follow::stop_within(v, room, style.brake, dt), Why::Walker);
         }
@@ -771,7 +793,8 @@ impl Traffic {
         }
         for front in fronts.into_iter().flatten() {
             style.gap = car.style.gap;
-            if front.slot.who == Who::Player && self.should_stand_off(car) {
+            let standing = front.slot.who == Who::Player || self.is_broken_down(front.slot.who);
+            if standing && self.should_stand_off(car, front.slot.who) {
                 style.gap = STANDOFF.max(half * 2.4);
             }
             let a = follow::follow(
@@ -840,15 +863,15 @@ impl Traffic {
         }
     }
 
-    /// Người chơi đứng chắn làn mà có làn bên: dừng xa hơn, để còn chỗ đánh lái lách qua. Người chơi chỉ đang chờ đèn hay chờ xe
+    /// Người chơi, hay xe hỏng, đứng chắn làn mà có làn bên: dừng xa hơn, để còn chỗ đánh lái lách qua. Người chơi chỉ đang chờ đèn hay chờ xe
     /// trước thì đứng nối đuôi như thường.
-    fn should_stand_off(&self, car: &Car) -> bool {
+    fn should_stand_off(&self, car: &Car, who: Who) -> bool {
         let path = &self.map.paths[car.path];
         let room = |b: &map::Beside| car.u > b.from && car.u < b.to - 25.0;
         if !path.beside.iter().flatten().any(room) {
             return false;
         }
-        let Some(player) = self.slots[car.path].iter().find(|s| s.who == Who::Player) else {
+        let Some(player) = self.slots[car.path].iter().find(|s| s.who == who) else {
             return false;
         };
         let front = player.u + player.half;
@@ -974,7 +997,8 @@ impl Traffic {
                 }
                 let car = &self.cars[i];
                 // Xe đầu hàng đang chạy thì cả hàng sắp đi, chưa phải bị chặn.
-                if !matches!(why, Why::Light | Why::Free | Why::Seen) {
+                let playing = car.act.is_some() && why == Why::Scripted;
+                if !playing && !matches!(why, Why::Light | Why::Free | Why::Seen) {
                     let (id, before) = (car.id, car.blocked);
                     let seconds = before + TICK;
                     self.cars[i].blocked = seconds;
@@ -1058,6 +1082,7 @@ impl Traffic {
             detail: Detail::Near,
             hold: Hold::default(),
             dt: TICK,
+            act: None,
         }
     }
 }

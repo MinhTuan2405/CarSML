@@ -6,11 +6,12 @@
 //!   nào cũng dừng trước nó như dừng sau một xe đứng; người chưa đi hết thì chưa xe nào vào lại.
 //! - Hai người không bao giờ chồng lên nhau: ai cũng thử bước rồi mới bước, theo thứ tự id.
 //!
-//! File: `ways.rs` vỉa hè và chỗ qua đường, `step.rs` chọn ô kế và bước, `cross.rs` qua đường, `spawn.rs` người vào ra và đường đi của họ.
+//! File: `stray.rs` người băng ngang của tình huống, `ways.rs` vỉa hè và chỗ qua đường, `step.rs` chọn ô kế và bước, `cross.rs` qua đường, `spawn.rs` người vào ra và đường đi của họ.
 
 mod cross;
 mod spawn;
 mod step;
+pub(super) mod stray;
 pub mod ways;
 
 use super::map::Map;
@@ -132,6 +133,8 @@ pub struct Walker {
     /// Khu mà người này được tính vào số lượng.
     zone: Option<Zone>,
     done: bool,
+    /// Chỉ có khi đang đóng vai trong một tình huống.
+    stray: Option<stray::Stray>,
 }
 
 /// Đi được chừng này (m) mới tính là đã tiến [ước].
@@ -332,6 +335,8 @@ impl Traffic {
             self.feel_player(&ways, &mut w, &mut people.events);
             if w.struck_until > self.time {
                 w.v = 0.0;
+            } else if w.stray.is_some() {
+                self.stray_on(&ways, &people, &mut w);
             } else {
                 self.walk_one(&ways, &people, &mut w);
                 if w.done {

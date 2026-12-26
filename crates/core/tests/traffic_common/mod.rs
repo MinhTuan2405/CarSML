@@ -3,6 +3,7 @@
 
 pub mod driver;
 pub mod people;
+pub mod scenes;
 
 use carsml_core::road::Network;
 use carsml_core::road::curve::{direction, flat_distance, wrap};
@@ -84,6 +85,7 @@ impl Default for Audit {
             lane_changes: 0,
             most_waiting: 0,
             blind_spots: 0,
+            scenarios: Vec::new(),
             touched: Vec::new(),
             beside: Default::default(),
             tightest: f64::INFINITY,
@@ -113,6 +115,8 @@ pub struct Audit {
     pub lane_changes: usize,
     pub most_waiting: usize,
     pub blind_spots: usize,
+    /// Tình huống đã bắt đầu: lúc nào, cách nào trong `Book::cases`.
+    pub scenarios: Vec<(f64, usize)>,
     /// Những người đi bộ mà xe người chơi đã chạm.
     pub touched: Vec<u32>,
     /// Số xe máy từng đi ngang hông một ô tô cùng chiều, cách dưới 1 m.
@@ -164,6 +168,11 @@ impl Audit {
                 Event::Hit { id, .. } => self.blame(format!("{time:.1}s: xe {id} chạm người chơi")),
                 Event::BlindSpot { .. } => self.blind_spots += 1,
                 Event::Struck { walker, .. } => self.touched.push(walker),
+                Event::Scenario { case, ended, .. } => {
+                    if !ended {
+                        self.scenarios.push((time, case));
+                    }
+                }
             }
         }
         self.overlaps(t, time);
@@ -340,7 +349,9 @@ impl Audit {
             let edge = map.paths[old.path].is_dead_end() || opened;
             if bike == 1 && edge {
                 self.along_edge += 1;
-            } else {
+            } else if !car.is_acting() {
+                // Vai diễn của tình huống tạt đầu không báo đủ sớm là có chủ ý; mọi xe khác vẫn phải báo.
+
                 let least = &mut self.signal_lead[bike];
                 *least = (least.0 + 1, least.1.min(lead));
                 if lead < SIGNAL_FIRST[bike] - 1e-6 {

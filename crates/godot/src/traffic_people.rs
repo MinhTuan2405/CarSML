@@ -6,7 +6,7 @@ use carsml_core::road::Network;
 use carsml_core::road::curve::{flat_distance, wrap};
 use carsml_core::traffic::map::Map;
 use carsml_core::traffic::walkers::read_posts;
-use carsml_core::traffic::walkers::ways::Ways;
+use carsml_core::traffic::walkers::ways::{Post, Ways};
 use carsml_core::traffic::{Doing, Traffic, WalkerKind};
 use carsml_core::vehicle::Vec3;
 use godot::prelude::*;
@@ -30,7 +30,8 @@ pub(crate) struct People {
 
 impl People {
     /// Đọc bảng người và bắt đầu dựng vỉa hè cho mạng `road`. Mạng không khai người thì thôi.
-    pub(crate) fn open(road: &str, traffic: &Traffic) -> Result<Self, String> {
+    /// `parked` là các xe đỗ trên vỉa hè của file tình huống: thêm vào vật cản của cảnh.
+    pub(crate) fn open(road: &str, traffic: &Traffic, parked: Vec<Post>) -> Result<Self, String> {
         let folder = data_dir().join("people");
         let read = |name: &str| {
             let path = folder.join(name);
@@ -60,7 +61,7 @@ impl People {
         };
         let build = move || match known {
             Some(ways) => Ok(ways),
-            None => build(&net, &map, road, posts.as_deref()),
+            None => build(&net, &map, road, posts.as_deref(), parked),
         };
         let mut people = nobody;
         people.coming = Some(std::thread::spawn(build));
@@ -118,8 +119,15 @@ impl Drop for People {
     }
 }
 
-fn build(net: &Network, map: &Map, road: String, posts: Option<&str>) -> Result<Arc<Ways>, String> {
-    let posts = posts.map_or(Ok(Vec::new()), read_posts)?;
+fn build(
+    net: &Network,
+    map: &Map,
+    road: String,
+    posts: Option<&str>,
+    parked: Vec<Post>,
+) -> Result<Arc<Ways>, String> {
+    let mut posts = posts.map_or(Ok(Vec::new()), read_posts)?;
+    posts.extend(parked);
     let ways = Arc::new(Ways::new(net, map, &posts));
     if let Ok(mut last) = LAST.lock() {
         *last = Some((road, ways.clone()));

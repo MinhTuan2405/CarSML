@@ -23,6 +23,8 @@ pub struct Doing {
     pub speed: f64,
     pub acceleration: f64,
     pub signal: i32,
+    /// Đèn báo nguy: hai xi nhan cùng nháy.
+    pub hazard: bool,
 }
 
 #[derive(Clone, Default)]
@@ -58,6 +60,9 @@ impl Lamps {
             && side != self.lights.turn()
         {
             self.lights.press_turn(press);
+        }
+        if doing.hazard != self.lights.output().hazard {
+            self.lights.toggle_hazard();
         }
     }
 
@@ -108,6 +113,7 @@ mod tests {
             speed,
             acceleration,
             signal,
+            hazard: false,
         }
     }
 
@@ -129,6 +135,24 @@ mod tests {
         let held = run(&mut l, 40, doing(14.0, 0.0, 0), BRAKE);
         assert!((held as f64 * DT - BRAKE_HOLD).abs() <= DT * 1.01, "{held}");
         assert_eq!(l.lit(7), 0);
+    }
+
+    #[test]
+    fn a_broken_down_car_blinks_both_sides_together() {
+        let mut l = TrafficLamps::default();
+        let broken = Doing {
+            hazard: true,
+            ..doing(0.0, 0.0, 0)
+        };
+        let mut seen = [0; 2];
+        for _ in 0..100 {
+            l.advance(DT, std::iter::once((7, broken)));
+            let both = l.lit(7) & (LEFT | RIGHT);
+            assert!(both == 0 || both == LEFT | RIGHT);
+            seen[usize::from(both != 0)] += 1;
+        }
+        assert!(seen[0] > 20 && seen[1] > 20, "{seen:?}");
+        assert_eq!(run(&mut l, 100, doing(5.0, 0.0, 0), LEFT | RIGHT), 0);
     }
 
     #[test]

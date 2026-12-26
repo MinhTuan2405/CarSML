@@ -27,7 +27,7 @@ struct Pose {
 pub(crate) struct CarSmlTraffic {
     pub(crate) traffic: Option<Traffic>,
     density: Option<Density>,
-    player: Option<Player>,
+    pub(crate) player: Option<Player>,
     /// Chỗ các xe ở nhịp trước, xếp theo id, để vẽ chỗ ở giữa hai nhịp.
     before: Vec<Pose>,
     lamps: TrafficLamps,
@@ -57,7 +57,8 @@ impl CarSmlTraffic {
             if by_density && let Some(level) = density.find(&density.default) {
                 traffic.set_density(level);
             }
-            Ok::<_, String>((People::open(&road, &traffic)?, density, traffic))
+            let parked = crate::traffic_scenario::open(&road, &mut traffic)?;
+            Ok::<_, String>((People::open(&road, &traffic, parked)?, density, traffic))
         };
         match open() {
             Ok((people, density, traffic)) => {
@@ -379,7 +380,7 @@ impl CarSmlTraffic {
     }
 
     /// Một xe, cho bài thử và chụp ảnh: `model`, `at`, `speed`, `acceleration`, `signal`, `brake_lamp`, `left_lamp`, `right_lamp`, `segment` và `lane` (hoặc `junction`), `why`
-    /// (điều đang giữ nó lại), `still` (giây đã đứng), riêng xe máy có `aside` (lệch khỏi tim làn, m, dương là bên phải). Rỗng là xe đã rời mạng.
+    /// (điều đang giữ nó lại), `acting` (đang đóng vai trong một tình huống), `still` (giây đã đứng), riêng xe máy có `aside` (lệch khỏi tim làn, m, dương là bên phải). Rỗng là xe đã rời mạng.
     #[func]
     fn car(&self, id: i64) -> VarDictionary {
         let Some((t, car)) = self
@@ -399,6 +400,7 @@ impl CarSmlTraffic {
             "left_lamp" => self.lamps.lit(car.id) & LEFT != 0,
             "right_lamp" => self.lamps.lit(car.id) & RIGHT != 0,
             "why" => format!("{:?}", car.why).as_str(),
+            "acting" => car.is_acting(),
             "still" => car.still,
         };
         if let Some(ride) = &car.ride {
@@ -419,11 +421,22 @@ impl CarSmlTraffic {
     /// Việc đã xảy ra từ lần hỏi trước: `{"kind": "hit", "id", "speed"}` `{"kind": "stuck", "id", "why", "seconds"}`, hoặc
     /// `{"kind": "blind_spot", "id", "side"}` (xe máy nằm trong điểm mù của người chơi quá một giây; `side` -1 là bên trái),
     /// `{"kind": "struck", "id", "at", "speed", "on_crosswalk", "light"}` (xe người chơi chạm người đi bộ `id`, lúc chạy `speed` m/s; `light` là đèn
-    /// của xe ở vạch đó: `green`, `yellow`, `red`, rỗng là chỗ không đèn).
+    /// của xe ở vạch đó: `green`, `yellow`, `red`, rỗng là chỗ không đèn), `{"kind": "scenario", "id", "name", "place", "ended"}` (tình huống bắt đầu hay
+    /// vừa xong; `id` là mã đầy đủ).
     #[func]
     fn events(&mut self) -> Array<VarDictionary> {
         let events = self.traffic.as_mut().map_or(Vec::new(), Traffic::events);
+        let book = self
+            .traffic
+            .as_ref()
+            .and_then(|t| t.scenario_book())
+            .cloned();
         let tell = |e: Event| match e {
+            Event::Scenario { case, place, ended } => {
+                let case = book.as_ref().map(|b| &b.cases[case]);
+                let (id, name) = case.map_or(("", ""), |c| (&c.id, &c.name));
+                vdict! { "kind" => "scenario", "id" => id, "name" => name, "place" => place as i64, "ended" => ended }
+            }
             Event::Hit { id, speed } => vdict! { "kind" => "hit", "id" => id, "speed" => speed },
             Event::Stuck { id, why, seconds } => {
                 vdict! { "kind" => "stuck", "id" => id, "why" => format!("{why:?}").as_str(), "seconds" => seconds }
@@ -450,12 +463,13 @@ impl CarSmlTraffic {
 }
 
 impl CarSmlTraffic {
-    fn advance_lamps(&mut self, dt: f64) {
+    pub(crate) fn advance_lamps(&mut self, dt: f64) {
         let Some(t) = &self.traffic else { return };
         let doing = |c: &carsml_core::traffic::Car| Doing {
             speed: c.v,
             acceleration: c.a,
             signal: c.signal,
+            hazard: c.hazards(),
         };
         self.lamps
             .advance(dt, t.cars().iter().map(|c| (c.id, doing(c))));

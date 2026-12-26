@@ -5,6 +5,7 @@
 
 use super::flow::Wanted;
 use super::player::Player;
+use super::scenario::SceneState;
 use super::sim::{Car, Slot, Traffic, Who};
 use super::spawn::Random;
 use super::walkers::PeopleSnapshot;
@@ -43,6 +44,7 @@ pub struct TrafficSnapshot {
     /// Chỗ người qua đường đang chắn, ghi ở đầu nhịp vừa rồi: họ đã bước tiếp sau đó nên không tính lại được.
     crossing: Vec<(usize, Slot)>,
     people: PeopleSnapshot,
+    scene: SceneState,
 }
 
 impl TrafficSnapshot {
@@ -89,6 +91,7 @@ impl Traffic {
             flow,
             passages: _,
             dirty,
+            scene,
         } = self;
         let walkers = |(p, slots): (usize, &Vec<Slot>)| {
             let some = slots
@@ -124,6 +127,7 @@ impl Traffic {
             dirty: *dirty,
             crossing: slots.iter().enumerate().flat_map(walkers).collect(),
             people: people.snapshot(),
+            scene: scene.state.clone(),
         }
     }
 
@@ -147,6 +151,9 @@ impl Traffic {
             && s.shares.len() == self.flow.shares.len()
             && s.crossing.iter().all(|c| c.0 < paths);
         let ordered = s.cars.windows(2).all(|w| w[0].id < w[1].id);
+        if !s.scene.fits(self.scene.book.as_deref()) {
+            return Err("ảnh chụp của bảng tình huống khác".into());
+        }
         if !sizes || !ordered || !s.cars.iter().all(placed) || !self.people.fits(&s.people) {
             return Err("ảnh chụp không hợp lệ".into());
         }
@@ -176,6 +183,7 @@ impl Traffic {
             let slots = &mut self.slots[*path];
             slots.insert(slots.partition_point(|s| s.u < slot.u), *slot);
         }
+        self.scene.state = s.scene.clone();
         self.dirty = s.dirty;
         Ok(())
     }

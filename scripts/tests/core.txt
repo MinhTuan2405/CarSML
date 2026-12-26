@@ -4,4 +4,5 @@ traffic                   20
 traffic_bikes             20
 traffic_walkers           50
 traffic_flow              35
+traffic_scenarios         60
 carsml_core               45

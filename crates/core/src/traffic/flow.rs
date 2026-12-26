@@ -331,6 +331,7 @@ impl Traffic {
                 && matches!(self.map.paths[car.path].kind, PathKind::Lane(_))
                 && car.grant.is_none()
                 && car.change.is_none()
+                && car.act.is_none()
                 && self.out_of_sight(&self.body(car), bike)
         })
     }
