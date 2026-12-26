@@ -129,8 +129,9 @@ func _make_chunk(c: Dictionary) -> Array:
 	var steps := []
 	for part: Array in [["base", Materials.surface(), VIEW_END, true, Lod.FAR], ["detail", Materials.surface(), DETAIL_END, true, Lod.NEAR], ["pictures", Materials.sign_board(), 220.0, false, Lod.FAR],
 			["leaves", Materials.foliage(), DETAIL_END, true, Lod.NEAR], ["land", Materials.surface(), VIEW_END, false, Lod.FAR], ["wires", Materials.wire(), 200.0, false, Lod.FAR]]:
-		if not kits[part[0]].is_empty():
-			steps.append(_show_part.bind(part, kits[part[0]].commit(part[1])))
+		var kit: Kit = kits[part[0]]
+		if not kit.is_empty():
+			steps.append(_show_part.bind(part, kit.commit(part[1])))
 	var solids: Array = c.solids
 	steps.append(func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID))
 	return steps
@@ -190,7 +191,7 @@ func _poles(seg: Dictionary) -> void:
 		var c := _chunk(at.origin)
 		var seed_value := _rng.randi()
 		var ends := Poles.sockets(at, Strip._seeded(seed_value))
-		c.jobs.append(func(k: Dictionary) -> void: Poles.add_pole(k.base, k.detail, k.pictures, k.wires, at, Strip._seeded(seed_value), i % 2 == 0))
+		c.jobs.append(func(k: Dictionary) -> void: Poles.add_pole(k.base, k.detail, k.pictures, k.wires, at, Strip._seeded(seed_value), i & 1 == 0))
 		c.solids.append(Solids.pole(Poles.FOOT, Poles.HEIGHT, at))
 		path.occupy(at.origin, 1.0)
 		if not last.is_empty():
@@ -273,7 +274,7 @@ func _yard_house(seg: Dictionary, side: int, s: float, seen: Dictionary) -> floa
 
 static func _build_yard_house(c: Dictionary, w: Dictionary) -> void:
 	var rng := Strip._seeded(w.seed)
-	var h: Dictionary = w.h
+	var h := HousePlan.Typed.new(w.h)
 	var at: Transform3D = w.at
 	var place: Transform3D = w.place
 	var half: float = w.half
@@ -281,7 +282,7 @@ static func _build_yard_house(c: Dictionary, w: Dictionary) -> void:
 	var floor_level: float = w.floor
 	var edge_level: float = w.edge
 	var numbers := Materials.signs("number")
-	var made := House.new(h, "", numbers[(int(h.number) - 1) % numbers.size()])
+	var made := House.new(h, "", numbers[posmod(h.number - 1, numbers.size())])
 	c.base.stamp(made.base, place)
 	c.detail.stamp(made.detail, place)
 	c.pictures.stamp(made.pictures, place)
@@ -291,7 +292,7 @@ static func _build_yard_house(c: Dictionary, w: Dictionary) -> void:
 	k.quad(Vector3(-half, floor_level - 0.04, -1.6), Vector3(half, floor_level - 0.04, -1.6), Vector3(half, floor_level - 0.01, -yard - 1.6), Vector3(-half, floor_level - 0.01, -yard - 1.6), S.CONCRETE, Color(0.66, 0.64, 0.58))
 	k.quad(Vector3(-2.2, edge_level, 0.05), Vector3(2.2, edge_level, 0.05), Vector3(2.4, floor_level - 0.04, -1.6), Vector3(-2.4, floor_level - 0.04, -1.6), S.CONCRETE, Color(0.6, 0.58, 0.53))
 	if h.shop == "":
-		var wall: Color = HousePlan.WALLS[rng.randi() % HousePlan.WALLS.size()]
+		var wall: Color = HousePlan.WALLS[posmod(rng.randi(), HousePlan.WALLS.size())]
 		for d: float in [-1.0, 1.0]:
 			var inner := 1.7 * d
 			k.box(Vector3(minf(inner, half * d), -0.1, -1.75), Vector3(maxf(inner, half * d), 1.45, -1.6), S.OLD_PLASTER, wall, F.MATTE, Kit.BOTTOM)
@@ -300,8 +301,15 @@ static func _build_yard_house(c: Dictionary, w: Dictionary) -> void:
 	c.base.stamp(k, at)
 	for i in rng.randi_range(1, 4):
 		var p := Vector3(rng.randf_range(-half + 0.5, half - 0.5), floor_level, rng.randf_range(-yard - 1.0, -2.4))
-		c.detail.stamp(Props.get_kit("pot", rng.randi() % 5), at.translated_local(p).scaled_local(Vector3.ONE * 1.6))
-		Props.plant(c.leaves, at * (p + Vector3.UP * 0.35), rng.randf_range(0.8, 1.3), rng.randi() % 3, rng.randf() * TAU)
+		c.detail.stamp(Props.get_kit("pot", posmod(rng.randi(), 5)), at.translated_local(p).scaled_local(Vector3.ONE * 1.6))
+		Props.plant(c.leaves, at * (p + Vector3.UP * 0.35), rng.randf_range(0.8, 1.3), posmod(rng.randi(), 3), rng.randf() * TAU)
+
+
+## Biển hiệu của các loại cửa hàng này.
+static func _boards_of(shops: Array[String]) -> Array:
+	return Materials.signs("board").filter(func(b: Dictionary) -> bool:
+		var shop: String = b.shop
+		return shop in shops)
 
 
 ## Nhà xưởng khung thép, tường tôn, mái hai dốc.
@@ -328,9 +336,10 @@ static func _build_workshop(c: Dictionary, w: Dictionary) -> void:
 	var eaves: float = w.eaves
 	var edge_level: float = w.edge
 	var k := Kit.new()
-	var tin: Color = HousePlan.TINS[rng.randi() % HousePlan.TINS.size()]
+	var tin: Color = HousePlan.TINS[posmod(rng.randi(), HousePlan.TINS.size())]
 	var half := wide / 2
-	var z: float = -w.yard - 1.6
+	var yard: float = w.yard
+	var z := -yard - 1.6
 	var ridge := eaves + half * 0.22
 	var door := 2.6
 	var top := 4.0
@@ -371,10 +380,10 @@ static func _build_workshop(c: Dictionary, w: Dictionary) -> void:
 		if absf(p.x) < 3.4:
 			continue
 		var tall := rng.randf_range(0.5, 1.2)
-		k.box(p - Vector3(0.9, 0, 0.6), p + Vector3(0.9, tall, 0.6), S.BRICK if i % 2 else S.CONCRETE, Color(0.85, 0.7, 0.6) if i % 2 else Color(0.7, 0.69, 0.66), F.MATTE, Kit.BOTTOM)
+		k.box(p - Vector3(0.9, 0, 0.6), p + Vector3(0.9, tall, 0.6), S.BRICK if i & 1 else S.CONCRETE, Color(0.85, 0.7, 0.6) if i & 1 else Color(0.7, 0.69, 0.66), F.MATTE, Kit.BOTTOM)
 	c.base.stamp(k, at)
-	var boards := Materials.signs("board").filter(func(b: Dictionary) -> bool: return b.shop in ["vat_lieu", "sua_xe"])
-	var rect: Rect2 = boards[rng.randi() % boards.size()].rect
+	var boards := _boards_of(["vat_lieu", "sua_xe"])
+	var rect: Rect2 = boards[posmod(rng.randi(), boards.size())].rect
 	var reach := 2.6
 	var y := (top + eaves) / 2 + 0.15
 	var tall := 0.42
@@ -398,7 +407,7 @@ static func _build_drink_stall(c: Dictionary, at: Transform3D, seed_value: int) 
 	var rng := Strip._seeded(seed_value)
 	var k := Kit.new()
 	k.box(Vector3(-WIDE / 2, -0.2, -DEEP), Vector3(WIDE / 2, 0.02, 0), S.CONCRETE, Color(0.55, 0.5, 0.43), F.MATTE, Kit.BOTTOM)
-	var cloth: Color = HousePlan.AWNINGS[rng.randi() % HousePlan.AWNINGS.size()]
+	var cloth: Color = HousePlan.AWNINGS[posmod(rng.randi(), HousePlan.AWNINGS.size())]
 	var h := WIDE / 2 - 0.3
 	for x: float in [-h, h]:
 		k.bar(Vector3(x, 0, -0.3), Vector3(x, 2.35, -0.3), 0.06, Color(0.5, 0.42, 0.3))
@@ -406,7 +415,7 @@ static func _build_drink_stall(c: Dictionary, at: Transform3D, seed_value: int) 
 	k.sheet(Vector3(-h - 0.4, 2.3, 0.2), Vector3(h + 0.4, 2.3, 0.2), Vector3(h + 0.4, 2.78, -DEEP + 0.1), Vector3(-h - 0.4, 2.78, -DEEP + 0.1), S.CANVAS, cloth)
 	k.sheet(Vector3(-h - 0.4, 2.05, 0.21), Vector3(h + 0.4, 2.05, 0.21), Vector3(h + 0.4, 2.3, 0.2), Vector3(-h - 0.4, 2.3, 0.2), S.CANVAS, cloth.darkened(0.12))
 	# Vách sau bằng tôn cũ.
-	k.sheet(Vector3(-h, 0, -DEEP + 0.25), Vector3(h, 0, -DEEP + 0.25), Vector3(h, 1.9, -DEEP + 0.25), Vector3(-h, 1.9, -DEEP + 0.25), S.TIN, HousePlan.TINS[rng.randi() % HousePlan.TINS.size()])
+	k.sheet(Vector3(-h, 0, -DEEP + 0.25), Vector3(h, 0, -DEEP + 0.25), Vector3(h, 1.9, -DEEP + 0.25), Vector3(-h, 1.9, -DEEP + 0.25), S.TIN, HousePlan.TINS[posmod(rng.randi(), HousePlan.TINS.size())])
 	k.box(Vector3(-h + 0.2, 0, -DEEP + 0.6), Vector3(-h + 1.6, 0.85, -DEEP + 1.2), S.PLAIN, Color(0.75, 0.77, 0.78), F.METAL, Kit.BOTTOM)
 	k.box(Vector3(-h + 0.25, 0.85, -DEEP + 0.65), Vector3(-h + 1.55, 1.35, -DEEP + 1.15), S.PLAIN, Color(0.6, 0.72, 0.74), F.GLASS, Kit.BOTTOM)
 	k.box(Vector3(-h + 1.8, 0, -DEEP + 0.7), Vector3(-h + 2.4, 0.42, -DEEP + 1.1), S.PLAIN, Color(0.88, 0.88, 0.85), F.MATTE, Kit.BOTTOM)
@@ -416,10 +425,10 @@ static func _build_drink_stall(c: Dictionary, at: Transform3D, seed_value: int) 
 		c.detail.stamp(Props.get_kit("table"), at.translated_local(table))
 		for i in 4:
 			var a := TAU * i / 4 + rng.randf_range(-0.3, 0.3)
-			c.detail.stamp(Props.get_kit("stool", rng.randi() % 3), at.translated_local(table + Vector3(cos(a) * 0.62, 0, sin(a) * 0.55)))
+			c.detail.stamp(Props.get_kit("stool", posmod(rng.randi(), 3)), at.translated_local(table + Vector3(cos(a) * 0.62, 0, sin(a) * 0.55)))
 	c.detail.stamp(Props.get_kit("bottles"), at.translated_local(Vector3(-h + 2.1, 0.44, -DEEP + 0.9)))
-	var boards := Materials.signs("board").filter(func(b: Dictionary) -> bool: return b.shop in ["ca_phe", "an"])
-	var rect: Rect2 = boards[rng.randi() % boards.size()].rect
+	var boards := _boards_of(["ca_phe", "an"])
+	var rect: Rect2 = boards[posmod(rng.randi(), boards.size())].rect
 	c.pictures.picture(at * Vector3(-1.5, 1.55, 0.26), at * Vector3(1.5, 1.55, 0.26), at * Vector3(1.5, 2.03, 0.26), at * Vector3(-1.5, 2.03, 0.26), rect)
 
 
@@ -445,7 +454,7 @@ func _green(seg: Dictionary, side: int) -> void:
 				for i in _rng.randi_range(0, 3):
 					var near := turned.translated_local(Vector3(_rng.randf_range(-3, 3), 0, _rng.randf_range(-3.5, 0.5)))
 					if _free(near.origin, 1.8):
-						_plant("banana%d" % (_rng.randi() % 3), near)
+						_plant("banana%d" % (posmod(_rng.randi(), 3)), near)
 		s += _rng.randf_range(5.0, 13.0)
 
 
@@ -467,12 +476,12 @@ func _paddies(seg: Dictionary, side: int) -> void:
 			if not path.net.call("is_clear", middle, DEEP / 2 + 2.0):
 				continue
 			var up := Vector3.UP * (0.03 + 0.012 * row)
-			var c: Color = PADDIES[_rng.randi() % PADDIES.size()]
+			var c: Color = PADDIES[posmod(_rng.randi(), PADDIES.size())]
 			var corners := [a.origin + up, b.origin + up, b.origin - b.basis.z * DEEP + up, a.origin - a.basis.z * DEEP + up]
 			_chunk(middle).jobs.append(func(kits: Dictionary) -> void:
 				kits.land.quad(corners[0], corners[1], corners[2], corners[3], S.CANVAS, c)
 				for i in 4:
-					_bund(kits.land, corners[i], corners[(i + 1) % 4]))
+					_bund(kits.land, corners[i], corners[(i + 1) & 3]))
 		s += LONG
 
 

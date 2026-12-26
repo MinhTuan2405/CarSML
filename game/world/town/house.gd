@@ -4,6 +4,7 @@ extends RefCounted
 
 const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
+const HousePlan := preload("res://world/town/house_plan.gd")
 const Shopfront := preload("res://world/town/shopfront.gd")
 const Materials := preload("res://world/town/materials.gd")
 const S := Kit.Surface
@@ -24,7 +25,7 @@ var detail := Kit.new()
 var pictures := Kit.new()
 var leaves := Kit.new()
 
-var _p: Dictionary
+var _p: HousePlan.Typed
 var _rng := RandomNumberGenerator.new()
 var _w := 0.0
 var _d := 0.0
@@ -34,12 +35,12 @@ var _wall_surface := S.PLASTER
 
 
 ## `corner`: "" nhà giữa dãy, "left" hoặc "right" nếu mặt bên đó cũng quay ra đường.
-func _init(plan: Dictionary, corner := "", number := {}) -> void:
+func _init(plan: HousePlan.Typed, corner := "", number := {}) -> void:
 	_p = plan
 	_rng.seed = plan.seed
 	_w = plan.width
 	_d = plan.depth
-	_top = plan.ground_height + (plan.floors - 1) * plan.floor_height
+	_top = plan.tall()
 	_wall = plan.wall
 	_wall_surface = S.OLD_PLASTER if plan.worn > 0.72 else S.PLASTER
 	for k: Kit in [base, detail, pictures, leaves]:
@@ -64,7 +65,7 @@ func _set_frame(frame: Transform3D) -> void:
 
 ## Tường bên, tường sau, mái bằng. Tường bên của nhà ống thường để trát thô, ố mốc vì ít ai thấy.
 func _shell(corner: String) -> void:
-	var surface: int = [S.CONCRETE, S.OLD_PLASTER, S.BRICK][_rng.randi() % 3] if _rng.randf() < 0.75 else _wall_surface
+	var surface: int = [S.CONCRETE, S.OLD_PLASTER, S.BRICK][posmod(_rng.randi(), 3)] if _rng.randf() < 0.75 else _wall_surface
 	var color := Color.WHITE if surface == S.BRICK else (_wall.lerp(CONCRETE, 0.75) if surface != _wall_surface else _wall)
 	if corner != "left":
 		base.quad(Vector3(0, 0, -_d), Vector3(0, 0, 0), Vector3(0, _top, 0), Vector3(0, _top, -_d), surface, color)
@@ -77,13 +78,13 @@ func _shell(corner: String) -> void:
 ## Các tầng trên của một mặt nhà rộng `width`.
 func _face(width: float, front: bool) -> void:
 	var bays := maxi(1, roundi(width / 4.4))
-	for floor_index in range(1, int(_p.floors)):
+	for floor_index in range(1, _p.floors):
 		var y: float = _p.ground_height + (floor_index - 1) * _p.floor_height
 		for b in bays:
 			var x0 := width * b / bays
 			var x1 := width * (b + 1) / bays
 			# Mặt bên của nhà góc chỉ có ban công ở gian đầu, còn lại là cửa sổ.
-			var kind: String = _p.face if front or b == (0 if _p.seed % 2 else bays - 1) else "cua_so"
+			var kind: String = _p.face if front or b == (0 if _p.seed & 1 else bays - 1) else "cua_so"
 			_bay(kind, x0, x1, y, floor_index)
 		# Gờ phân tầng.
 		if _p.face != "kinh":
@@ -101,11 +102,11 @@ func _bay(kind: String, x0: float, x1: float, y: float, floor_index: int) -> voi
 
 ## Mảng tường phẳng tại độ sâu `z`, khoét các ô `holes` (Rect2 trong mặt phẳng x, y), kèm má cửa.
 func wall(x0: float, x1: float, y0: float, y1: float, z: float, holes: Array, surface: int, color: Color, reveal := REVEAL) -> void:
-	var xs := [x0, x1]
-	var ys := [y0, y1]
+	var xs := PackedFloat64Array([x0, x1])
+	var ys := PackedFloat64Array([y0, y1])
 	for h: Rect2 in holes:
-		xs.append_array([h.position.x, h.end.x])
-		ys.append_array([h.position.y, h.end.y])
+		xs.append_array(PackedFloat64Array([h.position.x, h.end.x]))
+		ys.append_array(PackedFloat64Array([h.position.y, h.end.y]))
 	xs.sort()
 	ys.sort()
 	for j in ys.size() - 1:
@@ -167,7 +168,7 @@ func glazing(h: Rect2, z: float, panes: int, color: Color, curtains := true) -> 
 	var back := z - REVEAL + 0.02
 	base.quad(Vector3(a.x, a.y, back), Vector3(b.x, a.y, back), Vector3(b.x, b.y, back), Vector3(a.x, b.y, back), S.PLAIN, GLASS, F.GLASS)
 	if curtains and _rng.randf() < 0.55:
-		var c: Color = [Color("c9b99a"), Color("a9b7b4"), Color("d8d2c4"), Color("9c6b5a")][_rng.randi() % 4]
+		var c: Color = [Color("c9b99a"), Color("a9b7b4"), Color("d8d2c4"), Color("9c6b5a")][posmod(_rng.randi(), 4)]
 		var share := _rng.randf_range(0.25, 0.8)
 		var wide := h.size.x * share
 		var from := a.x if _rng.randf() < 0.5 else b.x - wide
@@ -232,15 +233,15 @@ func _plant_shelf(h: Rect2, z: float) -> void:
 
 
 func pot(at: Vector3, size: float) -> void:
-	var kind := _rng.randi() % 5
-	detail.stamp(Props.get_kit("pot", _rng.randi() % 5), Transform3D(Basis.from_scale(Vector3.ONE * clampf(size * 1.4, 0.6, 1.4)), at), detail.ao)
+	var kind := posmod(_rng.randi(), 5)
+	detail.stamp(Props.get_kit("pot", posmod(_rng.randi(), 5)), Transform3D(Basis.from_scale(Vector3.ONE * clampf(size * 1.4, 0.6, 1.4)), at), detail.ao)
 	Props.plant(leaves, at + Vector3.UP * size * 0.42, size * _rng.randf_range(0.9, 1.4), 0 if kind < 2 else (1 if kind < 4 else 2), _rng.randf() * TAU, Color.WHITE.darkened(_rng.randf() * 0.25))
 
 
 func _balcony_bay(x0: float, x1: float, y: float, floor_index: int, wooden := false) -> void:
 	var width := x1 - x0
 	var w := minf(width - 1.1, 2.4) if width > 3.8 else width - 0.9
-	var left := x0 + (0.45 if (int(_p.seed) + floor_index) % 2 else width - w - 0.45)
+	var left := x0 + (0.45 if (_p.seed + floor_index) & 1 else width - w - 0.45)
 	if width < 3.8:
 		left = x0 + (width - w) / 2
 	var door := Rect2(left, y + 0.06, w, 2.45)
@@ -274,9 +275,10 @@ func _wooden_doors(h: Rect2) -> void:
 	for i in count:
 		var x := h.position.x + i * w
 		var glassy := h.size.y * 0.42
+		var pane := posmod(i, 3) > 0
 		base.quad(Vector3(x, h.position.y, back), Vector3(x + w, h.position.y, back), Vector3(x + w, h.position.y + glassy, back), Vector3(x, h.position.y + glassy, back), S.LOUVER, _p.wood)
 		base.quad(Vector3(x, h.position.y + glassy, back), Vector3(x + w, h.position.y + glassy, back), Vector3(x + w, h.end.y, back), Vector3(x, h.end.y, back),
-			S.PLAIN if i % 3 else S.LOUVER, GLASS if i % 3 else _p.wood, F.GLASS if i % 3 else F.MATTE)
+			S.PLAIN if pane else S.LOUVER, GLASS if pane else _p.wood, F.GLASS if pane else F.MATTE)
 		for k: float in [0.035, w - 0.035]:
 			detail.box(Vector3(x + k - 0.035, h.position.y, back), Vector3(x + k + 0.035, h.end.y, back + 0.05), S.PLAIN, _p.wood, F.GLOSS, Kit.BACK | Kit.ENDS)
 	for y: float in [h.position.y + 0.05, h.position.y + h.size.y * 0.42, h.end.y - 0.05]:
@@ -286,7 +288,7 @@ func _wooden_doors(h: Rect2) -> void:
 ## Lan can quanh ban công từ x0 tới x1, nhô ra `out`.
 func _railing(x0: float, x1: float, y: float, out: float, kind: String) -> void:
 	var z := out - 0.05
-	var corners := [Vector3(x0 + 0.04, y, 0), Vector3(x0 + 0.04, y, z), Vector3(x1 - 0.04, y, z), Vector3(x1 - 0.04, y, 0)]
+	var corners := PackedVector3Array([Vector3(x0 + 0.04, y, 0), Vector3(x0 + 0.04, y, z), Vector3(x1 - 0.04, y, z), Vector3(x1 - 0.04, y, 0)])
 	match kind:
 		"tuong":
 			base.box(Vector3(x0, y, z - 0.05), Vector3(x1, y + 0.85, z + 0.05), _wall_surface, _wall, F.MATTE, Kit.BOTTOM)
@@ -319,7 +321,7 @@ func _railing(x0: float, x1: float, y: float, out: float, kind: String) -> void:
 				for k in range(0, count):
 					var p := a.lerp(b, float(k) / count)
 					detail.bar(p, p + Vector3.UP * 0.88, 0.016, _p.metal, F.GLOSS)
-					if kind == "hoa_sat" and k % 3 == 1:
+					if kind == "hoa_sat" and posmod(k, 3) == 1:
 						var q := a.lerp(b, float(k + 1) / count)
 						detail.bar(p + Vector3.UP * 0.25, q + Vector3.UP * 0.6, 0.014, _p.metal, F.GLOSS)
 						detail.bar(p + Vector3.UP * 0.6, q + Vector3.UP * 0.25, 0.014, _p.metal, F.GLOSS)
@@ -346,7 +348,7 @@ func _laundry(x0: float, x1: float, y: float, z: float) -> void:
 	while x < x1 - 0.35:
 		var w := _rng.randf_range(0.28, 0.5)
 		var h := _rng.randf_range(0.45, 0.85)
-		var c: Color = CLOTHES[_rng.randi() % CLOTHES.size()]
+		var c: Color = CLOTHES[posmod(_rng.randi(), CLOTHES.size())]
 		var sway := _rng.randf_range(-0.05, 0.08)
 		detail.sheet(Vector3(x + 0.03, y - h, z + sway), Vector3(x + w - 0.03, y - h, z + sway), Vector3(x + w, y - 0.02, z), Vector3(x, y - 0.02, z), S.CANVAS, c, F.MATTE, 0.8)
 		x += w + _rng.randf_range(0.05, 0.2)
@@ -383,7 +385,7 @@ func _glass_bay(x0: float, x1: float, y: float) -> void:
 	var width := x1 - x0
 	var tiles := width * 0.24
 	var hole := Rect2(x0 + tiles + 0.12, y + 0.35, width - tiles - 0.3, _p.floor_height - 0.65)
-	wall(x0, x1, y, y + _p.floor_height, 0, [hole], S.TILE if _p.seed % 2 else _wall_surface, _wall)
+	wall(x0, x1, y, y + _p.floor_height, 0, [hole], S.TILE if _p.seed & 1 else _wall_surface, _wall)
 	glazing(hole, 0.0, 3, Color(0.2, 0.21, 0.22))
 	for i in 5:
 		var x := x0 + 0.16 + i * tiles / 5
@@ -398,8 +400,8 @@ func _side_ground(length: float, corner: String) -> void:
 	var y1: float = _p.ground_height
 	var bays := maxi(2, roundi(length / 3.7))
 	var step := length / bays
-	var holes := []
-	var kinds := []
+	var holes: Array[Rect2] = []
+	var kinds := PackedStringArray()
 	for b in bays:
 		# Gian sát góc phố là gian đầu với nhà góc phải, gian cuối với nhà góc trái.
 		var from_corner := b if corner == "right" else bays - 1 - b
@@ -407,7 +409,7 @@ func _side_ground(length: float, corner: String) -> void:
 		if from_corner == bays - 1:
 			kinds.append("door")
 			holes.append(Rect2(x + step / 2 - 0.55, 0.04, 1.1, 2.4))
-		elif from_corner == 1 and _p.seed % 3 == 0:
+		elif from_corner == 1 and posmod(_p.seed, 3) == 0:
 			kinds.append("window")
 			holes.append(Rect2(x + step / 2 - 0.8, 1.15, 1.6, 1.35))
 		else:
@@ -429,8 +431,8 @@ func _side_ground(length: float, corner: String) -> void:
 				glazing(h, 0.0, 2, FRAME_WHITE)
 				_iron_bars(h, 0.04)
 			"shop":
-				if (int(_p.seed) + i) % 2:
-					glazing(h, 0.0, 4, FRAME_WHITE if _p.seed % 2 else Color(0.25, 0.26, 0.27), false)
+				if (_p.seed + i) & 1:
+					glazing(h, 0.0, 4, FRAME_WHITE if _p.seed & 1 else Color(0.25, 0.26, 0.27), false)
 					base.quad(Vector3(a.x + 0.1, 0.2, z - 0.02), Vector3(b.x - 0.9, 0.2, z - 0.02), Vector3(b.x - 0.9, 1.7, z - 0.02), Vector3(a.x + 0.1, 1.7, z - 0.02), S.GOODS, Color(0.55, 0.55, 0.55), F.GLASS)
 				else:
 					base.quad(Vector3(a.x, a.y, z), Vector3(b.x, a.y, z), Vector3(b.x, b.y, z), Vector3(a.x, b.y, z), S.SHUTTER, _p.metal, F.GLOSS)
@@ -445,7 +447,7 @@ func _side_ground(length: float, corner: String) -> void:
 	if _p.shop != "":
 		var wide := minf(length * 0.62, 5.2)
 		var x := 0.25 if corner == "right" else length - wide - 0.25
-		var out: float = 0.98 if _p.seed % 2 == int(corner == "right") else 0.1
+		var out: float = 0.98 if _p.seed & 1 == int(corner == "right") else 0.1
 		base.box(Vector3(x, y1 - 0.62, out), Vector3(x + wide, y1 - 0.62 + wide / 4.92, out + 0.14), S.PLAIN, Color(0.42, 0.42, 0.43), F.GLOSS, Kit.FRONT)
 		pictures.picture(Vector3(x, y1 - 0.62, out + 0.14), Vector3(x + wide, y1 - 0.62, out + 0.14), Vector3(x + wide, y1 - 0.62 + wide / 4.92, out + 0.14), Vector3(x, y1 - 0.62 + wide / 4.92, out + 0.14), _p.sign.rect)
 	for at: float in [0.12, length * 0.52]:
@@ -495,7 +497,7 @@ func _roof(corner: String) -> void:
 func _parapet(corner: String) -> void:
 	var h := PARAPET
 	var t := 0.12
-	var pattern := _rng.randi() % 3
+	var pattern := posmod(_rng.randi(), 3)
 	base.box(Vector3(0, _top - 0.14, 0), Vector3(_w, _top + 0.1, 0.22), S.PLASTER, _p.trim, F.MATTE, Kit.BACK)
 	if pattern == 0:
 		base.box(Vector3(0, _top, -t), Vector3(_w, _top + h, 0), _wall_surface, _wall, F.MATTE, Kit.BOTTOM)
@@ -516,7 +518,7 @@ func _parapet(corner: String) -> void:
 func _stair_room() -> void:
 	var from := -_rng.randf_range(2.6, 4.5)
 	var w := _w * _rng.randf_range(0.5, 0.75)
-	var x := 0.0 if _p.seed % 2 else _w - w
+	var x := 0.0 if _p.seed & 1 else _w - w
 	var y := _top + 2.5
 	base.box(Vector3(x, _top, from - 3.4), Vector3(x + w, y, from), S.OLD_PLASTER, _wall.lerp(CONCRETE, 0.4), F.MATTE, Kit.BOTTOM)
 	base.box(Vector3(x - 0.25, y, from - 3.6), Vector3(minf(x + w + 0.25, _w), y + 0.1, from + 0.45), S.CONCRETE, CONCRETE)
@@ -526,7 +528,7 @@ func _stair_room() -> void:
 func _tank() -> void:
 	var on_top := _rng.randf() < 0.7
 	var kit := Props.get_kit("tank" if _rng.randf() < 0.65 else "tank_up")
-	base.stamp(kit, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)), Vector3(_w * (0.35 if _p.seed % 2 else 0.65), _top + (2.6 if on_top else 0.0), -_rng.randf_range(4.8, 5.6) if on_top else -1.5)))
+	base.stamp(kit, Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)), Vector3(_w * (0.35 if _p.seed & 1 else 0.65), _top + (2.6 if on_top else 0.0), -_rng.randf_range(4.8, 5.6) if on_top else -1.5)))
 
 
 ## Mái tôn dốc trên khung thép, che cả sân thượng và nhô ra khỏi mặt tiền.

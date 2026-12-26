@@ -82,7 +82,7 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 			path.append(at * Vector3(lerpf(beside * 0.5, beside, loose) + sin(t * 7.0 + i * 1.7) * 0.03 * loose, y, FOOT - 0.01 + out * loose * (1.0 + 1.5 * absf(sin(t * 6.0 + i)))))
 		add_wire(wires, path, rng.randf_range(0.013, 0.026))
 	for i in rng.randi_range(5, 9):
-		var from: Vector3 = telecom[rng.randi() % TELECOM]
+		var from: Vector3 = telecom[posmod(rng.randi(), TELECOM)]
 		var foot := Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(2.6, 4.4), rng.randf_range(0.17, 0.2))
 		var path := PackedVector3Array()
 		for n in 9:
@@ -96,7 +96,7 @@ static func add_pole(base: Kit, detail: Kit, pictures: Kit, wires: Kit, at: Tran
 		var z := FOOT - 0.002 * y + 0.006
 		var w := 0.13
 		var turn := at * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.9, 0.9)), Vector3.ZERO)
-		pictures.picture(turn * Vector3(-w, y, z), turn * Vector3(w, y, z), turn * Vector3(w, y + 0.18, z), turn * Vector3(-w, y + 0.18, z), posters[rng.randi() % posters.size()].rect)
+		pictures.picture(turn * Vector3(-w, y, z), turn * Vector3(w, y, z), turn * Vector3(w, y + 0.18, z), turn * Vector3(-w, y + 0.18, z), posters[posmod(rng.randi(), posters.size())].rect)
 	return ends
 
 
@@ -113,7 +113,7 @@ static func link(wires: Kit, a: Dictionary, b: Dictionary, rng: RandomNumberGene
 		if i < 3:
 			thick = 0.018
 			sag = common * 1.1
-		var to: Vector3 = b.telecom[(i + 1) % TELECOM if i % 4 == 0 else i]
+		var to: Vector3 = b.telecom[posmod(i + 1, TELECOM) if i & 3 == 0 else i]
 		add_span(wires, a.telecom[i], to, sag, thick, rng.randf_range(0.0, 0.05), i)
 		if detail and i < 2:
 			var t := rng.randf_range(0.5, 1.4) / span
@@ -157,7 +157,7 @@ static func add_wire(wires: Kit, path: PackedVector3Array, radius: float) -> voi
 	var uv := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 	for i in path.size() - 1:
 		for n in SIDES:
-			var m := (n + 1) % SIDES
+			var m := posmod(n + 1, SIDES)
 			wires.points.append_array(PackedVector3Array([path[i], path[i], path[i + 1], path[i + 1]]))
 			wires.normals.append_array(PackedVector3Array([rings[i][n], rings[i][m], rings[i + 1][m], rings[i + 1][n]]))
 			wires.uvs.append_array(uv)

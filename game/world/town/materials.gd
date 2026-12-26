@@ -53,7 +53,8 @@ static func signs(kind: String) -> Array:
 
 static func picture_of(kind: String, text: String) -> Rect2:
 	for s: Dictionary in signs(kind):
-		if s.text == text:
+		var name: String = s.text
+		if name == text:
 			return s.rect
 	push_error("Không có biển %s: %s" % [kind, text])
 	return Rect2()

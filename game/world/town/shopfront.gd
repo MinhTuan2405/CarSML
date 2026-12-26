@@ -3,6 +3,7 @@ extends RefCounted
 
 const Kit := preload("res://world/town/kit.gd")
 const Props := preload("res://world/town/props.gd")
+const HousePlan := preload("res://world/town/house_plan.gd")
 const Materials := preload("res://world/town/materials.gd")
 const S := Kit.Surface
 const F := Kit.Finish
@@ -13,7 +14,7 @@ const LAMP := Color(1.0, 0.97, 0.88)
 const GOODS := [Color("c43a30"), Color("e0b23a"), Color("2f6ea6"), Color("3d8a4e"), Color("e9e4d6"), Color("d97b33"), Color("7a4a8c")]
 
 var _h: RefCounted
-var _p: Dictionary
+var _p: HousePlan.Typed
 var _rng: RandomNumberGenerator
 var _w: float
 var _base: Kit
@@ -24,7 +25,7 @@ var _r := 0.0
 var _t := 0.0
 
 
-func _init(house: RefCounted, plan: Dictionary, rng: RandomNumberGenerator, width: float) -> void:
+func _init(house: RefCounted, plan: HousePlan.Typed, rng: RandomNumberGenerator, width: float) -> void:
 	_h = house
 	_p = plan
 	_rng = rng
@@ -38,7 +39,7 @@ func _init(house: RefCounted, plan: Dictionary, rng: RandomNumberGenerator, widt
 
 func build(number: Dictionary) -> void:
 	var opening := Rect2(_l, 0.0, _r - _l, _t)
-	var surface: int = S.TILE if _p.seed % 3 == 0 else S.PLASTER
+	var surface: int = S.TILE if posmod(_p.seed, 3) == 0 else S.PLASTER
 	_base.ao = 0.85
 	_h.wall(0, _w, 0, _p.ground_height, 0, [opening], surface, _p.wall if surface == S.PLASTER else _p.trim, 0.2)
 	match _p.ground:
@@ -70,7 +71,7 @@ func build(number: Dictionary) -> void:
 	_base.box(Vector3(_l, -0.02, -0.2), Vector3(_r, 0.06, 0.12), S.FLOOR, Color(0.72, 0.6, 0.52), F.MATTE, Kit.BACK | Kit.BOTTOM)
 	_detail.quad(Vector3(_w / 2 - 0.35, 0.0, 0.5), Vector3(_w / 2 + 0.35, 0.0, 0.5), Vector3(_w / 2 + 0.35, 0.07, 0.1), Vector3(_w / 2 - 0.35, 0.07, 0.1), S.PLAIN, Color(0.4, 0.36, 0.33), F.GLOSS)
 	if _rng.randf() < 0.6:
-		_detail.tube(PackedVector3Array([Vector3(_w - 0.1, 0.1, 0.06), Vector3(_w - 0.1, _p.ground_height + (_p.floors - 1) * _p.floor_height, 0.06)]), PackedFloat32Array([0.045, 0.045]), 6, S.PLAIN, Color(0.66, 0.66, 0.63))
+		_detail.tube(PackedVector3Array([Vector3(_w - 0.1, 0.1, 0.06), Vector3(_w - 0.1, _p.tall(), 0.06)]), PackedFloat32Array([0.045, 0.045]), 6, S.PLAIN, Color(0.66, 0.66, 0.63))
 
 
 func _roller(top: float, bottom: float) -> void:
@@ -89,7 +90,7 @@ func _notice() -> void:
 		var x := _rng.randf_range(_l + 0.2, _r - 0.8)
 		var y := _rng.randf_range(0.9, 1.7)
 		var w := _rng.randf_range(0.3, 0.55)
-		var rect: Rect2 = posters[_rng.randi() % posters.size()].rect
+		var rect: Rect2 = posters[posmod(_rng.randi(), posters.size())].rect
 		_h.pictures.picture(Vector3(x, y, -0.125), Vector3(x + w, y, -0.125), Vector3(x + w, y + w * 0.67, -0.125), Vector3(x, y + w * 0.67, -0.125), rect)
 
 
@@ -102,9 +103,9 @@ func _folding_gate() -> void:
 	for i in count:
 		var x0 := _l + (_r - _l) * i / count
 		var x1 := _l + (_r - _l) * (i + 1) / count
-		var z0 := -0.1 if i % 2 else -0.15
-		var z1 := -0.15 if i % 2 else -0.1
-		_base.quad(Vector3(x0, 0.02, z0), Vector3(x1, 0.02, z1), Vector3(x1, top, z1), Vector3(x0, top, z0), S.PLAIN, c.darkened(0.1 * (i % 2)), F.GLOSS)
+		var z0 := -0.1 if i & 1 else -0.15
+		var z1 := -0.15 if i & 1 else -0.1
+		_base.quad(Vector3(x0, 0.02, z0), Vector3(x1, 0.02, z1), Vector3(x1, top, z1), Vector3(x0, top, z0), S.PLAIN, c.darkened(0.1 * (i & 1)), F.GLOSS)
 	for y: float in [0.5, 1.3, 2.1]:
 		for i in range(0, count - 2, 2):
 			var x := _l + (_r - _l) * i / count
@@ -114,7 +115,7 @@ func _folding_gate() -> void:
 
 
 func _glass_front() -> void:
-	var c := Color(0.25, 0.26, 0.27) if _p.seed % 2 else Color(0.78, 0.79, 0.79)
+	var c := Color(0.25, 0.26, 0.27) if _p.seed & 1 else Color(0.78, 0.79, 0.79)
 	_h.glazing(Rect2(_l, 0.08, _r - _l, _t - 0.08), 0.0, 4, c, false)
 	# Hàng bày sát kính: nhìn qua kính thấy lờ mờ.
 	_base.ao = 0.5
@@ -148,14 +149,14 @@ func _iron_gate() -> void:
 		for i in range(1, count):
 			var x := lerpf(x0, x1, float(i) / count)
 			_detail.bar(Vector3(x, 1.38, z), Vector3(x, top, z), 0.018, c, F.GLOSS)
-			if i % 2:
+			if i & 1:
 				_detail.lathe([[0.0, 0.0], [0.02, 0.02], [0.0, 0.09]], 4, Transform3D(Basis(), Vector3(x, top, z)), S.PLAIN, Color(0.75, 0.6, 0.2), F.METAL)
 
 
 ## Gian hàng thật phía sau cửa: sàn, hai vách, trần có đèn tuýp, kệ hàng, đồ theo loại cửa hàng.
 func _room() -> void:
 	var b := _base
-	var tint: Color = [Color("e8e4d8"), Color("cfe0dc"), Color("e6d3b0"), Color("d8e4ea")][_rng.randi() % 4]
+	var tint: Color = [Color("e8e4d8"), Color("cfe0dc"), Color("e6d3b0"), Color("d8e4ea")][posmod(_rng.randi(), 4)]
 	b.ao = 0.42
 	b.quad(Vector3(_l, 0.05, 0), Vector3(_r, 0.05, 0), Vector3(_r, 0.05, -ROOM), Vector3(_l, 0.05, -ROOM), S.FLOOR, Color(0.8, 0.72, 0.64))
 	b.ao = 0.3
@@ -197,7 +198,7 @@ func _shelves() -> void:
 	_shelf(_r - 0.34, -1.9, 2.8, -PI / 2)
 	_shelf((_l + _r) / 2, -ROOM + 0.34, _r - _l - 0.9, 0.0, 2.2)
 	# Quầy kính ngay cửa.
-	var x := _l + 0.95 if _p.seed % 2 else _r - 0.95
+	var x := _l + 0.95 if _p.seed & 1 else _r - 0.95
 	_base.box(Vector3(x - 0.6, 0.05, -0.85), Vector3(x + 0.6, 0.6, -0.4), S.PLAIN, Color(0.75, 0.74, 0.7), F.GLOSS, Kit.BOTTOM)
 	_base.box(Vector3(x - 0.6, 0.6, -0.85), Vector3(x + 0.6, 1.0, -0.4), S.GOODS, Color(0.7, 0.7, 0.7), F.GLASS, Kit.BOTTOM)
 	if _p.shop != "tap_hoa" and _p.shop != "dich_vu":
@@ -207,12 +208,12 @@ func _shelves() -> void:
 		var hx := lerpf(_l + 0.15, _r - 0.15, i / 8.0)
 		for k in _rng.randi_range(2, 6):
 			var y := _t - 0.35 - k * 0.2
-			var c: Color = GOODS[_rng.randi() % GOODS.size()]
+			var c: Color = GOODS[posmod(_rng.randi(), GOODS.size())]
 			_detail.sheet(Vector3(hx - 0.07, y - 0.17, -0.25), Vector3(hx + 0.07, y - 0.17, -0.25), Vector3(hx + 0.07, y, -0.22), Vector3(hx - 0.07, y, -0.22), S.PLAIN, c, F.GLOSS)
 	_detail.ao = 0.8
 	for i in _rng.randi_range(3, 6):
 		var at := Vector3(lerpf(_l + 0.3, _r - 0.3, _rng.randf()), 0.05, _rng.randf_range(0.1, 0.5))
-		var kind: String = ["carton", "bottles", "basket", "carton"][_rng.randi() % 4]
+		var kind: String = ["carton", "bottles", "basket", "carton"][posmod(_rng.randi(), 4)]
 		for k in _rng.randi_range(1, 3) if kind != "basket" else 1:
 			_detail.stamp(Props.get_kit(kind), Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.25, 0.25)), at + Vector3.UP * k * (0.3 if kind == "carton" else 0.21)), 0.8)
 
@@ -226,14 +227,14 @@ func _table_set(at: Vector3, chairs: int, color: int, name := "stool") -> void:
 
 
 func _eatery() -> void:
-	var color := _rng.randi() % 3
+	var color := posmod(_rng.randi(), 3)
 	for z: float in [-1.4, -2.7]:
 		for x: float in [_l + 0.75, _r - 0.75]:
 			_table_set(Vector3(x, 0.05, z), 4, color)
 	# Tranh, bảng giá trên vách trong.
 	_base.quad(Vector3(_l + 0.9, 1.5, -ROOM + 0.02), Vector3(_r - 0.9, 1.5, -ROOM + 0.02), Vector3(_r - 0.9, 2.2, -ROOM + 0.02), Vector3(_l + 0.9, 2.2, -ROOM + 0.02), S.PLAIN, Color("b8332b"))
 	_detail.ao = 0.85
-	var side := 1.0 if _p.seed % 2 else -1.0
+	var side := 1.0 if _p.seed & 1 else -1.0
 	_detail.stamp(Props.get_kit("stand"), Transform3D(Basis(), Vector3(_w / 2 + side * (_w / 2 - 0.95), 0.05, 0.15)), 0.85)
 	_detail.stamp(Props.get_kit("gas"), Transform3D(Basis(), Vector3(_w / 2 + side * (_w / 2 - 0.35), 0.05, -0.35)), 0.6)
 	_p.outdoor = {"kind": "stool", "color": color}
@@ -243,7 +244,7 @@ func _cafe() -> void:
 	_shelf((_l + _r) / 2, -ROOM + 0.34, _r - _l - 1.4, 0.0, 2.1)
 	_base.box(Vector3(_l + 0.4, 0.05, -2.6), Vector3(_r - 1.0, 1.05, -2.1), S.LOUVER, _p.wood, F.MATTE, Kit.BOTTOM)
 	_base.box(Vector3(_l + 0.35, 1.05, -2.65), Vector3(_r - 0.95, 1.1, -2.05), S.PLAIN, _p.wood.darkened(0.3), F.GLOSS)
-	var color := _rng.randi() % 3
+	var color := posmod(_rng.randi(), 3)
 	for x: float in [_l + 0.7, _r - 0.7]:
 		_table_set(Vector3(x, 0.05, -1.0), 3, color, "chair")
 	for i in 3:
@@ -260,9 +261,9 @@ func _garage() -> void:
 	for i in 7:
 		_detail.stamp(Props.get_kit("tire"), Transform3D(Basis(Vector3.UP, 1.05) * Basis(Vector3.RIGHT, PI / 2), Vector3(lerpf(_l + 0.35, _r - 0.35, i / 6.0), _t - 0.55, -0.5)), 0.6)
 	_detail.ao = 0.85
-	var x := _r - 0.4 if _p.seed % 2 else _l + 0.4
+	var x := _r - 0.4 if _p.seed & 1 else _l + 0.4
 	for i in 7:
-		_detail.stamp(Props.get_kit("tire"), Transform3D(Basis(Vector3.UP, i * 0.7), Vector3(x + 0.02 * (i % 3), 0.05 + i * 0.11, 0.25)), 0.85)
+		_detail.stamp(Props.get_kit("tire"), Transform3D(Basis(Vector3.UP, i * 0.7), Vector3(x + 0.02 * posmod(i, 3), 0.05 + i * 0.11, 0.25)), 0.85)
 	_base.box(Vector3(_r - 1.4, 0.05, -2.2), Vector3(_r - 0.7, 0.95, -1.7), S.PLAIN, Color("a8322b"), F.GLOSS, Kit.BOTTOM)
 	_p.outdoor = {"kind": "repair"}
 
@@ -275,27 +276,28 @@ func _hardware() -> void:
 			_detail.stamp(Props.get_kit("bag"), Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.08, 0.08)), Vector3(_l + 0.45 + column * 0.68, 0.05 + i * 0.13, -0.6)), 0.6)
 	# Ống nhựa, thép cây dựng nghiêng vào vách.
 	for i in 12:
-		var x := _r - 0.25 - 0.05 * (i % 6)
-		var c: Color = [Color(0.75, 0.76, 0.76), Color(0.2, 0.45, 0.7), Color(0.45, 0.25, 0.16)][i / 4]
-		_detail.bar(Vector3(x, 0.05, 0.3 - 0.06 * (i / 6)), Vector3(x + 0.04, 2.75, -0.1), 0.035, c, F.GLOSS)
+		var x := _r - 0.25 - 0.05 * posmod(i, 6)
+		var c: Color = [Color(0.75, 0.76, 0.76), Color(0.2, 0.45, 0.7), Color(0.45, 0.25, 0.16)][i >> 2]
+		_detail.bar(Vector3(x, 0.05, 0.3 - 0.06 * (0 if i < 6 else 1)), Vector3(x + 0.04, 2.75, -0.1), 0.035, c, F.GLOSS)
 	_detail.ao = 0.85
 	for i in 8:
-		_detail.lathe([[0.13, 0.0], [0.13, 0.26], [0.0, 0.26]], 10, Transform3D(Basis(), Vector3(_l + 0.3 + (i % 4) * 0.3, 0.05 + (i / 4) * 0.27, 0.2)), S.PLAIN, GOODS[(i * 3 + _p.seed) % GOODS.size()], F.GLOSS)
+		_detail.lathe([[0.13, 0.0], [0.13, 0.26], [0.0, 0.26]], 10, Transform3D(Basis(), Vector3(_l + 0.3 + (i & 3) * 0.3, 0.05 + (i >> 2) * 0.27, 0.2)), S.PLAIN, GOODS[posmod(i * 3 + _p.seed, GOODS.size())], F.GLOSS)
 
 
 func _clothes() -> void:
-	for side: Array in [[_l + 0.45, 1.0], [_r - 0.45, -1.0]]:
-		_detail.bar(Vector3(side[0], 1.7, -0.3), Vector3(side[0], 1.7, -3.0), 0.03, Props.INOX, F.METAL)
+	var clothes: Array = _h.CLOTHES
+	for x: float in [_l + 0.45, _r - 0.45]:
+		_detail.bar(Vector3(x, 1.7, -0.3), Vector3(x, 1.7, -3.0), 0.03, Props.INOX, F.METAL)
 		for i in 20:
 			var z := -0.35 - i * 0.13
-			var c: Color = _h.CLOTHES[_rng.randi() % _h.CLOTHES.size()]
+			var c: Color = clothes[posmod(_rng.randi(), clothes.size())]
 			var long := _rng.randf_range(0.6, 1.1)
-			_detail.sheet(Vector3(side[0] - 0.2, 1.68 - long, z), Vector3(side[0] + 0.2, 1.68 - long, z), Vector3(side[0] + 0.16, 1.68, z), Vector3(side[0] - 0.16, 1.68, z), S.CANVAS, c, F.MATTE, 0.9)
+			_detail.sheet(Vector3(x - 0.2, 1.68 - long, z), Vector3(x + 0.2, 1.68 - long, z), Vector3(x + 0.16, 1.68, z), Vector3(x - 0.16, 1.68, z), S.CANVAS, c, F.MATTE, 0.9)
 	_shelf((_l + _r) / 2, -ROOM + 0.34, _r - _l - 1.6, 0.0, 2.2)
 	_detail.ao = 0.9
 	for i in 5:
 		var x := lerpf(_l + 0.3, _r - 0.3, i / 4.0)
-		var c: Color = _h.CLOTHES[(i * 3 + _p.seed) % _h.CLOTHES.size()]
+		var c: Color = clothes[posmod(i * 3 + _p.seed, clothes.size())]
 		_detail.sheet(Vector3(x - 0.2, _t - 1.05, -0.12), Vector3(x + 0.2, _t - 1.05, -0.12), Vector3(x + 0.17, _t - 0.35, -0.1), Vector3(x - 0.17, _t - 0.35, -0.1), S.CANVAS, c, F.MATTE, 0.8)
 
 
@@ -314,8 +316,8 @@ func _sign() -> float:
 	_h.pictures.picture(Vector3(x0, y, z + deep), Vector3(x1, y, z + deep), Vector3(x1, y + tall, z + deep + tilt), Vector3(x0, y + tall, z + deep + tilt), _p.sign.rect)
 	for x: float in [x0, x1]:
 		_detail.bar(Vector3(x, y, z + deep), Vector3(x, y + tall, z + deep + tilt), 0.035, Props.INOX, F.METAL)
-	for k: Array in [[y, 0.0], [y + tall, tilt]]:
-		_detail.bar(Vector3(x0, k[0], z + deep + k[1]), Vector3(x1, k[0], z + deep + k[1]), 0.035, Props.INOX, F.METAL)
+	for edge: Vector2 in [Vector2(y, z + deep), Vector2(y + tall, z + deep + tilt)]:
+		_detail.bar(Vector3(x0, edge.x, edge.y), Vector3(x1, edge.x, edge.y), 0.035, Props.INOX, F.METAL)
 	if balcony:
 		# Trần dưới ban công, để không thấy hộp biển lơ lửng.
 		_base.ao = 0.55
@@ -350,13 +352,13 @@ func _cover(out: float) -> void:
 		for i in stripes:
 			var x0 := lerpf(0.05, _w - 0.05, float(i) / stripes)
 			var x1 := lerpf(0.05, _w - 0.05, float(i + 1) / stripes)
-			var color := Color("ddd8ca") if _p.cover == "bat_soc" and i % 2 else c
+			var color := Color("ddd8ca") if _p.cover == "bat_soc" and i & 1 else c
 			# Bạt chùng ở giữa, nên chia hai đoạn.
 			var z := (from + to) / 2
 			var sag := (y0 + y1) / 2 - 0.05
 			_base.sheet(Vector3(x0, sag, z), Vector3(x1, sag, z), Vector3(x1, y1, from), Vector3(x0, y1, from), S.CANVAS, color, F.MATTE, 0.5)
 			_base.sheet(Vector3(x0, y0, to), Vector3(x1, y0, to), Vector3(x1, sag, z), Vector3(x0, sag, z), S.CANVAS, color, F.MATTE, 0.5)
-			var drop := valance + 0.04 * (i % 2)
+			var drop := valance + 0.04 * (i & 1)
 			_base.sheet(Vector3(x0, y0 - drop, to + 0.02), Vector3(x1, y0 - drop, to + 0.02), Vector3(x1, y0, to), Vector3(x0, y0, to), S.CANVAS, color.darkened(0.08), F.MATTE, 0.7)
 	_detail.bar(Vector3(0.05, y0, to), Vector3(_w - 0.05, y0, to), 0.035, Props.GREY, F.METAL)
 	for x: float in [0.08, _w - 0.08]:
@@ -368,7 +370,7 @@ func _blade() -> void:
 	if _p.floors < 2:
 		return
 	var y: float = _p.ground_height + 0.75
-	var x := _w - 0.12 if _p.seed % 2 else 0.12
+	var x := _w - 0.12 if _p.seed & 1 else 0.12
 	var near := 0.98 if _p.face in ["ban_cong", "ban_cong_go"] else 0.18
 	var w := 0.62
 	var h := 0.94

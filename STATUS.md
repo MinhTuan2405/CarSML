@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-04, V04-06, V04-07, V04-08, V04-09, V04-10, V04-11, V04-12, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-04, V04-06, V04-07, V04-08, V04-09, V04-10, V04-11, V04-12, V04-13, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
 
 ## Đã kiểm chứng
 
@@ -154,6 +154,9 @@ Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau 
 | Sập signal 11 của luồng trộn âm thanh (V02-09) | Giữ riêng luồng trộn 25 ms ở chỗ chép bảng bus, `manual_keys` và `route` | Trước: sập 3/3, backtrace trùng log cũ. Sau: 0 lần trong 4 lần chạy, 67 lần giữ ở `route` |
 | Nhiều luồng phụ cùng dựng lưới phố không làm hỏng bộ nhớ (V04-10) | Bài `kit-threads`, chạy với `kit.gd` cũ rồi mới | Mã cũ: sập signal 11 ở `_indices`. Mã mới: PASS, 1.200 lượt không bảng nào sai |
 | Mở và rời cảnh lái 200 lượt liền, lượt nào cũng rời lúc luồng phụ đang dựng (V04-10) | `scripts/test-open-leave.sh 200 1`, Godot headless, 2026-12-25, tải máy 18 tới 45 | PASS: không sập, log không có ERROR hay WARNING, 8 phút 23 giây |
+| Lần chạy đầu của phép tính không kiểu ở luồng phụ không làm game sập (V04-13) | Bài `first-run-threads`, chạy với cây mã cũ rồi mới, 2026-12-26 | Mã cũ: sập signal 11 cả 20 lần. Mã mới: PASS 5/5 |
+| Không còn phép tính tự ghi lại nào chạy ở luồng phụ (V04-13) | Bản Godot 4.8 vá để in ra các phép tính ấy, dựng hết cảnh của năm mạng đường | Mã cũ: 282 phép tính. Mã mới: 0. Lưới, vị trí, hình va chạm trùng mã cũ |
+| `menu-routes` 100 lượt liền, rồi mở và rời cảnh lái 200 lượt liền (V04-13) | `scripts/test.sh --only menu-routes` lặp 100 lần; `scripts/test-open-leave.sh 200 1`, Godot headless, một tiến trình một lúc, 2026-12-26, tải máy 8 tới 90 | PASS: không sập, log không có ERROR hay WARNING, 16 phút 48 giây và 7 phút 22 giây |
 | Thoát game không rò tài nguyên, Jolt không báo đầy chỗ | `scripts/build-all.sh` rà mọi log, có dòng ERROR, WARNING lạ thì FAIL | PASS lúc tải máy trên 80: dòng rò 34 -> 0, Jolt 0. 34 cảnh báo còn lại đều do ca âm, có `[MONG ĐỢI]` |
 | Thu âm không phụ thuộc tải máy | `tools/record_car_audio.sh`, cả `gearbox`, 5 lần liền lúc máy bận | PASS 10/10 ở tải 32-74; bản thu trùng từng byte với lúc máy rảnh |
 | `tools/shoot.sh`, `scripts/shoot-menus.sh`, `tools/record_car_audio.sh` báo lỗi khi thiếu kết quả, bị cắt, có lỗi script | `scripts/test-shoot.sh`, Godot giả; `tools/shoot.sh` thật 5 lần liền lúc máy bận | PASS; `body` 5/5 lần đủ ảnh ở tải 40-93, lần lâu nhất 162 giây kể cả chờ khóa GPU; cả 11 chế độ đủ ảnh |
@@ -485,7 +488,7 @@ Chưa có ca nhỏ: xe chạy vòng quanh khối phố nam quá 1500 giây ở `
 - Nhịp nháy 1,5 Hz và tốc độ gạt mưa là số ước, chưa đối chiếu được nguyên văn quy chuẩn.
 - Đường ướt mới có trong test: game chưa có tuyến nào ghi độ bám khác 1, chưa có trượt nước, chưa có hình mặt đường ướt.
 - Bánh xe không có khối lượng riêng theo phương đứng, nên không có rung bánh khi cán đường xấu. Mặt đường trong game phẳng tuyệt đối, chưa có gì để xóc.
-- **Lần sập signal 11 của `menu-trip_back`** (V05-02, 2026-12-25): đã tìm ra một lỗi hỏng bộ nhớ ở luồng dựng nhà và sửa ở V04-10. Lần sập đó không để lại core dump, nên việc nó do đúng lỗi này là suy ra từ chỗ hỏng, thời điểm và đối chứng. Các bản đã phát hành từ v0.3 còn lỗi. Gặp lại signal 11 ở luồng dựng cảnh thì giữ core dump.
+- **Hai lần sập signal 11 ở luồng dựng cảnh** (`menu-trip_back` ở V05-02, `menu-routes` 2026-12-26): log khớp với một lỗi của Godot 4.8 ở lần chạy đầu của phép tính không kiểu (issue godotengine/godot#124010), đã ép ra được và đã tránh ở V04-13. Không lần nào để lại core dump, nên việc chúng do đúng lỗi này là suy ra. Các bản đã phát hành từ v0.3 còn lỗi. Mã GDScript mới ở luồng phụ phải theo quy tắc khai kiểu trong CLAUDE.md. Gặp lại signal 11 ở luồng dựng cảnh thì giữ core dump.
 - `scripts/tests/run.py` thỉnh thoảng dừng với `ChildProcessError` khi chạy nhiều bài: Python tự thu tiến trình của đối tượng `Popen` đã bị bỏ, trước khi `os.wait4` kịp hỏi. Chạy lại thì qua. Cách sửa: giữ `child` trong `running`.
 - Biển báo (V03-04, đối chiếu lại ở V05-01): 15 trong 50 mã (thêm bốn mã ở V05-06) còn điều chưa đối chiếu hoặc game vẽ khác quy chuẩn (ghi ở `unverified` của từng mã trong `data/signs/signs.json`), chưa có người có chuyên môn xem lại. Màu đã
   so với bản màu của quy chuẩn; mã sRGB vẫn là số ước vì quy chuẩn chỉ gọi tên màu. Biển phụ cỡ đô thị ở 30 m thấy có biển nhưng chữ khó đọc ở 1080p. Cao tốc mẫu vẫn dùng biển cũ, chưa theo thư viện.

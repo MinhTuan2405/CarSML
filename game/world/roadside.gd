@@ -546,13 +546,15 @@ static func _hills(list: Array) -> ArrayMesh:
 		var m: Array = list[n]
 		var h: float = m[1]
 		var w: float = m[2]
+		var at: Vector3 = m[0]
+		var offset: Vector3 = m[3]
 		for z in GRID + 1:
 			for c in GRID + 1:
 				var u := Vector2(c, z) / GRID * 2.0 - Vector2.ONE
 				var p := Vector3(u.x * w, 0, u.y * w)
 				var dome := clampf(1.0 - pow(u.length(), 3.0), 0, 1)
-				p.y = h * dome * (0.78 + 0.45 * noise.get_noise_3dv(p * 1.6 + m[3])) - 3.0
-				st.add_vertex(p + m[0])
+				p.y = h * dome * (0.78 + 0.45 * noise.get_noise_3dv(p * 1.6 + offset)) - 3.0
+				st.add_vertex(p + at)
 		for z in GRID:
 			for c in GRID:
 				var o := n * (GRID + 1) * (GRID + 1) + z * (GRID + 1) + c

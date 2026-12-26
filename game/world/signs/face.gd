@@ -15,14 +15,15 @@ static func size_of(item: Dictionary, size: String) -> Vector2:
 	var sign := Library.sign_of(item.code)
 	var u := Library.unit(sign, size)
 	var fixed := Vector2(sign.dimensions.width, sign.dimensions.height) * u
-	match sign.get("layout", ""):
+	var layout: String = sign.get("layout", "")
+	match layout:
 		"expressway_start":
 			return Vector2(maxf(3.6, 0.2 + 1.2 + 0.33 + _widest(item.text, 0.33) + 0.33 + 0.7 + 0.2), _start_top(item) + 1.6)
 		"exit_distance":
 			var top := 0.2 + 1.5 + 0.4 + SignKit.text_width(item.text[0], 0.4) + 0.4 + SignKit.text_width(_km(item), 0.33) + 0.4
 			return Vector2(maxf(top, 0.2 + 1.5 + 0.4 + _widest(item.text.slice(1), 0.4) + 0.4), 1.4 + _exit_low(item))
 		"exit_direction":
-			return Vector2(0.4 + _widest(item.text, 0.4) + 1.35, 0.4 + 0.8 * item.text.size())
+			return Vector2(0.4 + _widest(item.text, 0.4) + 1.35, 0.4 + 0.8 * _count(item.text))
 		"exit_lane":
 			return Vector2(0.8 + _widest(item.text, 0.4), 1.2 + 1.0)
 		"name":
@@ -36,7 +37,8 @@ static func draw(kit: SignKit, item: Dictionary, size: String, min_kmh := 0.0) -
 	var u := Library.unit(sign, size)
 	var whole := size_of(item, size)
 	var ground := Library.color(sign.colors.ground)
-	if not sign.has("layout"):
+	var layout: String = sign.get("layout", "")
+	if layout == "":
 		var code: String = item.code
 		if sign.has("value"):
 			code += "/%d" % int(item.value)
@@ -44,7 +46,7 @@ static func draw(kit: SignKit, item: Dictionary, size: String, min_kmh := 0.0) -
 		return
 	var ink := Library.color(sign.colors.symbol)
 	kit.plate(_outline(sign.shape, whole, u), {}, 1.0, ground)
-	match sign.layout:
+	match layout:
 		"directions":
 			_frame(kit, whole, 0.1 * u, 0.2 * u, ink, ground)
 			_directions(kit, item, whole, u, ink, ground)
@@ -55,8 +57,9 @@ static func draw(kit: SignKit, item: Dictionary, size: String, min_kmh := 0.0) -
 			kit.text(item.text[0], 0, -cap * 0.65, cap, LIFT * 3, ink, ground, 0.5, whole.x - whole.y * 0.4)
 		"text", "length":
 			var border := Library.color(sign.colors.border)
-			_frame(kit, whole, 0.0 if sign.colors.ground == "white" else 0.1 * u, 0.2 * u, border, ground)
-			var arrows: bool = sign.layout == "length"
+			var behind: String = sign.colors.ground
+			_frame(kit, whole, 0.0 if behind == "white" else 0.1 * u, 0.2 * u, border, ground)
+			var arrows := layout == "length"
 			var cap := (2.2 if arrows else 2.8) * u
 			kit.text(item.extra_text, 0, -cap / 2, cap, LIFT * 3, ink, ground, 0.5, whole.x - (5.0 if arrows else 1.6) * u)
 			if arrows:
@@ -116,7 +119,8 @@ static func _outline(shape: String, size: Vector2, u: float) -> PackedVector2Arr
 ## Khoảng từ gốc của biển tới mép dưới và mép trên.
 static func reach_of(item: Dictionary, size: String) -> Vector2:
 	var s := size_of(item, size)
-	match Library.sign_of(item.code).shape:
+	var shape: String = Library.sign_of(item.code).shape
+	match shape:
 		"triangle_up":
 			return Vector2(s.y / 3, s.y * 2 / 3 - 0.5 * Library.unit(Library.sign_of(item.code), size))
 		"triangle_down":
@@ -142,31 +146,38 @@ static func _widest(lines: PackedStringArray, cap: float) -> float:
 	return w
 
 
+## Số dòng, đã khai kiểu: phép tính trên giá trị không kiểu ở luồng phụ có thể làm game sập (V04-13).
+static func _count(lines: PackedStringArray) -> int:
+	return lines.size()
+
+
 static func _km(item: Dictionary) -> String:
 	return "%d km" % int(item.km)
 
 
 static func _directions(kit: SignKit, item: Dictionary, size: Vector2, u: float, ink: Color, ground: Color) -> void:
 	const CAP := 2.0
+	var groups: Array = item.groups
 	var lines := 0
-	for g: Dictionary in item.groups:
-		lines += g.lines.size()
+	for g: Dictionary in groups:
+		lines += _count(g.lines)
 	# Mỗi dòng 3 z; phần còn lại chia đều cho lề của từng hướng. Nhiều dòng quá thì thu chữ.
-	var row := minf(3.0, 18.8 / (lines + 0.4 * item.groups.size()))
+	var row := minf(3.0, 18.8 / (lines + 0.4 * groups.size()))
 	var cap := CAP * row / 3.0
-	var pad: float = (19.4 - row * lines) / item.groups.size()
+	var pad := (19.4 - row * lines) / groups.size()
 	var top := 9.7
-	for i: int in item.groups.size():
-		var g: Dictionary = item.groups[i]
-		var high: float = pad + row * g.lines.size()
+	for i in groups.size():
+		var g: Dictionary = groups[i]
+		var high := pad + row * _count(g.lines)
 		if i > 0:
 			kit.rect(0, top * u, size.x - 0.6 * u, 0.4 * u, LIFT * 3, ink)
-		var on_right: bool = g.arrow in ["right", "up_right"]
+		var arrow_name: String = g.arrow
+		var on_right := arrow_name == "right" or arrow_name == "up_right"
 		var arrow := minf(4.4, high - 0.8)
 		var x := 12.6 if on_right else -12.6
-		kit.mark(g.arrow, x * u, (top - high / 2) * u, arrow * u, LIFT * 3, ink, ground)
+		kit.mark(arrow_name, x * u, (top - high / 2) * u, arrow * u, LIFT * 3, ink, ground)
 		var left := -14.6 if on_right else -9.4
-		for j: int in g.lines.size():
+		for j in _count(g.lines):
 			var base := top - pad / 2 - row * j - (row + cap) / 2
 			kit.text(g.lines[j], left * u, base * u, cap * u, LIFT * 3, ink, ground, 0.0, 24.0 * u)
 		top -= high
@@ -174,7 +185,7 @@ static func _directions(kit: SignKit, item: Dictionary, size: Vector2, u: float,
 
 ## Chiều cao ngăn trên của IE.452: các dòng cao 33 cm, dòng cuối 25 cm, cách nhau và cách mép bằng chiều cao chữ.
 static func _start_top(item: Dictionary) -> float:
-	return 0.33 + 0.66 * (item.text.size() - 1) + 0.5
+	return 0.33 + 0.66 * (_count(item.text) - 1) + 0.5
 
 
 static func _expressway_start(kit: SignKit, item: Dictionary, size: Vector2, min_kmh: float, ink: Color, ground: Color) -> void:
@@ -189,8 +200,9 @@ static func _expressway_start(kit: SignKit, item: Dictionary, size: Vector2, min
 	kit.text(item.number, box, y - 0.15, 0.3, LIFT * 4, black, yellow, 0.5, 1.05)
 	var center := (box + 0.6 + size.x / 2 - 0.9) / 2
 	var base := size.y / 2 - 0.33
-	for i: int in item.text.size():
-		var cap := 0.33 if i < item.text.size() - 1 else 0.25
+	var last := _count(item.text) - 1
+	for i in last + 1:
+		var cap := 0.33 if i < last else 0.25
 		base -= cap
 		kit.text(item.text[i], center, base, cap, LIFT * 3, ink, ground, 0.5)
 		base -= cap
@@ -212,7 +224,7 @@ static func _expressway_start(kit: SignKit, item: Dictionary, size: Vector2, min
 
 
 static func _exit_low(item: Dictionary) -> float:
-	return maxf(2.2, 0.4 + 0.8 * (item.text.size() - 1))
+	return maxf(2.2, 0.4 + 0.8 * (_count(item.text) - 1))
 
 
 static func _exit_distance(kit: SignKit, item: Dictionary, size: Vector2, ink: Color, ground: Color) -> void:
@@ -269,5 +281,5 @@ static func _exit_direction(kit: SignKit, item: Dictionary, size: Vector2, ink: 
 			p.reverse()
 		kit.sheet(PackedVector2Array(p), LIFT, ink)
 	kit.frame = frame
-	for i: int in item.text.size():
+	for i in _count(item.text):
 		kit.text(item.text[i], -size.x / 2 + 0.4, h - 0.8 - 0.8 * i, 0.4, LIFT * 3, ink, ground)

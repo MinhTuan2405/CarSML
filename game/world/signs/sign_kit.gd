@@ -67,14 +67,18 @@ func text(line: String, x: float, y: float, cap: float, z: float, ink: Color, gr
 	var box := Library.glyph_box()
 	var width := text_width(line, cap)
 	var squeeze := minf(1.0, limit / maxf(width, 1e-6))
+	var edge: float = box.edge
+	var drop: float = box.drop
+	var tall: float = box.height
 	var pen := x - width * squeeze * align
 	for c in line:
 		if c != " ":
 			var g := Library.tile("glyphs", c)
-			var left: float = pen - box.edge * cap * squeeze
-			var right: float = left + g.width * cap * squeeze
-			var low: float = y - box.drop * cap
-			var high: float = low + box.height * cap
+			var wide: float = g.width
+			var left := pen - edge * cap * squeeze
+			var right := left + wide * cap * squeeze
+			var low := y - drop * cap
+			var high := low + tall * cap
 			_quad(Vector3(left, low, z), Vector3(right, low, z), Vector3(right, high, z), Vector3(left, high, z), Vector3.BACK, g.rect, ink, ground, true)
 		pen += (_advance(c) + TRACKING) * cap * squeeze
 
@@ -83,11 +87,12 @@ func text(line: String, x: float, y: float, cap: float, z: float, ink: Color, gr
 ## `unit` đổi đơn vị của ô ảnh ra mét.
 func plate(outline: PackedVector2Array, face: Dictionary, unit: float, color := Color.WHITE) -> void:
 	const THICK := 0.02
+	var half: float = face.get("half", 1.0)
 	var uv := func(p: Vector2) -> Vector2:
 		if face.is_empty():
 			return _plain().position
 		var r: Rect2 = face.rect
-		return r.get_center() + Vector2(p.x, -p.y) / (face.half * unit) * r.size / 2
+		return r.get_center() + Vector2(p.x, -p.y) / (half * unit) * r.size / 2
 	var plain := _plain().position
 	var ink := Color(color, 1.0 if face.is_empty() else 0.0)
 	var n := outline.size()
@@ -99,7 +104,7 @@ func plate(outline: PackedVector2Array, face: Dictionary, unit: float, color := 
 			_corner(Vector3(outline[j].x, outline[j].y, -THICK), Vector3.FORWARD, plain, BACK, BACK, false)
 	for i in n:
 		var a := outline[i]
-		var b := outline[(i + 1) % n]
+		var b := outline[posmod(i + 1, n)]
 		var out := Vector3(b.y - a.y, a.x - b.x, 0).normalized()
 		_quad(Vector3(a.x, a.y, -THICK), Vector3(b.x, b.y, -THICK), Vector3(b.x, b.y, 0), Vector3(a.x, a.y, 0), out, _plain(), BACK, BACK, false)
 

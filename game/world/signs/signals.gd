@@ -228,8 +228,10 @@ static func _post_frame(spot: Transform3D) -> Transform3D:
 func _stop_post(to: Built, spot: Dictionary, group: Array) -> void:
 	var kit := to.kit
 	var at := _post_frame(spot.transform)
-	var middle: float = (spot.lanes.x + spot.lanes.y) / 2
-	var reach := clampf(absf(spot.x - middle), 1.8, MAX_ARM)
+	# Khai kiểu trước khi tính: phép tính không kiểu ở luồng phụ đã làm game sập đúng tại đây (V04-13).
+	var lanes: Vector2 = spot.lanes
+	var x: float = spot.x
+	var reach := clampf(absf(x - (lanes.x + lanes.y) / 2), 1.8, MAX_ARM)
 	var bulbs := Junction.add_signal(kit, at, reach, "")
 	_add(to, group[0], bulbs, at.basis.x)
 	_number(to, group[0], at * Vector3(0.126, 5.95, reach - 0.875), at.basis.x, Vector2(0.44, 0.36))

@@ -83,6 +83,9 @@ var _side := RIGHT
 var _seed := 0
 var _zone := "trung_tam"
 var _o := {}
+## Vài mục của `_o` đã khai kiểu, cho mã chạy ở luồng phụ.
+var _walk := 4.0
+var _view_end := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Khúc: {from, to, houses: [số thứ tự], poles: [số thứ tự], trees: {dáng: [Transform3D]}, pits: [Transform3D], drains: [[vị trí, có nắp cống]]}.
 var _chunks: Array[Dictionary] = []
@@ -137,6 +140,8 @@ func _set_up(points: PackedVector3Array, side: int, seed_value: int, zone: Strin
 			var was: Variant = _o[pair[0]]
 			_o[pair[0]] = _o[pair[1]]
 			_o[pair[1]] = was
+	_walk = _o.sidewalk
+	_view_end = _o.view_end
 	_points = points
 	_marks = PackedFloat32Array([0.0])
 	for i in range(1, points.size()):
@@ -194,7 +199,7 @@ func pieces() -> Array:
 func _area(c: Dictionary) -> Rect2:
 	var out := Rect2(_flat(frame(c.from).origin), Vector2.ZERO)
 	for at: Transform3D in [frame(c.from), frame((c.from + c.to) / 2), frame(c.to)]:
-		for z: float in [0.0, -_o.sidewalk - CORNER_DEPTH]:
+		for z: float in [0.0, -_walk - CORNER_DEPTH]:
 			out = out.expand(_flat(transform * at * Vector3(0, 0, z)))
 	return out
 
@@ -234,20 +239,23 @@ func _split() -> void:
 	for i in count:
 		_chunks.append({"from": _length * i / count, "to": _length * (i + 1) / count, "houses": [], "poles": [], "trees": {}, "pits": [], "drains": []})
 	for i in houses.size():
-		_chunk_at(houses[i].at + houses[i].width / 2).houses.append(i)
+		var at: float = houses[i].at
+		var width: float = houses[i].width
+		_chunk_at(at + width / 2).houses.append(i)
 
 
 ## Tìm chỗ trên dãy ứng với các điểm phải chừa; điểm ở phố khác thì bỏ.
 func _reserve() -> void:
 	for spot: Array in _o.keep_clear:
 		var best := Vector2(0.0, INF)
+		var at: Vector3 = spot[0]
 		for i in _points.size() - 1:
 			var ahead := _points[i + 1] - _points[i]
-			var along := clampf((spot[0] - _points[i]).dot(ahead) / ahead.length_squared(), 0.0, 1.0)
-			var away: float = ((_points[i] + ahead * along - spot[0]) * Vector3(1, 0, 1)).length()
+			var along := clampf((at - _points[i]).dot(ahead) / ahead.length_squared(), 0.0, 1.0)
+			var away := ((_points[i] + ahead * along - at) * Vector3(1, 0, 1)).length()
 			if away < best.y:
 				best = Vector2(_marks[i] + ahead.length() * along, away)
-		if best.y < _o.sidewalk:
+		if best.y < _walk:
 			_reserved.append(Vector2(best.x, spot[1]))
 			_taken.append(best.x)
 			if spot.size() > 2:
@@ -283,39 +291,39 @@ func make_chunk(i: int) -> Dictionary:
 	return {"steps": _steps(c, m), "prints": prints}
 
 
-func _build_house(h: Dictionary, m: Dictionary) -> void:
+func _build_house(plan_of_house: Dictionary, m: Dictionary) -> void:
+	var h := HousePlan.Typed.new(plan_of_house)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([_seed, "nha", h.at])
-	var middle: float = h.at + h.width / 2
-	var at := frame(middle).translated_local(Vector3(-h.width / 2, CURB, -_o.sidewalk - h.setback))
+	var middle := h.at + h.width / 2
+	var at := frame(middle).translated_local(Vector3(-h.width / 2, CURB, -_walk - h.setback))
 	var numbers := Materials.signs("number")
-	var made := House.new(h, h.corner, numbers[(int(h.number) - 1) % numbers.size()])
+	var made := House.new(h, h.corner, numbers[posmod(h.number - 1, numbers.size())])
 	m.base.stamp(made.base, at)
 	m.detail.stamp(made.detail, at)
 	m.pictures.stamp(made.pictures, at)
 	m.leaves.stamp(made.leaves, at)
-	var tall: float = h.ground_height + (h.floors - 1) * h.floor_height
+	var tall := h.tall()
 	m.solids.append(Solids.box(at, Vector3(h.width / 2, tall / 2, -h.depth / 2), Vector3(h.width, tall, h.depth)))
 	_house_wires(h, m.wires, rng)
 	_furnish(h, m, rng)
 
 
 ## Đồ trên vỉa hè trước một nhà: bàn ghế của quán, xe máy, thùng rác, chậu cây.
-func _furnish(h: Dictionary, c: Dictionary, rng: RandomNumberGenerator) -> void:
+func _furnish(h: HousePlan.Typed, c: Dictionary, rng: RandomNumberGenerator) -> void:
 	var from := maxf(h.at, 1.5)
 	var to := minf(h.at + h.width, _length - 1.5)
 	if to - from < 2.0:
 		return
-	var walk: float = _o.sidewalk
 	var ground := func(s: float, z: float, turn := 0.0) -> Transform3D: return frame(s) * Transform3D(Basis(Vector3.UP, turn), Vector3(0, CURB, z))
-	var outdoor: Dictionary = h.get("outdoor", {})
+	var outdoor := h.outdoor
 	var bikes_from := from + 0.4
 	if outdoor.has("color") and rng.randf() < 0.85:
 		# Bàn ghế thấp chiếm một nửa mặt tiền.
 		var half := from + (to - from) * 0.55
 		var s := from + 0.75
 		while s < half:
-			var at: Transform3D = ground.call(s, -walk + 1.35)
+			var at: Transform3D = ground.call(s, -_walk + 1.35)
 			c.detail.stamp(Props.get_kit("table"), at)
 			for i in 4:
 				var a := TAU * i / 4 + rng.randf_range(-0.35, 0.35)
@@ -335,10 +343,10 @@ func _furnish(h: Dictionary, c: Dictionary, rng: RandomNumberGenerator) -> void:
 			c.solids.append(Solids.box(at, Vector3(0, 0.52, 0), Props.BIN))
 	if h.shop == "" or h.shop == "ca_phe":
 		for i in rng.randi_range(0, 3):
-			var at: Transform3D = ground.call(from + 0.3 + (0.45 * i if rng.randf() < 0.7 else (to - from - 0.6)), -walk + 0.35)
+			var at: Transform3D = ground.call(from + 0.3 + (0.45 * i if rng.randf() < 0.7 else (to - from - 0.6)), -_walk + 0.35)
 			var size := rng.randf_range(0.7, 1.2)
-			c.detail.stamp(Props.get_kit("pot", rng.randi() % 5), at.scaled_local(Vector3.ONE * 1.5))
-			Props.plant(c.leaves, at.origin + Vector3.UP * 0.35, size, rng.randi() % 2, rng.randf() * TAU, Color.WHITE.darkened(rng.randf() * 0.3))
+			c.detail.stamp(Props.get_kit("pot", posmod(rng.randi(), 5)), at.scaled_local(Vector3.ONE * 1.5))
+			Props.plant(c.leaves, at.origin + Vector3.UP * 0.35, size, posmod(rng.randi(), 2), rng.randf() * TAU, Color.WHITE.darkened(rng.randf() * 0.3))
 
 
 func _free_spot(from: float, to: float, rng: RandomNumberGenerator) -> float:
@@ -352,7 +360,7 @@ func _free_spot(from: float, to: float, rng: RandomNumberGenerator) -> float:
 ## Một hàng xe máy đỗ chéo, đuôi quay ra đường.
 func _park(from: float, to: float, c: Dictionary, rng: RandomNumberGenerator) -> void:
 	var slant := rng.randf_range(-0.35, 0.35)
-	var z: float = -_o.sidewalk + 1.75
+	var z := -_walk + 1.75
 	var s := from + 0.2
 	var first := s
 	var last := -1.0
@@ -362,7 +370,7 @@ func _park(from: float, to: float, c: Dictionary, rng: RandomNumberGenerator) ->
 			var kind := 1 if rng.randf() < 0.55 else 0
 			var tilt := Basis(Vector3.UP, slant + rng.randf_range(-0.12, 0.12)) * Basis(Vector3.BACK, 0.13)
 			c.bikes[kind].append(frame(s) * Transform3D(tilt, Vector3(0, CURB, z + rng.randf_range(-0.12, 0.12))))
-			c.paints[kind].append(Motorbike.PAINTS[rng.randi() % Motorbike.PAINTS.size()])
+			c.paints[kind].append(Motorbike.PAINTS[posmod(rng.randi(), Motorbike.PAINTS.size())])
 			last = s
 		s += rng.randf_range(0.62, 0.8)
 	if last > 0.0:
@@ -371,13 +379,13 @@ func _park(from: float, to: float, c: Dictionary, rng: RandomNumberGenerator) ->
 
 func _sidewalk(c: Dictionary, m: Dictionary) -> void:
 	var to: float = c.to
-	add_curb(m.base, _slice(c.from, to), _o.sidewalk + 0.3)
+	add_curb(m.base, _slice(c.from, to), _walk + 0.3)
 	var s: float = c.from
 	while s < to - 0.1:
 		var stop := minf(to, _next_mark(s))
 		var long := stop - s
 		# Mặt bó vỉa vát nghiêng: bánh trèo lên được khi chạy chậm, không vấp như gặp tường.
-		var profile := [Vector2(0.0, 0.0), Vector2(-0.1, CURB), Vector2(-_o.sidewalk - 0.3, CURB), Vector2(-_o.sidewalk - 0.3, -0.4), Vector2(0.0, -0.4)]
+		var profile := [Vector2(0.0, 0.0), Vector2(-0.1, CURB), Vector2(-_walk - 0.3, CURB), Vector2(-_walk - 0.3, -0.4), Vector2(0.0, -0.4)]
 		var corners := PackedVector3Array()
 		for p: Vector2 in profile:
 			corners.append(Vector3(0, p.y, p.x))
@@ -385,9 +393,10 @@ func _sidewalk(c: Dictionary, m: Dictionary) -> void:
 		m.solids.append([corners, frame(s + 0.001)])
 		s = stop
 	for d: Array in c.drains:
-		m.detail.stamp(Props.get_kit("drain"), frame(d[0]).translated_local(Vector3(0, 0.004, 0.2)))
+		var at: float = d[0]
+		m.detail.stamp(Props.get_kit("drain"), frame(at).translated_local(Vector3(0, 0.004, 0.2)))
 		if d[1]:
-			m.detail.stamp(Props.get_kit("manhole"), frame(d[0] + 2.0).translated_local(Vector3(0, CURB, -_o.sidewalk + 0.75)))
+			m.detail.stamp(Props.get_kit("manhole"), frame(at + 2.0).translated_local(Vector3(0, CURB, -_walk + 0.75)))
 
 
 func _plan_drains() -> void:
@@ -461,7 +470,7 @@ func _plan_poles() -> void:
 	for i in count + 1:
 		var s := clampf(first + (last - first) * i / count, 2.0, _length - 2.0)
 		# Chỗ đã chừa cho biển báo thì cột lùi sang chỗ trống kế tiếp.
-		var step := 1.0 if i <= count / 2 else -1.0
+		var step := 1.0 if i <= count >> 1 else -1.0
 		while s > 3.0 and s < _length - 3.0 and (_taken.any(func(t: float) -> bool: return absf(t - s) < 0.8) or _reserved.any(func(r: Vector2) -> bool: return absf(r.x - s) < 1.3)):
 			s += step
 		var at := frame(s).translated_local(Vector3(0, CURB, -POLE_LINE))
@@ -484,25 +493,30 @@ static func _seeded(value: int) -> RandomNumberGenerator:
 ## Cột thứ `n` và dây từ nó tới cột kế tiếp.
 func _build_pole(n: int, m: Dictionary) -> void:
 	var pole := _pole_plan[n]
-	Poles.add_pole(m.base, m.detail, m.pictures, m.wires, pole.at, _seeded(pole.seed), _o.lamps)
+	var seed_value: int = pole.seed
+	Poles.add_pole(m.base, m.detail, m.pictures, m.wires, pole.at, _seeded(seed_value), _o.lamps)
 	m.solids.append(Solids.pole(Poles.FOOT, Poles.HEIGHT, pole.at))
 	if n + 1 < _sockets.size():
-		Poles.link(m.wires, _sockets[n], _sockets[n + 1], _seeded(pole.seed + 1), m.detail)
+		Poles.link(m.wires, _sockets[n], _sockets[n + 1], _seeded(seed_value + 1), m.detail)
 
 
 ## Dây vào nhà: mỗi nhà hai sợi từ cột gần nhất.
-func _house_wires(h: Dictionary, wires: Kit, rng: RandomNumberGenerator) -> void:
+func _house_wires(h: HousePlan.Typed, wires: Kit, rng: RandomNumberGenerator) -> void:
 	if _sockets.is_empty():
 		return
 	var nearest := 0
+	var least := INF
 	var place := frame(clampf(h.at + h.width / 2, 0.0, _length)).origin
 	for i in _sockets.size():
-		if _sockets[i].telecom[0].distance_to(place) < _sockets[nearest].telecom[0].distance_to(place):
+		var first: Vector3 = _sockets[i].telecom[0]
+		var away := first.distance_to(place)
+		if away < least:
+			least = away
 			nearest = i
-	var wall := frame(h.at + h.width / 2).translated_local(Vector3(0, CURB, -_o.sidewalk - h.setback + 0.03))
+	var wall := frame(h.at + h.width / 2).translated_local(Vector3(0, CURB, -_walk - h.setback + 0.03))
 	for n in 2:
 		var end := wall * Vector3(rng.randf_range(-0.4, 0.4) * h.width, minf(h.ground_height + rng.randf_range(0.2, 1.6), 5.6), 0.0)
-		var from: Vector3 = _sockets[nearest].telecom[rng.randi() % Poles.TELECOM]
+		var from: Vector3 = _sockets[nearest].telecom[posmod(rng.randi(), Poles.TELECOM)]
 		Poles.add_span(wires, from, end, rng.randf_range(0.2, 0.7), 0.007, 0.05, n)
 
 
@@ -521,7 +535,7 @@ func _plan_trees() -> void:
 		# Tán ngả ra đường, không đâm vào nhà.
 		var turn := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6))
 		# Mỗi khúc một dáng cây: thêm dáng thứ hai là thêm cả loạt lệnh vẽ, mà ba cây liền nhau khác cỡ và xoay khác nhau rồi.
-		var kind: int = (_index_at(s) + _seed) % Trees.KINDS
+		var kind := posmod(_index_at(s) + _seed, Trees.KINDS)
 		c.trees.get_or_add(kind, []).append(at * Transform3D(turn.scaled(Vector3(scale, scale * _rng.randf_range(0.95, 1.1), scale)), Vector3.ZERO))
 		_taken.append(s)
 		s += TREE_SPACING + _rng.randf_range(-1.2, 1.6)
@@ -550,26 +564,30 @@ static func _mesh(root: Node3D, mesh: Mesh, node_name: String) -> MeshInstance3D
 ## Các bước gắn một khúc vào cảnh, mỗi bước nhẹ. Lưới đã chuyển sang dạng của Godot ngay ở luồng đang chạy.
 func _steps(c: Dictionary, m: Dictionary) -> Array:
 	const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var far_end: float = _o.view_end
+	var far_end := _view_end
 	var base: ArrayMesh = m.base.commit(Materials.surface())
 	var solids: Array = m.solids
+	var pictures: Kit = m.pictures
+	var lines: Kit = m.wires
 	var out := [
 		func(root: Node3D) -> void: Lod.give(_mesh(root, base, "Base"), far_end),
 		func(root: Node3D) -> void: Solids.body(root, solids, Layers.SOLID),
 	]
-	if not m.pictures.is_empty():
-		var signs: ArrayMesh = m.pictures.commit(Materials.sign_board())
+	if not pictures.is_empty():
+		var signs := pictures.commit(Materials.sign_board())
 		out.append(func(root: Node3D) -> void: Lod.give(_mesh(root, signs, "Signs"), SIGN_END if far_end > 0.0 else 0.0).cast_shadow = OFF)
-	if not m.wires.is_empty():
-		var wires: ArrayMesh = m.wires.commit(Materials.wire())
+	if not lines.is_empty():
+		var wires := lines.commit(Materials.wire())
 		out.append(func(root: Node3D) -> void: Lod.give(_mesh(root, wires, "Wires"), WIRE_END).cast_shadow = OFF)
 	for part: String in ["detail", "leaves"]:
-		if not m[part].is_empty():
-			var mesh: ArrayMesh = m[part].commit(Materials.surface() if part == "detail" else Materials.foliage())
+		var kit: Kit = m[part]
+		if not kit.is_empty():
+			var mesh := kit.commit(Materials.surface() if part == "detail" else Materials.foliage())
 			out.append(func(root: Node3D) -> void: Lod.give(_mesh(root, mesh, part.capitalize()), DETAIL_END, Lod.NEAR).layers = Layers.DETAIL)
 	for kind in 2:
-		if not m.bikes[kind].is_empty():
-			out.append(_show_bikes.bind(kind, m.bikes[kind], m.paints[kind]))
+		var bikes: Array = m.bikes[kind]
+		if not bikes.is_empty():
+			out.append(_show_bikes.bind(kind, bikes, m.paints[kind]))
 	for kind: int in c.trees:
 		out.append(_show_trees.bind(kind, c.trees[kind]))
 	return out
@@ -609,7 +627,7 @@ func _show_trees(root: Node3D, kind: int, places: Array) -> void:
 	Lod.give(mirror, TREE_NEAR, Lod.NEAR)
 	var far := scatter(root, meshes[1], places)
 	far.cast_shadow = OFF
-	Lod.give(far, minf(TREE_END, _o.view_end) if _o.view_end > 0.0 else TREE_END, Lod.FAR, TREE_NEAR)
+	Lod.give(far, minf(TREE_END, _view_end) if _view_end > 0.0 else TREE_END, Lod.FAR, TREE_NEAR)
 	# Bóng của cây xa, và của mọi cây trong gương.
 	for layer: int in [Layers.DETAIL, Layers.MIRROR_ONLY]:
 		var solid := scatter(root, meshes[2], places)

@@ -36,7 +36,11 @@ static func color(name: String) -> Color:
 ## Một đơn vị kích thước của biển dài bao nhiêu mét, với cỡ `size` ("cao_toc", "duong_doi", "thong_thuong", "do_thi").
 static func unit(sign: Dictionary, size: String) -> float:
 	var d: Dictionary = sign.dimensions
-	return 0.01 if d.unit == "cm" else data().z_mm[d.table][size] / 1000.0
+	var measure: String = d.unit
+	if measure == "cm":
+		return 0.01
+	var millimetres: float = data().z_mm[d.table][size]
+	return millimetres / 1000.0
 
 
 ## `kind`: faces, marks, glyphs. Ô có `rect` (Rect2) và `half`, hoặc `width`, `advance` với chữ.
@@ -46,10 +50,11 @@ static func tile(kind: String, name: String) -> Dictionary:
 		for k: String in ["faces", "marks", "glyphs"]:
 			for t: Dictionary in _atlas[k].values():
 				t.rect = Rect2(t.rect[0], t.rect[1], t.rect[2], t.rect[3])
-	if kind == "glyphs" and not _atlas.glyphs.has(name):
+	var cells: Dictionary = _atlas[kind]
+	if kind == "glyphs" and not cells.has(name):
 		push_warning("Biển báo: tấm ảnh thiếu chữ '%s'" % name)
 		name = "?"
-	return _atlas[kind][name]
+	return cells[name]
 
 
 static func glyph_box() -> Dictionary:
@@ -58,8 +63,9 @@ static func glyph_box() -> Dictionary:
 
 
 static func material() -> ShaderMaterial:
-	if not _material:
-		_material = ShaderMaterial.new()
-		_material.shader = load("res://world/signs/sign.gdshader")
-		_material.set_shader_parameter("atlas", load("res://world/signs/tex/atlas.png"))
+	if _material:
+		return _material
+	_material = ShaderMaterial.new()
+	_material.shader = load("res://world/signs/sign.gdshader")
+	_material.set_shader_parameter("atlas", load("res://world/signs/tex/atlas.png"))
 	return _material
