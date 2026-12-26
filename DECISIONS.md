@@ -751,6 +751,7 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Sửa hai chỗ của bộ kiểm dài, không nới ngưỡng nào**: người chơi giả dừng lố vài phân ở vạch rồi vượt đèn đỏ (hai lượt "chạm người chơi" là lỗi của nó); xe tới gần vạch mới đổi hướng thì không còn tính là "muốn đi hướng cũ".
 - **Xe không được thả vào làn ngay trước người đang qua đường** (`has_room`): chỗ chắn của người bị bỏ qua khi xe "không còn dừng kịp", mà xe vừa hiện ra thì luôn không kịp.
 - **Ở Giờ cao điểm và Ùn tắc, giới hạn 25 phút tính cho từng làn**, không cho cả chuyến: một chuyến dò được ở Giờ cao điểm (seed 10) sau 25 phút vẫn trên đường vì 7 phút trong hàng ở `pho_vong_nam` rồi 9 phút ở `ngang_2_nam`, và vẫn nhích đều. Giới hạn 240 giây đứng một chỗ (`STUCK`) giữ nguyên ở mọi mức.
+- **Đo FPS cả tuyến mà chưa tới đích thì báo hỏng**: trước đó phép đo tự dừng ở 900 giây, nên lượt Giờ cao điểm thiếu phần cao tốc mà vẫn ra số. Ùn tắc cần khoảng 1390 giây.
 - **Mức đồ họa Thấp và Vừa chỉ bớt hình, không bớt xe**: vẽ nhiều nhất 90 và 180 xe gần nhất, không bao giờ bỏ xe gần hơn 200 m. Số xe chạy trên đường luôn đúng mức mật độ.
 - **Mức mật độ lưu cùng cài đặt và cùng chuyến đi**; mở lại chuyến thì cài đặt theo chuyến, như hộp số. Mục mới của file lưu không bắt buộc nên không tăng `VERSION`.
 

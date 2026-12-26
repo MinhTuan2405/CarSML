@@ -1,6 +1,6 @@
 # Trạng thái
 
-Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-25, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-04, V04-06, V04-07, V04-08, V04-09, V04-10, V04-11, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
+Chỉ ghi điều đã thử thật. Cập nhật lần cuối: 2026-12-26, sau V01-07 tới V01-12, V01-14, V01-16, V02-01 tới V02-10, V03-01, V03-02, V03-03, V03-04, V03-05, V03-06, V03-07, V04-01, V04-02, V04-03a, V04-03, V04-04, V04-06, V04-07, V04-08, V04-09, V04-10, V04-11, V05-01, V05-02, V05-06, V06-01, V06-04, V09-03.
 
 ## Đã kiểm chứng
 
@@ -323,6 +323,23 @@ Có người đi bộ (V04-03: 90 ô tô, 130 xe máy, 150 người), 2026-12-25
 
 **Mức Cao vẫn trên 60 FPS trung bình ở mọi lượt.** Người lấy khoảng 0,7 ms mỗi khung ở phố. Khung trên 33 ms: 0 / 4 / 2 khi có người, 0 / 1 / 0 khi không. Chưa đo lại trên RTX 3060.
 
+Từng mức mật độ (V04-04), 2026-12-26, bản có V04-09 và người đi bộ, **card RTX 3090** (driver 620.73.04), `scripts/benchmark.sh 1 --small-window --whole-route --quality <mức> --density <mức>`: 1080p, ba gương bật,
+tài xế máy lái **hết tuyến**, ba lượt mỗi mức, xen kẽ theo vòng, mỗi lúc một tiến trình. Không so thẳng được với các bảng RTX 3060. Thời gian giao thông là ms trung bình mỗi khung ở luồng chính, số giữa của ba lượt:
+
+| Mức | FPS trung bình | 1% thấp | Khung dài nhất (ms) | Khung trên 33 ms | Quãng 500 m chậm nhất (FPS) | Xe trên mạng, vẽ nhiều nhất | Lõi, đặt hình (ms) | Tải máy trước/sau từng lượt |
+|---|---|---|---|---|---|---|---|---|
+| Cao, Vắng | 160,6 / 160,4 / 103,9 / 160,4 | 104,0 / 105,3 / 47,2 / 105,2 | 16,1 / 16,3 / 56,0 / 15,7 | 0 / 0 / 5 / 0 | 132,3 / 131,4 / 64,3 / 131,9 | 64, 48 | 0,18, 0,17 | 1/2 ; 2/1 ; 1/44 ; 1/1 |
+| Cao, Thưa | 145,5 / 144,5 / 143,7 | 90,8 / 91,5 / 87,9 | 15,9 / 16,5 / 17,8 | 0 / 0 / 0 | 117,1 / 116,9 / 116,2 | 164, 106 | 0,27, 0,26 | 2/1 ; 1/2 ; 1/1 |
+| Cao, Bình thường | 132,6 / 129,6 / 106,7 | 75,9 / 73,0 / 51,7 | 19,3 / 18,3 / 32,7 | 0 / 0 / 0 | 98,1 / 94,3 / 71,6 | 328, 237 | 0,35, 0,39 | 1/1 ; 1/1 ; 2/3 |
+| Cao, Đông | 100,2 / 98,4 / 85,4 | 55,1 / 54,1 / 26,3 | 22,0 / 23,0 / 58,6 | 0 / 0 / 362 | 72,2 / 70,0 / 59,3 | 504, 370 | 0,51, 0,62 | 1/2 ; 1/2 ; 3/3 |
+| Cao, Giờ cao điểm | 85,6 / 80,5 / 81,6 | 48,6 / 38,1 / 45,8 | 27,4 / 35,5 / 27,9 | 0 / 6 / 0 | 63,6 / 59,0 / 60,5 | 693, 540 | 0,68, 0,91 | 1/2 ; 3/2 ; 1/1 |
+| Cao, Ùn tắc | 69,4 / 67,3 / 70,4 | 37,4 / 34,5 / 37,9 | 32,9 / 40,5 / 39,2 | 0 / 7 / 3 | 51,4 / 46,5 / 50,3 | 998, 715 | 0,92, 1,23 | 2/3 ; 2/1 ; 1/1 |
+| Vừa, Đông | 111,4 / 109,5 / 100,5 | 58,7 / 57,4 / 47,0 | 25,3 / 23,2 / 32,9 | 0 / 0 / 0 | 78,2 / 76,7 / 73,0 | 504, 182 | 0,53, 0,5 | 2/1 ; 1/2 ; 43/2 |
+| Thấp, Đông | 142,9 / 135,7 / 132,9 | 69,9 / 62,9 / 61,4 | 18,4 / 22,7 / 20,1 | 0 / 0 / 0 | 91,9 / 87,3 / 86,4 | 504, 161 | 0,49, 0,38 | 1/1 ; 2/2 ; 2/3 |
+
+**Mọi mức đều từ 60 FPS trung bình trở lên ở mọi lượt**, kể cả Ùn tắc; mức Cao ở Bình thường đạt mốc 60. Riêng quãng phố thì có lúc dưới 60: Ùn tắc 46-51, Giờ cao điểm 59-64, Đông 59 ở một lượt. 1% thấp dưới 60 từ mức Đông trở lên.
+Vòng 3 chậm hơn hai vòng đầu ở nhiều mức; lúc đó có việc khác trên server (tải lên 44 ngay sau lượt 3 của Vắng, nên mức này có thêm lượt 4). Không xóa lượt nào. Chưa đo ở RTX 3060 và RTX 3050 Laptop.
+
 Ngã tư đô thị mẫu (V03-01), `scripts/benchmark.sh 3 --small-window --town`: 1080p mức Cao, ghế lái, xe đứng ở vạch dừng, ba gương bật. Đạt mốc 60 FPS trung bình cả ba lần:
 
 | Lần | Trung bình | 1% thấp | Thấp nhất | Tải CPU trước, sau khi đo (32 luồng) |
@@ -404,6 +421,7 @@ Máy không vẽ được: chạy `CarSML-an-toan.bat` cạnh exe. Không muốn
 - Tiếng xi nhan, còi, gạt mưa nghe có giống thật không: mới kiểm số lần phát.
 - Tiếng hộp số (vào số, rít, máy chết): chưa ai nghe bằng tai. Mới đo lúc máy không tải, chưa đo có bị tiếng máy át ở vòng tua cao không.
 - FPS trên máy có màn hình thật.
+- FPS theo mức mật độ trên RTX 3060, RTX 3050 Laptop: chỉ có số của RTX 3090. Ùn tắc trên card yếu hơn có thể dưới 60.
 - Chạy trên Windows thật, gồm cả toàn màn hình không viền, thanh taskbar và cảnh báo SmartScreen khi game tự cập nhật.
 - Tự cập nhật từ GitHub trên Windows thật (kho chứng chỉ của Windows, SmartScreen). Trong Wine đã thử được, xem bảng trên.
 - FPS trên card tích hợp và RTX 3050 Laptop. Mức Thấp nhắm 720p 30 FPS trên card tích hợp: đó là mục tiêu thiết kế, chưa đo. Mức này vẫn còn 2,4 tới 3,5 triệu tam giác một khung.
