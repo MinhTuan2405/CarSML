@@ -5,8 +5,8 @@
 //!
 //! V04-04: có người chơi lái dọc mạng thì xe chỉ hiện ra, biến mất ở chỗ khuất, và mọi điều trên đúng ở cả ba vùng.
 //!
-//! Hai phần. `mod long` là bài bắt buộc: 30 phút ở mức mật độ mặc định và ở Giờ cao điểm. `deep` chạy tay bằng `scripts/test-deep.sh
-//! traffic`: nhiều seed, nhiều mật độ. Thêm loại xe, người đi bộ hay mức mật độ thì thêm dòng vào `DEEP`; chỉ thêm vào `long!` khi một dòng Xong khi đòi.
+//! Hai phần. `mod long` là bài bắt buộc: 30 phút ở mức mật độ mặc định. `deep` chạy tay bằng `scripts/test-deep.sh
+//! traffic`: nhiều seed, nhiều mật độ, đủ sáu mức của game. Thêm loại xe, người đi bộ hay mức mật độ thì thêm dòng vào `DEEP`; chỉ thêm vào `long!` khi một dòng Xong khi đòi.
 
 mod traffic_common;
 
@@ -322,12 +322,6 @@ mod long {
     #[test]
     fn playing_route_at_the_usual_level() {
         drive_among(30.0, HNHP, 1, &density().default);
-    }
-
-    /// Mức đông nhất người chơi chọn được, trừ Ùn tắc (mức ấy ở tầng sâu).
-    #[test]
-    fn playing_route_at_rush_hour() {
-        drive_among(30.0, HNHP, 1, "cao_diem");
     }
 
     // Hai mạng thử không nằm trong game nên không khai mật độ; số xe chọn `[ước]` để phố của chúng đông ngang tuyến đang chơi. Chúng có thứ tuyến kia

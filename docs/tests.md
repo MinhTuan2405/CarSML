@@ -28,11 +28,11 @@ Tên như trong `scripts/tests/godot.txt`; chạy riêng một bài: `scripts/te
 | Bài | Giây thật | Giây CPU | CPU trước | Loại | Bảo vệ | Quyết định |
 |---|---|---|---|---|---|---|
 | `smoke-linux` | 2 | 1 | 1 | yêu cầu | V01-01 "một hàm Rust chạy được trong Godot trên Linux"; mỗi hàm của cầu nối một dòng kiểm | Giữ; chạy cả ở tầng nhanh |
-| `drive-hnhp_traffic` | 118 | 119 | 93 | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm xe nào; V04-03: phố có người trên vỉa hè và qua đường, không chạm ai; không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03; V04-04 "không thấy xe xuất hiện hoặc biến mất trước người chơi", ở mức Đông | Giữ, dài vì phải đi hết tuyến; V04-04 đòi mức Đông nên có 500 xe thay vì 220 và chuyến đi mất 14 phút thay vì 9. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
-| `drive-hnhp_guide` | 64 | 68 | 63 | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive`. Bớt ít: 62 xuống 55 giây CPU khi chạy riêng. Tài xế nhìn xe và người (V04-03), nên cùng seed thì cùng thời gian |
+| `drive-hnhp_traffic` | 105 | 119 | 93 | yêu cầu | V04-01, V04-02, V03-04: lái hết tuyến giữa dòng xe, không chạm xe nào; V04-03: phố có người trên vỉa hè và qua đường, không chạm ai; không vượt đỏ, xe máy không vào cao tốc, thân xe không quẹt vật ven đường; V03-03; V04-04 "không thấy xe xuất hiện hoặc biến mất trước người chơi" | Giữ, dài vì phải đi hết tuyến. Chạy ở mức mặc định Bình thường (V04-12): không dòng **Xong khi** nào đòi đông hơn, và mức Đông tốn 225 giây CPU. Các mức đông hơn: lõi ở tầng sâu, đổi mức trong cảnh ở `hnhp_queue`. Không gộp với `hnhp_drive`: ở đây tài xế nhường xe nên không đo được đường trống |
+| `drive-hnhp_guide` | 52 | 67 | 63 | yêu cầu | V03-05 "rẽ sai thì GPS dẫn lại được đến đích" trên tuyến thật; thời gian tìm đường | Rút ngắn: về lại tuyến 400 m thì nhảy tới 400 m cuối, vì đoạn cao tốc ở giữa là của `hnhp_drive`. Bớt ít: 62 xuống 55 giây CPU khi chạy riêng. Tài xế nhìn xe và người (V04-03), nên cùng seed thì cùng thời gian. Mức Thưa (V04-12): bài này kiểm đường GPS tìm, không đòi đường đông; ở mức Bình thường tốn 138 giây CPU |
 | `drive-hnhp_drive` | 48 | 48 | 45 | yêu cầu | V03-03 "lái được từ bãi đỗ đến lối ra": đúng làn, dừng đèn đỏ, không vấp, không rời đường | Giữ, dài vì phải đi hết tuyến |
 | `drive-hnhp_queue` | 69 | 79 | 47 | yêu cầu | V04-01 dừng đèn đỏ ở cả ba ngã tư, hình đúng chỗ lõi nói; húc xe đang đứng thì không xuyên; V04-03: hình người đúng chỗ, chân không trượt, người ở gần có thân va chạm, tài xế máy chờ người còn trên vạch lúc đèn sang xanh, tài xế không nhìn (ca âm) thì chạm và game ghi sự kiện; V04-04 đổi mức mật độ mười lần không dựng thừa hình | Gộp `hnhp_hit` vào cuối, dùng chung cảnh. Dài vì phải nhìn hai chu kỳ đèn |
-| `drive-hnhp_trip` | 40 | 70 | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần |
+| `drive-hnhp_trip` | 49 | 111 | 74 | yêu cầu | V03-07 "thoát giữa đường, mở lại đúng vị trí và trạng thái xe" trong phố, trong ô đỗ, trên cao tốc; V03-06 mở lại giữa tuyến chỉ dựng đoạn quanh xe | Gộp `stream_trip` vào phần cao tốc. Dài vì dựng cảnh bốn lần. Mức Thưa (V04-12): bài này kiểm việc lưu và mở lại, không đòi đường đông; ở mức Bình thường tốn 146 giây CPU |
 | `drive-hnhp_scene` | 32 | 60 | 48 | yêu cầu | V03-03, V03-04: không vật nào chắn làn, vạch dừng và đèn không khuất, hồ sơ tuyến đủ; V04-07: không xe nào lấn vào cột, cây, nhà; V04-03: `data/people/sidewalk_*.json` khớp vật trên vỉa hè của cảnh | Gộp `hnhp_posts`: cả hai đều cần dựng hết mạng. Dài vì dựng hết mạng |
 | `drive-hnhp_signs` | 12 | 56 | 41 | yêu cầu | V03-04 "biển và đèn đúng vị trí, nhìn rõ từ ghế lái"; V04-07 ba chỗ trống có biển; V05-06 biển khu đông dân cư, tốc độ tối thiểu và IE.474 đúng chỗ, đúng chiều | Giữ; dài vì dò tia nhìn tới từng biển qua cây và nhà |
 | `drive-hnhp_lamps` | 19 | 31 | 35 | yêu cầu | V04-06 đèn phanh, xi nhan trước khi đổi làn, đèn lúc trời tối | Giữ |
@@ -582,7 +582,7 @@ V04-04: xe vào ra ở chỗ khuất, ba vùng cập nhật, các mức mật đ
 
 ### `traffic_long`
 
-v0.4 "chạy 30 phút không kẹt vĩnh viễn, không xuyên nhau", V04-01, V04-02. Mỗi lượt xét mọi nhịp: xe chồng nhau, vượt đỏ, nhảy chỗ, quay đầu, quá tốc độ, đổi làn không xi nhan, kẹt. Cả file: 18,1 giây thật, 86,1 giây CPU.
+v0.4 "chạy 30 phút không kẹt vĩnh viễn, không xuyên nhau", V04-01, V04-02. Mỗi lượt xét mọi nhịp: xe chồng nhau, vượt đỏ, nhảy chỗ, quay đầu, quá tốc độ, đổi làn không xi nhan, kẹt. Cả file: 54,9 giây thật, 93 giây CPU (V04-12; ngân sách 190).
 
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
@@ -593,8 +593,7 @@ v0.4 "chạy 30 phút không kẹt vĩnh viễn, không xuyên nhau", V04-01, V0
 | `long::player_parked_in_the_test_junctions` | 5,1 | yêu cầu | Như trên, 20 chỗ ở mạng thử có đèn |
 | `long::player_parked_on_the_route` | 6,1 | yêu cầu | Như trên, 10 chỗ khác trên tuyến đang chơi |
 | `long::player_parked_where_no_lights_are` | 4,1 | yêu cầu | Như trên, 20 chỗ ở mạng thử không đèn |
-| `long::playing_route_at_the_usual_level` | 53 | yêu cầu | V04-04: 30 phút ở mức Bình thường, có 150 người đi bộ (V04-03 "tránh xe, không đi xuyên vật") và người chơi giả lái dọc tuyến để xe thật sự vào, ra và đổi vùng; không xe nào hiện ra hay biến mất ở chỗ thấy được |
-| `long::playing_route_at_rush_hour` | 102 | yêu cầu | Như trên ở Giờ cao điểm, mức đông nhất chọn được trừ Ùn tắc. Thay cho hai lượt 90 ô tô, 130 xe máy và lượt 15 phút "gấp rưỡi" cũ, và lượt có người đi bộ của V04-03 |
+| `long::playing_route_at_the_usual_level` | 53 | yêu cầu | V04-04: 30 phút ở mức Bình thường, có 150 người đi bộ (V04-03 "tránh xe, không đi xuyên vật") và người chơi giả lái dọc tuyến để xe thật sự vào, ra và đổi vùng; không xe nào hiện ra hay biến mất ở chỗ thấy được. Thay cho hai lượt 90 ô tô, 130 xe máy, lượt 15 phút "gấp rưỡi" cũ và lượt có người đi bộ của V04-03. Lượt Giờ cao điểm (102 giây) chuyển sang tầng sâu (V04-12), nơi mức ấy có 10 seed mỗi dải |
 | `one_run` | - | hạ tầng | Tầng sâu: chạy lại đúng một lượt, `scripts/test-deep.sh one` |
 | `paths_join_without_a_step` | 0,6 | yêu cầu | Mục 25 "không đổi làn tức thời": đường chạy nối liền nhau |
 | `stuck_is_longer_than_three_light_cycles` | <0,1 | hạ tầng | Giữ định nghĩa "kẹt vĩnh viễn" đúng khi đổi chu kỳ đèn |
@@ -721,8 +720,8 @@ Mỗi dòng **Xong khi** của ticket đã xong, và bài kiểm nó. "Chưa có
 | V03-07 | Thoát giữa đường, mở lại đúng vị trí và trạng thái xe | `drive-trip`, `drive-hnhp_trip`, `drive-net_trip`, `menu-trip` rồi `menu-trip_back`, `save` |
 | V04-01 | 30 phút không va chạm hoặc kẹt | `traffic_long long::*`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue` |
 | V04-02 | Xe máy và ô tô không xuyên nhau | `traffic_long long::*`, `traffic_bikes`; `drive-hnhp_traffic` |
-| V04-03 | Người sang đường tránh xe, không đi xuyên vật | `traffic_long long::playing_route_*`, `traffic_walkers`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`; ảnh: `tools/shoot.sh traffic` |
-| V04-04 | Không thấy xe hiện ra, biến mất trước mặt; có số đo FPS từng mức | `traffic_flow`, `traffic_long long::playing_route_*`, `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`, `menu-*`. FPS: `benchmark.sh --density` chạy tay |
+| V04-03 | Người sang đường tránh xe, không đi xuyên vật | `traffic_long long::playing_route_at_the_usual_level`, `traffic_walkers`; trong cảnh thật: `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`; ảnh: `tools/shoot.sh traffic` |
+| V04-04 | Không thấy xe hiện ra, biến mất trước mặt; có số đo FPS từng mức | `traffic_flow`, `traffic_long long::playing_route_at_the_usual_level`, `drive-hnhp_traffic`, `drive-hnhp_queue`, `drive-hnhp_scene`, `menu-*`. FPS: `benchmark.sh --density` chạy tay |
 | V04-06 | Ảnh thấy đèn phanh, xi nhan, đèn tối | `drive-hnhp_lamps`, `carsml_godot`; ảnh: `tools/shoot.sh traffic` |
 | V04-11 | HUD lúc lái: thẻ phím, giới hạn, cảnh báo, phím bật tắt | `drive-hnhp_hud`, `drive-controls`, `drive-gamepad_parts`; ảnh: `tools/shoot.sh hud` |
 | V04-07 | Đâm từng loại cột, cây đều dừng; biển đủ dấu; ba chỗ trống có biển | `drive-poles`, `drive-poles_ct`; `draw_atlas.py --check`; `drive-hnhp_signs` |

@@ -4,7 +4,7 @@ extends "res://dev/route_test.gd"
 ## Test xe do máy lái trên tuyến đang chơi, chạy qua `--drive-test <bài>`:
 ## hnhp_traffic  Tài xế máy đi hết tuyến giữa dòng xe: không chạm xe nào, không vượt đèn đỏ, tới đích; gặp xe trên mọi loại đường, cả hai chiều;
 ##               gặp xe máy trong phố, đại lộ, ngoại thành và không gặp chiếc nào trên cao tốc, đường dẫn. Không chạm người đi bộ nào.
-##               Chạy ở mức Đông; không xe nào hiện ra hay biến mất ở chỗ thấy được (V04-04).
+##               Chạy ở mức mặc định của người chơi mới; không xe nào hiện ra hay biến mất ở chỗ thấy được (V04-04).
 ## hnhp_queue    Đứng nhìn từng ngã tư qua hai chu kỳ đèn: xe dừng trước vạch khi đỏ, đi khi xanh; hình trong cảnh nằm đúng chỗ lõi nói. Sau đó, vẫn cảnh
 ##               này, một người đi bộ ngay cạnh người chơi: hình đúng chỗ, chân không trượt; rồi đèn sang xanh lúc còn người trên vạch: tài xế máy
 ##               dừng cho họ qua hết, còn tài xế không nhìn người thì chạm và game ghi lại. Rồi người chơi đạp ga húc vào đuôi một xe đang đứng: không xuyên qua, cảnh báo cú chạm, xe kia đứng lại rồi đi tiếp.
@@ -69,9 +69,8 @@ func _ready() -> void:
 func _among_traffic() -> void:
 	var path: RoadPath = _main.path
 	var car: Node3D = _main.car
-	# V04-04 đòi ở mức Đông.
-	_main.traffic.level = "dong"
-	_main.traffic.restart()
+	# Mức mặc định: không dòng Xong khi nào đòi đông hơn; các mức kia chạy ở lõi, `drive_among` của traffic_long.rs (V04-12).
+	check("runs_at_the_usual_level", _main.traffic.level, Settings.SCHEMA.density.default)
 	_main.traffic.core.call("log_passages")
 	_main.traffic.core.call("passages")
 	var passed := {"vào": 0, "ra": 0, "sau nhà": 0}
