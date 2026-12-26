@@ -87,7 +87,7 @@
             {"segment": "pho_xa_1", "lane": 1, "s": [30, 120]}
           ],
           "trigger": {"speed_kmh": [25, 65], "chance": 0.7},
-          "roles": {"xe_may": {"take": "bike_at_kerb", "gap": [7, 24]}},
+          "roles": {"xe_may": {"take": "bike_at_kerb", "gap": [7, 30]}},
           "reaction": 1.5,
           "steps": [
             {"at": 0.0, "who": "xe_may", "do": "cut_in", "seconds": 2.0},
