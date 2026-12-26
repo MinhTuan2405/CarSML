@@ -909,3 +909,18 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 
 - **Bài lái nào không đòi dòng xe dày thì chạy ở mức Thưa** (`hnhp_guide`, `hnhp_trip`); `hnhp_traffic` chạy ở mức mặc định Bình thường, là mức người chơi gặp khi chưa chỉnh gì. Mức đông hơn chỉ ở tầng sâu, nơi mỗi mức có 10 seed một dải: một
   lượt Giờ cao điểm ở tầng đầy đủ tốn thêm khoảng 100 giây CPU mà chỉ là một seed. Đã cân nhắc nâng ngân sách rồi bỏ: tầng đầy đủ chạy trước mỗi lần merge, dài thêm thì người ta chạy ít đi.
+
+## 2026-12-26: Game sập ở lần chạy đầu của một phép tính không kiểu (V04-13)
+
+- **Nguyên nhân là một lỗi của Godot 4.8, chưa bản nào sửa** (issue godotengine/godot#124010, PR #124887 còn mở). Phép tính mà trình biên dịch GDScript không biết kiểu của hai vế (`spot.x - y`, phần tử của mảng không kiểu, `==` trong `match`
+  trên giá trị không kiểu) tự ghi lại mã máy của nó ở lần chạy đầu: ghi dấu kiểu trước, địa chỉ hàm sau, còn luồng khác đọc mà không giữ khóa. Luồng nào đọc đúng lúc ấy thì nhảy tới địa chỉ 0. Dữ liệu bị dùng chung là chính mã của
+  hàm GDScript, không phải biến nào của game, nên khóa `Mutex` quanh dữ liệu không giúp được.
+- **Dấu hiệu để nhận ra:** signal 11, vết gọi C++ chỉ một dòng (`libc`), vết gọi GDScript trỏ vào một dòng số học thường. Log của `menu-routes` (2026-12-26, `signals.gd` dòng 232) và của `menu-trip_back` (V05-02, `house.gd` dòng 112) đều như vậy.
+  Lỗi bảng `Kit._pattern` của V04-10 là lỗi thật và vẫn giữ bản sửa, nhưng lần sập gốc của V05-02 khớp lỗi này hơn.
+- **Sửa ở phía game: mọi phép tính chạy ở luồng phụ có hai vế đã khai kiểu**, để trình biên dịch gắn thẳng hàm và không có gì phải ghi lại. Kế hoạch nhà đọc ở luồng phụ là một lớp có kiểu (`HousePlan.Typed`), không phải Dictionary. Hình dựng ra
+  không đổi: lưới, vị trí, hình va chạm của mọi phần trên năm mạng đường trùng từng số với mã cũ.
+- **Không chia `/` hai số nguyên, không dùng `%` giữa hai số nguyên ở luồng phụ**, dù đã khai kiểu: Godot luôn dịch hai phép này theo đường tự ghi lại. Bản editor chạy test né được, bản phát hành thì không, nên test trên Linux không bao giờ bắt được.
+  Dùng `posmod`, `& 1`, `>> 1`, hoặc chia cho số thực.
+- **Đã cân nhắc rồi bỏ:** chạy trước mọi hàm một lần ở luồng chính (phải đi qua đủ mọi nhánh, sót một nhánh là còn lỗi, và thêm thời gian mở cảnh); tắt luồng phụ (cảnh mở chậm); tự vá Godot (phải tự dựng và giữ bản export cho Windows).
+- **Tìm chỗ sót bằng máy, không bằng mắt:** một bản Godot vá thêm vài dòng in ra mọi phép tính loại này lúc biên dịch, và phép nào thật sự chạy ở luồng phụ. Bản vá và cách chạy ở `.scratch/V04-13/`. Khi Godot có bản sửa thì bỏ được quy tắc này.
+- **Bài `first-run-threads` chép hàm `wall` ra nhiều bản và biên dịch lại mỗi lượt**, vì mỗi phép tính chỉ có một lần đầu trong đời tiến trình. Không dùng `_stop_post`: hàm đó ít phép tính, phải chạy lâu hơn ngân sách 10 giây CPU mới chắc sập.

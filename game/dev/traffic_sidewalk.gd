@@ -120,7 +120,9 @@ static func _add_things(out: Array, strip: Node3D, i: int, place: Transform3D) -
 	var walk: float = strip._o.sidewalk
 	var chunk: Dictionary = strip._chunks[i]
 	# Theo từng khúc thẳng của bó vỉa: x dọc đường, z âm là vào phía nhà.
-	var frame: Transform3D = strip.frame((chunk.from + chunk.to) / 2)
+	var from: float = chunk.from
+	var to: float = chunk.to
+	var frame: Transform3D = strip.frame((from + to) / 2)
 	var points: PackedVector3Array = frame.affine_inverse() * (prints[5][0] as PackedVector3Array)
 	# Thùng rác đã có hình va chạm của nó; nắp và quai rộng hơn vài phân thì bỏ qua.
 	var bins: Array[Rect2] = []

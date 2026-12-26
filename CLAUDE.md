@@ -169,6 +169,7 @@ Mở project trong Godot lần đầu phải có `game/bin/libcarsml_godot.so`, 
 | `dev/route_test.gd`, `dev/route_trip_test.gd`, `dev/route_guide_test.gd`, `dev/route_signs_test.gd`, `dev/route_pilot.gd`, `dev/route_shots.gd` | Tuyến đang chơi: test `hnhp_*` (lái hết tuyến, cảnh, mối nối, lưu chuyến, rẽ sai rồi theo GPS, biển và đèn nhìn thấy được), tài xế theo đèn, chụp ảnh. Test cũ thì ghim vào `cao_toc_mau` |
 | `dev/hud_test.gd`, `dev/hud_shots.gd` | Test HUD lúc lái (`hnhp_hud`): giới hạn, cảnh báo, thẻ phím, phím bật tắt, không đè nhau; chụp ảnh ở ba cỡ cửa sổ |
 | `dev/traffic_lamps_test.gd` | Test đèn của xe do máy lái (`hnhp_lamps`): đèn phanh, xi nhan, đèn ban đêm, xi nhan bật sớm bao lâu |
+| `dev/kit_threads_test.gd`, `dev/first_run_test.gd` | Nhiều luồng phụ cùng dựng lưới: bảng chỉ số chung (`kit-threads`), lần chạy đầu của mã dựng nhà (`first-run-threads`) |
 | `dev/traffic_test.gd`, `dev/traffic_sense.gd`, `dev/traffic_shots.gd` | Xe do máy lái: test `hnhp_traffic` (lái hết tuyến giữa dòng xe), `hnhp_queue` (dừng đèn đỏ, bị húc); xe không lấn vào cột, cây ở `hnhp_scene`; mắt nhìn xe khác của tài xế máy (`NetPilot`, `RoutePilot` nhận `traffic`); chụp ảnh |
 | `dev/` | Tài xế máy, test lái, test đồng hồ và tiếng xe (`gauge_test`), test phanh gấp (`brake_test`), số sàn (`manual_test`, tài xế `manual_pilot`), đề-pa lên dốc (`hill_test`), tiếng hộp số và cần số (`shifter_test`), ngã tư đô thị mẫu (`town_sample`, `town_shots`, `town_test`), test tay cầm (`gamepad_test`), test camera (`camera_test`, `chase_test`), lưu chuyến đi (`trip_test`, phần menu `trip_menu_test`), test menu và gán phím (`rebind_test`), máy chủ phát hành giả, chụp ảnh, đo FPS |
 
@@ -188,6 +189,9 @@ Không đưa vào git: `target/`, `build/`, `dist/`, `game/bin/`, `game/models/`
 - Bài làm tầng đầy đủ thêm quá 10 giây CPU phải có lý do trong `docs/tests.md`. Quét nhiều seed, mật độ ngoài mức game thì vào tầng sâu.
 - Log của test không được có `ERROR`, `WARNING`. Ca âm cố ý gây cảnh báo thì khai trong `expected_warnings` của `scripts/lib.sh`.
 - Mã chạy ở luồng phụ (`make` của `Piece`, `WorkerThreadPool`): biến `static` nào có luồng gán thì cả đọc lẫn ghi phải giữ `Mutex` (xem `_indices` của `kit.gd`), hoặc nạp xong ở luồng chính trước (`warm_up`). Gán một mảng, từ điển trong GDScript không phải một bước.
+- Mã chạy ở luồng phụ: **mọi phép tính, so sánh, `match`, `in` phải có hai vế đã khai kiểu** (số, chuỗi, `Vector3`...). Lấy giá trị từ Dictionary, mảng không kiểu, `Callable.call` thì gán vào biến có kiểu trước (`var x: float = spot.x`) rồi mới tính. So với
+  `null` thì dùng `if vật:` hay `is_same`. Không dùng `/` và `%` giữa hai số nguyên: dùng `posmod`, `& 1`, `>> 1`, hoặc chia cho số thực. Viết khác thì Godot 4.8 có thể sập ở lần chạy đầu (V04-13, issue godotengine/godot#124010); bài
+  `first-run-threads` chỉ canh `house.gd`, nên phải tự giữ quy tắc này.
 - Smoke test, test lái, test menu không được cần `game/models/` (clone mới không có).
 - Server dùng chung GPU: build và test chỉ chạy Godot `--headless`. Chụp ảnh và đo FPS thì chạy từng tiến trình một, xem `nvidia-smi` trước.
 - Sửa `tools/prep_traffic.py` thì chạy lại `tools/build_models.sh traffic` ở mọi worktree; model xe giao thông thiếu lưới `Lamps` thì game cảnh báo trong log và xe đó không có đèn.
