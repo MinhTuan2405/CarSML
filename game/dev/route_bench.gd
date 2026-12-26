@@ -15,7 +15,8 @@ const WARMUP := 240
 const STANDING := 120
 const LONG_MS := 33.3
 const VERY_LONG_MS := 50.0
-const MAX_FRAMES := 60 * 900
+## Ở mức Ùn tắc đi hết tuyến mất khoảng 1390 giây.
+const MAX_FRAMES := 60 * 2400
 
 var _file: String
 var _opening: bool
