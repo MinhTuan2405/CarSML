@@ -545,6 +545,7 @@ V04-02 "xe máy đi chung với ô tô không xuyên nhau". Cả file: 3,7 giây
 | Bài | Giây | Loại | Bảo vệ |
 |---|---|---|---|
 | `a_car_that_waited_long_keeps_its_turn_behind_a_car_driving_away` | 0,3 | chắn lỗi cũ | Seed 9113: hai xe đầu làn tranh lượt mỗi nhịp, cả làn đứng mãi (commit 7c8fa6a) |
+| `a_bus_does_not_start_passing_a_bike_just_before_a_bend` | 0,2 | chắn lỗi cũ | V04-09, `thu_nut_giao 80 120 0 119002`: xe buýt vượt xe máy đang chạy ngay trước khúc cong, ngang hàng thì mũi xe văng vào nó |
 | `a_long_bus_does_not_swing_into_a_bike_beside_it` | 0,2 | chắn lỗi cũ | V04-09, seed 30000: xe buýt đi ngang hàng với xe máy, tới khúc cong thì mũi xe văng vào xe máy |
 | `a_car_turning_right_lets_the_motorbike_beside_it_go_first` | 0,3 | yêu cầu | Ô tô rẽ phải nhường xe máy bên cạnh |
 | `bunches_up_at_the_red_light_then_leaves_before_the_cars` | 0,3 | yêu cầu | Xe máy dồn lên vạch, đi trước |

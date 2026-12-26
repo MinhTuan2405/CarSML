@@ -184,6 +184,44 @@ fn a_long_bus_does_not_swing_into_a_bike_beside_it() {
     assert!(beside > 100, "chỉ {beside} nhịp đi sát hông");
 }
 
+/// V04-09, `thu_nut_giao 80 120 0 119002`: xe buýt chạy nhanh tới vượt một xe máy đang bò ở vạch giữa hai làn. Lúc bắt đầu vượt thì đường còn thẳng, lúc
+/// ngang hàng thì đã vào khúc cong trái và mũi xe buýt văng vào nó.
+#[test]
+fn a_bus_does_not_start_passing_a_bike_just_before_a_bend() {
+    let net = network("thu_nut_giao");
+    let map = shared_map(&net);
+    let mut near = 0;
+    for n in 0..16 {
+        let mut t = Traffic::with_map(net.clone(), map.clone(), spec(), 1);
+        // Hàng ô tô đứng ở làn phải giữ xe máy ở sát vạch.
+        for s in [94.8, 105.9, 117.0, 128.0, 139.0] {
+            let id = put(&mut t, "sedan", ("pho_tay", 2, s), 0.0, "dau_nam");
+            t.car_mut(id).unwrap().limit = 0.0;
+        }
+        let bus = put(&mut t, "citybus", ("pho_tay", 1, 58.0), 11.6, "dau_nam");
+        let at = 92.0 + 0.75 * f64::from(n);
+        let bike = put(&mut t, "xe_ga", ("pho_tay", 2, at), 2.5, "dau_nam");
+        t.shift_bike(bike, -1.59);
+        t.car_mut(bike).unwrap().limit = 2.5;
+        let mut audit = Audit::default();
+        for i in 1..=160 {
+            // Bò sau hàng xe rồi thoáng đường thì tăng tốc.
+            if i == 60 {
+                t.car_mut(bike).unwrap().limit = 14.0;
+            }
+            t.step(f64::from(i) * TICK, None);
+            audit.look(&mut t);
+            near += u32::from(offset(&t, bus, bike).0 < 12.0);
+        }
+        println!(
+            "ca {n}: phanh {:.1}, {} lỗi",
+            audit.hardest_brake, audit.count
+        );
+        audit.finish();
+    }
+    assert!(near > 300, "chỉ {near} nhịp xe buýt tới gần xe máy");
+}
+
 #[test]
 fn filters_up_to_the_line_between_standing_cars_but_not_through_a_tight_gap() {
     let gap = |net: Arc<Network>, lane: i32, exit: &str| {
