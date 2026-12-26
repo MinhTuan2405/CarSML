@@ -1413,7 +1413,14 @@ impl Traffic {
         let car = &self.cars[i];
         let Some(ride) = car.ride else { return };
         let path = &self.map.paths[car.path];
-        if car.grant.is_some() || matches!(path.kind, PathKind::Link(_)) {
+        // Quyền vào nút là của làn đang rời: sang làn khác mà còn dừng êm được thì trả lại, xin cùng các xe của làn mới. Giữ lại thì nó đi thẳng qua sườn xe
+        // rẽ phải của làn ấy, vì `Meeting` coi hai làn là đi song song.
+        let ours = |g: Grant| self.map.paths[g.link].previous[0] == car.path;
+        let held = car.grant.is_some_and(|g| {
+            let ahead = path.stop.map_or(0.0, |s| s.1 - car.u - self.half(i));
+            !ours(g) || !self.can_still_stop(i, ahead)
+        });
+        if held || matches!(path.kind, PathKind::Link(_)) {
             return;
         }
         let ending = path.is_dead_end() && path.length() - car.u < 40.0;
@@ -1431,6 +1438,7 @@ impl Traffic {
             let just_open = other.previous.is_empty() && u < 3.0;
             if better || (over && !soon_gone && !just_open) {
                 let to = near.path;
+                self.take_back(i);
                 let car = &mut self.cars[i];
                 let ride = car.ride.as_mut().expect("vừa hỏi ở trên");
                 ride.x -= shift;

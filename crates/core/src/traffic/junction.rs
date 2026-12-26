@@ -122,7 +122,7 @@ impl Traffic {
     }
 
     /// Thu quyền của xe chưa qua vạch, giữ nguyên thời gian nó đã chờ.
-    fn take_back(&mut self, i: usize) {
+    pub(super) fn take_back(&mut self, i: usize) {
         if let Some(grant) = self.cars[i].grant.take() {
             self.cars[i].waited = grant.waited;
             // Xe ở vùng xa đang giữ tốc độ cũ: mất quyền thì phải nghĩ lại ngay, kẻo lăn qua vạch.
@@ -373,7 +373,7 @@ impl Traffic {
         self.conflict(i, j) && self.goes_first(j, i)
     }
 
-    fn can_still_stop(&self, i: usize, distance: f64) -> bool {
+    pub(super) fn can_still_stop(&self, i: usize, distance: f64) -> bool {
         let car = &self.cars[i];
         car.v * car.v / (2.0 * car.style.brake) + 0.5 < distance
     }
@@ -1728,6 +1728,36 @@ mod tests {
             let still = run_until_clear(&mut t, 12.0);
             assert!(still.is_empty(), "{back}: {still:?}");
         }
+    }
+
+    /// Lỗi V04-09, `130 210 0 171002`: xe máy được quyền đi thẳng từ làn trong khi còn cách vạch 60 m, rồi sang hẳn làn ngoài mà vẫn giữ quyền ấy. Bảng chỗ
+    /// chạm nhau coi hai làn là đi song song, nên nó đi thẳng qua sườn xe máy rẽ phải của làn ngoài.
+    #[test]
+    fn a_bike_that_moved_into_the_next_lane_asks_for_its_turn_again() {
+        let mut t = traffic_on("roads/ha_noi_hai_phong_01.json");
+        let straight = link_between(&t, ("dai_lo_2", 1), "dai_lo_3");
+        let right = link_between(&t, ("dai_lo_2", 2), "ngang_3_nam");
+        let inner = t.map.paths[straight].previous[0];
+        let outer = t.map.paths[right].previous[0];
+        let mut moving = put("xe_ga", straight, -56.0, 1.7, Some(1));
+        moving.v = 5.0;
+        arrange(&mut t, &[moving]);
+        t.time = 60.0;
+        let ride = t.cars[0].ride.as_mut().unwrap();
+        (ride.target, ride.wish, ride.leaving) = (3.8, 3.8, Some((1, 0.0)));
+        for _ in 0..80 {
+            t.step(t.time + TICK, None);
+            let car = &t.cars[0];
+            let Some(grant) = car.grant else { continue };
+            let from = t.map.paths[grant.link].previous[0];
+            let x = car.ride.unwrap().x;
+            assert!(
+                car.path != inner || from != inner || x < 2.1,
+                "giây {:.2}: thân ở làn ngoài (x={x:.2}) mà giữ quyền của làn trong",
+                t.time
+            );
+        }
+        assert_eq!(t.cars[0].path, outer, "xe này phải sang tới làn ngoài");
     }
 
     /// Lỗi V04-04, dải sâu 119000 (`dong 119006`): xe máy đi sát bên phải người chơi đang đứng ở vạch, rồi rẽ trái ngay trước mũi, quẹt vào góc xe.
