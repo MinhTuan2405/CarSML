@@ -891,3 +891,19 @@ có trên server không màn hình. Số đo ngày 2026-12-24 trên main 5e32f2f
 - **Bài lái giữa dòng xe thì tài xế máy phải nhận `traffic`.** `hnhp_guide` và quãng vào phố của `hnhp_trip` từng chỉ nhìn đèn: mỗi lượt húc 26 đến 35 lần, kẹt giữa hàng chờ. Mặt đường tải bằng luồng phụ nên tốc độ xe
   người chơi có thể lệch cỡ 10⁻¹⁰ m/s giữa hai lượt cùng seed; các cú húc khuếch đại nó thành lệch 100 giây. Lõi giao thông vẫn tất định theo seed và theo chỗ của người chơi. Không ép Godot tất định từng bit: tài xế
   không húc ai thì mười lượt liền cùng một thời gian.
+
+## 2026-12-26: Người chờ qua đường và xe quá hạn (V04-09)
+
+- **Ai tới trước đi trước, giữa người chờ và xe đã lỡ trọn một pha xanh.** Trước đó xe quá hạn (17 giây) luôn được đi trước người. Ở phố tắc lúc nào cũng có một xe quá hạn, xe này đi thì xe sau lại quá hạn, nên người đứng quá 240 giây.
+  Nay xe chỉ được đi trước khi nó bắt đầu chờ trước người ấy. So lúc bắt đầu chờ, không so số giây đã lỡ, như luật giữa hai hướng xe của V04-04.
+- **Quyền vào nút giữ tới khi đuôi xe ra khỏi nút** (`keep_grants_in_line`). Làn giữa hai nút vừa là làn ra của nút trước vừa là làn vào của nút sau, nên xe vừa sang làn ấy từng bị thu quyền như thể đang xếp hàng ở nút sau: nút trước mở ra
+  khi đuôi nó còn trong đó, và số giây đã lỡ ở nút trước dính theo nó tới nút sau, thành xe "quá hạn" giả bắt người nhường.
+- **Người đang đứng chờ chỉ dời khi chỗ khác hơn hẳn, 0,5 m `[ước]`** (`WORTH_MOVING`). Trước đó người bên cạnh nhích đi thì chỗ tốt nhất của mình đổi, hai người đổi chỗ cho nhau mãi mà đồng hồ chờ chỉ chạy lúc đứng. Đã thử cho đứng yên hẳn: ba lượt
+  sạch trước đó lại có người đứng quá 240 giây, nên bỏ.
+- **Xe thấy cả người vừa lên bờ mà còn đứng sát mép bó vỉa** (`sticks_out`), dù lượt qua đường của họ đã xong. Người đứng sâu hơn trên vỉa hè vẫn không chắn xe.
+- **Xe dài định vượt xe máy thì tính phần mũi văng ở cả quãng hai xe đi ngang nhau** (`swing_beside`), không chỉ ở chỗ xe máy đang đứng. Đó là gốc của `thu_nut_giao 80 120 0 119002`: lúc bắt đầu vượt đường còn thẳng, lúc ngang hàng thì đã vào khúc cong.
+
+## 2026-12-26: Mật độ của các bài lái (V04-12)
+
+- **Bài lái nào không đòi dòng xe dày thì chạy ở mức Thưa** (`hnhp_guide`, `hnhp_trip`); `hnhp_traffic` chạy ở mức mặc định Bình thường, là mức người chơi gặp khi chưa chỉnh gì. Mức đông hơn chỉ ở tầng sâu, nơi mỗi mức có 10 seed một dải: một
+  lượt Giờ cao điểm ở tầng đầy đủ tốn thêm khoảng 100 giây CPU mà chỉ là một seed. Đã cân nhắc nâng ngân sách rồi bỏ: tầng đầy đủ chạy trước mỗi lần merge, dài thêm thì người ta chạy ít đi.
